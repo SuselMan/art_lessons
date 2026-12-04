@@ -4,7 +4,7 @@ import{captureGihFrameMetadata}from'../raster/gihFrameGeometry'
 /** Full loaded metadata only; no mip building, pixel scan or resource authority. */
 export function assertUnequalLightnessGih124(brush:BrushDescriptor,mask190=false):boolean{
  const a=brush.tip.animation
- if(!brush.tip.material||!a?.geometry||!['angular','xtilt','ytilt','dimensions'].includes(a.mode))return false
+ if(!brush.tip.material||!a?.geometry)return false
  if(!mask190&&!isUnequalLightnessGih124(brush))throw Error('Unequal Lightness sensor requires124 closed scope')
  const gray=brush.tip.material.grayFrames!,sides=a.frames.map((id,index)=>{
   const length=importedAssetPixels(id).length,side=Math.sqrt(length)

@@ -33,12 +33,22 @@ import { createAnnotationSlice, type AnnotationSlice } from './slices/annotation
 export interface CanvasPatternSelection { readonly room?: string; readonly pattern: BrushPattern; readonly name: string }
 const emptyCanvasPattern = (): CanvasPatternSelection => Object.freeze({ pattern: copyBrushPattern({version:1,kind:'none'}), name: '' })
 
+export interface CanvasGradientSelection {
+  readonly room: string
+  readonly file: File
+  readonly format: 'ggr' | 'svg'
+}
+
 export interface RoomStore extends LayerSlice, ViewportSlice, ToolSlice, RoomInfoSlice, StrokeSlice, SelectionSlice, AnnotationSlice {
+  canvasGradientSelection?: CanvasGradientSelection
+  canvasGradientBackground: string
   canvasPatternSelection: CanvasPatternSelection
   setCanvasPatternSelection: (selection: CanvasPatternSelection) => void
 }
 
 export const useRoomStore = create<RoomStore>()((...a) => ({
+  canvasGradientSelection: undefined,
+  canvasGradientBackground: 'ffffff',
   canvasPatternSelection: emptyCanvasPattern(),
   setCanvasPatternSelection: selection => a[0]({ canvasPatternSelection: Object.freeze({ ...selection, pattern: copyBrushPattern(selection.pattern) }) }),
   ...createLayerSlice(...a),
@@ -104,7 +114,7 @@ const SURVIVES_PAGE_TURN: ReadonlySet<keyof RoomStore> = new Set<keyof RoomStore
  *  copying them through a replace would only be a second way to get the list
  *  of kept keys wrong. */
 export function resetBoardState(): void {
-  const fresh: Partial<RoomStore> = { canvasPatternSelection: emptyCanvasPattern() }
+  const fresh: Partial<RoomStore> = { canvasPatternSelection: emptyCanvasPattern(), canvasGradientSelection: undefined, canvasGradientBackground: 'ffffff' }
   for (const key of CONTENT_SLICE_KEYS) {
     const k = key as keyof RoomStore
     if (SURVIVES_PAGE_TURN.has(k)) continue

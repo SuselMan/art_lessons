@@ -11,19 +11,43 @@ import math
 import xml.etree.ElementTree as ET
 from PIL import Image, PngImagePlugin
 from brush_contract import finalize_identity,compatibility
+from brush_numeric import numeric, qt_text_int
+from legacy_radius872 import auto_generator_diameter
 
 
-def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=False):
-    from krita_import import preset,enabled,numeric,size_like_controls,gbr,gih,raster,xml,brush_application
+def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=False,source_clock=False):
+    from krita_import import preset,enabled,size_like_controls,gbr,gih,raster,xml,brush_application
     from sketch_spray194 import COMPONENT194
+    # QVariant::toBool treats both "yes" and "no" as true. This option is
+    # checkable in native Sketch; normalize only this consumer's local values.
+    checked=params.get('PressureLine width')
+    if isinstance(checked,str) and checked.lower() in ('yes','no'):
+        params={**params,'PressureLine width':'true'}
     whole194=COMPONENT194.get()
+    # Pinned KisSketchOpOptionData reads these with QVariant::toBool. Scope
+    # normalization to ordinary Build-up root input without a rotation sensor,
+    # because the earlier generic sensor preflight runs before this adapter.
+    bool_keys=('simpleMode','makeConnection','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antiAliasing')
+    ordinary=(params.get('PaintOpAction')=='1' and 'RotationSensor' not in params and
+              all(str(params.get(k,'')).lower() in ('','0','false') for k in
+                  ('MaskingBrush/Enabled','PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase')))
+    qt_sketch_true=set()
+    if ordinary:
+        params=dict(params)
+        for key in bool_keys:
+            field='Sketch/'+key;value=params.get(field)
+            if isinstance(value,str) and value.lower() not in ('','0','false'):
+                params[field]='true';qt_sketch_true.add(field)
     simple=enabled(params.get('Sketch/simpleMode'))
     mask_size=None;image_alpha=None;procedural=False;pipe174=False;pipe181=False;pipe182=False
     if not simple:
         definition=xml(params.get('brush_definition',''))
         if definition.get('type')=='auto_brush':
             g=definition.find('MaskGenerator')
-            if not whole194 and (g is None or g.get('id','default')!='default'or g.get('type','circle')not in('circle','rect')or numeric(g.get('spikes'),2)!=2 or numeric(definition.get('density'),1)!=1 or numeric(definition.get('randomness'),0)!=0 or not .01<=numeric(g.get('diameter'),1)<=256 or not .0625<=numeric(g.get('ratio'),1)<=1):raise ValueError('Sketch173 mask-selected procedural generator outside closed scope')
+            # The closed scope bounds the diameter Krita actually applies, which
+            # for a legacy 2.2 bundle is the "radius" attribute (#872): resolve
+            # it through the shared helper so the bounds cannot be bypassed.
+            if not whole194 and (g is None or g.get('id','default')!='default'or numeric(g.get('spikes'),2)!=2 or numeric(definition.get('density'),1)!=1 or numeric(definition.get('randomness'),0)!=0 or not .01<=auto_generator_diameter(g,1)<=256 or not .01<=numeric(g.get('ratio'),1)<=1):raise ValueError('Sketch173 mask-selected procedural generator outside closed scope')
             if not whole194 and any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase','MaskingBrush/Enabled','PressureSoftness','PressureSharpness'))or params.get('PaintOpAction','1')!='1':raise ValueError('Sketch173 outside static root ordinary scope')
             procedural=True
         elif definition.get('type')not in('gbr_brush','png_brush'):raise ValueError('Sketch mask-selected mode requires captured static bitmap alpha')
@@ -31,7 +55,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
             filename=definition.get('filename','');raw=resource(filename)
             if filename.lower().endswith('.gih'):
                 pipe=gih(raw,preserve_color=True);frames=pipe['frames']
-                if not whole194 and (pipe['mode']not in('incremental','pressure','angular')or not 2<=len(frames)<=256 or pipe['declaredCount']!=len(frames)or len({f.size for f in frames})!=1 or any(f.mode!='L'for f in frames)or brush_application(definition,frames)!=0):raise ValueError('Sketch174 requires equal incremental ordinary alpha frames')
+                if not whole194 and (pipe['mode']not in('incremental','pressure','angular')or not 2<=len(frames)<=256 or len({f.size for f in frames})!=1 or any(f.mode!='L'for f in frames)or brush_application(definition,frames)!=0):raise ValueError('Sketch174 requires equal incremental ordinary alpha frames')
                 if any(clock_enabled(params, k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','EraserMode','Krita/erase','MaskingBrush/Enabled'))or params.get('PaintOpAction','1')!='1':raise ValueError('Sketch174 outside closed root ordinary scope')
                 if not whole194 and enabled(params.get('PressureSize'))and enabled(params.get('SizeUseCurve','true')):
                     sensor=xml(params.get('SizeSensor','<params id="pressure"/>'));nodes=list(sensor.findall('ChildSensor'))if sensor.get('id')=='sensorslist'else[sensor]
@@ -52,6 +76,19 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         value=numeric(params.get(key),default)
         if not math.isfinite(value) or not lo<=value<=hi:raise ValueError('Sketch setting outside bounded range: '+key)
         return value
+    # KisPropertiesConfiguration::getInt uses QVariant::toInt on the
+    # serialized QString/QByteArray. Invalid and overflowing values become 0.
+    # Native Sketch then clamps line width to at least .9 during painting;
+    # the existing renderer uses the same clamp, while its descriptor requires
+    # a positive width, so encode nonpositive source values as .01.
+    width_text=params.get('Sketch/lineWidth')
+    if width_text is None:width=1
+    else:
+        node=next((p for p in reversed(root.findall('param')) if p.get('name')=='Sketch/lineWidth'),None)
+        width=qt_text_int(width_text,bytearray=node is not None and node.get('type')=='bytearray')
+        if width>1000:raise ValueError('Sketch setting outside bounded range: Sketch/lineWidth')
+    nonpositive_width=width<=0
+    width=max(width,.01)
     transformed=ET.fromstring(ET.tostring(root));transformed.set('paintopid','paintbrush')
     private_external=external
     if pipe182:
@@ -83,8 +120,11 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     for node in transformed.findall('param'):
         if timer and node.get('name')in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','PressureRate'):node.text='false'
         if node.get('name')=='PaintOpAction':node.text='1'
+        if node.get('name') in qt_sketch_true:
+            node.attrib.pop('type',None);node.text='true'
     im=Image.open(io.BytesIO(data));im.load();meta=PngImagePlugin.PngInfo();meta.add_text('preset',ET.tostring(transformed,encoding='unicode'));out=io.BytesIO();im.save(out,format='PNG',pnginfo=meta,icc_profile=im.info.get('icc_profile') if isinstance(im.info.get('icc_profile'),bytes) else None)
-    result=preset(out.getvalue(),name,catalog,private_external,_allow_texture_material=False)
+    simple_source={} if simple and whole194 else None
+    result=preset(out.getvalue(),name,catalog,private_external,timed_input=source_clock,_allow_texture_material=False,_adapter_private=True,_sketch_source_capture=simple_source)
     d=result['descriptor'];d['version']=44 if simple else(114 if enabled(params.get('Sketch/distanceOpacity'))else 101)
     # Pixel's derived integer-image bank is not Sketch's native selection mask.
     # New101 reads the already-captured alpha plane with its explicit own law.
@@ -96,8 +136,14 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if simple:behavior.pop('rotation',None)
     behavior.pop('scatter',None);behavior.pop('spacing',None)
     behavior['rendering']={'mode':'buildUp','blendMode':'normal','accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
-    d['sketch']={'version':1,'mode':'simple'if simple else'mask',**({'maskSize':mask_size}if not simple and not procedural else{}),'width':number('Sketch/lineWidth',1,.01,1000),'offset':number('Sketch/offset',30,-1000,1000)/100,'probability':number('Sketch/probability',.5,0,1),
+    d['sketch']={'version':1,'mode':'simple'if simple else'mask',**({'maskSize':mask_size}if not simple and not procedural else{}),'width':width,'offset':number('Sketch/offset',30,-1000,1000)/100,'probability':number('Sketch/probability',.5,0,1),
                  **{target:enabled(params.get('Sketch/'+source,str(default).lower())) for target,source,default in [('connect','makeConnection',True),('magnetify','magnetify',True),('randomRGB','randomRGB',False),('randomOpacity','randomOpacity',False),('distanceDensity','distanceDensity',True),('distanceOpacity','distanceOpacity',False),('antialias','antiAliasing',False)]}}
+    if whole194:
+        d['sketch']['precision']='krita-v1'
+        if simple:
+            geometry=simple_source.get('autoRatio',simple_source.get('dimensions'))
+            if geometry is None:raise ValueError('Missing native Sketch brush geometry')
+            d['sketch']['simpleGeometry']=geometry
     if not simple and d['sketch']['distanceOpacity']:d['sketch']['distanceOpacityPolicy']='generic-clamp-v1'
     notes=[];controls={}
     for option,key in [('Line width','width'),('Offset scale','offset'),('Density','probability')]:
@@ -106,12 +152,16 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         if any(n['status']=='unsupported'for n in local):raise ValueError('Unsupported Sketch '+option+' sensor combination')
         value=number(option+'Value',1,0,1)
         if value!=1:values.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,value],[1,value]]})
+        # Keep sensor evaluation and RNG-source accesses while forcing the
+        # same zero product before native's .9 minimum-width clamp.
+        if key=='width' and nonpositive_width and values:
+            values.append({'control':'off','minimum':0,'jitter':0,'curve':[[0,0],[1,0]]})
         if len(values)>4:raise ValueError('Sketch sensor count limit')
         if values:controls[key]=values
         notes+=local
     if controls:d['sketch']['dynamics']=controls
     ignored={'autoSpacing','standardMaskProfile','radialCurveProfile','gaussianProcedural','softCurveGenerator','gihSelection','RotationComposition','RotationSensor'}
-    result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored and n['feature']!='kritaEngine']+notes
+    result['compatibility']=[n for n in result['compatibility']if n['feature']not in ignored and n['feature']!='kritaEngine' and not(simple and n['feature'].startswith('gih'))]+notes
     for n in result['compatibility']:
         if n['feature']=='activeDynamics':n['detail']=', '.join(v for v in n['detail'].split(', ')if v not in ('PressureLine width','PressureOffset scale','PressureDensity','PressureRotation'))
     result['compatibility']=[n for n in result['compatibility']if n['feature']!='activeDynamics' or n['detail']]
@@ -121,6 +171,7 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
         for note in result['compatibility']:
             if note['feature']=='sketchMask':note['detail']=note['detail'].replace('mask distanceOpacity and timers remain unsupported','timers remain unsupported')
         result['compatibility'].append(compatibility('sketchDistanceOpacity','Explicit generic-clamp-v1: signed Qt5 half-up distance factor then random opacity, normalized to [0,1] before line AA/request union; request Opacity applies once. Negative rectangular-mask corners match generic native U8 clamping, not optimized native signed byte artifacts.'))
+    if nonpositive_width:result['compatibility'].append(compatibility('nativeSketchMinLineWidth','Native Sketch clamps nonpositive integer line width to .9 pixels; width dynamics cannot increase that value. The .01 descriptor value uses the same renderer clamp.','supported'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_mirror:result['compatibility'].append(compatibility('ignoredNativeMirror','This native paintop does not connect the brush Mirror option to its rendering path. Captured unused Brush Mirror settings do not change rendering; canvas symmetry is separate.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))
@@ -154,6 +205,8 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if pipe181:
         from sketch_gih181 import sketch_pressure_gih181_scope
         d['version']=181;d['sketch']['maskSignal']='gih-alpha-v1'
+        if d['tip']['animation']['rank']!=len(frames):
+            d['tip']['animation']['nativePipeCells']=pipe['cells']
         if not sketch_pressure_gih181_scope(d):raise ValueError('Sketch181 outside closed pressure GIH scope')
         result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch')]
         result['compatibility'].append(compatibility('sketchPressureGih181','Equal ordinary alpha GIH frames select non-simple Sketch historical points from captured current pressure using the existing native half-up index, independent of generated-mask ordinal and Size response. Same U8 mask gate/geometry/line/RNG qualification as174; no native pixel identity.','approximate'))
@@ -161,7 +214,10 @@ def sketch_preset(data,root,params,name,catalog,external,resource,*,timed_input=
     if pipe182:
         from sketch_gih182 import sketch_angular_gih182_scope
         d['version']=182;d['sketch']['maskSignal']='gih-alpha-v1'
-        d['tip']['animation']={'mode':'angular','rank':len(frames),'cursorPolicy':'first-request-v1','frames':d['tip']['animation']['frames']}
+        d['tip']['animation']={'mode':'angular','rank':pipe.get('selectorRank',pipe['declaredCount']),'cursorPolicy':'first-request-v1','frames':d['tip']['animation']['frames']}
+        rank=d['tip']['animation']['rank']
+        if 'nativePipeCells' in pipe or rank!=len(frames):
+            d['tip']['animation']['nativePipeCells']=pipe['cells']
         behavior['strokeInput']={'version':1,'initialDirection':'cursorHistory'}
         if not sketch_angular_gih182_scope(d):raise ValueError('Sketch182 outside closed angular GIH scope')
         result['compatibility']=[n for n in result['compatibility']if n['feature']not in('sketchMask','sketch')]

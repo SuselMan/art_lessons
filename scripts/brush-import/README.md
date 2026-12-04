@@ -8,6 +8,8 @@ summary: импорт внешних кистей
 Offline conversion of Procreate `.brush` / `.brushset` , Photoshop ABR 1/2 sampled and 6/7/9/10, and Krita `.kpp` / `.bundle` into Grafetto's shared `BrushDescriptor` contract. Python's standard library reads archives, keyed plist objects, Photoshop Action Descriptors and VMAL channels. Pillow decodes/resamples images; no external converter or vendor engine runs.
 
 ```sh
+pnpm install --frozen-lockfile
+node scripts/brush-import/build_bristle_saturation.mjs
 python3 -m venv ~/.local/share/grafetto/brush-import-python
 ~/.local/share/grafetto/brush-import-python/bin/pip install -r scripts/brush-import/requirements.txt
 ~/.local/share/grafetto/brush-import-python/bin/python scripts/brush-import/convert.py \
@@ -16,7 +18,25 @@ python3 -m venv ~/.local/share/grafetto/brush-import-python
 ~/.local/share/grafetto/brush-import-python/bin/python -m unittest discover -s scripts/brush-import -v
 ```
 
+The `Brush importer Python suite` workflow runs daily at 03:00 UTC on the
+default branch and can also be started manually from Actions. It is independent
+of PR and deployment gates. It uses a full Git checkout because regression tests
+read pinned ancestor files. Missing optional historical fixtures are reported as
+skips, not passes. A scheduled run checks the published default branch, not
+unpushed local commits.
+
+The build command creates the ignored `compile_bristle_saturation.mjs` helper
+in this checkout. Run it after installing dependencies and before importing
+brushes or running the Python suite, including in a fresh CI checkout. It is
+also built by the server Dockerfile. Building the helper does not imply that
+the complete Python suite passes; existing failures are tracked separately.
+
 Pass all source packs in one invocation: `manifest.json` is replaced, not appended. Output belongs outside Git. The converter does not delete files from an existing output folder. Asset binaries absent from the new manifest are unreferenced; use a new output folder when changing source packs. Do not redistribute commercial brush assets or commit them.
+
+For Krita ASC CDL, named KoColor profiles must be available to the importer.
+Set `GRAFETTO_KRITA_ICC_PATH` to an OS-path-separated list of trusted ICC files
+or directories if the profiles are outside the standard Krita and system
+directories. The importer converts the controls to sRGB for the RGBA8 canvas.
 
 ## Manifest v1
 
@@ -74,8 +94,7 @@ Krita Color Smudge honours `PressureColorRate` and `PressureSmudgeRate`: uncheck
 
 ### Официальный штатный набор Krita
 
-Воспроизводимая загрузка фиксированной версии Krita 5.3.4.1 (общий исходный
-release tag `v6.0.4.1`, commit `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`):
+Воспроизводимая загрузка файлов из ревизии, указанной в манифесте штатных ресурсов. Версия приложения для сверки кистей закреплена в [эталоне совместимости Krita](../../docs/brushes/krita-compatibility.md).
 
 ```sh
 python krita_stock.py --cache /path/to/private/source-cache --output /path/to/catalog
@@ -204,7 +223,7 @@ SMEARING mode0, effective ColorRate0. Absent engine/mode use native false/0
 respectively. Dulling/new-engine/foreground paint keeps approximate carried
 pigment. SmudgeRate sensor curves remain unsupported and are reported when
 active. This creates new immutable IDs; older catalogs must not be rewritten.
-Offline `krita_texture.py` remains independent and is not applied by import.
+Version8 did not apply `krita_texture.py`; since version10 import compiles texture tone with it (see below).
 
 Krita version9 retains enabled SmudgeRate curves as `mixer.pickupDynamics`,
 using the common bounded (maximum4) product sensor controls and native LUTs.
@@ -213,9 +232,10 @@ and unknown/excess sensors retain explicit unsupported reports. Version8
 curve limitations above describe historical resources, which remain immutable.
 
 Krita version10 compiles multiply/subtract texture tone offline, preserving
-native rounded rectangular pattern grid in top-left POT padding, fixed/random
-phase flags and product strength sensors. Native Qt smooth scale is approximated
-with PIL bilinear; scaled grids above2048 are explicitly reported/downsampled
+native pattern grid in top-left POT padding, fixed/random phase flags and
+product strength sensors. The scaled size and smooth filter use Qt itself
+(QTransform::mapRect, 2x2 floor, KeepAspectRatio, ARGB32 SmoothTransformation,
+see `krita_texture.py`); scaled grids above2048 are explicitly reported/downsampled
 with native world period retained (periods above8192 rejected). Other texture
 application modes retain explicitly unsupported legacy grain approximation.
 New application modifies dab alpha BEFORE flow/opacity, not a pressure threshold.
@@ -316,7 +336,9 @@ GPU precision, physical geometry and native pixel parity require separate QA.
 ## Stage41: exact native fuzzy-stroke keys
 
 Active Krita `fuzzystroke` controls now carry
-`randomSource: {kind: 'qt5Taus88', key: '<option>FuzzyStroke'}`. The original
+`randomSource: {kind: 'qt6Taus88', key: '<option>FuzzyStroke'}` for the pinned
+Krita 6 build on 64-bit little-endian hosts. Previously imported
+`qt5Taus88` controls still select their original hash. The original
 QString text is retained (UTF-16 length1..128, no NUL); it is never reconstructed
 from the legacy32-bit SHA tag. Same-option primary/child controls carry the same
 key so the engine can preserve native keyed correlation. Disabled options still
@@ -393,3 +415,31 @@ sequence, ICC conversion and pixel rounding can still differ from Krita.
 ### Spray spacing above two diameters
 
 Krita's saved Spray/spacing is multiplied by half the diameter. Values up to 10 are accepted: the precise coefficient is stored in the source spacing profile while the legacy descriptor field remains bounded to 2. The runtime uses the source coefficient above that legacy bound; existing smaller spacing retains its historical behavior.
+
+### Профиль ресурсов Krita
+
+Чтобы импортировать пресет вместе с ресурсами из своего профиля Krita,
+укажите папку с `resourcecache.sqlite` и нужные KPP:
+
+```sh
+python3 scripts/brush-import/export_krita_profile.py \
+  --profile /path/to/krita --output with-resources.bundle brush.kpp
+```
+
+Загрузите `with-resources.bundle` через импорт кистей Grafetto или передайте
+его в `convert.py`. Веб-загрузка принимает архивы до 512 МиБ. Экспортёр читает базу в режиме read-only. В архив входят
+выбранные пресеты, текущие файлы поддерживаемых кистей, текстур, градиентов
+и палитр, а также их имена, статус активности и исторические MD5.
+Историческая ссылка разрешается в текущую версию ресурса. Экспорт читает
+обычные папки ресурсов и локальные `.bundle`, включая их папки
+`_modified`. Он сообщает число пропущенных записей для недоступных файлов
+и неподдерживаемых форматов. База SQLite в архив не попадает. Архив содержит
+файлы всех доступных ресурсов указанных типов из данного профиля.
+
+При ручной сборке архива поместите в `META-INF/grafetto-krita-resources.json`
+объект с `version: 1` и массивом `resources` в порядке регистрации. В каждой
+записи укажите `member` (путь в архиве с префиксом типа ресурса),
+`filename` (имя файла относительно папки типа в Krita), `name` (имя в Krita),
+`active` (логическое значение) и `history` (список исторических MD5).
+MD5 текущего файла вычисляется из его содержимого. При наличии обычного
+манифеста Krita каждый `member` должен быть зарегистрирован в нём.

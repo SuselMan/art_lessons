@@ -11,7 +11,7 @@ class InactiveOptionsTests(unittest.TestCase):
             options='<param name="PressureColorRate">true</param><param name="PressureRotation_previous">true</param><param name="PressureMix">true</param>'
             result=preset(kpp(resources=options),'pixel.kpp',Catalog(Path(directory)),{})
             active=[n['detail'] for n in result['compatibility'] if n['feature']=='activeDynamics']
-            self.assertEqual(active,['PressureMix'])
+            self.assertEqual(active,[]);self.assertEqual(result['descriptor']['behavior']['colorMix']['version'],1)
 
     def test_pixel_legacy_airbrush_flag_is_not_native_timer(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -30,11 +30,13 @@ class InactiveOptionsTests(unittest.TestCase):
                 result=preset(kpp(resources=xml),'disabled-texture.kpp',Catalog(Path(directory)),{})
                 self.assertNotIn('texture',result['descriptor'])
                 self.assertFalse(any(n['feature']=='activeDynamics'and'PressureTexture/Strength/'in n['detail']for n in result['compatibility']))
-    def test_active_texture_is_not_silently_discarded(self):
+    def test_missing_linked_texture_retains_pixel_stroke_with_explicit_note(self):
         with tempfile.TemporaryDirectory()as directory:
             xml='<param name="PressureTexture/Strength/">true</param><param name="Texture/Pattern/Enabled">true</param><param name="Texture/Pattern/PatternFileName">missing.pat</param>'
-            with self.assertRaisesRegex(ValueError,'Missing Krita resource'):
-                preset(kpp(resources=xml),'active-texture.kpp',Catalog(Path(directory)),{})
+            result=preset(kpp(resources=xml),'active-texture.kpp',Catalog(Path(directory)),{})
+            self.assertNotIn('texture',result['descriptor'])
+            self.assertTrue(any(note['feature']=='missingTexture' and note['status']=='supported'
+                                for note in result['compatibility']))
 
     def test_unsuffixed_legacy_texture_strength_is_not_a_native_switch(self):
         with tempfile.TemporaryDirectory() as directory:

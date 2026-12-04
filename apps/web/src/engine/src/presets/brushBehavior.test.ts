@@ -10,8 +10,62 @@ const color: [
   number
 ] = [0.8, 0.3, 0.1]
 const dabs: Dab[] = Array.from({ length: 48 }, (_, i) => ({ x: 20 + i * 4, y: 30 + Math.sin(i / 8) * 20, size: 30, pressure: 0.2 + i / 60, angle: i / 30, aspectRatio: 1, tiltX: 20, tiltY: 10, opacity: 0.6, t: i * 8 }))
+it('preserves 233 thin Pixel aspect through stamp generation',()=>{
+ const input={...dabs[0],aspectRatio:100,pressure:1,markerSourceSize:30,markerSourceScale:1}
+ const thin:BrushDescriptor={...DIGITAL_BRUSHES[0],paperInteraction:0,version:233,tip:{kind:'procedural',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},hardness:1,aspect:100,angle:0,rotation:'fixed'},behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const stamp=behaviorStampsForDab(thin,input,beginBrushBehavior(input),color)[0]
+ expect(stamp.aspect).toBe(100)
+ const historical:BrushDescriptor={...thin,version:27,tip:{...thin.tip,aspect:16}}
+ const old=behaviorStampsForDab(historical,input,beginBrushBehavior(input),color)[0]
+ expect(old.aspect).toBe(20)
+})
+it('uses constructor axes for the thin Pixel cutoff and spacing, keeping the floating mask diameter',()=>{
+ const brush:BrushDescriptor={...DIGITAL_BRUSHES[0],version:277,paperInteraction:0,
+   tip:{kind:'procedural',hardness:1,aspect:100,generatorRatio:.01,angle:Math.PI/2,rotation:'fixed',
+     profile:{kind:'standard',shape:'rectangle',horizontalFade:1,verticalFade:1,antialias:false}},
+   behavior:{version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}
+ const point={...dabs[0],angle:brush.tip.angle,markerSourceSize:20.9,markerSourceScale:.01}
+ const draw=(d:Dab)=>behaviorStampsForDab(brush,d,beginBrushBehavior(d),color)
+ expect(draw({...point,markerSourceScale:.009999999999999998})).toHaveLength(0)
+ expect(draw(point)[0]).toMatchObject({size:20.9*.01,aspect:100})
+ expect(()=>draw(dabs[0])).toThrow('source geometry')
+ const full={...point,markerSourceScale:1}
+ const axes=brushSourceSpacingAxes(brush,full,beginBrushBehavior(full),{mode:'diameter',coefficient:1},.01,0)
+ expect(axes.x).toBeCloseTo(1);expect(axes.y).toBeCloseTo(20);expect(axes.angle).toBe(0)
+})
+it('applies half-strength pressure hue around neutral',()=>{
+ const state=beginBrushBehavior(dabs[0])
+ for(const pressure of [0,.25,.5,.75,1]){
+  const control=brushDynamicValue({control:'pressure',minimum:0,jitter:0,curve:[[0,.25],[1,.75]]},{...dabs[0],pressure},state,0)
+  expect(2*control-1).toBeCloseTo(.5*(2*pressure-1),12)
+ }
+})
 const brush: BrushDescriptor = { ...DIGITAL_BRUSHES[0], flowByPressure: [[0, 0.1], [1, 1]], scatter: { count: 16, radius: 0.3, scale: 0.8, sizeJitter: 0.2, angleJitter: 0.2, flowJitter: 0.1 }, behavior: { version: 2, rotation: { follow: 0.4, random: 'stroke', flipX: true, flipY: true }, scatter: { countJitter: 0.4, bothAxes: false, roundnessJitter: 0.3 }, dynamics: { size: { control: 'fade', fade: 30, minimum: 0.1, jitter: 0.2 }, hue: { control: 'pressure', minimum: 0, jitter: 0.3 }, flow: { control: 'speed', minimum: 0.3, jitter: 0.2 } } } }
+it('follows Krita HSV composition: size-like saturation, rotation-like hue with drawing angle',()=>{
+ const identity:[number,number][]=[[0,0],[1,1]]
+ const value={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,scaling:[{control:'pressure' as const,minimum:0,jitter:0,curve:identity}],additive:[],constant:.6,policy:'native-hsv-strength-v1' as const}}
+ const hue={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,scaling:[],additive:[],constant:.6,absolute:{locked:false,angleOffset:0,curve:identity},policy:'native-hue-v1' as const}}
+ expect(isBrushBehavior({version:2,colorAdjustment:{value,hue}})).toBe(true)
+ const dab={...dabs[0],pressure:.5,angle:Math.PI/2}
+ const state=beginBrushBehavior(dab)
+ // (1-s)/2 + s*clamp(s*scaling)
+ expect(brushDynamicValue(value,dab,state,0,'value')).toBeCloseTo(.2+.6*.3,12)
+ // wrap(2*offset) with offset .75 -> -.5 -> normalized .25
+ expect(brushDynamicValue(hue,dab,state,0,'hue')).toBeCloseTo(.25,12)
+})
 describe('v2 logical brush state', () => {
+  it('retains native single-sensor scatter strength five and replays its placement',()=>{
+    const input={...dabs[0],pressure:1},source={...DIGITAL_BRUSHES[0],scatter:{count:1,radius:4,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2 as const,scatter:{countJitter:0,bothAxes:true,placement:'xyUniform' as const},modulations:{scatter:[{control:'pressure' as const,minimum:0,jitter:0}]}}}
+    const large={...source,scatter:{...source.scatter,radius:5}},smallStamp=behaviorStampsForDab(source,input,beginBrushBehavior(input),color)[0],largeStamp=behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]
+    expect(largeStamp.x-input.x).toBeCloseTo((smallStamp.x-input.x)*1.25)
+    expect(largeStamp.y-input.y).toBeCloseTo((smallStamp.y-input.y)*1.25)
+    expect(behaviorStampsForDab(large,input,beginBrushBehavior(input),color)[0]).toEqual(largeStamp)
+  })
+  it('scales a legacy SmudgeRadius compound before the final clamp', () => {
+    const input={...dabs[0],pressure:1,tiltX:0,tiltY:0}, state=beginBrushBehavior(input)
+    const control={control:'off' as const,minimum:0,jitter:0,combine:{mode:'sum' as const,constant:.01,scaling:[{control:'pressure' as const,minimum:0,jitter:0},{control:'tiltElevation' as const,minimum:0,jitter:0}],additive:[]}}
+    expect(.01*brushDynamicValue(control,input,state,0)).toBeCloseTo(.02,12)
+  })
   it('uses signed HSV white/black mixing and a half-turn hue range', () => {
     expect(hsvAdjustColor([1,0,0],0,0,.5)).toEqual([1,.5,.5])
     expect(hsvAdjustColor([1,0,0],0,0,-.5)).toEqual([.5,0,0])
@@ -37,6 +91,8 @@ describe('v2 logical brush state', () => {
     const input={...dabs[0],tiltX:0,tiltY:0},state=beginBrushBehavior(input)
     const value=(x:number,y:number)=>brushDynamicValue({control:'tiltDirection',minimum:0,jitter:0},{...input,tiltX:x,tiltY:y},state,0)
     expect(value(0,0)).toBe(.25)
+    expect(value(1e-13,1e-13)).toBe(.25)
+    expect(value(-1e-13,1e-13)).toBe(.75)
     expect(value(45,0)).toBe(.25)
     expect(value(-45,0)).toBe(.75)
     expect(value(0,45)).toBe(.5)
@@ -55,6 +111,17 @@ describe('v2 logical brush state', () => {
     sample(0).forEach((v,i)=>expect(v).toBeCloseTo(color[i],10))
     sample(1).forEach((v,i)=>expect(v).toBeCloseTo(color[i]*.6,10))
   })
+  it('darkens the selected color before HSV in Krita order', () => {
+    const darken={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.5,scaling:[],additive:[]}}
+    const behavior={version:2 as const,dynamics:{brightness:darken},colorAdjustment:{value:{control:'pressure' as const,minimum:0,jitter:0,curve:[[0,.75],[1,.75]] as [number,number][]}}}
+    expect(isBrushBehavior({...behavior,colorOrder:'darkenBeforeHsv'})).toBe(true)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:darken},colorOrder:'darkenBeforeHsv'})).toBe(false)
+    const sample=(b:BrushDescriptor['behavior'])=>behaviorStampsForDab({...brush,scatter:undefined,behavior:b},dabs[0],beginBrushBehavior(dabs[0]),color)[0].color
+    const krita=hsvAdjustColor(color.map(v=>v*.5) as [number,number,number],0,0,.5)
+    sample({...behavior,colorOrder:'darkenBeforeHsv'}).forEach((v,i)=>expect(v).toBeCloseTo(krita[i],10))
+    // Records without the marker keep the earlier HSV-then-darken replay.
+    hsvAdjustColor(color,0,0,.5).forEach((v,i)=>expect(sample(behavior)[i]).toBeCloseTo(v*.5,10))
+  })
   it('combines pressure and fuzzy darkening before inversion', () => {
     const control={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[{control:'pressure' as const,minimum:0,jitter:0}],additive:[{control:'random' as const,minimum:0,jitter:0}]}}
     const dab={...dabs[0],pressure:.5},state=beginBrushBehavior(dab)
@@ -66,6 +133,16 @@ describe('v2 logical brush state', () => {
     expect(brushDynamicValue(control,{...dab,pressure:0},state,.31)).toBe(1)
     expect(brushDynamicValue(control,dab,state,.31)).toBe(first)
     expect(brushDynamicValue(control,dab,state,.72)).not.toBe(first)
+  })
+  it('follows the Krita size-like composition for darkening', () => {
+    const p=(curve:[number,number][])=>({control:'pressure' as const,minimum:0,jitter:0,curve})
+    const max={control:'off' as const,minimum:0,jitter:0,combine:{mode:'max' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[p([[0,0],[1,1]]),p([[0,1],[1,1]])],additive:[]}}
+    const angle={control:'off' as const,minimum:0,jitter:0,combine:{mode:'product' as const,policy:'native-darken-v1' as const,constant:.8,scaling:[],additive:[],absolute:{locked:false,angleOffset:0,curve:[[0,0],[1,1]] as [number,number][]}}}
+    const dab={...dabs[0],pressure:.5},state=beginBrushBehavior(dab)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:max}})).toBe(true)
+    expect(isBrushBehavior({version:2,dynamics:{brightness:angle}})).toBe(true)
+    expect(brushDynamicValue(max,dab,state,.3)).toBeCloseTo(.2,10)
+    expect(brushDynamicValue(angle,{...dab,angle:Math.PI/2},state,.3)).toBeCloseTo(1-.8*.75,10)
   })
   it('maps raw-axis tilt to a common clockwise flat-tip angle', () => {
     const b:BrushDescriptor={...brush,scatter:undefined,tip:{...brush.tip,angle:-Math.PI/2,rotation:'fixed'},behavior:{version:2,dynamics:{angle:{control:'tiltDirection',minimum:0,jitter:0,curve:[[0,0],[1,1]]}}}}
@@ -273,7 +350,8 @@ describe('logical dab progress',()=>{
     expect(seen).toEqual([0,.05,.1,.55,0,.05])
     expect(brushDynamicValue({control:'fade',fade:4,minimum:0,jitter:0},d,state,0)).toBe(1)
     expect(isBrushBehavior(b.behavior)).toBe(true)
-    for(const invalid of [0,-1,1.5,Infinity,1000001])expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:invalid}]}})).toBe(false)
+    expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:2147483647}]}})).toBe(true)
+    for(const invalid of [0,-1,1.5,Infinity,2147483648])expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,period:invalid}]}})).toBe(false)
     expect(isBrushBehavior({version:2,modulations:{opacity:[{...progress,control:'pressure'}]}})).toBe(false)
   })
 })
@@ -341,4 +419,11 @@ it('captures Auto-mask noise identity on logical stamps independently of render 
  expect(replay.autoNoiseKey).toBe(second.autoNoiseKey)
  const absent=behaviorStampsForDab({...b,tip:{...b.tip,autoNoise:undefined}},input,beginBrushBehavior(input),color)[0]
  expect(absent).not.toHaveProperty('autoNoiseKey')
+})
+
+it('rejects malformed Pixel233 before changing behavior state',()=>{
+ const input=dabs[0],state=beginBrushBehavior(input),before=structuredClone(state)
+ const invalid={...DIGITAL_BRUSHES[0],version:233} as BrushDescriptor
+ expect(()=>behaviorStampsForDab(invalid,input,state,color)).toThrow('Invalid Pixel233 scope')
+ expect(state).toEqual(before)
 })

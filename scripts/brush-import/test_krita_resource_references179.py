@@ -1,9 +1,10 @@
-import unittest,tempfile,io,hashlib,base64,json,os,zipfile
+import unittest,tempfile,io,hashlib,base64,json,os,zipfile,copy
 from unittest.mock import patch
 from pathlib import Path
 from PIL import Image
 from test_krita import kpp
 from krita_import import preset,convert_krita
+from brush_contract import finalize_identity
 from convert import Catalog,portable_bundle
 ORIGINAL=Path(os.environ['GRAFETTO_RESOURCE179_BUNDLE']) if os.environ.get('GRAFETTO_RESOURCE179_BUNDLE') else None
 class ResourceReferences179(unittest.TestCase):
@@ -40,7 +41,14 @@ class ResourceReferences179(unittest.TestCase):
  def test_embedded_valid_record_unchanged_and_bad_checksum_reported(self):
   raw=self.image();md5=hashlib.md5(raw).hexdigest();ref='<resource filename="Own.png" md5sum="'+md5+'">'+base64.b64encode(raw).decode()+'</resource>';expected=json.loads(Path(__file__).with_name('pre-resource179-records.json').read_text())
   with tempfile.TemporaryDirectory()as tmp:
-   c=Catalog(Path(tmp));actual=preset(self.raw(ref),'Own.kpp',c,{});self.assertEqual(actual,expected['record']);self.assertEqual((c.output/c.assets[actual['descriptor']['tip']['mask']]['file']).read_bytes(),bytes([255,0,64,128]))
+   c=Catalog(Path(tmp));source=self.raw(ref);actual=preset(source,'Own.kpp',c,{});old=copy.deepcopy(expected['record'])
+   # Historical fixture predates native filterconfig precedence and the
+   # source-size fixes (a2904f349 legacy scale 4, effective-scale identity). Compare the full record after asserting the differences.
+   self.assertEqual(old['descriptor']['filter']['steps'],7);self.assertEqual(actual['descriptor']['filter']['steps'],16)
+   self.assertEqual(old['sourceDefaults']['sizePx'],2);self.assertEqual(actual['sourceDefaults']['sizePx'],8)
+   self.assertNotEqual(old['descriptor']['id'],actual['descriptor']['id']);self.assertEqual(actual['descriptor']['id'],finalize_identity(copy.deepcopy(actual['descriptor']),source,identity_revision='predefined-effective-scale-v2')['id'])
+   old['descriptor']['id']=actual['descriptor']['id'];old['descriptor']['filter']['steps']=16;old['sourceDefaults']['sizePx']=8
+   self.assertEqual(actual,old);self.assertEqual((c.output/c.assets[actual['descriptor']['tip']['mask']]['file']).read_bytes(),bytes([255,0,64,128]))
   with tempfile.TemporaryDirectory()as tmp:
    c=Catalog(Path(tmp))
    result=preset(self.raw(ref.replace(md5,'0'*32)),'Bad.kpp',c,{})

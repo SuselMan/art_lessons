@@ -1,0 +1,585 @@
+{
+  "white": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-c361e37025fdb4b84ff5928d",
+            "version": 162,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "accumulation": "directOver",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              }
+            },
+            "sketch": {
+              "version": 1,
+              "mode": "mask",
+              "maskSize": [
+                4,
+                4
+              ],
+              "width": 1,
+              "offset": 0.3,
+              "probability": 0.5,
+              "connect": true,
+              "magnetify": true,
+              "randomRGB": false,
+              "randomOpacity": false,
+              "distanceDensity": true,
+              "distanceOpacity": false,
+              "antialias": false,
+              "maskSignal": "image-alpha-v1"
+            }
+          },
+          "name": "QA Krita",
+          "source": "rgba-sketch.kpp",
+          "warnings": [
+            "integerImagePyramid: Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison.",
+            "sketch: Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu.",
+            "sketchMask: Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+          ],
+          "compatibility": [
+            {
+              "feature": "integerImagePyramid",
+              "status": "approximate",
+              "detail": "Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison."
+            },
+            {
+              "feature": "sketch",
+              "status": "approximate",
+              "detail": "Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu."
+            },
+            {
+              "feature": "sketchMask",
+              "status": "approximate",
+              "detail": "Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+            },
+            {
+              "feature": "sketchImageAlpha162",
+              "status": "supported",
+              "detail": "Static native IMAGESTAMP contributes original alpha only to nonzero Sketch point selection. Source RGB is not drawn; connections retain the normal Sketch foreground/random-color law. Same alpha CAS/101 geometry and114 distanceOpacity; browser filtering/RNG/U8 line AA remain functionally qualified."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+          "size": 4,
+          "file": "c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67": "//////8AAP//AAD//////w=="
+    }
+  },
+  "colour": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-c361e37025fdb4b84ff5928d",
+            "version": 162,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "accumulation": "directOver",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              }
+            },
+            "sketch": {
+              "version": 1,
+              "mode": "mask",
+              "maskSize": [
+                4,
+                4
+              ],
+              "width": 1,
+              "offset": 0.3,
+              "probability": 0.5,
+              "connect": true,
+              "magnetify": true,
+              "randomRGB": false,
+              "randomOpacity": false,
+              "distanceDensity": true,
+              "distanceOpacity": false,
+              "antialias": false,
+              "maskSignal": "image-alpha-v1"
+            }
+          },
+          "name": "QA Krita",
+          "source": "rgba-sketch.kpp",
+          "warnings": [
+            "integerImagePyramid: Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison.",
+            "sketch: Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu.",
+            "sketchMask: Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+          ],
+          "compatibility": [
+            {
+              "feature": "integerImagePyramid",
+              "status": "approximate",
+              "detail": "Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison."
+            },
+            {
+              "feature": "sketch",
+              "status": "approximate",
+              "detail": "Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu."
+            },
+            {
+              "feature": "sketchMask",
+              "status": "approximate",
+              "detail": "Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+            },
+            {
+              "feature": "sketchImageAlpha162",
+              "status": "supported",
+              "detail": "Static native IMAGESTAMP contributes original alpha only to nonzero Sketch point selection. Source RGB is not drawn; connections retain the normal Sketch foreground/random-color law. Same alpha CAS/101 geometry and114 distanceOpacity; browser filtering/RNG/U8 line AA remain functionally qualified."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+          "size": 4,
+          "file": "c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67": "//////8AAP//AAD//////w=="
+    }
+  },
+  "application0": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-743e5ac87273f3900e136f7d",
+            "version": 101,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:142e755cbb5f979bd962de24618c5e192f0b8a838f6a6f65949ab340dbc576a6",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "accumulation": "directOver",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              }
+            },
+            "sketch": {
+              "version": 1,
+              "mode": "mask",
+              "maskSize": [
+                4,
+                4
+              ],
+              "width": 1,
+              "offset": 0.3,
+              "probability": 0.5,
+              "connect": true,
+              "magnetify": true,
+              "randomRGB": false,
+              "randomOpacity": false,
+              "distanceDensity": true,
+              "distanceOpacity": false,
+              "antialias": false
+            }
+          },
+          "name": "QA Krita",
+          "source": "rgba-sketch.kpp",
+          "warnings": [
+            "sketch: Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu.",
+            "sketchMask: Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+          ],
+          "compatibility": [
+            {
+              "feature": "sketch",
+              "status": "approximate",
+              "detail": "Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu."
+            },
+            {
+              "feature": "sketchMask",
+              "status": "approximate",
+              "detail": "Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, mask distanceOpacity and timers remain unsupported."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:142e755cbb5f979bd962de24618c5e192f0b8a838f6a6f65949ab340dbc576a6",
+          "size": 4,
+          "file": "142e755cbb5f979bd962de24618c5e192f0b8a838f6a6f65949ab340dbc576a6.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:142e755cbb5f979bd962de24618c5e192f0b8a838f6a6f65949ab340dbc576a6": "rKysrKwAAKysAACsrKysrA=="
+    }
+  },
+  "distance": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-940e73c9418462d78ee8d5ee",
+            "version": 162,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "accumulation": "directOver",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              }
+            },
+            "sketch": {
+              "version": 1,
+              "mode": "mask",
+              "maskSize": [
+                4,
+                4
+              ],
+              "width": 1,
+              "offset": 0.3,
+              "probability": 0.5,
+              "connect": true,
+              "magnetify": true,
+              "randomRGB": false,
+              "randomOpacity": false,
+              "distanceDensity": true,
+              "distanceOpacity": true,
+              "antialias": false,
+              "distanceOpacityPolicy": "generic-clamp-v1",
+              "maskSignal": "image-alpha-v1"
+            }
+          },
+          "name": "QA Krita",
+          "source": "rgba-sketch.kpp",
+          "warnings": [
+            "integerImagePyramid: Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison.",
+            "sketch: Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu.",
+            "sketchMask: Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, timers remain unsupported.",
+            "sketchDistanceOpacity: Explicit generic-clamp-v1: signed Qt5 half-up distance factor then random opacity, normalized to [0,1] before line AA/request union; request Opacity applies once. Negative rectangular-mask corners match generic native U8 clamping, not optimized native signed byte artifacts."
+          ],
+          "compatibility": [
+            {
+              "feature": "integerImagePyramid",
+              "status": "approximate",
+              "detail": "Opaque grayscale source grid retained; native integer levels and bounded preparation replace padded trilinear masks. QPainter residual interpolation and transformed edge rounding still require comparison."
+            },
+            {
+              "feature": "sketch",
+              "status": "approximate",
+              "detail": "Static bitmap alpha-mask-selected connections use native bounding box/hotspot/nonzero-alpha gating before probability/distance density, magnetify/offset and line colour. Native Sketch fixes dab ratio to1: generic dab.aspectRatio and generic aspect responses do not alter this mask; intrinsic nonsquare maskSize is retained. Retains32768 input points and at most4096 recent neighbours per request. Browser allocated-mask filtering, RNG and capsule AA/line byte rounding differ from native QImage/DDA/Wu."
+            },
+            {
+              "feature": "sketchMask",
+              "status": "approximate",
+              "detail": "Captured static alpha bitmap<=256 selects historical input points after allocated-mask bounding box, hotspot/qRound and nonzero filtered alpha; the alpha is a gate, not another probability. Size and Rotation are evaluated per request. Browser bilinear mask filtering/allocation differs from native QImage; animated/procedural/colour masks, timers remain unsupported."
+            },
+            {
+              "feature": "sketchDistanceOpacity",
+              "status": "approximate",
+              "detail": "Explicit generic-clamp-v1: signed Qt5 half-up distance factor then random opacity, normalized to [0,1] before line AA/request union; request Opacity applies once. Negative rectangular-mask corners match generic native U8 clamping, not optimized native signed byte artifacts."
+            },
+            {
+              "feature": "sketchImageAlpha162",
+              "status": "supported",
+              "detail": "Static native IMAGESTAMP contributes original alpha only to nonzero Sketch point selection. Source RGB is not drawn; connections retain the normal Sketch foreground/random-color law. Same alpha CAS/101 geometry and114 distanceOpacity; browser filtering/RNG/U8 line AA remain functionally qualified."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67",
+          "size": 4,
+          "file": "c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:c930fac9f8fc927ddb5546e19e7ac5491c48f355fea58909a629c09d4edcaa67": "//////8AAP//AAD//////w=="
+    }
+  }
+}

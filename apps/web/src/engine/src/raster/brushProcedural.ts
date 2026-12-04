@@ -77,7 +77,7 @@ export function proceduralMaskAlpha(x: number, y: number, width: number, height:
         return autoRectangleAlpha(x,y,width*.5,height*.5,angle,spikes,rectangleBasis,softness)
     }
     if (profile.kind === 'circleBand') throw Error('Circle band uses circleBandAlpha')
-    if(spikes!==2)return proceduralSpikesAlpha(x,y,width,height,profile,angle,lookup,softness,softnessBasis,spikes)
+    if(spikes!==2||profile.kind==='radialCurveSoftness'&&profile.antialias)return proceduralSpikesAlpha(x,y,width,height,profile,angle,lookup,softness,softnessBasis,spikes)
     if(profile.kind==='radialCurveSoftness') {
         if(!softnessBasis||softnessBasis.resolution!==profile.resolution||softnessBasis.minimum!==profile.minimum||softnessBasis.span!==profile.span)throw Error('Radial softness requires its prepared basis')
         if(![x,y,width,height,angle].every(Number.isFinite)||width<=0||height<=0)return 0
@@ -107,7 +107,7 @@ function proceduralSpikesAlpha(x:number,y:number,width:number,height:number,prof
     if(![x,y,width,height,angle].every(Number.isFinite)||width<=0||height<=0)return 0
     const rx=width*.5,ry=height*.5,c=Math.cos(angle),s=Math.sin(angle)
     const halfAllocation=rx*(Math.abs(c)+Math.abs(s))
-    if(Math.abs(x)>halfAllocation||Math.abs(y)>halfAllocation)return 0
+    if(spikes!==2&&(Math.abs(x)>halfAllocation||Math.abs(y)>halfAllocation))return 0
     if(profile.kind==='standard')profile=standardSoftnessProfile(profile,rx,ry,softness)
     if(profile.kind==='radialCurveSoftness'&&(!basis||basis.resolution!==profile.resolution||basis.minimum!==profile.minimum||basis.span!==profile.span))throw Error('Radial softness requires its prepared basis')
     const n=proceduralSampleCount(Math.min(width,height),profile.antialias)
@@ -116,7 +116,7 @@ function proceduralSpikesAlpha(x:number,y:number,width:number,height:number,prof
         if(profile.kind==='standard')return standardTransparency(fx,fy,rx,ry,profile)
         if(profile.kind==='gaussian')return gaussianTransparency(fx,fy*rx/ry,rx,profile.fade,profile.antialias)
         const q=(fx/rx)**2+(fy/ry)**2
-        if(profile.kind==='radialCurveSoftness')return 255-radialSoftnessAlpha(q,basis!,softness)
+        if(profile.kind==='radialCurveSoftness')return 255-radialSoftnessAlpha(q,basis!,softness,profile.antialias?[rx,ry]:undefined)
         if(!lookup)throw Error('Radial curve requires its lookup resource')
         return 255-radialCurveAlpha(q,lookup,profile.resolution,profile.antialias?[rx,ry]:undefined)
     })

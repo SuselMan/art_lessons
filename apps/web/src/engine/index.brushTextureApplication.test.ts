@@ -7,14 +7,17 @@ import { createTestEngine, dab, makeLayerAdd, makeStroke, paperReady } from './t
 import { brushPreparationBytes, brushPreparationResources } from './src/dabs/BrushPreparation'
 
 let sequence=1800
-function fixture(model:'stamp'|'mixer',application:boolean,child?:BrushDescriptor,independent=false) {
-  const id=`asset:${'e'.repeat(64)}` as const
-  installBrushPixels(id,new Uint8Array(64).fill(127))
+function fixture(model:'stamp'|'mixer',application:boolean,child?:BrushDescriptor,independent=false,large=false) {
+  const id=`asset:${(large ? 'f' : 'e').repeat(64)}` as const
+  const side=large ? 2048 : 8
+  const pixels=new Uint8Array(side ** 2).fill(127)
+  if (large) { pixels[2048]=19; pixels[1536]=200 }
+  installBrushPixels(id,pixels)
   const descriptor:BrushDescriptor={...digitalBrushFromPreset('hard-round'),id:`imported-${(++sequence).toString(16).padStart(24,'0')}`,version:112,model,
-    texture:{id,strength:1,periodPx:5,...(application?{application:{mode:'subtract' as const,soft:false},patternSize:{width:5,height:3},offset:{x:2,y:1,randomX:false,randomY:false}}:{})},
+    texture:{id,strength:1,periodPx:5,...(application?{application:{mode:'subtract' as const,soft:false},patternSize:large ? {width:1536,height:1536} : {width:5,height:3},offset:{x:2,y:1,randomX:false,randomY:false}}:{})},
     ...(model==='mixer'?{mixer:{load:0,initialLoad:0,pickup:1,strength:1,source:'previousCanvas' as const,smearAlpha:true}}:{}),
     behavior:{version:2,...(child?{dual:{brush:child,blendMode:'multiply' as const,...(independent?{sampling:'independent' as const}:{})}}:{})}}
-  installBrushLibrary({schemaVersion:1,brushes:[{name:'Own texture application',source:'qa',warnings:[],descriptor}],assets:[{id,size:8,file:`${id.slice(6)}.bin`}],skipped:[]})
+  installBrushLibrary({schemaVersion:1,brushes:[{name:'Own texture application',source:'qa',warnings:[],descriptor}],assets:[{id,size:side,file:`${id.slice(6)}.bin`}],skipped:[]})
   return{descriptor,preset:`brush:${descriptor.id}@112`}
 }
 
@@ -54,5 +57,29 @@ it.each([false,true])('routes texture applications through mixer primary and %s 
     expect(values('u_dualTextureApplication')).toContainEqual(independent?[0,0,1,1]:[2,0,5,3])
     // Only scratch RGBA allocations may follow preparation; no new grid upload.
     expect(upload.mock.calls.slice(count).filter(call=>call[2]===engine['gl'].ALPHA||call[2]===engine['gl'].LUMINANCE)).toHaveLength(0)
+  } finally {engine.destroy()}
+})
+
+it('prepares and reuses the visible grid of a large padded scalar pattern',async()=>{
+  const {descriptor,preset}=fixture('stamp',true,undefined,false,true)
+  const {engine}=createTestEngine({}, {width:64,height:64})
+  try {
+    await paperReady(engine)
+    engine.appendOperation(makeLayerAdd('peer','ink'))
+    const gl=engine['gl']
+    const upload=vi.spyOn(gl,'texImage2D'), uniform=vi.spyOn(gl,'uniform4f')
+    expect(await engine.prepareBrush(preset)).toEqual({status:'ready'})
+    const grids=()=>upload.mock.calls.filter(call=>call[2]===gl.LUMINANCE && call[3]===1536)
+    expect(grids()).toHaveLength(1)
+    const [call]=grids(), pixels=call[8] as Uint8Array
+    expect(call[4]).toBe(1536)
+    expect(pixels.length).toBe(1536 ** 2)
+    expect(pixels[1536]).toBe(19)
+    const resource=brushPreparationResources(descriptor).find(r=>r.id===descriptor.texture!.id)!
+    expect(brushPreparationBytes([resource],()=>2048)).toBe(1536 ** 2 * 4)
+    engine.appendOperation(makeStroke('peer','ink',[dab(16,32),dab(32,32)],{tool:'digitalBrush',preset,strokeEnd:true}),'remote')
+    expect(grids()).toHaveLength(1)
+    const modes=uniform.mock.calls.filter(([loc])=>(loc as unknown as {name:string}).name==='u_textureMapping')
+    expect(modes.some(call=>call[2]===1536)).toBe(true)
   } finally {engine.destroy()}
 })

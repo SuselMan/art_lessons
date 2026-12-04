@@ -10,7 +10,7 @@ it('130 keeps old versions, malformed frames, child effects and unsupported comb
 })
 
 it('same130 mechanism admits coherent3/4 odd packing and tiny2/256 boundaries, not invalidcounts or mismatchedgray arrays',()=>{
- for(const[root,child]of[[3,4],[2,2],[256,256]]){const l=libraryCounts130(root,child);expect(isIndependentDrawingAnglePair(l.brushes[0].descriptor)).toBe(true);expect(isBrushLibrary(l)).toBe(true)}
- for(const[root,child]of[[0,4],[1,4],[257,4],[3,0],[3,1],[3,257]]){const l=libraryCounts130(root,child);expect(isBrushLibrary(l)).toBe(false);expect(isIndependentDrawingAnglePair(l.brushes[0].descriptor)).toBe(false)}
+ for(const[root,child]of[[3,4],[2,2],[256,256],[257,4],[3,257]]){const l=libraryCounts130(root,child);expect(isIndependentDrawingAnglePair(l.brushes[0].descriptor)).toBe(true);expect(isBrushLibrary(l)).toBe(true)}
+ for(const[root,child]of[[0,4],[1,4],[1025,4],[3,0],[3,1],[3,1025]]){const l=libraryCounts130(root,child);expect(isBrushLibrary(l)).toBe(false);expect(isIndependentDrawingAnglePair(l.brushes[0].descriptor)).toBe(false)}
  const l=libraryCounts130(3,4);l.brushes[0].descriptor.tip.material!.grayFrames!.pop();expect(isBrushLibrary(l)).toBe(false)
 })

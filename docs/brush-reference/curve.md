@@ -2,7 +2,7 @@
 
 Refs #816. Источник: KDE Krita
 `bd6e8d061d2f0388c5b10278786cf0fe62e3135f`, `plugins/paintops/curvebrush`.
-Descriptor@46 содержит `curveTrace`: history2..128, smoothing, connect,
+Descriptor@46 содержит `curveTrace`: history2..300, smoothing, connect,
 curve opacity и отдельные width/opacity controls. Скалярный BrushCurve для
 сенсоров остаётся отдельным типом. Стандартный пресет: Sketching-3 Leaky.
 

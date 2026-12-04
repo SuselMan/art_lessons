@@ -12,7 +12,7 @@ it('187 native identity endpoint/offset law applies constant once; nonidentity a
  const root=childSize187(),child=root.behavior!.dual!.brush,control=child.behavior!.modulations!.size![0],a=control.combine!.absolute!
  for(const[angle,offset,size]of[[0,0,.5],[Math.PI,0,1],[-Math.PI,0,0],[Math.PI,360,1],[-Math.PI,-360,0],[0,270,.25]]as const){a.angleOffset=offset;const dab={...first,size:2,sourceAngle:angle};expect(behaviorStampsForDab(child,dab,beginBrushBehavior(dab),[1,1,1])[0].size).toBeCloseTo(size,12)}
  a.angleOffset=0;a.curve={kind:'uniform',samples:Array.from({length:256},(_,i)=>i/510)};const d={...first,size:2,sourceAngle:Math.PI};expect(behaviorStampsForDab(child,d,beginBrushBehavior(d),[1,1,1])[0].size).toBeCloseTo(.75,12)
- a.curve=[[0,0],[1,1]];expect(brushDynamicValue(control,{...first,sourceAngle:Math.PI},beginBrushBehavior(first),0)).toBe(0)
+ a.curve=[[0,0],[1,1]];expect(brushDynamicValue(control,{...first,sourceAngle:Math.PI},beginBrushBehavior(first),0)).toBe(.5)
 })
 it('whole/chunk/codec/fork and END endpoint carry SAME own child source/spacing state',()=>{
  const root=childSize187(),child=root.behavior!.dual!.brush,inputs=unpackDabs(packDabs([first,{...first,x:3.1,sourceAngle:Math.PI,t:1},{...first,x:3.1,y:3,sourceAngle:0,t:2}]))

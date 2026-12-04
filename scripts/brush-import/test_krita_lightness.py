@@ -50,6 +50,24 @@ class LightnessTests(unittest.TestCase):
         gray_plane,alpha=compile_lightness_planes(image,auto_midpoint=True,adjustment_version=2)
         self.assertEqual(gray_plane.tobytes(),bytes([127,127]))
         self.assertEqual(alpha.tobytes(),bytes([255,255]))
+
+    def test_future_integer_version_uses_same_parameters_as_version_two(self):
+        raw=dict(midpoint=109,brightness=.05,contrast=-.29)
+        for version in (3,100,2147483647):
+            self.assertEqual(adjustment_settings(**raw,adjustment_version=version),
+                             adjustment_settings(**raw,adjustment_version=2))
+
+    def test_legacy_extended_brightness_keeps_qrgba_channel_wrapping(self):
+        image=gray([0,64,126,127,255])
+        self.assertEqual(compile_lightness_planes(image,brightness=.75)[0].tobytes(),bytes([0,161,60,255,255]))
+        self.assertEqual(compile_lightness_planes(image,brightness=-.75)[0].tobytes(),bytes([0,0,0,193,255]))
+        adjusted,_=compile_lightness_planes(image,brightness=.75,contrast=.1)
+        # Migrated b=1.5,c=.2: midY=319, loA=319/.8/127, loB=319-127*loA (-79.75); 64->121, 126->316&255=60.
+        self.assertEqual(adjusted.tobytes(),bytes([0,121,60,255,239]))
+        saved,_=compile_lightness_planes(image,brightness=1.5,contrast=.2,adjustment_version=2)
+        self.assertEqual(saved.tobytes(),adjusted.tobytes())
+        inverted,_=compile_lightness_planes(gray([0,64,127,192,255]),contrast=.75)
+        self.assertEqual(inverted.tobytes(),bytes([125,253,127,253,127]))
     def test_auto_midpoint_alpha_weighting_rounds_before_sum(self):
         source=Image.new('RGBA',(3,1));source.putdata([(64,64,64,255),(192,192,192,255),(255,255,255,0)])
         g,a=compile_lightness_planes(source,auto_midpoint=True)
@@ -61,7 +79,7 @@ class LightnessTests(unittest.TestCase):
 
     def test_invalid_and_singular_settings_budget_and_input_immutability(self):
         source=gray([0,127,255]);before=source.tobytes()
-        for options in [{'brightness':math.nan},{'contrast':2},{'midpoint':-1},{'midpoint':255},{'auto_midpoint':'false'},{'adjustment_version':3},{'max_pixels':2},{'brightness':.75}]:
+        for options in [{'brightness':math.nan},{'contrast':2},{'midpoint':-1},{'midpoint':255},{'auto_midpoint':'false'},{'adjustment_version':2147483648},{'max_pixels':2},{'brightness':1.1}]:
             with self.subTest(options=options),self.assertRaises(ValueError):compile_lightness_planes(source,**options)
         compile_lightness_planes(source,adjustment_version=2,contrast=.5)
         self.assertEqual(source.tobytes(),before)

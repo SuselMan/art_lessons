@@ -1,17 +1,43 @@
-/** Native-policy-only fragment helpers. Legacy programs never embed this text.
- * Domains are aligned mask allocations in the current tile's GL coordinates;
- * source UVs retain a transparent one-pixel border and hardware LINEAR sampling.
- * This is not the final quantized QPainter interpolation algorithm. */
-export const INTEGER_IMAGE_SAMPLING_GLSL = `
+/** The one-byte bank carries inverse brightness. Alpha is 255 inside the
+ * source and zero in its one-texel workaround border. Reconstruct both before
+ * the residual transform, then quantize straight gray and alpha separately. */
+export function integerImageSamplingGLSL(channel: 'r'|'a'): string {
+return `
 uniform float u_tipImageEnabled;
 uniform float u_dualImageEnabled;
-uniform vec2 u_tipImageUVShift;
-uniform vec2 u_dualImageUVShift;
+uniform vec4 u_tipImageUVShift;
+uniform vec4 u_dualImageUVShift;
 uniform vec4 u_tipImageDomain;
 uniform vec4 u_dualImageDomain;
-vec4 integerImageSample(sampler2D image,vec2 uv,float enabled,vec4 domain,vec2 shift) {
- vec4 sampleValue=texture2D(image,uv+shift);
- bool outside=gl_FragCoord.x<domain.x || gl_FragCoord.y<domain.y || gl_FragCoord.x>=domain.z || gl_FragCoord.y>=domain.w;
- return enabled>0.5 && outside ? vec4(0.0) : sampleValue;
+// High word of the unsigned 16x16 product, exact in highp binary32.
+vec2 imageHighProduct(vec2 value,float weight){
+ vec2 hi=floor(value/256.0),lo=value-256.0*hi;
+ float wh=floor(weight/256.0),wl=weight-256.0*wh;
+ return hi*wh+floor((hi*wl+lo*wh+floor(lo*wl/256.0))/256.0);
+}
+vec2 imageLerp(vec2 a,vec2 b,float w){
+ if(w==0.0)return a;
+ return imageHighProduct(a,65536.0-w)+imageHighProduct(b,w);
+}
+vec2 imageGrayAlpha(sampler2D image,vec2 p,vec2 size){
+ if(any(lessThan(p,vec2(1.0)))||any(greaterThanEqual(p,size-1.0)))return vec2(0.0);
+ float coverage=floor(texture2D(image,(p+0.5)/size).${channel}*255.0+0.5);
+ return vec2((255.0-coverage)*257.0,65535.0);
+}
+vec4 integerImageSample(sampler2D image,vec2 uv,float enabled,vec4 domain,vec4 shift) {
+ if(enabled<0.5)return texture2D(image,uv+shift.xy);
+ if(gl_FragCoord.x<domain.x || gl_FragCoord.y<domain.y || gl_FragCoord.x>=domain.z || gl_FragCoord.y>=domain.w)return vec4(0.0);
+ if(shift.z==0.0)return texture2D(image,uv+shift.xy);
+ vec2 p=(uv+shift.xy)*shift.zw-0.5,base=floor(p);
+ vec2 w=floor(fract(p)*65536.0);
+ vec2 l=imageLerp(imageGrayAlpha(image,base,shift.zw),imageGrayAlpha(image,base+vec2(0,1),shift.zw),w.y);
+ vec2 r=imageLerp(imageGrayAlpha(image,base+vec2(1,0),shift.zw),imageGrayAlpha(image,base+vec2(1,1),shift.zw),w.y);
+ vec2 pair=imageLerp(l,r,w.x);
+ float alpha=floor((pair.y+128.0-floor((pair.y+128.0)/256.0))/256.0);
+ float gray=pair.y>0.0?floor(clamp(pair.x*255.0/pair.y,0.0,255.0)+0.5):0.0;
+ float product=(255.0-gray)*alpha+128.0;
+ float mask=floor((product+floor(product/256.0))/256.0)/255.0;
+ return ${channel === 'r' ? 'vec4(vec3(mask),1.0)' : 'vec4(0.0,0.0,0.0,mask)'};
 }
 `
+}

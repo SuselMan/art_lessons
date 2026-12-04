@@ -22,6 +22,9 @@ class Geometry118(unittest.TestCase):
   for engine,extra in[('paintbrush','<param name="PressureScatter">true</param><param name="ScatterValue">.2</param><param name="ScatterUseCurve">false</param>'),('hairybrush',''),('hatchingbrush','')]:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'No.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',resources=extra,engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data([('angular',8)])})
+    if engine=='hatchingbrush':
+     # 46a1b1e22/088be1e32: Hatching owns the GIH angular sensor and keeps original geometry.
+     self.assertEqual(c.skipped,[]);a=c.brushes[0]['descriptor']['tip']['animation'];self.assertEqual((a['mode'],a['cursorPolicy']),('angular','stroke-origin-v1'));continue
     for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'angular')
  def test_full_portable_closed_scope_and_rows_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:

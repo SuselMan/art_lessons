@@ -28,7 +28,7 @@ export interface QuickSettingsBarProps {
   deleteSelectionContents: () => void
   /** (#536, §17.47/48) "Высушить всё" - sends `paper_dry` (see
    *  WatercolorDryButton). */
-  onCloneSourcePick: () => void
+  onCloneSourcePick: (keepLayer:boolean) => void
   onWatercolorDry: () => void
 }
 
@@ -71,7 +71,7 @@ export function QuickSettingsBar({
       uiHidden && (compact ? styles.uiHidden : styles.quickSettingsBarMinimal),
       styles.strokeBlockable,
     )}>
-      {cloneActive&&<button className={styles.toolIconBtn} title={t('brush.cloneSource')} aria-label={t('brush.cloneSource')} onClick={onCloneSourcePick}><Icon name="colorize" /></button>}
+      {cloneActive&&<button className={styles.toolIconBtn} title={t('brush.cloneSource')} aria-label={t('brush.cloneSource')} onClick={event=>onCloneSourcePick(event.altKey)}><Icon name="colorize" /></button>}
       {Object.entries(TOOL_SCHEMAS[settingsToolId])
         .filter(([, descriptor]) => descriptor.quickAccess && (!descriptor.visibleWhen || descriptor.visibleWhen(toolSettings[settingsToolId])))
         // (#542) No colour in this column at all any more — every colour a

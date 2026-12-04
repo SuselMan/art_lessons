@@ -1,7 +1,7 @@
 import{it,expect}from'vitest'
 import{isOriginalRgbaGih119,packDabs,unpackDabs,type BrushDescriptor}from'@grafetto/shared'
 import{brush119,dab119,ids119,rgb119,rows119,assets119}from'../../../../../../packages/shared/src/gihOriginalRgba119.testFixture'
-import{beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
+import{brushAnimationIndex,beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
 import{prepareVariableGih,variableGihStamp}from'./gihFramePreparation'
 import{installBrushPixels}from'./importedBrushes'
 import{pixelOriginalRgbaFrames,capturePixelOriginalRgbaView}from'./pixelOriginalRgba'
@@ -31,4 +31,17 @@ it('actual prepared metadata views delegate ownership and preserve independent p
 
 it('full preparation rejects equal geometry and malformed RGB inventory before logical-dab state exists',()=>{
  install();for(const edit of[(b:BrushDescriptor)=>{b.tip.animation!.geometry!.frames[1]=structuredClone(rows119[0])},(b:BrushDescriptor)=>{if(b.tip.color&&'planes'in b.tip.color)b.tip.color.frames!.pop()}]){const b=brush119();edit(b);expect(isOriginalRgbaGih119(b)).toBe(false);expect(()=>prepareVariableGih(b)).toThrow('Original RGBA sensor geometry requires unequal119 scope')}
+})
+
+it('uses the declared cell strides before unsigned reduction at physical EOF',()=>{
+ const single=brush119('xtilt').tip
+ single.animation!.nativePipeCells=11
+ // rank 5, select -3, stride 2. Unsigned -6 modulo three physical frames is 1.
+ expect(brushAnimationIndex(single,0,0,0,1,0,0,-2)).toBe(1)
+ const tensor=brush119('dimensions').tip
+ tensor.animation!.nativePipeCells=11
+ // Ranks [2,3] yield strides [5,1]. Pressure one and tilt zero select [1,1].
+ expect(brushAnimationIndex(tensor,0,0,0,1,0,0,0)).toBe(0)
+ tensor.animation!.nativePipeCells=0
+ expect(brushAnimationIndex(tensor,0,0,0,1,0,0,2)).toBe(0)
 })

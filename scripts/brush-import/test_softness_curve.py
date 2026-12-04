@@ -56,6 +56,13 @@ class SoftnessCurveTests(unittest.TestCase):
             expected=(target[i]+target[i+1])*.5
             self.assertLessEqual(abs(sample_softness_basis(basis,(i+.5)/63,.5)-expected),basis['span']/0xffffffff+2e-14)
 
+    def test_zero_resolution_keeps_constant_first_knot(self):
+        for diameter in (0, .01):
+            for rectangle in (False, True):
+                basis=compile_softness_basis('0,.25;1,1',diameter,rectangle)
+                for position in (0, .5, 1):
+                    self.assertAlmostEqual(sample_softness_basis(basis,position,.7),.25)
+
     def test_bounded_payload_and_invalid_inputs(self):
         maximum=compile_softness_basis('0,0;1,1',10000)
         self.assertEqual(maximum['resolution'],MAX_RESOLUTION)
@@ -63,7 +70,7 @@ class SoftnessCurveTests(unittest.TestCase):
         for curve in ['', '0,0;0,1', '1,0;0,1', '0,NaN;1,1', '0,-1;1,0', '0,0,unknown;1,1', ';'.join(f'{i/256},0' for i in range(257))]:
             with self.subTest(curve=curve[:40]),self.assertRaises(ValueError):
                 compile_softness_basis(curve,10)
-        for diameter in [True,0,-1,10001,math.nan,math.inf,.01]:
+        for diameter in [True,-1,10001,math.nan,math.inf]:
             with self.assertRaises(ValueError):compile_softness_basis('0,0;1,1',diameter)
         valid=compile_softness_basis('0,.5;1,.5',1)
         for update in [{'payload':bytearray(valid['payload'])},{'payload':b''},{'minimum':math.inf},{'span':0},{'resolution':True},{'unexpected':1}]:

@@ -16,6 +16,13 @@ export function makeBrushGradient(start:GradientColor,end:GradientColor):string 
  return result
 }
 
+/** Krita starts with the built-in Foreground to Transparent stop gradient.
+ * Its RGBA8 mix keeps the foreground RGB until the zero-alpha endpoint. */
+export function makeDefaultBrushGradient(foreground: readonly [number, number, number]): string {
+ const palette = makeBrushGradient([...foreground, 1], [...foreground, 0])
+ return palette.slice(0, -8) + '00000000'
+}
+
 const decoded=new WeakMap<BrushSourceContext,Uint8Array>()
 export function sampleBrushGradient(source:BrushSourceContext,position:number):{color:[number,number,number];alpha:number} {
  if(!Number.isFinite(position))throw Error('Invalid gradient position')

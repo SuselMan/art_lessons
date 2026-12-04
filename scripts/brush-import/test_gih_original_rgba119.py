@@ -16,7 +16,7 @@ class GihOriginalRgba119Tests(unittest.TestCase):
  def test_genuine_all119_sensors_literal_RGBA_CAS_samealpha_differentRGB_and_original_identity(self):
   for dims in[[('xtilt',5)],[('ytilt',5)],[('angular',5)],[('pressure',2),('xtilt',3)],[('random',2),('angular',2),('velocity',2)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
-    c,original=self.imported(tmp,dims);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],119);self.assertEqual(finalize_identity(copy.deepcopy(d),original)['id'],d['id']);a=d['tip']['animation'];color=d['tip']['color'];self.assertEqual([(v['sourceWidth'],v['sourceHeight'])for v in a['geometry']['frames']],SIZES);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(color['frames'][0],color['frames'][2]);self.assertEqual(color['planes'],color['frames'][0])
+    c,original=self.imported(tmp,dims);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],119);self.assertEqual(finalize_identity(copy.deepcopy(d),original,identity_revision='predefined-effective-scale-v2')['id'],d['id']);a=d['tip']['animation'];color=d['tip']['color'];self.assertEqual([(v['sourceWidth'],v['sourceHeight'])for v in a['geometry']['frames']],SIZES);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(color['frames'][0],color['frames'][2]);self.assertEqual(color['planes'],color['frames'][0])
     for i,(w,h)in enumerate(SIZES):
      side=c.assets[a['frames'][i]]['size'];ox=(side-w)//2;oy=(side-h)//2
      for channel,aid in enumerate([*color['frames'][i],a['frames'][i]]):
@@ -24,7 +24,11 @@ class GihOriginalRgba119Tests(unittest.TestCase):
       for y in range(h):expected[(y+oy)*side+ox:(y+oy)*side+ox+w]=bytes([value])*w
       self.assertEqual(aid,'asset:'+hashlib.sha256(expected).hexdigest());self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),bytes(expected))
  def test_foreign_and_child_scope_remain_closed_old86_118_unchanged(self):
-  for kwargs in[{'engine':'hairybrush'},{'actual':1},{'extra':'<param name="PressureScatter">true</param><param name="ScatterValue">.2</param><param name="ScatterUseCurve">false</param>'}]:
+  with tempfile.TemporaryDirectory()as tmp:
+   # e198b5384: Bristle samples only the first GIH frame, with native stamp colour.
+   c,_=self.imported(tmp,engine='hairybrush');self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertIn('bristle',d);self.assertNotIn('animation',d['tip'])
+   self.assertIn(('bristleGihInitialization','approximate'),[(n['feature'],n['status'])for n in c.brushes[0]['compatibility']])
+  for kwargs in[{'actual':1},{'extra':'<param name="PressureScatter">true</param><param name="ScatterValue">.2</param><param name="ScatterUseCurve">false</param>'}]:
    with self.subTest(kwargs=kwargs),tempfile.TemporaryDirectory()as tmp:
     c,_=self.imported(tmp,**kwargs);self.assertEqual(c.brushes,[]);self.assertTrue(c.skipped);self.assertEqual(c.assets,{})
   with tempfile.TemporaryDirectory()as tmp:

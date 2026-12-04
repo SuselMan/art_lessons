@@ -40,7 +40,7 @@ it.each(['multiply','screen'])('uses captured projected source but copies into a
  const transfer=Reflect.get(f.painter,'paintPreviousCanvas')as(...args:unknown[])=>void
  const bind=vi.spyOn(f.gl,'bindTexture'),active=vi.spyOn(f.gl,'activeTexture'),rect={minX:0,minY:0,maxX:16,maxY:16}
  transfer.call(f.painter,target,{x:10,y:10,pressure:1,opacity:1},4,rect,rect,16,16,{x:8,y:8},wet.paint,wet)
- expect(projection).toHaveBeenCalledExactlyOnceWith(source,rect,captured)
+ expect(projection).toHaveBeenCalledExactlyOnceWith(source,rect,captured,undefined)
  expect(gather).toHaveBeenCalledExactlyOnceWith(original,target.resolveForPaint(),rect,16,16)
  const u=uniforms(f.painter,'colorSmudgeLegacyTransfer')
  expect(u.get('u_strength')).toBe(.3);expect(u.get('u_previousCanvasForeground')).toEqual([.8,.2,.6,.08])
@@ -100,4 +100,38 @@ it('opens recorded projection context through public paint and closes the read s
  let caught=false;try{f.painter.paint(target,[d],'actor',d,'gesture85',paint,context)}catch(error){caught=true;expect(error).toBeUndefined()}
  expect(caught).toBe(true);expect(close).toHaveBeenCalledTimes(2)
  f.painter.destroy()
+})
+
+it('retains the projection overlay between paint calls and disposes it at stroke end',()=>{
+ const f=fixture(),b=brush('screen')
+ b.version=85;b.mixer!.source='projectionCanvas'
+ const context=brushExecutionContext(undefined,{version:1,projection:[{id:'active',opacity:.5}]})!
+ const layers=[{buffer:{resolveVisible:()=>[]},opacity:.5}]
+ const ctx=Reflect.get(f.painter,'ctx')as SmudgeContext
+ ctx.openProjection=()=>({layers,release:()=>{}})
+ const tile={buffer:f.buffer,originX:0,originY:0,contentRect:null}
+ const target={resolveForPaint:()=>[tile],resolveVisible:()=>[],markContentPainted:vi.fn()}as unknown as ILayerBuffer
+ const gather=vi.fn(),draw=vi.fn()
+ Reflect.set(f.painter,'projectionSampler',{gather,destroy:vi.fn()})
+ Reflect.set(f.painter,'gatherPatch',vi.fn())
+ Reflect.set(f.painter,'drawTransferDab',draw)
+ const dab:Dab={x:10,y:10,size:8,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0}
+ const paint={brush:b,color:[.8,.2,.6]as[number,number,number],load:0,pickup:.6,strength:.5,pressure:false,sizeMultiplier:1,curve:[[0,1],[1,1]]as[number,number][]}
+ const actor='actor',gesture='projection-overlay'
+ try{
+  f.painter.paint(target,[dab,{...dab,x:11}],actor,undefined,gesture,paint,context)
+  expect(draw).toHaveBeenCalledTimes(2)
+  const feedback=draw.mock.calls[1][0].buffer
+  const destroy=vi.spyOn(feedback,'destroy')
+  const overlay=gather.mock.calls[0][3]
+  expect(overlay.read({minX:0,minY:0,maxX:64,maxY:64})[0].buffer).toBe(feedback)
+  gather.mockClear();draw.mockClear()
+  f.painter.paint(target,[{...dab,x:12}],actor,undefined,gesture,paint,context)
+  expect(gather).toHaveBeenCalledTimes(2)
+  expect(gather.mock.calls.every((args)=>args[3]===overlay)).toBe(true)
+  expect(draw).toHaveBeenCalledTimes(2)
+  expect(draw.mock.calls[1][0].buffer).toBe(feedback)
+  f.painter.finishGesture(actor,gesture)
+  expect(destroy).toHaveBeenCalledOnce()
+ }finally{f.painter.destroy()}
 })

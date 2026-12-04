@@ -1,5 +1,5 @@
 import{it,expect,vi}from'vitest'
-import{SmudgePainter}from'./SmudgePainter'
+import{SmudgeImprintOwner,SmudgePainter}from'./SmudgePainter'
 import{TiledLayerBuffer}from'../buffers/TiledLayerBuffer'
 import{GridWashBudget}from'./GridWashRuntime'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
@@ -31,10 +31,10 @@ it('stroke identity mismatch rejects before resource or mutable state access',()
 })
 
 function orderingFixture(failBorrow=false){
- const p=Object.create(SmudgePainter.prototype)as SmudgePainter,map=new Map(),budget=new GridWashBudget(),events:string[]=[],destroy=vi.fn();let held=0
+ const p=Object.create(SmudgePainter.prototype)as SmudgePainter,imprintOwner=new SmudgeImprintOwner(),map=imprintOwner.wetGestures,budget=new GridWashBudget(),events:string[]=[],destroy=vi.fn();let held=0
  const target=Object.assign(Object.create(TiledLayerBuffer.prototype),{coarseWorldSize:()=>({w:512,h:512}),resolveForPaint:()=>{expect(held).toBe(0);events.push('resolve');return[]},markContentPainted:vi.fn()})as TiledLayerBuffer
  const ctx={assertGridWashPrepared(){expect(held).toBe(0);events.push('check')},openGridBegin(_target:ILayerBuffer,openedBinding:GridWashBinding){expect(held).toBe(0);events.push('open');return{kind:'ready',view:{binding:openedBinding,tiles:[],assertCurrent(){expect(held).toBe(0)},release(){events.push('view-release')}}}},pinGridDestinations(){throw Error('No physical targets')},createBrushScratch:()=>({destroy}),borrowRequestWash(){events.push('borrow');if(failBorrow)throw Error('borrow-failed');held++;return{kernel:{assertPrepared(){},captureCurrent:()=>()=>{},transfer(){throw Error('No physical targets')}},present(){throw Error('No physical targets')},release(){held--;events.push('release')}}}}
- Reflect.set(p,'ctx',ctx);Reflect.set(p,'wetGestures',map);Reflect.set(p,'imprints',new Map());Reflect.set(p,'replayChunks',new Map());Reflect.set(p,'gridBudget',budget);Reflect.set(p,'gridBatch',{assertPrepared(){}})
+ Reflect.set(p,'ctx',ctx);Reflect.set(p,'imprintOwner',imprintOwner);Reflect.set(p,'activeImprintOwner',imprintOwner);Reflect.set(p,'gridBudget',budget);Reflect.set(p,'gridBatch',{assertPrepared(){}})
  Reflect.set(p,'acquireScratch',()=>({width:512,height:512,texture:{},clear(){}}as AccumulationBuffer));Reflect.set(p,'releaseScratch',()=>{})
  return{p,target,map,budget,events,destroy,get held(){return held}}
 }

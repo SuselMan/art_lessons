@@ -138,6 +138,10 @@ export interface ApiRoutes {
   'GET /api/brush-library': { query: { roomId?: string }; response: BrushLibrary }
   'GET /api/brush-library/assets/:hash': { params: { hash: string }; query: { roomId?: string }; response: ApiBinary }
 
+  'POST /api/brush-library/canvas-gradient': {
+    body: { format: 'ggr' | 'svg'; source: string; foreground: string; background: string }
+    response: { palette: string }
+  }
   'POST /api/brush-library/imports': { body: ApiBinary; response: BrushImportJob }
   'GET /api/brush-library/imports/:id': { params: { id: string }; response: BrushImportJob }
   'POST /api/rooms/:id/brush-library': { params: { id: string }; body: { presets: string[];sourcePattern?:import('./brushPattern.js').BrushPattern;sourceAssets?:import('./brushes.js').BrushAsset[];assetPayloads?:Record<string,string> }; response: { ok: true } }

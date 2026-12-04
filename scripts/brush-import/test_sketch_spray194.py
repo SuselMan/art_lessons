@@ -10,6 +10,7 @@ import convert
 
 def native194(engine='sketchbrush',tip=None,params=None):
  values={'CompositeOp':'normal','PaintOpAction':'1','SizeUseCurve':'false','PressureSize':'false','Sketch/simpleMode':'false','Sketch/probability':'1','Spray/diameter':'40','Spray/scale':'1','Spray/aspect':'1','Spray/spacing':'.5','Spray/particleCount':'7','SprayShape/enabled':'false','ShapeDynamicsVersion':'2.3','ShapeDynamics/enabled':'true','ShapeDynamics/randomSize':'true'}
+ if engine=='curvebrush':values['Curve/strokeHistorySize']='12'
  values.update(params or{});values['brush_definition']=tip or'<Brush type="auto_brush" spacing=".1" density=".7" randomness=".2"><MaskGenerator id="default" type="circle" diameter="16" ratio=".6" hfade=".4" vfade=".7" spikes="5" antialiasEdges="1"/></Brush>'
  root=ET.Element('Preset',paintopid=engine,name='Own194')
  for k,v in values.items():ET.SubElement(root,'param',name=k).text=str(v)
@@ -28,6 +29,19 @@ def check_portable(root,c,record):
  path=root/'own.grafetto-brushes.json';path.write_text(json.dumps(envelope));p=Catalog(root/'portable');convert.portable_bundle(path,p);assert p.brushes==[record]
  return envelope
 class SketchSpray194Tests(unittest.TestCase):
+ def test_modern_spray_missing_dynamics_enable_is_false_for_timed_and_untimed(self):
+  from brush_contract import finalize_identity
+  for version in ('2.3','3','unexpected'):
+   for timed in (False,True):
+    with self.subTest(version=version,timed=timed), tempfile.TemporaryDirectory() as tmp:
+     original=native194('spraybrush',params={'ShapeDynamicsVersion':version,'SprayShape/enabled':'true','PaintOpSettings/isAirbrushing':'true' if timed else 'false'})
+     image=Image.open(io.BytesIO(original));root=ET.fromstring(image.info['preset'])
+     root.remove(next(p for p in root.findall('param') if p.get('name')=='ShapeDynamics/enabled'))
+     raw=png_preset(root);d=preset(raw,'missing.kpp',Catalog(Path(tmp)),{})['descriptor']
+     self.assertFalse(d['spray']['dynamics']['randomSize'])
+     convert.validate_portable_profile(d)
+     previous=copy.deepcopy(d);previous['spray']['dynamics']['randomSize']=True
+     self.assertNotEqual(d['id'],finalize_identity(previous,raw)['id'])
  def test_unimplemented_behind_is_not_advertised_for_sketch_or_spray(self):
   self.assertNotIn('behind',NATIVE_MODES)
   with tempfile.TemporaryDirectory() as tmp:
@@ -62,6 +76,22 @@ class SketchSpray194Tests(unittest.TestCase):
        if app==2:self.assertIn('material',d['tip'])
        if app==3:self.assertIn('gradient',d['tip']['color'])
        check_portable(root,c,r)
+ def test_mixed_gih_preserves_indexed_image_stamp_and_original_rgba(self):
+  from test_krita_variable_gih import frame,pipe
+  coverage=bytes((0,64,128,255))
+  native=pipe([frame(2,2,coverage),frame(4,2,bytes((20,40,60,128))*8,4)])
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);c=Catalog(root/'out')
+   tip='<Brush type="gbr_brush" filename="mixed.gih" brushApplication="1"/>'
+   record=preset(native194('sketchbrush',tip),'Mixed194.kpp',c,{'mixed.gih':native})
+   d=record['descriptor'];self.assertTrue(scope194(d))
+   t=d['tip'];a=t['animation'];colors=t['color']['frames']
+   def read(aid):
+    return (c.output/c.assets[aid]['file']).read_bytes()
+   self.assertEqual(read(a['frames'][0]),bytes([255])*4)
+   self.assertEqual(list(map(read,colors[0])),[bytes(255-v for v in coverage)]*3)
+   self.assertEqual(read(a['frames'][1]),bytes([0])*4+bytes([128])*8+bytes([0])*4)
+   check_portable(root,c,record)
  def test_text_and_image_particles_and_public_negative_whole_scope(self):
   with tempfile.TemporaryDirectory()as tmp:
    for engine in('sketchbrush','spraybrush'):

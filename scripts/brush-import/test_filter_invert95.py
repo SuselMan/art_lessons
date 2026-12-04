@@ -5,6 +5,11 @@ from brush_contract import Catalog
 from krita_import import preset
 from convert import portable_bundle
 class FilterInvert95Tests(unittest.TestCase):
+    def test_replaced_non_xml_property_does_not_block_invert(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data=kpp(engine='filter',mode='copy',resources='<param name="Filter/id">invert</param><param name="Filter/configuration">not XML</param>')
+            row=preset(data,'invert.kpp',Catalog(Path(tmp)),{})
+            self.assertEqual(row['descriptor']['filter'],{'version':2,'kind':'invert'})
     def convert(self,configuration='',extra=''):
         params='<param name="Filter/id">invert</param>'+extra
         if configuration:params+='<param name="Filter/configuration"><![CDATA[<params>'+configuration+'</params>]]></param>'

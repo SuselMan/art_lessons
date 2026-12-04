@@ -64,6 +64,30 @@ describe('byte-bounded brush texture residency', () => {
     expect(deleted).not.toHaveBeenCalled()
   })
 
+  it('pins an admitted oversized group exclusively without changing later lease limits', () => {
+    const { cache } = setup(100)
+    const group = [{ key: 'tip', bytes: 130 }, { key: 'grain', bytes: 10 }]
+    expect(() => cache.leaseRequired(group)).toThrow('budget')
+    const competing = cache.leaseRequired([{ key: 'other', bytes: 10 }])
+    expect(() => cache.leaseRequired(group, true)).toThrow('budget')
+    competing()
+
+    const release = cache.leaseRequired(group, true)
+    cache.protect(group.map(resource => resource.key))
+    const tip = texture()
+    cache.put('tip', tip, 130)
+    cache.put('grain', texture(), 10)
+    expect(() => cache.leaseRequired([{ key: 'other', bytes: 10 }])).toThrow('budget')
+    expect(() => cache.protect(['other'])).toThrow()
+    cache.protect(['grain'])
+    expect(cache.get('tip')).toBe(tip)
+
+    release()
+    expect(cache.get('tip')).toBeUndefined()
+    expect(cache.bytes).toBe(10)
+    expect(() => cache.leaseRequired(group)).toThrow('budget')
+  })
+
   it('releases resources on destroy and forgets dead objects without GL calls on context loss', () => {
     const { cache, deleted } = setup()
     cache.protect(['a']); cache.put('a', texture(), 40); cache.clear(true)
@@ -169,4 +193,22 @@ it('uploads packed premultiplied LA with explicit dimensions, old byte budget an
   expect(gl.getParameter(gl.ACTIVE_TEXTURE)).toBe(gl.TEXTURE1)
   expect(gl.getParameter(gl.TEXTURE_BINDING_2D)).toBe(previous)
   expect(gl.getParameter(gl.UNPACK_ALIGNMENT)).toBe(4)
+})
+
+it('rejects a plane that exceeds the GPU dimension limit before allocation', () => {
+  const gl = new MockGL()
+  const getParameter = gl.getParameter.bind(gl)
+  vi.spyOn(gl, 'getParameter').mockImplementation(name => name === gl.MAX_TEXTURE_SIZE ? 2048 : getParameter(name))
+  const allocate = vi.spyOn(gl, 'createTexture')
+  const upload = vi.spyOn(gl, 'texImage2D')
+  expect(() => uploadBrushTexture(
+    gl as unknown as WebGLRenderingContext,
+    [new Uint8Array(2049 * 2)],
+    gl.LUMINANCE,
+    gl.CLAMP_TO_EDGE,
+    false,
+    { width: 2049, height: 2 },
+  )).toThrow('Brush texture 2049×2 exceeds GPU limit 2048')
+  expect(allocate).not.toHaveBeenCalled()
+  expect(upload).not.toHaveBeenCalled()
 })

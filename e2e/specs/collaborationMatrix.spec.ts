@@ -19,7 +19,10 @@ async function pixels(page: Page, rect: { x: number; y: number; width: number; h
 
 for (const count of [2, 5, 10, 20]) {
   test(`${count} participants converge after simultaneous strokes and author undo/redo`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-    test.setTimeout(240_000)
+    // Multiple software-rendered browser contexts compete for CPU/GPU time:
+    // allow the budget to grow with participant count without weakening the
+    // convergence and undo/redo assertions below.
+    test.setTimeout(count >= 10 ? 180_000 + count * 60_000 : Math.max(240_000, 60_000 + count * 45_000))
     await createRoom(page, `QA ${count} participants`)
     await waitForRoomReady(page)
     const roomId = new URL(page.url()).pathname.split('/').pop()!
@@ -62,13 +65,17 @@ for (const count of [2, 5, 10, 20]) {
           }, { message: 'same operations must produce the same pixels' }).toBeLessThan(0.03)
         }
       }
+      const waitForHistory = async (p: Page, type: 'operation_undo' | 'operation_redo'): Promise<void> => {
+        await expect.poll(async () => (await operations(p)).filter(op => op.type === type).length,
+          { timeout: 120_000, message: `waiting for ${count} ${type} operation(s)` }).toBeGreaterThanOrEqual(count)
+      }
       await comparePixels()
       // Every author cancels their own stroke while the others do the same.
       await Promise.all(pages.map(p => p.evaluate(() => window.__engine!.undo())))
-      await Promise.all(pages.map(p => waitForOperations(p, 'operation_undo', count)))
+      await Promise.all(pages.map(p => waitForHistory(p, 'operation_undo')))
       await comparePixels()
       await Promise.all(pages.map(p => p.evaluate(() => window.__engine!.redo())))
-      await Promise.all(pages.map(p => waitForOperations(p, 'operation_redo', count)))
+      await Promise.all(pages.map(p => waitForHistory(p, 'operation_redo')))
       await comparePixels()
       for (const p of pages) expect(await p.evaluate(() => window.__engine!.gpuInfo().contextLost)).toBe(false)
     } finally {
@@ -77,14 +84,17 @@ for (const count of [2, 5, 10, 20]) {
   })
 }
 
-// QA-017: additive ink, watercolor, erasure and smudge overlap in the same
-// server sequence; identical journals still need identical actual pixels.
+// QA-017: available ink tools, erasure and smudge overlap in the same server
+// sequence; identical journals still need identical actual pixels. Watercolor
+// is not offered for new strokes until its experimental model is integrated.
 for (const tools of [
-  ['pencil', 'marker', 'watercolor', 'eraser', 'smudge'],
-  ['pencil', 'marker'], ['watercolor', 'eraser'], ['watercolor', 'smudge'],
+  ['pencil', 'marker', 'brushPen', 'eraser', 'smudge'],
+  ['pencil', 'marker'], ['brushPen', 'eraser'], ['brushPen', 'smudge'],
 ] as const) {
 test(`${tools.length} mixed-tool authors (${tools.join(', ')}) converge after drawing and undo/redo`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-  test.setTimeout(180_000)
+  // Give simultaneous authors time to create, converge, undo, redo and join
+  // a late witness when several software-rendered browser contexts are busy.
+  test.setTimeout(Math.max(180_000, 120_000 + tools.length * 48_000))
   const roomId = await createRoom(page, 'QA mixed-tool conflict')
   await waitForRoomReady(page)
   const contexts = []
@@ -109,7 +119,13 @@ test(`${tools.length} mixed-tool authors (${tools.join(', ')}) converge after dr
       await drawStroke(p, [[b.width / 2 - 100, b.height / 2 - 30 + i * 15], [b.width / 2, b.height / 2 + 20], [b.width / 2 + 100, b.height / 2 - 30 + i * 15]], { size: 48 })
     }))
     await Promise.all(pages.map(p => waitForOperations(p, 'stroke', tools.length + 1)))
-    expect(new Set(await Promise.all(pages.map(p => p.evaluate(() => window.__roomStore!.getState().userId)))).size).toBe(tools.length)
+    const authorIds = await Promise.all(pages.map(p => p.evaluate(() => window.__roomStore!.getState().userId)))
+    expect(new Set(authorIds).size).toBe(tools.length)
+    const strokes = await operations(page)
+    for (const [i, tool] of tools.entries()) {
+      expect(strokes.some(op => op.type === 'stroke' && op.userId === authorIds[i] && op.tool === tool),
+        `author ${i + 1} must commit a ${tool} stroke`).toBe(true)
+    }
     const layerId = await activeLayerId(page)
     const bounds = (await contentBounds(page, layerId))!
     expect(bounds).not.toBeNull()

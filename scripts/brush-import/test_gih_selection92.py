@@ -16,15 +16,31 @@ class Selection92(unittest.TestCase):
   for rank in[5,256]:
    with tempfile.TemporaryDirectory()as tmp:
     c=self.imported(tmp,rank);d=c.brushes[0]['descriptor'];self.assertGreaterEqual(d['version'],92);self.assertEqual(d['tip']['animation']['rank'],rank);self.assertEqual(d['tip']['animation']['mode'],'velocity');self.assertEqual(len(d['tip']['animation']['frames']),2);self.assertEqual(d['behavior']['speedInput'],{'version':1,'space':'view','maximum':30,'estimator':'grafettoEMA30ms'})
- def test_velocity_rejects_rank257_without_narrowing_pressure_or_constant(self):
-  with self.assertRaisesRegex(ValueError,'velocity declared rank'):gih(pipe(257))
+ def test_strided_velocity_rank_and_eof(self):
+  for count,rank,actual in [(4,2,4),(6,3,2),(8,4,4),(16,4,8)]:
+   with self.subTest(count=count,rank=rank,actual=actual):
+    data=pipe(count,actual).replace(('rank0:%d'%count).encode(),('rank0:%d'%rank).encode())
+    original=gih(pipe(count,actual))['frames'];parsed=gih(data)
+    self.assertEqual(parsed['selectorRank'],rank)
+    self.assertEqual([f.getpixel((0,0)) for f in parsed['frames']],
+                     [image.getpixel((0,0)) for image in original])
+    with tempfile.TemporaryDirectory() as tmp:
+     p=Path(tmp)/'Own.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>'))
+     c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':data})
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+     self.assertEqual(d['tip']['animation']['rank'],rank)
+     self.assertEqual(d['tip']['animation']['mode'],'velocity')
+     self.assertEqual(d['behavior']['speedInput']['estimator'],'grafettoEMA30ms')
+  self.assertEqual(gih(pipe(6,3).replace(b'rank0:6',b'rank0:3'))['nativePipeCells'],6)
+ def test_velocity_supports_rank257_alongside_pressure_and_constant(self):
+  self.assertEqual(gih(pipe(257))['declaredCount'],257)
   for mode in['pressure','constant']:self.assertEqual(gih(pipe(257,mode=mode))['declaredCount'],257)
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp,1,1);self.assertNotIn('animation',c.brushes[0]['descriptor']['tip']);self.assertGreaterEqual(c.brushes[0]['descriptor']['version'],92)
  def test_portable_roundtrip_and_capture_rank_rejection_before_output(self):
   with tempfile.TemporaryDirectory()as tmp:
    c=self.imported(tmp);p,data=self.bundle(c,tmp);out=convert.Catalog(Path(tmp)/'round');convert.portable_bundle(p,out);self.assertEqual(out.brushes,c.brushes)
-   edits=[lambda d:d.update(version=91),lambda d:d['tip']['animation'].update(rank=257),lambda d:d['tip']['animation'].pop('rank'),lambda d:d['behavior'].pop('speedInput'),lambda d:d['behavior']['speedInput'].update(maximum=60),lambda d:d['behavior']['speedInput'].update(version=True)]
+   edits=[lambda d:d.update(version=91),lambda d:d['tip']['animation'].update(rank=2147483648),lambda d:d['tip']['animation'].pop('rank'),lambda d:d['behavior'].pop('speedInput'),lambda d:d['behavior']['speedInput'].update(maximum=60),lambda d:d['behavior']['speedInput'].update(version=True)]
    for i,edit in enumerate(edits):
     bad=copy.deepcopy(data);edit(bad['library']['brushes'][0]['descriptor']);p.write_text(json.dumps(bad));out=convert.Catalog(Path(tmp)/('bad'+str(i)))
     with self.assertRaises(ValueError):convert.portable_bundle(p,out)

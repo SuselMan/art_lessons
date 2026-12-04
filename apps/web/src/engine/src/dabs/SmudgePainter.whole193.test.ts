@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {expect,it,vi} from 'vitest'
-import {BRUSH_BLEND_MODES,createBrushRandomStrokeId,createBrushSourceNonce,makeBrushGradient,type BrushLibrary,hasColorSmudge193Scope,type BrushDescriptor,type Dab} from '@grafetto/shared'
+import {BRUSH_BLEND_MODES,rgbBlendCode,createBrushRandomStrokeId,createBrushSourceNonce,makeBrushGradient,type BrushLibrary,hasColorSmudge193Scope,type BrushDescriptor,type Dab} from '@grafetto/shared'
 import {colorSmudge193CompositeCode,colorSmudge193Fragment} from '../raster/colorSmudge193Shader'
 import {wetTransferFragment} from '../raster/wetMixShaders'
 import {digitalBrushFromPreset} from '../presets/digitalBrushPresets'
@@ -36,6 +36,9 @@ it('uses one full foreground bank for both native strategies; historical inputs 
  const old=wetTransferFragment(true,true,true,true)
  for(const modern of[false,true]){
   const shader=colorSmudge193Fragment(modern)
+  for (const mode of [0,32] as const) {
+   expect(colorSmudge193Fragment(modern,mode)).toBe(shader.replace('uniform float u_colorSmudgeComposite;',`const float u_colorSmudgeComposite = ${mode}.0;`))
+  }
   expect(shader).toContain('colorSmudge193Paint');expect(shader).toContain('brushKritaHardMix')
   expect(shader).toContain('u_colorSmudgeComposite>32.5');expect(shader).toContain('u_colorSmudgeComposite>30.5');expect(shader).toContain('brushEffectsMask')
   expect(shader).toContain('brushAutoMaskNoiseU8');expect(shader).toContain('brushGihFrameSample')
@@ -46,12 +49,22 @@ it('uses one full foreground bank for both native strategies; historical inputs 
  expect(codes).toEqual(Array.from({length:34},(_,i)=>i))
  expect(colorSmudge193CompositeCode('dodge')).toBe(colorSmudge193CompositeCode('colorDodge'))
  expect(()=>colorSmudge193CompositeCode('invented')).toThrow('Unknown')
+ // #872: extended GenericSC/HSL/binary ops reach brushBlend through a +200 offset.
+ expect(colorSmudge193CompositeCode('hsyTint')).toBe(200+rgbBlendCode('hsyTint'));expect(colorSmudge193CompositeCode('xor')).toBe(301)
+ expect(colorSmudge193CompositeCode('grainMerge')).toBe(28)
+ expect(colorSmudge193CompositeCode('modulo')).toBe(401)
+ expect(colorSmudge193CompositeCode('dissolve')).toBe(400)
+ expect(colorSmudge193CompositeCode('luminositySAI')).toBe(200+rgbBlendCode('luminositySAI'))
+ expect(colorSmudge193CompositeCode('greater')).toBe(200+rgbBlendCode('greater'))
+ expect(()=>colorSmudge193CompositeCode('copy')).toThrow('Unknown')
+ expect(colorSmudge193Fragment(true)).toContain('brushBlend(dst,src,u_colorSmudgeComposite-200.0)')
 })
 it.each([false,true])('cold recorded193 (modern%s) prewarms before target writes; all foreground modes reuse it warm',async modern=>{
  const b=brush(modern,'overlay'),preset=install(b),{engine}=createTestEngine({}, {width:96,height:64})
  try{
   await paperReady(engine);engine.appendOperation(makeLayerAdd('peer','ink'))
   const gl=engine['gl'],compile=vi.spyOn(gl,'createProgram'),upload=vi.spyOn(gl,'texImage2D')
+  const sampler = vi.spyOn(gl, 'uniform1i')
   const p=engine['_smudge'],paint=vi.spyOn(p,'paint'),draw=vi.spyOn(p as unknown as{drawTransferDab:(...a:unknown[])=>void},'drawTransferDab')
   engine.appendOperation(makeStroke('peer','ink',input(),{tool:'digitalBrush',preset,strokeId:'whole193',strokeEnd:true}),'remote')
   expect(paint).toHaveBeenCalled();expect(draw.mock.calls.filter(c=>c[7]==='lay')).toHaveLength(3)
@@ -61,6 +74,14 @@ it.each([false,true])('cold recorded193 (modern%s) prewarms before target writes
   expect(compile).toHaveBeenCalledTimes(warm.programs);expect(upload).toHaveBeenCalledTimes(warm.uploads)
   const binding=(Reflect.get(p,'texture191Transfers')as Map<string,{program:{uniforms:Map<string,unknown>}}>).get(modern?'193:modern':'193:legacy')!
   expect(binding.program.uniforms.get('u_colorSmudgeComposite')).toBe(BRUSH_BLEND_MODES.indexOf('overlay'))
+  const samplerWrites = sampler.mock.calls.flatMap(([location, slot]) => {
+   const uniform = location as { program: unknown; name: string } | null
+   return uniform?.program === binding.program ? [[uniform.name, slot]] : []
+  })
+  expect(samplerWrites).toEqual([
+   ['u_paperHeightMap', 0], ['u_carried', 1], ['u_tip', 2], ['u_wetGrain', 3],
+   ['u_dual', 4], ['u_wetOriginal', 5], ['u_secondaryCoverage', 6], ['u_dualGrain', 7],
+  ])
  }finally{engine.destroy()}
 })
 it.each([[false,false],[true,false],[false,true],[true,true]]as const)('unequal multidimensional GIH193 preserves geometry and source rect across chunks: modern%s dulling%s',async(modern,dulling)=>{

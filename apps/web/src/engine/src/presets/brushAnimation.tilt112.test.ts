@@ -30,7 +30,7 @@ describe('tilt112 Qt5 degree-axis selection',()=>{
   for(const tiltX of[NaN,Infinity,-Infinity,1e30,-1e30]){expect(()=>behaviorStampsForDab(b,{...d,tiltX},state,color)).toThrow();expect(state).toEqual(before)}
   const badVersion=brush();badVersion.version=111;expect(()=>behaviorStampsForDab(badVersion,d,state,color)).toThrow();expect(state).toEqual(before)
   const badPolicy=brush();if(!badPolicy.tip.animation)throw Error('fixture');delete badPolicy.tip.animation.roundingPolicy;expect(()=>behaviorStampsForDab(badPolicy,d,state,color)).toThrow();expect(state).toEqual(before)
-  for(const rank of[1,257,NaN]){const bad=brush();if(!bad.tip.animation)throw Error('fixture');bad.tip.animation.rank=rank;expect(()=>behaviorStampsForDab(bad,d,state,color)).toThrow();expect(state).toEqual(before)}
+  for(const rank of[1,2147483648,NaN]){const bad=brush();if(!bad.tip.animation)throw Error('fixture');bad.tip.animation.rank=rank;expect(()=>behaviorStampsForDab(bad,d,state,color)).toThrow();expect(state).toEqual(before)}
   const parent=brush();delete parent.tip.animation;if(!parent.behavior)throw Error('fixture');parent.behavior.dual={brush:b,blendMode:'normal',sampling:'independent'};expect(()=>behaviorStampsForDab(parent,d,state,color)).toThrow('child');expect(state).toEqual(before)
  })
  it('accepts interpolated overshoot and rejects unsafe tensor stride products before state advances',()=>{

@@ -1,0 +1,28 @@
+import { PencilEngine } from '../index'
+import { installBrushLibrary } from '../brushLibrary'
+import { hatchingFixture, makeLayerAdd, paperReady, pointerSample } from './engineTestUtils'
+
+async function run(invert=false,masked=false) {
+ const hex=(masked?(invert?'b':'a'):(invert?'d':'c')).repeat(64)
+ const brush=hatchingFixture()
+ brush.id=`imported-${hex.slice(0,24)}`
+ if(!masked){brush.version=266;delete brush.behavior!.dual;delete brush.behavior!.timing}
+ brush.tip={kind:'procedural',hardness:1,aspect:1,angle:0,rotation:'fixed',profile:{kind:'standard',shape:'ellipse',horizontalFade:1,verticalFade:1,antialias:false},autoNoise:{version:1,density:invert?1:.35,randomness:invert?0:.75}}
+ brush.hatching!.nativeGeometry={version:1,width:24,height:24,brushScale:1}
+ installBrushLibrary({schemaVersion:1,assets:[],skipped:[],brushes:[{descriptor:brush,name:'noise',source:'test',warnings:[]}]})
+ const preset=`brush:${brush.id}@${brush.version}`
+ const create=async(userId:string)=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=128;document.body.appendChild(canvas);const e=new PencilEngine(canvas,{userId,predictPointer:true});(e as any)._sliceLimits.budgetMs=Infinity;await paperReady(e);e.appendOperation(makeLayerAdd('owner','ink'));e.setActiveLayer('ink');return e as any}
+ const author=await create('owner'),peer=await create('peer')
+ try{
+  author.setTool('digitalBrush');author.setPencil(preset);author.setSize(32)
+  author._onStart(pointerSample(20,40,{pressure:1,timeStamp:0}));author._onMove(pointerSample(40,40,{pressure:1,timeStamp:10}));author._onMove(pointerSample(60,40,{pressure:1,timeStamp:20}));author._onEnd(pointerSample(80,40,{pressure:1,timeStamp:30}))
+  for(let i=0;i<100&&author._authorInput.pending;i++)await new Promise(r=>setTimeout(r,10))
+  if(author._authorInputError)throw author._authorInputError
+  const op=author.getOperations().find((x:any)=>x.type==='stroke');if(!op)throw Error('missing stroke');if(!op.brushRandom||!op.brushSource?.background)throw Error('missing captured seed or background')
+  peer.appendOperation(op,'remote')
+  const pixels=(e:any)=>e._layers.get('ink').allResident().sort((a:any,b:any)=>a.originY-b.originY||a.originX-b.originX).flatMap((t:any)=>Array.from(t.buffer.readPixels()) as number[])
+  const a=pixels(author),b=pixels(peer)
+  return {pixels:a,changed:a.filter((v:number)=>v!==0).length,different:a.reduce((n:number,v:number,i:number)=>n+(v!==b[i]?1:0),Math.abs(a.length-b.length))}
+ } finally {author.destroy();peer.destroy()}
+}
+ ;(window as any).result=run().then(async a=>[a,await run(true)] as const).then(([a,b])=>({changed:a.changed,different:a.different,neutralReplay:b.different,noiseEffect:a.pixels.reduce((n:number,v:number,i:number)=>n+(v!==b.pixels[i]?1:0),Math.abs(a.pixels.length-b.pixels.length))})).catch((e:unknown)=>({error:String(e),stack:(e as Error)?.stack}))

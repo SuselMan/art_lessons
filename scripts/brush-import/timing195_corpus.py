@@ -14,6 +14,7 @@ def corpus195():
     families=('paintbrush','roundmarker','colorsmudge','spraybrush','sketchbrush','hairybrush','curvebrush','hatchingbrush','gridbrush','particlebrush','experimentbrush','deformbrush','filter','duplicate','mypaintbrush','tangentnormal')
     def document(engine,extra):
         values={'CompositeOp':'copy'if engine in('filter','deformbrush')else'normal','PaintOpAction':'1','PressureSize':'false','SizeUseCurve':'false','Sketch/simpleMode':'true','PaintOpSettings/isAirbrushing':'true','brush_definition':TIP}
+        if engine=='curvebrush':values['Curve/strokeHistorySize']='12'
         values.update(extra)
         root=ET.Element('Preset',name='Original native195 '+engine,paintopid=engine)
         resources={}
@@ -23,6 +24,7 @@ def corpus195():
             resources['hair.gbr']=struct.pack('>7I',33,2,4,4,1,0x47494d50,25)+b'hair\0'+bytes([255]*16)
             values['brush_definition']='<Brush type="gbr_brush" filename="hair.gbr" scale="1" ColorAsMask="1"/>'
         if engine=='filter':values.update({'Filter/id':'invert','Filter/smudgeMode':'true'})
+        if engine=='gridbrush':values['Grid/scale']='1'
         if engine=='mypaintbrush':values['MyPaint/json']=json.dumps({'version':3,'settings':{'radius_logarithmic':{'base_value':2,'inputs':{}},'dabs_per_second':{'base_value':30,'inputs':{}}}})
         for k,v in values.items():ET.SubElement(root,'param',name=k).text=str(v)
         if resources:
@@ -52,7 +54,7 @@ def corpus195():
     add('render-size-time','paintbrush',{'PressureSize':'true','SizeUseCurve':'true','SizeSensor':'<params id="time" duration="100" periodic="1"><curve>0,0;1,1;</curve></params>'})
     for modern in('false','true'):
         add('dulling-wash-source-'+modern,'colorsmudge',{'PaintOpAction':'2','SmudgeRateUseNewEngine':modern,'SmudgeRateMode':'1','PressureSmudgeRadius':'true','SmudgeRadiusUseCurve':'false','SmudgeRadiusValue':'.41','SmudgeRadiusVersion':'2'})
-    add('pixel-independent-child-time','paintbrush',{'MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.75','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':TIP,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'true','MaskingBrush/Preset/SizeSensor':'<params id="time" duration="100"><curve>0,0;1,1;</curve></params>'})
+    add('pixel-independent-child-time','paintbrush',{'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.75','MaskingBrush/MaskingCompositeOp':'multiply','MaskingBrush/Preset/brush_definition':TIP,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeUseCurve':'true','MaskingBrush/Preset/SizeSensor':'<params id="time" duration="100"><curve>0,0;1,1;</curve></params>'})
     # Reuse independently authored native fixtures, retaining their actual mask,
     # texture, filter and feedback settings; only add the genuine host flag.
     from test_filter_mask192 import fixtures192

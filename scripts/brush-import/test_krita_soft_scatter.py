@@ -42,22 +42,34 @@ class SoftScatterTests(unittest.TestCase):
         self.assertGreater(max(image.tobytes()),200)
         self.assertLess(image.getpixel((255,128)),30)
 
-    def test_supported_generator_routes_radial_and_unsupported_gates_are_visible(self):
+    def test_supported_generator_routes_radial_and_expanded_native_profiles(self):
         def definition(shape='circle',spikes=2,aa=0,extra=''):
             return '<Brush type="auto_brush" '+extra+'><MaskGenerator id="soft" type="'+shape+'" diameter="60" ratio=".5" spikes="'+str(spikes)+'" antialiasEdges="'+str(aa)+'" softness_curve="0,0;.25,1,is_corner;1,0"/></Brush>'
         c=self.brush(definition());self.assertEqual(c.skipped,[])
         d=c.brushes[0]['descriptor'];self.assertEqual(d['tip']['kind'],'procedural');self.assertEqual(d['tip']['aspect'],2)
         self.assertTrue(any(n['feature']=='radialCurveProfile' for n in c.brushes[0]['compatibility']))
         for args in [('rect',2,0,''),('circle',3,0,''),('circle',2,1,''),('circle',2,0,'randomness=".2"'),('circle',2,0,'density=".5"')]:
-            c=self.brush(definition(*args));self.assertEqual(c.skipped,[])
-            self.assertFalse(any(n['feature']=='radialCurveProfile' for n in c.brushes[0]['compatibility']))
-            self.assertTrue(any(n['feature']=='autoBrush' and n['status']=='unsupported' for n in c.brushes[0]['compatibility']))
+            with self.subTest(args=args):
+                shape,spikes,aa,extra=args;c=self.brush(definition(*args));self.assertEqual(c.skipped,[]);b=c.brushes[0];d=b['descriptor'];tip=d['tip'];profile=tip['profile']
+                self.assertEqual(d['version'],193);self.assertEqual(profile['kind'],'curveRectangle' if shape=='rect' else 'radialCurve');self.assertEqual(profile['antialias'],bool(aa));self.assertEqual(profile['resolution'],240);self.assertIn(profile['lookup'],c.assets)
+                if spikes==3:self.assertEqual(tip['autoShape'],{'version':1,'spikes':3})
+                else:self.assertNotIn('autoShape',tip)
+                if extra:
+                    self.assertEqual(tip['autoNoise'],{'version':1,'density':.5 if 'density' in extra else 1,'randomness':.2 if 'randomness' in extra else 0})
+                else:self.assertNotIn('autoNoise',tip)
+                self.assertFalse(any(n['feature']=='autoBrush' and n['status']=='unsupported' for n in b['compatibility']))
 
     def test_malformed_and_singular_profiles_fail_without_fabricating_shape(self):
         for curve in ['', '0,0;0,1;', '0,0;.0000000000001,1;', '0,nan;1,0;']:
             with self.subTest(curve=curve),self.assertRaises(ValueError):soft_circle(curve)
-        for diameter in [0,-1,.001,math.inf,10001]:
+        for diameter in [0,-1,math.inf,10001]:
             with self.subTest(diameter=diameter),self.assertRaises(ValueError):soft_circle(diameter=diameter)
+
+    def test_positive_sub_resolution_bitmap_uses_first_sample(self):
+        image=soft_circle('0,.25;1,1',diameter=.001,size=9)
+        self.assertEqual(image.getpixel((4,4)),64)
+        self.assertEqual(image.getpixel((7,4)),64)
+        self.assertEqual(image.getpixel((0,0)),0)
 
     def test_axes_select_path_normal_or_independent_square_and_none_omits_scatter(self):
         definition='<Brush type="auto_brush"><MaskGenerator type="circle" ratio="1"/></Brush>'

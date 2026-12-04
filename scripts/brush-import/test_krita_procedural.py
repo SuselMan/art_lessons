@@ -49,9 +49,13 @@ class ProceduralTests(unittest.TestCase):
                 if extra['SoftnessUseCurve']=='true':self.assertIn('softness',d['behavior']['modulations'])
                 else:self.assertNotIn('softness',d['behavior'].get('modulations',{}))
     def test_softness_unsupported_sensor_does_not_become_constant(self):
-        b,_=self.brush(extra={'PressureSoftness':'true','SoftnessUseCurve':'true','SoftnessSensor':'<params id="rotation"/>'})
-        self.assertNotIn('softness',b['descriptor']['behavior']);self.assertNotIn('profile',b['descriptor']['tip'])
-        self.assertTrue(any(n['status']=='unsupported'for n in b['compatibility']))
+        from krita_import import convert_krita
+        params={'PressureSoftness':'true','SoftnessUseCurve':'true','SoftnessSensor':'<params id="rotation"/>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'unsupported.kpp';path.write_bytes(authored(params));c=convert.Catalog(Path(tmp)/'out');convert_krita(path,c)
+            self.assertFalse(c.brushes);self.assertEqual(len(c.skipped),1)
+            self.assertIn('Recorded pen188 supports root ordinary Pixel Size/Opacity/Flow/Rotation only',c.skipped[0]['reasons'][0])
+            self.assertFalse(c.assets)
     def test_checked_unit_constant_softness_and_unchecked_stale_values(self):
         for params in [{'PressureSoftness':'false','SoftnessValue':'.2'},{'PressureSoftness':'true','SoftnessUseCurve':'false','SoftnessValue':'1'}]:
             b,_=self.brush(extra=params);self.assertEqual(b['descriptor']['tip']['profile']['kind'],'standard')
@@ -74,6 +78,15 @@ class ProceduralTests(unittest.TestCase):
                 self.assertFalse(any(x['status']=='unsupported'for x in b['compatibility']))
         b,_=self.brush(generator={'spikes':'21'});self.assertNotIn('autoShape',b['descriptor']['tip'])
         self.assertTrue(any(x['status']=='unsupported'for x in b['compatibility']))
+    def test_native_unfolded_spike_counts_with_square_source(self):
+        for shape in ('circle','rect'):
+            reference,_=self.brush(shape,generator={'ratio':'1'})
+            for spikes in ('0','1','invalid'):
+                with self.subTest(shape=shape,spikes=spikes):
+                    brush,_=self.brush(shape,generator={'ratio':'1','spikes':spikes})
+                    self.assertEqual(brush['descriptor']['tip'],reference['descriptor']['tip'])
+                    self.assertTrue(any(note['feature']=='autoSpikeCount' for note in brush['compatibility']))
+
     def test_gaussian_spikes_anisotropy_and_native_softness_noop(self):
         b,_=self.brush(generator={'id':'gauss','spikes':'5'},extra={'PressureSoftness':'true','SoftnessValue':'.2'})
         d=b['descriptor'];self.assertEqual(d['tip']['profile']['kind'],'gaussian');self.assertEqual(d['tip']['autoShape']['spikes'],5)

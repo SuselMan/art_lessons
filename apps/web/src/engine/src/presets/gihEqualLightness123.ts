@@ -2,7 +2,8 @@ import{isEqualLightnessGih123,type BrushDescriptor}from'@grafetto/shared'
 import{importedAssetPixels}from'./importedBrushes'
 export function isEqualLightnessGih123Candidate(brush:BrushDescriptor):boolean{
  const a=brush.tip.animation
- return !!brush.tip.material&&!!a&&!a.geometry&&['angular','xtilt','ytilt','dimensions'].includes(a.mode)
+ return !!brush.tip.material&&!!a&&!a.geometry&&(['angular','xtilt','ytilt','dimensions'].includes(a.mode)
+   ||brush.version>=138&&brush.behavior?.rendering?.accumulation==='alphaDarken')
 }
 /** Loaded paired metadata only. Called before plan/cache/lease/state; no decode,
  * allocation of pixel planes, byte scan or resource authority inferred here. */

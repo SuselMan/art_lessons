@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { isBrushBehavior } from './brushBehavior.js'
 import { isBrushLibrary, hasBrushSourceInputs, stationary195RateInputRequirements, resolveStationary195Role, hasStationary195Scope, isStationary195Component, type BrushDescriptor, type BrushLibrary } from './brushes.js'
+import { realSketch194, realSpray194 } from './brushSketchSpray194.testFixture.js'
 import { library133 } from './sprayWash133.testFixture.js'
 import { library137 } from './gridWash137.testFixture.js'
 import { library160, dab160 } from './deformTimer160.testFixture.js'
@@ -28,6 +29,15 @@ function pixel(): BrushDescriptor {
 const library = (d: BrushDescriptor): BrushLibrary => ({ schemaVersion: 1, assets: [], skipped: [], brushes: [{ name: 'Authored195', source: 'own.kpp', warnings: [], descriptor: d }] })
 
 describe('whole root Stationary195 admission', () => {
+  it('admits Deform host-only refresh and rejects invalid recipients or rates', () => {
+    const l=library160(),d=l.brushes[0].descriptor
+    d.version=195;d.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(d)).toEqual({family:'deform',callback:'refreshOnly'})
+    expect(isBrushLibrary(l)).toBe(true)
+    const p=pixel();p.behavior!.timing={...timing(),rate:0,hostOnly:true}
+    expect(resolveStationary195Role(p)).toBeNull()
+    d.behavior!.timing={...timing(),hostOnly:true};expect(isBrushLibrary(l)).toBe(false)
+  })
   it('admits a real full Pixel and preserves its literal identity', () => {
     const d = pixel(), before = JSON.stringify(d)
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'effective' })
@@ -45,6 +55,18 @@ describe('whole root Stationary195 admission', () => {
       d.behavior!.timing = timing()
       expect(resolveStationary195Role(d), family).toEqual({ family, callback })
       expect(isBrushLibrary(l), family).toBe(true)
+    }
+  })
+  it('keeps the independent Wash child under a timed Sketch or Spray root', () => {
+    for (const original of [realSketch194, realSpray194]) {
+      const root = structuredClone(original)
+      root.version = 195
+      root.behavior!.timing = timing()
+      const child = root.behavior!.dual!.brush
+      expect(isStationary195Component(root, child)).toBe(true)
+      expect(isBrushLibrary(library(root))).toBe(true)
+      child.behavior!.timing = timing()
+      expect(hasStationary195Scope(root)).toBe(false)
     }
   })
   it('admits only the actual190/191 child under the root and rejects nested195', () => {
@@ -107,6 +129,9 @@ describe('whole root Stationary195 admission', () => {
     d.behavior!.rendering!.accumulation = 'maxAlpha'
     expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
     expect(isBrushLibrary(library(d))).toBe(true)
+    d.behavior!.erase = true
+    expect(resolveStationary195Role(d)).toEqual({ family: 'pixel', callback: 'refreshOnly', variant: 'roundMarker' })
+    expect(isBrushLibrary(library(d))).toBe(true)
     d.behavior!.timing!.rateDynamics = [{ control: 'pressure', minimum: 0, jitter: 0 }]
     expect(hasStationary195Scope(d)).toBe(false)
     const my = library177().brushes[0].descriptor
@@ -137,7 +162,9 @@ describe('native timing2 strict numeric and control contract', () => {
     expect(isBrushBehavior(b)).toBe(true)
     b.timing!.rate = 0
     expect(isBrushBehavior(b)).toBe(true)
-    for (const [key, value] of [['hostRate', 500 / 2147483648], ['rate', 1000 / 2147483648], ['hostRate', Infinity], ['updateSpacingBetweenDabs', 0], ['ignoreDistanceSpacing', 'false']] as const) {
+    b.timing!.hostRate = 500 / 2147483648
+    expect(isBrushBehavior(b)).toBe(true)
+    for (const [key, value] of [['rate', 1000 / 2147483648], ['hostRate', Infinity], ['updateSpacingBetweenDabs', 0], ['ignoreDistanceSpacing', 'false']] as const) {
       b.timing = timing()
       Reflect.set(b.timing, key, value)
       expect(isBrushBehavior(b), key).toBe(false)
@@ -208,4 +235,32 @@ describe.skipIf(!process.env.NATIVE195_LIBRARY)('actual native195 corpus', () =>
     expect(failures).toEqual([])
     expect(isBrushLibrary(l)).toBe(true)
   })
+})
+it('admits explicit Krita tilt for native Rate while preserving old controls and limiting scope',()=>{
+ const d=pixel();d.behavior!.timing={...timing(),rateDynamics:[{control:'kritaTiltX',minimum:0,jitter:0}]}
+ expect(isBrushLibrary(library(d))).toBe(true)
+ d.behavior!.modulations={size:[{control:'tiltX',minimum:0,jitter:0}]};expect(isBrushLibrary(library(d))).toBe(true)
+ d.behavior!.modulations.size![0].control='kritaTiltY';expect(isBrushLibrary(library(d))).toBe(false)
+ d.behavior!.modulations.size![0].control='tiltX';d.behavior!.timing.rateDynamics![0].control='tiltX';expect(isBrushLibrary(library(d))).toBe(true)
+})
+
+it('retains the hair compositing choice for timed Bristle Wash',()=>{
+  const lib=library135(), d=lib.brushes[0].descriptor
+  d.version=195
+  d.behavior!.timing=timing()
+  for(const compositing of [false,true]){
+    d.bristle!.compositing=compositing
+    expect(isBrushLibrary(lib)).toBe(true)
+  }
+  d.bristle!.antialias=false
+  expect(isBrushLibrary(lib)).toBe(true)
+})
+
+it('rejects empty Bristle populations in the stationary 195 scope',()=>{const l=library135(),d=l.brushes[0].descriptor;d.version=195;d.behavior!.rendering!.accumulation='directOver';d.behavior!.timing=timing();d.bristle!.hairs=[];expect(hasStationary195Scope(d)).toBe(false);expect(isBrushLibrary(l)).toBe(false)})
+
+it('accepts degree-axis modulation and Rate together in the native stationary role',()=>{
+ const d=pixel()
+ d.behavior!.timing={...timing(),rateDynamics:[{control:'kritaYTiltDegrees',minimum:0,jitter:0}]}
+ d.behavior!.modulations={size:[{control:'kritaDeclination',minimum:0,jitter:0}]}
+ expect(isBrushLibrary(library(d))).toBe(true)
 })

@@ -11,10 +11,175 @@ from test_child_drawing_angle120 import P
 
 AUTO='<Brush type="auto_brush" spacing=".1"><MaskGenerator type="rect" ratio=".5" diameter="16" id="default" hfade=".5" vfade=".8" antialiasEdges="1"/></Brush>'
 COMBO='<params id="sensorslist"><ChildSensor id="pressurein"/><ChildSensor id="perspective"/><ChildSensor id="rotation"/><ChildSensor id="tangentialpressure"/></params>'
-PARAMS={**P,'PaintOpAction':'1','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeSensor':COMBO,'MaskingBrush/Preset/SizeValue':'.5','MaskingBrush/Preset/PressureOpacity':'true','MaskingBrush/Preset/OpacitySensor':COMBO,'MaskingBrush/Preset/PressureFlow':'true','MaskingBrush/Preset/FlowSensor':COMBO,'MaskingBrush/Preset/PressureRatio':'true','MaskingBrush/Preset/RatioSensor':COMBO,'MaskingBrush/Preset/PressureMirror':'true','MaskingBrush/Preset/HorizontalMirrorEnabled':'true','MaskingBrush/Preset/MirrorSensor':COMBO,'MaskingBrush/Preset/PressureScatter':'true','MaskingBrush/Preset/ScatterSensor':COMBO,'MaskingBrush/Preset/ScatterValue':'.2'}
+PARAMS={**P,'PaintOpAction':'2','MaskingBrush/UseMasterSize':'false','MaskingBrush/Preset/brush_definition':AUTO,'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="drawingangle" lockedAngleMode="0" fanCornersEnabled="1" fanCornersStep="30"/>','MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeSensor':COMBO,'MaskingBrush/Preset/SizeValue':'.5','MaskingBrush/Preset/PressureOpacity':'true','MaskingBrush/Preset/OpacitySensor':COMBO,'MaskingBrush/Preset/PressureFlow':'true','MaskingBrush/Preset/FlowSensor':COMBO,'MaskingBrush/Preset/PressureRatio':'true','MaskingBrush/Preset/RatioSensor':COMBO,'MaskingBrush/Preset/PressureMirror':'true','MaskingBrush/Preset/HorizontalMirrorEnabled':'true','MaskingBrush/Preset/MirrorSensor':COMBO,'MaskingBrush/Preset/PressureScatter':'true','MaskingBrush/Preset/ScatterSensor':COMBO,'MaskingBrush/Preset/ScatterValue':'.2'}
 def native(tmp,patch=None,external=None):
     params={**PARAMS,**(patch or{})};raw=authored(params);path=Path(tmp)/'Own190.kpp';path.write_bytes(raw);c=convert.Catalog(Path(tmp)/'native');convert_krita(path,c,external);return raw,c
 class IndependentMask190Tests(unittest.TestCase):
+ def test_child_alpha_texture_retains_pressure_strength_and_erase_variant(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  texture=ET.fromstring('<params>'+embedded_texture_params(strength=.65, mode=1, auto_invert=True)+'</params>')
+  params={f"MaskingBrush/Preset/{p.get('name')}":p.text for p in texture}
+  params.update({
+      'MaskingBrush/Preset/Texture/Strength/UseCurve':'true',
+      'MaskingBrush/Preset/Texture/Strength/Sensor':'<params id="pressure"><curve>0,0;1,1;</curve></params>',
+  })
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,params)
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertNotIn('texture',root)
+   child=root['behavior']['dual']['brush']
+   self.assertEqual(child['texture']['application']['mode'],'subtract')
+   self.assertEqual(child['texture']['strength'],.65)
+   self.assertNotEqual(child['texture']['id'],child['texture']['eraseId'])
+   self.assertEqual(child['behavior']['modulations']['grainDepth'][0]['control'],'pressure')
+ def test_child_height_texture_survives_without_parent_texture(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  texture=ET.fromstring('<params>'+embedded_texture_params(strength=.65, mode=12)+'</params>')
+  params={f"MaskingBrush/Preset/{p.get('name')}":p.text for p in texture}
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,params)
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertNotIn('texture',root)
+   child=root['behavior']['dual']['brush']
+   self.assertEqual(child['texture']['application']['mode'],'height')
+ def test_child_texture_material_keeps_its_gray_and_alpha_planes(self):
+  from test_krita_hatching_texture import embedded_texture_params
+  for mode,kind in ((2,'lightness'),(3,'gradient')):
+   with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+    texture=ET.fromstring('<params>'+embedded_texture_params(strength=.65, mode=mode, auto_invert=True)+'</params>')
+    params={f"MaskingBrush/Preset/{p.get('name')}":p.text for p in texture}
+    _,catalog=native(tmp,params)
+    self.assertEqual(catalog.skipped,[])
+    root=catalog.brushes[0]['descriptor']
+    self.assertNotIn('texture',root)
+    material=root['behavior']['dual']['brush']['texture']['material']
+    self.assertEqual(material['kind'],kind)
+    self.assertIn('alpha',material)
+    self.assertIn('eraseAlpha',material)
+ def test_child_keeps_its_own_tip_and_spacing_dynamics(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{
+      'MaskingBrush/Preset/PressureSharpness':'true',
+      'MaskingBrush/Preset/SharpnessUseCurve':'true',
+      'MaskingBrush/Preset/SharpnessValue':'.6',
+      'MaskingBrush/Preset/SharpnessSensor':'<params id="pressure"/>',
+      'MaskingBrush/Preset/PressureSoftness':'true',
+      'MaskingBrush/Preset/SoftnessUseCurve':'true',
+      'MaskingBrush/Preset/SoftnessValue':'.8',
+      'MaskingBrush/Preset/SoftnessSensor':'<params id="pressure"/>',
+      'MaskingBrush/Preset/PressureSpacing':'true',
+      'MaskingBrush/Preset/SpacingUseCurve':'true',
+      'MaskingBrush/Preset/SpacingValue':'.75',
+      'MaskingBrush/Preset/SpacingSensor':'<params id="pressure"/>',
+   })
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   child=root['behavior']['dual']['brush']
+   self.assertNotIn('alphaThreshold',root['tip'])
+   self.assertEqual(child['tip']['alphaThreshold'],{'value':.6,'softness':0})
+   self.assertEqual(child['behavior']['modulations']['sharpness'][0]['control'],'pressure')
+   self.assertNotIn('softness',root['behavior'])
+   self.assertEqual(child['behavior']['softness'],.8)
+   self.assertEqual(child['behavior']['modulations']['softness'][0]['control'],'pressure')
+   self.assertNotIn('dynamics',root['behavior']['spacing'])
+   self.assertEqual(child['behavior']['spacing']['dynamics'][0]['control'],'pressure')
+   self.assertAlmostEqual(child['behavior']['spacing']['coefficient'],.075)
+ def test_predefined_child_uses_native_spacing_when_omitted(self):
+  from test_krita_variable_gih import frame
+  brush='<Brush type="gbr_brush" filename="own.gbr" scale="1"{}/>'
+  for attribute,expected in (('',.25),(' spacing=".1"',.1)):
+   with self.subTest(attribute=attribute),tempfile.TemporaryDirectory() as tmp:
+    _,catalog=native(tmp,{'MaskingBrush/Preset/brush_definition':brush.format(attribute)},
+                     {'own.gbr':frame(3,3,bytes([128])*9)})
+    self.assertFalse(catalog.skipped)
+    child=catalog.brushes[0]['descriptor']['behavior']['dual']['brush']
+    self.assertEqual(child['spacing'],expected)
+    self.assertEqual(child['behavior']['spacing']['coefficient'],expected)
+ def test_masking_painter_color_sources_use_their_own_resources(self):
+  for source in ('pattern','lockedpattern','uniform_random','total_random','gradient'):
+   with self.subTest(source=source),tempfile.TemporaryDirectory() as tmp:
+    _,catalog=native(tmp,{'MaskingBrush/Preset/ColorSource/Type':source})
+    if source in ('pattern','lockedpattern'):
+     self.assertEqual(catalog.skipped,[])
+     note=next(n for n in catalog.brushes[0]['compatibility'] if n['feature']=='masking.colorSource')
+     self.assertEqual(note['status'],'supported')
+     self.assertIn('plain white foreground',note['detail'])
+    elif source in ('uniform_random','total_random'):
+     self.assertEqual(catalog.skipped,[])
+     root=catalog.brushes[0]['descriptor']
+     child=root['behavior']['dual']['brush']
+     self.assertEqual(child['behavior']['colorSource'],{
+         'version':1,'kind':'uniformRandom' if source=='uniform_random' else 'totalRandom',
+     })
+     lib=catalog.write()
+     env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+     path=Path(tmp)/'mask-random.grafetto-brushes.json';path.write_text(json.dumps(env))
+     portable=convert.Catalog(Path(tmp)/'portable')
+     convert.portable_bundle(path,portable)
+     self.assertEqual(portable.brushes,catalog.brushes)
+    else:
+     self.assertEqual(catalog.brushes,[])
+     reason=catalog.skipped[0]['reasons'][0]
+     self.assertIn('masking.colorSource:',reason)
+     self.assertIn(source,reason)
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{'ColorSource/Type':'pattern','MaskingBrush/Preset/ColorSource/Type':'plain'})
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertEqual(root['behavior']['colorSource'],{'version':1,'kind':'pattern'})
+   self.assertNotIn('colorSource',root['behavior']['dual']['brush']['behavior'])
+   self.assertTrue(independent_mask190_scope(root))
+ def test_masking_pattern_fallback_mixes_white_with_black(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{
+      'MaskingBrush/Preset/ColorSource/Type':'pattern',
+      'MaskingBrush/Preset/PressureMix':'true',
+      'MaskingBrush/Preset/MixValue':'.25',
+      'MaskingBrush/Preset/MixUseCurve':'false',
+   })
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   child=root['behavior']['dual']['brush']
+   self.assertNotIn('colorMix',root['behavior'])
+   self.assertEqual(child['behavior']['colorMix'],{
+      'version':2,'value':.25,'dynamic':{'control':'off','minimum':0,'jitter':0},
+   })
+   lib=catalog.write()
+   env={'library':lib,'assets':{a['id']:base64.b64encode((catalog.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+   path=Path(tmp)/'mask-mix.grafetto-brushes.json';path.write_text(json.dumps(env))
+   portable=convert.Catalog(Path(tmp)/'portable')
+   convert.portable_bundle(path,portable)
+   self.assertEqual(portable.brushes,catalog.brushes)
+ def test_primary_pixel_mix_is_kept_with_independent_mask(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   _,catalog=native(tmp,{
+      'PressureMix':'true','MixValue':'.75','MixUseCurve':'false',
+   })
+   self.assertEqual(catalog.skipped,[])
+   root=catalog.brushes[0]['descriptor']
+   self.assertEqual(root['version'],190)
+   self.assertEqual(root['behavior']['colorMix']['value'],.75)
+   self.assertNotIn('colorMix',root['behavior']['dual']['brush']['behavior'])
+   convert.validate_portable_profile(root)
+ def test_unused_master_coefficient_does_not_reject_absolute_child_size(self):
+  for master in ('false','true'):
+   for ratio in ('1','9','0.001'):
+    with self.subTest(master=master,ratio=ratio),tempfile.TemporaryDirectory() as tmp:
+     _,c=native(tmp,{'MaskingBrush/UseMasterSize':master,'MaskingBrush/MasterSizeCoeff':ratio})
+     if master=='true' and ratio!='1':
+      self.assertEqual(len(c.skipped),1);self.assertIn('master size',c.skipped[0]['reasons'][0]);self.assertEqual(c.brushes,[])
+     else:
+      self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1)
+      dual=c.brushes[0]['descriptor']['behavior']['dual']
+      if master=='false':self.assertEqual(dual['sizePolicy'],{'kind':'resource','diameter':16.0})
+      else:self.assertEqual(dual['sizePolicy'],{'kind':'master260','coefficient':1.0,'maxDiameter':3000})
+ def test_absolute_size_still_validates_mask_composite_and_child_clock(self):
+  for patch in ({'MaskingBrush/MaskingCompositeOp':'unknown'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'}):
+   with self.subTest(patch=patch),tempfile.TemporaryDirectory() as tmp:
+    _,c=native(tmp,{'MaskingBrush/UseMasterSize':'false','MaskingBrush/MasterSizeCoeff':'9',**patch})
+    self.assertEqual(len(c.skipped),1);self.assertEqual(c.brushes,[])
  def test_perspective_without_assistant_is_not_private_mask_authority(self):
   from independent_mask190 import uses_native_mask190_controls,validate_independent_mask190
   root={'version':58,'behavior':{'modulations':{'size':[{'control':'perspective','minimum':0,'jitter':0,'curve':[[0,0],[1,1]]}]}}}
@@ -67,7 +232,7 @@ class IndependentMask190Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    raw,c=native(tmp);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertTrue(independent_mask190_scope(d));child=d['behavior']['dual']['brush'];self.assertEqual(d['version'],190);self.assertEqual(child['version'],190);self.assertEqual(d['behavior']['dual']['sizePolicy'],{'kind':'resource','diameter':16});self.assertEqual(child['behavior']['strokeInput']['fanCorners'],{'stepDegrees':30});self.assertIn('scatter',child)
    for target in('size','opacity','flow','roundness','scatter'):self.assertIn(target,child['behavior']['modulations'])
-   self.assertIn('dynamics',child['behavior']['mirror']);expr=child['behavior']['modulations']['size'][0]['combine'];self.assertEqual(expr['constant'],.5);self.assertEqual([x['control']for x in expr['scaling']],['pressureIn','perspective','tangentialPressure']);self.assertEqual(expr['additive'][0]['control'],'barrelRotation')
+   self.assertIn('dynamics',child['behavior']['mirror']);expr=child['behavior']['modulations']['size'][0]['combine'];self.assertEqual(expr['constant'],.5);self.assertEqual([x['control']for x in expr['scaling']],['pressureIn','tangentialPressure','perspective']);self.assertEqual(expr['additive'][0]['control'],'barrelRotation')
    lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};p=Path(tmp)/'own.grafetto-brushes.json';p.write_text(json.dumps(env));o=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)
    if os.environ.get('DURABLE190'):
     target=Path(os.environ['DURABLE190']);target.mkdir(exist_ok=True);(target/'Own190.kpp').write_bytes(raw);(target/'library.json').write_text(json.dumps(lib,indent=2));(target/'portable.json').write_text(json.dumps(env,indent=2))
@@ -83,6 +248,27 @@ class IndependentMask190Tests(unittest.TestCase):
   text='<Brush type="kis_text_brush" spacing=".2" text="ABA" font="Arial,12,-1,5,50,0,0,0,0,0" pipe="true"/>'
   with tempfile.TemporaryDirectory()as tmp:
    _,c=native(tmp,{'MaskingBrush/Preset/brush_definition':text});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush'];a=child['tip']['animation'];self.assertEqual(a['mode'],'incremental');self.assertEqual(len(a['frames']),3);self.assertEqual(a['frames'][0],a['frames'][2]);self.assertNotEqual(a['frames'][0],a['frames'][1]);self.assertTrue(any('substituted' in w for w in c.brushes[0]['warnings']))
+ def test_child_text_ignores_foreign_scale(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   sizes=[]
+   for i,scale in enumerate(('1','9')):
+    folder=Path(tmp)/str(i);folder.mkdir()
+    tip=f'<Brush type="kis_text_brush" text="AB" font="{font}" scale="{scale}"/>'
+    _,c=native(str(folder),{'MaskingBrush/Preset/brush_definition':tip,'MaskingBrush/UseMasterSize':'false'})
+    self.assertFalse(c.skipped);sizes.append(c.brushes[0]['descriptor']['behavior']['dual']['sizePolicy']['diameter'])
+   self.assertEqual(sizes[0],sizes[1])
+ def test_child_text_native_default_and_literal_pipe(self):
+  font='DejaVu Sans,12,-1,5,50,0,0,0,0,0'
+  with tempfile.TemporaryDirectory() as tmp:
+   results=[]
+   for i,tip in enumerate((f'<Brush type="kis_text_brush" font="{font}"/>',f'<Brush type="kis_text_brush" font="{font}" text="The quick brown fox ate your text"/>')):
+    (Path(tmp)/str(i)).mkdir();_,c=native(str(Path(tmp)/str(i)),{'MaskingBrush/Preset/brush_definition':tip});self.assertFalse(c.skipped);results.append(c.brushes[0]['descriptor']['behavior']['dual']['brush']['tip'])
+   self.assertEqual(results[0],results[1])
+   self.assertTrue(any(note['feature']=='masking.pixelTextTip' for note in c.brushes[0]['compatibility']))
+   for mode in ('1','TRUE','true'):
+    (Path(tmp)/("pipe-"+mode)).mkdir();_,c=native(str(Path(tmp)/("pipe-"+mode)),{'MaskingBrush/Preset/brush_definition':f'<Brush type="kis_text_brush" font="{font}" text="AB" pipe="{mode}"/>'});self.assertFalse(c.skipped)
+    child=c.brushes[0]['descriptor']['behavior']['dual']['brush'];self.assertEqual(child['tip'].get('animation',{}).get('mode')=='incremental',mode=='true')
  def test_active_non_UI_flags_declined_instead_of_stripped(self):
   for patch in[{'MaskingBrush/Preset/PressureHue':'true'},{'MaskingBrush/Preset/PaintOpSettings/isAirbrushing':'true'},{'MaskingBrush/Preset/MaskingBrush/Enabled':'true'},{'MaskingBrush/MaskingCompositeOp':'invented'}]:
    with self.subTest(patch=patch),tempfile.TemporaryDirectory()as tmp:
@@ -100,13 +286,11 @@ class IndependentMask190Tests(unittest.TestCase):
      for a in lib['assets']:(target/a['file']).write_bytes((c.output/a['file']).read_bytes())
     env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode()for a in lib['assets']}};path=Path(tmp)/'check.grafetto-brushes.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
  def test_text_overlay_does_not_eagerly_read_unrelated_resource(self):
-  from collections.abc import Mapping
   from native_mask190 import lower_pair
   from krita_import import _preset_impl
-  class Lazy(Mapping):
-   def __iter__(self):return iter(['unrelated.png'])
-   def __len__(self):return 1
-   def __getitem__(self,key):raise AssertionError('Unrelated lazy payload read')
+  # a6ceb5274 scans map values for archive provenance; laziness lives in callable payloads.
+  def unrelated():raise AssertionError('Unrelated lazy payload read')
+  Lazy=lambda:{'unrelated.png':unrelated}
   with tempfile.TemporaryDirectory()as tmp:
    raw=authored(PARAMS);c=convert.Catalog(Path(tmp)/'lazy');result=lower_pair(raw,'Own190.kpp',c,Lazy(),_preset_impl,dict(sequential_xy=False,stroke_input=False,timed_input=False,_allow_texture_material=True,_default_input_policy=None,_native_sampling_candidate=None,_primary_clock_read=False,_bristle_source_capture=None));self.assertTrue(independent_mask190_scope(result['descriptor']))
  def test_forged_primitive_values_reject_before_asset_outputs(self):
@@ -131,3 +315,14 @@ class IndependentMask190Tests(unittest.TestCase):
   with tempfile.TemporaryDirectory()as tmp:
    c=convert.Catalog(Path(tmp)/'old');convert_krita(original/'Authored187188.bundle',c);self.assertEqual(c.skipped,[]);self.assertEqual(c.write(),expected)
 if __name__=='__main__':unittest.main()
+
+class IndependentCompoundScatterTests(unittest.TestCase):
+ def test_root_and_child_strength_five_roundtrip(self):
+  sensors='<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>'
+  patch={'PressureScatter':'true','ScatterValue':'5','ScattercurveMode':'1','ScatterSensor':sensors,'MaskingBrush/Preset/PressureScatter':'true','MaskingBrush/Preset/ScatterValue':'5','MaskingBrush/Preset/ScattercurveMode':'1','MaskingBrush/Preset/ScatterSensor':sensors}
+  with tempfile.TemporaryDirectory() as tmp:
+   _,c=native(tmp,patch);self.assertEqual(c.skipped,[]);root=c.brushes[0]['descriptor'];child=root['behavior']['dual']['brush']
+   for d in (root,child):
+    self.assertEqual(d['scatter']['radius'],5);self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+   lib=c.write();env={'library':lib,'assets':{a['id']:base64.b64encode((c.output/a['file']).read_bytes()).decode() for a in lib['assets']}}
+   p=Path(tmp)/'scatter.grafetto-brushes.json';p.write_text(json.dumps(env));o=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(p,o);self.assertEqual(o.brushes,c.brushes)

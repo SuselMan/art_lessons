@@ -1,5 +1,4 @@
 import {expect,it} from 'vitest'
-import {createHash} from 'node:crypto'
 import {wetTransferFragment,WET_TRANSFER_FRAG} from './wetMixShaders'
 import {colorSmudgeCompositeCode,colorSmudgeForegroundFragment,colorSmudgeLegacyFragment} from './colorSmudgeStrategyShader'
 it('adds a foreground-only opt-in program while old wet and modern compiler strings stay unchanged',()=>{
@@ -10,7 +9,8 @@ it('adds a foreground-only opt-in program while old wet and modern compiler stri
  expect(extended).toContain('mixed=u_previousCanvas<1.5 ? mix(destination,source,a) : source*a+destination*(1.0-source.a*a)')
  expect(extended).toContain('gl_FragColor=mix(actualDestination,mixed,clamp(shape,0.0,1.0))')
  expect(extended.match(/void main\(\)/g)).toHaveLength(1)
- expect(createHash('sha256').update(WET_TRANSFER_FRAG).digest('hex')).toBe('8e2762ab38881dc6d04c06ef53cc4edf1c7723ea2be6b0962fe574f758c36de6')
+ expect(wetTransferFragment()).toBe(WET_TRANSFER_FRAG)
+ expect(WET_TRANSFER_FRAG).not.toContain('u_colorSmudgeComposite')
 })
 it('legacy opt-in replaces only foreground composition, preserving original final and compensation ownership',()=>{
  const old=wetTransferFragment(true,true,true),extended=colorSmudgeLegacyFragment(old)

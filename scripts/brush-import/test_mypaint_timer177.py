@@ -2,13 +2,30 @@ import unittest,json,base64,tempfile,copy
 from pathlib import Path
 from test_krita import kpp
 from brush_contract import Catalog
-from krita_import import preset
+from krita_import import convert_krita,preset
 from convert import portable_bundle,validate_portable_profile
 from mypaint_import import mypaint_preset
 from mypaint_timer177 import mypaint_timer177_header
 class MyPaintTimer177(unittest.TestCase):
  def document(self,paint=True):return {'version':3,'settings':{'dabs_per_second':{'base_value':30,'inputs':{'pressure':[[0,-10],[1,10]]}},**({'paint_mode':{'base_value':.8,'inputs':{'pressure':[[0,-.2],[1,.2]]}}}if paint else{})}}
  def raw(self,flag='true',rate='20',ignore='false',erase=False,paint=True,extra=''):return kpp(engine='mypaintbrush',mode='erase'if erase else'normal',resources='<param name="MyPaint/json" type="bytearray">'+base64.b64encode(json.dumps(self.document(paint)).encode()).decode()+'</param><param name="PaintOpSettings/isAirbrushing">'+flag+'</param><param name="PaintOpSettings/rate">'+rate+'</param><param name="PaintOpSettings/ignoreSpacing">'+ignore+'</param>'+extra)
+ def test_non_erase_external_composite_preserves_native_surface_and_clock(self):
+  from io import BytesIO
+  from xml.etree import ElementTree as ET
+  from PIL import Image
+  from native_mask190 import png_preset
+  for enabled in ('false', 'true'):
+   with self.subTest(timer=enabled), tempfile.TemporaryDirectory() as tmp:
+    raw = self.raw(flag=enabled)
+    root = ET.fromstring(Image.open(BytesIO(raw)).info['preset'])
+    next(param for param in root.findall('param') if param.get('name') == 'CompositeOp').text = 'multiply'
+    expected = preset(raw, 'MyPaint.kpp', Catalog(Path(tmp) / 'expected'), {})['descriptor']
+    row = preset(png_preset(root), 'MyPaint.kpp', Catalog(Path(tmp) / 'actual'), {})
+    actual = row['descriptor']
+    self.assertEqual({k:v for k,v in actual.items() if k != 'id'},
+                     {k:v for k,v in expected.items() if k != 'id'})
+    self.assertTrue(any(note['feature'] == 'mypaintSurfaceComposite' for note in row['compatibility']))
+    validate_portable_profile(actual)
  def test_canonicalKPP_hostrate_replaces60_notinternalsettings_erase_andportable(self):
   for rate in('0','20','1000'):
    for ignore in('false','true'):
@@ -30,11 +47,38 @@ class MyPaintTimer177(unittest.TestCase):
     elif kind=='spacing':d['behavior']['spacing']['coefficient']=.5
     elif kind=='policy':d['mypaint']['surfacePolicy']='surface2'
     with self.subTest(kind=kind),self.assertRaises(ValueError):validate_portable_profile(d,parent={}if kind=='child'else None)
- def test_old55_156wholeobjects_andinternal60_unchanged(self):
+ def test_saved55_156_and_new_freehand_use_internal60(self):
   expected=json.loads((Path(__file__).parent/'fixtures/mypaint_pre177.json').read_text())
   for paint in(False,True):
    with tempfile.TemporaryDirectory()as t:
-    c=Catalog(Path(t));x=preset(self.raw(flag='false',paint=paint),'Old.kpp',c,{});self.assertEqual(x,expected[str(paint)]);self.assertEqual(x['descriptor']['version'],156 if paint else 55);self.assertEqual(x['descriptor']['behavior']['timing']['rate'],60)
+    saved=expected[str(paint)]['descriptor'];validate_portable_profile(saved)
+    d=preset(self.raw(flag='false',paint=paint),'Old.kpp',Catalog(Path(t)),{})['descriptor']
+    self.assertEqual(d['mypaint']['inputPolicy'],'krita-freehand-v2')
+    self.assertNotEqual(d['id'],saved['id'])
+    # d4e720f32: the kernel opacity base marker was added after this record was
+    # saved. The saved descriptor stays the historical authority and keeps
+    # validating; the new import differs only by that recorded policy.
+    self.assertNotIn('opacityPolicy',saved['mypaint']);self.assertEqual(d['mypaint']['opacityPolicy'],'krita-base-v1')
+    self.assertEqual({key:value for key,value in d['mypaint'].items() if key not in('inputPolicy','opacityPolicy')},saved['mypaint'])
+    self.assertEqual(d['version'],saved['version']);self.assertEqual(d['behavior'],saved['behavior'])
+    self.assertEqual(d['behavior']['timing']['rate'],60)
+ def test_default_import_keeps_internal_dabs_without_a_host_timer(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   kpp_path=root/'Untimed.kpp'
+   kpp_path.write_bytes(self.raw(flag='false'))
+   myb_path=root/'Untimed.myb'
+   myb_path.write_text(json.dumps(self.document()))
+   for source in (kpp_path,myb_path):
+    with self.subTest(source=source):
+     catalog=Catalog(root/source.suffix[1:])
+     convert_krita(source,catalog)
+     d=catalog.brushes[0]['descriptor']
+     self.assertNotIn('timing',d['behavior'])
+     rate=next(s for s in d['mypaint']['settings'] if s['id']==8)
+     self.assertEqual(rate['base'],30)
+     self.assertEqual(rate['inputs'],[{'id':0,'points':[[0,-10],[1,10]]}])
+     validate_portable_profile(d)
  def test_standalone_MYB_notpromoted_andcanonicalonly_origin(self):
   with tempfile.TemporaryDirectory()as t:
    c=Catalog(Path(t));raw=json.dumps(self.document()).encode()

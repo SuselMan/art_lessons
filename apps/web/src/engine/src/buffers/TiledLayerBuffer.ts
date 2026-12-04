@@ -165,14 +165,34 @@ export type TileDownsampler = (
  *  after the one operation that made them, so there's nothing to gain and a
  *  real correctness gap to lose (recovering one would need a rebuildTile
  *  they were never given). */
+// WIP #872: partial opt-in observation; NOT a complete mutation generation.
+const particle212PartialEpochs=new WeakMap<object,{version:bigint;active:number}>()
+const particle212HandoffLocks=new WeakSet<object>()
+const assertParticle212Unlocked=(owner:object)=>{if(particle212HandoffLocks.has(owner))throw Error('Particle212 target handoff in progress')}
+const noteParticle212PartialMutation=(owner:object):void=>{const state=particle212PartialEpochs.get(owner);if(state?.active)state.version++}
 export class TiledLayerBuffer implements ILayerBuffer {
+  particle212AcquireHandoff():()=>void {
+    assertParticle212Unlocked(this);particle212HandoffLocks.add(this)
+    let released=false
+    return ()=>{if(!released){released=true;particle212HandoffLocks.delete(this)}}
+  }
+  /** WIP identity-bound partial epoch. Direct mutable fields/raw GL bypass it. */
+  particle212CapturePartialEpoch():{assertCurrent:()=>void;release:()=>void} {
+    const state=particle212PartialEpochs.get(this)
+    if(!state)throw Error('Particle212 unregistered owner identity')
+    state.active++
+    const expected=state.version
+    let released=false
+    return {assertCurrent:()=>{if(released||state.version!==expected)throw Error('Particle212 partial owner epoch changed')},release:()=>{if(released)return;released=true;state.active--}}
+  }
+
   private readonly gl: WebGLRenderingContext
   private readonly tileW: number
   private readonly tileH: number
   // Insertion order doubles as LRU order: touch() deletes-then-reinserts a
   // key to bump it to the most-recently-used (last) position, so the first
   // key in Map iteration order is always the least-recently-used one.
-  private readonly tiles = new Map<string, AccumulationBuffer>()
+  private tiles = new Map<string, AccumulationBuffer>()
   private materialPlaneUnits=0
 
   private createFineTile():AccumulationBuffer {
@@ -191,7 +211,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
   // the GPU texture, never the knowledge of what was on it — same spirit as
   // `evicted` itself). null means "this tile currently holds no content."
   // See PaintTarget.contentRect's own doc comment for the full reasoning.
-  private readonly contentRects = new Map<string, WorldRect | null>()
+  private contentRects = new Map<string, WorldRect | null>()
   private readonly rebuildTile: TileRebuilder | undefined
   // (#365) The coarse level: one buffer per COARSE_FACTOR x COARSE_FACTOR
   // block of fine tiles, same texture size, so 1/COARSE_FACTOR the
@@ -218,7 +238,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
   // frame of every stroke — at any zoom, including 100%, where no level is
   // read at all. A level now catches up when something first asks for it,
   // which for the two nobody is looking at is not during a stroke.
-  private readonly pendingDownsample = new Map<CoarseFactor, Set<string>>()
+  private pendingDownsample = new Map<CoarseFactor, Set<string>>()
   private readonly downsampleTile: TileDownsampler | undefined
   private readonly maxResidentTiles: number
   // Counter, not boolean, so nested suspend/resume (defensive — nothing in
@@ -253,6 +273,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
     downsampleTile?: TileDownsampler,
     onDestroy?: (buffer: TiledLayerBuffer) => void,
   ) {
+    particle212PartialEpochs.set(this,{version:0n,active:0})
     this.gl = gl
     this.onDestroy = onDestroy
     this.tileW = tileW
@@ -277,22 +298,38 @@ export class TiledLayerBuffer implements ILayerBuffer {
   get evictedTileCount(): number { return this.evicted.size }
 
   dryColorSmudge():void {
+    assertParticle212Unlocked(this)
     if(!this.materialPlaneUnits)return
     for(const tile of this.tiles.values())tile.dryColorSmudge()
   }
 
   /** Borrow only the known BEGIN image. Never rebuild evicted tiles from a later log. */
   gridBeginTargets():readonly PaintTarget[]|undefined {
+    assertParticle212Unlocked(this)
     if(this.evicted.size)return undefined
     return this.allResident()
   }
   private tileRecoveryPending?:TileRecoveryNotReady
   get pendingTileRecovery():TileRecoveryNotReady|undefined{return this.tileRecoveryPending}
   private gridPinEpoch=0
-  private readonly gridPins=new Map<string,{buffer:AccumulationBuffer;count:number}>()
+  private gridPins=new Map<string,{buffer:AccumulationBuffer;count:number}>()
+  /** Experimental private-stage owner handoff. Does not publish into another
+   * layer: callers must coordinate that transfer before using this capability. */
+  particle212PreparePrivateDetach(expected:readonly AccumulationBuffer[]):{validate:()=>void;detach:()=>readonly AccumulationBuffer[];revert:()=>void} {
+    if(this.rebuildTile||this.downsampleTile||this.evicted.size||this.gridPins.size||this.materialPlaneUnits||this.tiles.size!==expected.length||new Set(expected).size!==expected.length)throw Error('Particle212 private detach scope rejected')
+    const tiles=this.tiles,entries=[...tiles],buffers=entries.map(([,value])=>value)
+    if(buffers.some(buffer=>!expected.includes(buffer)||buffer.colorSmudge))throw Error('Particle212 private detach buffer mismatch')
+    let used=false,empty:Map<string,AccumulationBuffer>|undefined
+    const validate=()=>{
+      if(used||this.tiles!==tiles||this.gridPins.size||this.materialPlaneUnits||this.tiles.size!==entries.length||entries.some(([key,value])=>this.tiles.get(key)!==value))throw Error('Particle212 private detach stale')
+    }
+    return {validate,detach:()=>{validate();used=true;empty=new Map();this.tiles=empty;return buffers},revert:()=>{if(!used||this.tiles!==empty||!empty||empty.size||this.gridPins.size)throw Error('Particle212 private detach cannot revert');this.tiles=tiles}}
+  }
   /** Pins destination keys on this exact target generation; stale releases cannot touch a replacement. */
-  pinGridDestinations(targets:readonly PaintTarget[]):{assertCurrent():void;release():void}{
-    const epoch=this.gridPinEpoch,held=new Map<string,AccumulationBuffer>()
+  pinGridDestinations(targets:readonly PaintTarget[]):{assertCurrent():void;release():void;particle212PrepareTransfer(replacements:readonly AccumulationBuffer[],bounds?:readonly (WorldRect|null)[],stableTiles?:boolean):{validate():void;applyUnchecked():readonly AccumulationBuffer[];apply():readonly AccumulationBuffer[];revert():void}}{
+    assertParticle212Unlocked(this)
+    const epoch=this.gridPinEpoch
+    let held=new Map<string,AccumulationBuffer>()
     for(const t of targets){
       const key=tileKey(Math.floor(t.originX/this.tileW),Math.floor(t.originY/this.tileH))
       if(this.tiles.get(key)!==t.buffer)throw Error('Grid destination target changed before pin')
@@ -301,9 +338,112 @@ export class TiledLayerBuffer implements ILayerBuffer {
     for(const[key,buffer]of held){const old=this.gridPins.get(key);if(old&&old.buffer!==buffer)throw Error('Grid destination pin generation mismatch');this.gridPins.set(key,{buffer,count:(old?.count??0)+1})}
     let released=false
     const assertCurrent=()=>{if(released||this.gridPinEpoch!==epoch)throw Error('Grid destination lease retired');for(const[key,buffer]of held)if(this.tiles.get(key)!==buffer)throw Error('Grid destination lease rebound')}
-    return{assertCurrent,release:()=>{if(released)return;released=true;if(this.gridPinEpoch!==epoch)return;for(const[key,buffer]of held){const entry=this.gridPins.get(key);if(entry?.buffer!==buffer)continue;if(--entry.count===0)this.gridPins.delete(key)}this.evictIfOverBudget()}}
+    return{assertCurrent,release:()=>{if(released)return;released=true;if(this.gridPinEpoch!==epoch)return;for(const[key,buffer]of held){const entry=this.gridPins.get(key);if(entry?.buffer!==buffer)continue;if(--entry.count===0)this.gridPins.delete(key)}this.evictIfOverBudget()},
+      // WIP ONLY. Target-side transfer, not a complete shared scratch commit.
+      particle212PrepareTransfer:(inputReplacements,bounds,stableTiles=false)=>{
+        const replacements=[...inputReplacements],transferTargets=targets.map(t=>({...t}))
+        assertCurrent();this.particle212AssertExclusivePins(transferTargets)
+        if(replacements.length!==held.size||transferTargets.length!==held.size||bounds&&bounds.length!==replacements.length)throw Error('Particle212 transfer count mismatch')
+        const metadata=this.particle212MetadataGuard(transferTargets),oldTiles=this.tiles,oldPins=this.gridPins,oldHeld=held,nextTiles=new Map(this.tiles),nextPins=new Map(this.gridPins),nextHeld=new Map<string,AccumulationBuffer>(),retired:AccumulationBuffer[]=[],seen=new Set<AccumulationBuffer>()
+        const oldRects=this.contentRects,oldPending=this.pendingDownsample,nextRects=new Map(oldRects),nextPending=new Map([...oldPending].map(([factor,keys])=>[factor,new Set(keys)])),finalMapping=this.particle212FinalMappingStamp()
+        for(let i=0;i<transferTargets.length;i++){
+          const t=transferTargets[i],replacement=replacements[i],key=tileKey(Math.floor(t.originX/this.tileW),Math.floor(t.originY/this.tileH))
+          if(!replacement||replacement.gl!==this.gl||replacement.width!==t.buffer.width||replacement.height!==t.buffer.height||this.particle212ContainsBuffer(replacement)||seen.has(replacement))throw Error('Invalid Particle212 transfer buffer')
+          seen.add(replacement)
+          if(stableTiles){retired.push(replacement);nextHeld.set(key,t.buffer)}
+          else{retired.push(t.buffer);nextHeld.set(key,replacement);nextTiles.set(key,replacement);nextPins.set(key,{buffer:replacement,count:1})}
+          const rect=bounds?.[i]
+          if(rect){
+            if(![rect.minX,rect.minY,rect.maxX,rect.maxY].every(Number.isFinite)||rect.minX<t.originX||rect.minY<t.originY||rect.maxX>t.originX+this.tileW||rect.maxY>t.originY+this.tileH||rect.maxX<=rect.minX||rect.maxY<=rect.minY)throw Error('Particle212 invalid staged content bounds')
+            const old=oldRects.get(key),r={minX:Math.floor(rect.minX),minY:Math.floor(rect.minY),maxX:Math.ceil(rect.maxX),maxY:Math.ceil(rect.maxY)}
+            nextRects.set(key,old?{minX:Math.min(old.minX,r.minX),minY:Math.min(old.minY,r.minY),maxX:Math.max(old.maxX,r.maxX),maxY:Math.max(old.maxY,r.maxY)}:r)
+          }
+          if(this.downsampleTile)for(const factor of COARSE_FACTORS){let pending=nextPending.get(factor);if(!pending){pending=new Set();nextPending.set(factor,pending)}pending.add(key)}
+        }
+        const tileSnapshot=[...this.tiles],pinSnapshot=[...this.gridPins].map(([key,value])=>({key,object:value,buffer:value.buffer,count:value.count}))
+        const exchanges=stableTiles?transferTargets.map((tile,i)=>tile.buffer.preparePixelExchange(replacements[i])):undefined
+        const revisions=replacements.map(b=>b.contentRevision),oldCallbacks=replacements.map(b=>b.onMaterialStorageChange)
+        const assertWritable=()=>{for(const key of ['tiles','gridPins','contentRects','pendingDownsample'] as const){const d=Object.getOwnPropertyDescriptor(this,key);if(!d||!('value'in d)||!d.writable)throw Error('Particle212 target owner not writable')}}
+        assertWritable()
+        let used=false
+        const validate=()=>{
+          if(used)throw Error('Particle212 transfer already used')
+          assertCurrent();metadata();this.particle212AssertExclusivePins(transferTargets);finalMapping()
+          if(replacements.some((b,i)=>b.contentRevision!==revisions[i]))throw Error('Particle212 transfer buffer changed')
+          const currentTiles=[...this.tiles],currentPins=[...this.gridPins]
+          if(currentTiles.length!==tileSnapshot.length||currentTiles.some(([key,value],i)=>key!==tileSnapshot[i][0]||value!==tileSnapshot[i][1])||currentPins.length!==pinSnapshot.length||currentPins.some(([key,value],i)=>key!==pinSnapshot[i].key||value!==pinSnapshot[i].object||value.buffer!==pinSnapshot[i].buffer||value.count!==pinSnapshot[i].count))throw Error('Particle212 layer owner changed')
+          assertWritable()
+        }
+        // Internal experimental capability: caller must validate immediately
+        // before applying, with no callbacks in between.
+        const applyUnchecked=()=>{used=true;if(exchanges){for(const exchange of exchanges)exchange.apply()}else for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=transferTargets[i].buffer.onMaterialStorageChange;this.tiles=nextTiles;this.gridPins=nextPins;this.contentRects=nextRects;this.pendingDownsample=nextPending;held=nextHeld;return retired}
+        const revert=()=>{if(!used||released||this.tiles!==nextTiles||this.gridPins!==nextPins||this.contentRects!==nextRects||this.pendingDownsample!==nextPending||held!==nextHeld)throw Error('Particle212 target transfer cannot revert');this.tiles=oldTiles;this.gridPins=oldPins;this.contentRects=oldRects;this.pendingDownsample=oldPending;held=oldHeld;if(exchanges){for(const exchange of exchanges)exchange.revert()}else for(let i=0;i<replacements.length;i++)replacements[i].onMaterialStorageChange=oldCallbacks[i]}
+        return {validate,applyUnchecked,apply:()=>{validate();return applyUnchecked()},revert}
+      }}
+  }
+  /** WIP descriptor/native-map observation; not a lock or joint authority. */
+  particle212FinalMappingStamp():()=>void {
+    const own=(object:object,key:string):unknown=>{const d=Object.getOwnPropertyDescriptor(object,key);if(!d||!('value'in d))throw Error('Particle212 final mapping unsupported property');return d.value}
+    const entries=Map.prototype.entries,values=Set.prototype.values
+    const tiles=this.tiles,pins=this.gridPins,rects=this.contentRects,pending=this.pendingDownsample,coarse=this.coarse,evicted=this.evicted,epoch=this.gridPinEpoch
+    const readMap=<K,V>(map:Map<K,V>):[K,V][]=>{if(Object.getPrototypeOf(map)!==Map.prototype)throw Error('Particle212 final mapping unsupported map');return Array.from(entries.call(map)) as [K,V][]}
+    const readSet=<T>(set:Set<T>):T[]=>{if(Object.getPrototypeOf(set)!==Set.prototype)throw Error('Particle212 final mapping unsupported set');return Array.from(values.call(set)) as T[]}
+    const tileSnapshot=readMap(tiles),pinSnapshot=readMap(pins).map(([key,pin])=>({key,pin,buffer:own(pin,'buffer'),count:own(pin,'count')}))
+    const rectSnapshot=readMap(rects).map(([key,rect])=>({key,rect,values:rect?['minX','minY','maxX','maxY'].map(name=>own(rect,name)):null}))
+    const pendingSnapshot=readMap(pending).map(([factor,set])=>({factor,set,keys:readSet(set)}))
+    const coarseSnapshot=readMap(coarse).map(([factor,map])=>({factor,map,entries:readMap(map)})),evictedSnapshot=readSet(evicted)
+    const equal=<T>(a:readonly T[],b:readonly T[])=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]))
+    return ()=>{
+      if(own(this,'tiles')!==tiles||own(this,'gridPins')!==pins||own(this,'contentRects')!==rects||own(this,'pendingDownsample')!==pending||own(this,'coarse')!==coarse||own(this,'evicted')!==evicted||own(this,'gridPinEpoch')!==epoch)throw Error('Particle212 final layer mapping changed')
+      const nowTiles=readMap(tiles),nowPins=readMap(pins),nowRects=readMap(rects),nowPending=readMap(pending),nowCoarse=readMap(coarse)
+      if(nowTiles.length!==tileSnapshot.length||nowTiles.some(([key,value],i)=>key!==tileSnapshot[i][0]||value!==tileSnapshot[i][1])||nowPins.length!==pinSnapshot.length||nowPins.some(([key,pin],i)=>key!==pinSnapshot[i].key||pin!==pinSnapshot[i].pin||own(pin,'buffer')!==pinSnapshot[i].buffer||own(pin,'count')!==pinSnapshot[i].count))throw Error('Particle212 final layer mapping changed')
+      if(nowRects.length!==rectSnapshot.length||nowRects.some(([key,rect],i)=>key!==rectSnapshot[i].key||rect!==rectSnapshot[i].rect||!!rect&&!equal(['minX','minY','maxX','maxY'].map(name=>own(rect,name)),rectSnapshot[i].values!)))throw Error('Particle212 final layer metadata changed')
+      if(nowPending.length!==pendingSnapshot.length||nowPending.some(([factor,set],i)=>factor!==pendingSnapshot[i].factor||set!==pendingSnapshot[i].set||!equal(readSet(set),pendingSnapshot[i].keys))||nowCoarse.length!==coarseSnapshot.length||nowCoarse.some(([factor,map],i)=>factor!==coarseSnapshot[i].factor||map!==coarseSnapshot[i].map||!equal(readMap(map).flat(),coarseSnapshot[i].entries.flat()))||!equal(readSet(evicted),evictedSnapshot))throw Error('Particle212 final layer metadata changed')
+    }
+  }
+  /** WIP #872: identify a resident fine/coarse buffer without exporting maps. */
+  particle212ContainsBuffer(buffer:AccumulationBuffer):boolean {
+    for(const value of this.tiles.values())if(value===buffer)return true
+    for(const level of this.coarse.values())for(const value of level.values())if(value===buffer)return true
+    return false
+  }
+  /** WIP #872: eligibility check only; it never replaces or unlocks tiles. */
+  particle212AssertExclusivePins(targets:readonly PaintTarget[]):void {
+    const seen=new Set<string>()
+    for(const target of targets){
+      const key=tileKey(Math.floor(target.originX/this.tileW),Math.floor(target.originY/this.tileH)),pin=this.gridPins.get(key)
+      if(seen.has(key)||this.tiles.get(key)!==target.buffer||!pin||pin.buffer!==target.buffer||pin.count!==1)throw Error('Particle212 requires exclusive target pins')
+      seen.add(key)
+    }
+  }
+  /** WIP #872: read-only observation of target metadata after pinning.
+   * It is not a lock or a publication API. */
+  particle212MetadataGuard(targets:readonly PaintTarget[]):()=>void {
+    const epoch=this.gridPinEpoch,seen=new Set<string>()
+    const entries=targets.map(t=>{
+      const key=tileKey(Math.floor(t.originX/this.tileW),Math.floor(t.originY/this.tileH))
+      if(seen.has(key)||this.tiles.get(key)!==t.buffer)throw Error('Particle212 target mapping mismatch')
+      seen.add(key)
+      const pin=this.gridPins.get(key)
+      if(!pin||pin.buffer!==t.buffer)throw Error('Particle212 target must be pinned')
+      const rect=this.contentRects.get(key)
+      return {key,buffer:t.buffer,revision:t.buffer.contentRevision,pin:pin.buffer,pinCount:pin.count,
+        hasRect:this.contentRects.has(key),rect:rect?{...rect}:rect,
+        pending:COARSE_FACTORS.map(factor=>this.pendingDownsample.get(factor)?.has(key)??false)}
+    })
+    return ()=>{
+      if(this.gridPinEpoch!==epoch)throw Error('Particle212 target metadata retired')
+      for(const entry of entries){
+        const pin=this.gridPins.get(entry.key),rect=this.contentRects.get(entry.key)
+        if(this.tiles.get(entry.key)!==entry.buffer||entry.buffer.contentRevision!==entry.revision||!pin||pin.buffer!==entry.pin||pin.count!==entry.pinCount||this.contentRects.has(entry.key)!==entry.hasRect)throw Error('Particle212 target metadata changed')
+        if(rect!==entry.rect&&(!rect||!entry.rect||rect.minX!==entry.rect.minX||rect.minY!==entry.rect.minY||rect.maxX!==entry.rect.maxX||rect.maxY!==entry.rect.maxY))throw Error('Particle212 target metadata changed')
+        if(COARSE_FACTORS.some((factor,i)=>(this.pendingDownsample.get(factor)?.has(entry.key)??false)!==entry.pending[i]))throw Error('Particle212 target metadata changed')
+      }
+    }
   }
   clear(): void {
+    assertParticle212Unlocked(this)
+    noteParticle212PartialMutation(this)
     this.gridPinEpoch++;this.gridPins.clear();this.tileRecoveryPending=undefined
     for (const tile of this.tiles.values()) tile.destroy()
     this.tiles.clear()
@@ -313,6 +453,8 @@ export class TiledLayerBuffer implements ILayerBuffer {
   }
 
   destroy(): void {
+    assertParticle212Unlocked(this)
+    noteParticle212PartialMutation(this)
     this.gridPinEpoch++;this.gridPins.clear();this.tileRecoveryPending=undefined
     this.onDestroy?.(this)
     for (const tile of this.tiles.values()) tile.destroy()
@@ -438,6 +580,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
    *  that recovering them would cost is the freeze this whole level exists to
    *  remove. */
   resolveCoarse(worldRect: WorldRect, factor: CoarseFactor): PaintTarget[] | null {
+    assertParticle212Unlocked(this)
     if (!this.downsampleTile) return null
     this.flushLevel(factor)
     const level = this.coarse.get(factor)
@@ -472,11 +615,12 @@ export class TiledLayerBuffer implements ILayerBuffer {
    *  sweeping once at the end (resumeEviction) avoids the nested-replay
    *  hazard entirely and only ever evicts based on the final, settled tile
    *  count. */
-  suspendEviction(): void { this.evictionSuspendDepth++ }
+  suspendEviction(): void { assertParticle212Unlocked(this);this.evictionSuspendDepth++ }
 
   /** Ends a suspendEviction() span and sweeps once against the now-final
    *  tile count — see suspendEviction's own doc comment. */
   resumeEviction(): void {
+    assertParticle212Unlocked(this)
     this.evictionSuspendDepth = Math.max(0, this.evictionSuspendDepth - 1)
     if (this.evictionSuspendDepth === 0) this.evictIfOverBudget()
   }
@@ -614,6 +758,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
   }
 
   resolveForPaint(worldRect: WorldRect): PaintTarget[] {
+    assertParticle212Unlocked(this)
     const coords = tilesOverlappingRect(worldRect, this.tileW, this.tileH)
     const keys = coords.map(({ tileX, tileY }) => tileKey(tileX, tileY))
     if(!this.recoverTiles(keys.filter(key=>!this.tiles.has(key)&&this.evicted.has(key))))throw new LayerTilesNotReady(this.tileRecoveryPending!)
@@ -637,11 +782,13 @@ export class TiledLayerBuffer implements ILayerBuffer {
   }
 
   resolveVisible(worldRect: WorldRect): PaintTarget[] {
+    assertParticle212Unlocked(this)
     return this.resolveExisting(worldRect, false)
   }
 
   /** See ILayerBuffer's own doc comment. */
   resolveExistingForPaint(worldRect: WorldRect): PaintTarget[] {
+    assertParticle212Unlocked(this)
     return this.resolveExisting(worldRect, true)
   }
 
@@ -688,6 +835,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
    *  paint/composite) — a temporary, bounded-in-practice bulge right after
    *  an infrequent bulk operation, never a permanent regression. */
   allResident(): PaintTarget[] {
+    assertParticle212Unlocked(this)
     if(!this.recoverTiles([...this.evicted]))throw new LayerTilesNotReady(this.tileRecoveryPending!)
     // Snapshot entries before touching: touch() deletes-and-reinserts the
     // very key a live Map iterator is mid-way through, which would revisit
@@ -710,6 +858,8 @@ export class TiledLayerBuffer implements ILayerBuffer {
 
   /** See ILayerBuffer's own doc comment. */
   markContentPainted(worldRect: WorldRect): void {
+    assertParticle212Unlocked(this)
+    noteParticle212PartialMutation(this)
     // Rounded outward once, here, rather than left as whatever float math
     // produced it (a dab's radius-padded bounds, or a rotated transform's
     // AABB corners) — every tracked contentRect stays integer this way,
@@ -741,6 +891,8 @@ export class TiledLayerBuffer implements ILayerBuffer {
 
   /** See ILayerBuffer's own doc comment. */
   clearContentAt(originX: number, originY: number): void {
+    assertParticle212Unlocked(this)
+    noteParticle212PartialMutation(this)
     const { tileX, tileY } = worldToTile(originX, originY, this.tileW, this.tileH)
     const key = tileKey(tileX, tileY)
     if (this.tiles.has(key)) this.contentRects.set(key, null)
@@ -748,6 +900,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
 
   /** See ILayerBuffer's own doc comment. */
   restoreTileContent(rect: WorldRect, pixels: Uint8Array): void {
+    assertParticle212Unlocked(this)
     const { tileX, tileY } = worldToTile(rect.minX, rect.minY, this.tileW, this.tileH)
     const key = tileKey(tileX, tileY)
     if (!this.tiles.has(key)) return
@@ -765,6 +918,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
 
   /** See ILayerBuffer's own doc comment. */
   tightenContentRects(): void {
+    assertParticle212Unlocked(this)
     for (const [key, tile] of this.tiles) {
       // A tile tracked as empty has nothing to tighten, and this is the
       // common case for the layer this exists for: a repeatedly-dragged

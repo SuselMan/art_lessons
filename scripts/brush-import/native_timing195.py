@@ -5,6 +5,7 @@ This module compiles metadata only, never synthesizes paint or refresh events.
 """
 from contextvars import ContextVar
 import math,base64
+from brush_numeric import qt_base64_bytes, qt_base64_int
 
 TIMING195 = ContextVar('native_timing195', default=False)
 CLOCK_FLAGS = frozenset(('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing','PressureRate'))
@@ -22,26 +23,73 @@ def clock_enabled(params, key, default=None):
     return False if TIMING195.get() and key in CLOCK_FLAGS else enabled(params.get(key,default))
 
 
+SKETCH_BOOL_FIELDS=frozenset('Sketch/'+field for field in ('simpleMode','makeConnection','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antiAliasing'))
+
+
+def decode_native_property(engine,key,raw):
+    if engine=='paintbrush' and key=='EraserMode':
+        return raw.decode('latin-1')
+    if engine=='paintbrush' and key=='ColorSource/Type':
+        # KisPropertiesConfiguration::getString calls QVariant::toString.
+        # Qt 5 converts QByteArray through QString::fromUtf8(constData()).
+        return raw.partition(b'\0')[0].decode('utf-8',errors='replace')
+    # Preserve the C-string bytes consumed by each family's QVariant::toInt.
+    if engine in ('hatchingbrush','hairybrush','dynabrush','curvebrush') and key=='PaintOpAction':return raw.decode('latin-1')
+    if engine=='dynabrush' and key in ('Dyna/diameter','Dyna/lineCount','AirbrushOption/rate'):return raw.decode('latin-1')
+    if engine=='deformbrush' and key in ('PaintOpSettings/isAirbrushing','Deform/useMovementPaint'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    if engine=='sketchbrush':
+        if key in SKETCH_BOOL_FIELDS:return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+        if key=='Sketch/lineWidth':
+            from brush_numeric import qt_text_int
+            return str(qt_text_int(raw.decode('latin-1'),bytearray=True))
+    if engine=='spraybrush' and key in ('ColorOption/sampleInputColor','SprayShape/randomSize','SprayShape/fixedRotation','SprayShape/randomRotation','SprayShape/followCursor','SprayShape/followDrawingAngle'):
+        return 'false' if raw.lower() in (b'',b'0',b'false') else 'true'
+    # Krita only compares the MD5 text; binary digests must not reject the preset.
+    if key=='Texture/Pattern/PatternMD5':return raw.partition(b'\0')[0].decode('utf-8',errors='replace')
+    encoding='latin-1' if (engine,key)==('spraybrush','ColorOption/colorPerParticle') else 'utf-8'
+    return raw.decode(encoding)
+
+
+def decode_native_bytearray(engine, node):
+    key = node.get('name') or ''
+    text = node.text or ''
+    if key.endswith('curveMode'):
+        return str(qt_base64_int(text))
+    if (engine, key) == ('mypaintbrush', 'MyPaint/json'):
+        raw = qt_base64_bytes(text)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValueError('MyPaint preset too large')
+        return raw.partition(b'\0')[0].decode('utf-8')
+    raw = base64.b64decode(''.join(text.split()), validate=True)
+    return decode_native_property(engine, key, raw)
+
+
 def native_params(node):
     values={p.get('name'):p.text or''for p in node.findall('param')}
     if len(values)!=len(node.findall('param')):raise ValueError('Duplicate Krita parameter')
     for p in node.findall('param'):
         if p.get('type')=='bytearray':
-            values[p.get('name')]=base64.b64decode(''.join((p.text or'').split()),validate=True).decode('utf-8')
+            values[p.get('name')]=decode_native_bytearray(node.get('paintopid'),p)
     return values
 
 
 def _number(params,key,default):
-    try:value=float(params.get(key,default))
+    raw=params.get(key,default)
+    # Python float() accepts digit separators; Qt toDouble does not.
+    if isinstance(raw,str) and '_' in raw:raise ValueError('Invalid native195 '+key)
+    try:value=float(raw)
     except (ValueError,TypeError,OverflowError):raise ValueError('Invalid native195 '+key)from None
     if not math.isfinite(value) or not 0<=value<=1000:raise ValueError('Native195 '+key+' outside finite0..1000')
     return value
 
 
 def validate_native_intervals(timing):
-    # Native host uses floor(.5*1000/rate); engine interval is1000/rate.
-    # Keep exact finite int32 conversion bounds, including fractional endpoints.
-    for key,factor in(('rate',1000),('hostRate',500)):
+    # Engine interval is1000/rate; keep exact finite int32 conversion bounds,
+    # including fractional endpoints. hostRate never becomes an interval:
+    # KisResourcesSnapshot::airbrushingInterval() is a bool, so the host tick
+    # is always qMax(1,qFloor(.5))=1 ms.
+    for key,factor in(('rate',1000),):
         value=timing[key]
         if value:
             interval=factor/value
@@ -52,24 +100,34 @@ def validate_native_intervals(timing):
 def _native_bool(params,key):
     value=params.get(key,'false')
     if type(value)is bool:return value
-    text=str(value).strip().lower()
-    if text not in('true','false','1','0',''):raise ValueError('Invalid native195 boolean '+key)
-    return text in('true','1')
+    # Krita stores KPP values as QString or QByteArray and getBool() uses
+    # QVariant::toBool: only empty, "0" and case-insensitive "false" are
+    # false. In particular, whitespace is significant (" false " is true).
+    if not isinstance(value,str):raise ValueError('Invalid native195 boolean '+key)
+    return value.lower() not in ('','0','false')
 
 
-def native_timing(params,engine):
-    from krita_import import enabled,size_like_controls
+def native_timing(params,engine,*,host_only=False):
+    from krita_import import enabled,sensor_controls
     from independent_mask190 import COMPONENT190
-    timing={'version':2,'rate':_number(params,'PaintOpSettings/rate',20),
+    timing={'version':2,'rate':0 if host_only else _number(params,'PaintOpSettings/rate',20),
             'hostRate':_number(params,'PaintOpSettings/rate',1),
             'ignoreDistanceSpacing':_native_bool(params,'PaintOpSettings/ignoreSpacing'),
             'updateSpacingBetweenDabs':_native_bool(params,'PaintOpSettings/updateSpacingBetweenDabs')}
     validate_native_intervals(timing)
     notes=[]
+    # Krita's checkable Rate sensor uses QVariant::toBool. In the public
+    # 195 path bytearray values have already been decoded by native_params.
+    # Normalize only these two controls; other noncanonical controls retain
+    # their existing guards. An absent UseCurve must retain its true default.
+    if engine in RATE_ENGINES:
+        params=dict(params)
+        for key in ('PressureRate','RateUseCurve'):
+            if key in params:params[key]='true' if _native_bool(params,key) else 'false'
     # MyPaint and refresh-only consumers do not instantiate a Rate option.
-    if engine in RATE_ENGINES and enabled(params.get('PressureRate')):
+    if not host_only and engine in RATE_ENGINES and enabled(params.get('PressureRate')):
         token=COMPONENT190.set(True)
-        try:controls=size_like_controls(params,'Rate',notes,allow_time=True)
+        try:controls=sensor_controls(params,'Rate',notes,allow_time=True)
         finally:COMPONENT190.reset(token)
         try:strength=float(params.get('RateValue','1'))
         except(ValueError,TypeError):raise ValueError('Invalid native195 Rate strength')from None
@@ -82,18 +140,27 @@ def native_timing(params,engine):
     return timing,notes
 
 
-def lower_timing195(data,node,params,name,catalog,external,impl,options):
+def lower_timing195(data,node,params,name,catalog,external,impl,options,*,host_only=False,_hatching_mask_candidate=False):
     from brush_contract import compatibility,finalize_identity
     engine=node.get('paintopid')
     if engine not in NATIVE_ENGINES:raise ValueError('Unsupported native195 host consumer')
-    timing,notes=native_timing(params,engine)
+    timing,notes=native_timing(params,engine,host_only=host_only)
+    if host_only:
+        if engine!='deformbrush':raise ValueError('Host-only timer requires Deform')
+        timing['hostOnly']=True
     token=TIMING195.set(True)
     try:result=impl(data,name,catalog,external,0,**options)
     finally:TIMING195.reset(token)
-    d=result['descriptor'];d['version']=195;b=d.setdefault('behavior',{});b['timing']=timing
+    d=result['descriptor']
+    if engine=='tangentnormal' and d['version']==273:d['tangentNormal']['version']=274
+    masked_particle = engine == 'particlebrush' and d['version'] == 212
+    if not masked_particle:d['version']=195
+    b=d.setdefault('behavior',{});b['timing']=timing
     if engine=='tangentnormal':
         from krita_import import enabled
         d['tangentNormal']['sharpnessChecked']=enabled(params.get('PressureSharpness'))
+    from krita_tilt215 import upgrade_stationary_rate
+    upgrade_stationary_rate(d)
     # Functional refresh randomness follows81: canonical sourceTime and sensor
     # role, not vendor stream order. Child dabs remain their own retained data.
     def bind(value,path):
@@ -117,5 +184,16 @@ def lower_timing195(data,node,params,name,catalog,external,impl,options):
     if bad:raise ValueError('Unlowered active native195 settings: '+', '.join(bad))
     from stationary195 import validate_portable195
     from convert import validate_portable_profile,validate_portable_dynamics
-    validate_portable195(d,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
+    # The private masked Hatching bridge validates the complete root after its
+    # independent child is attached. Validate the unchanged scheduler here with
+    # a material-free projection; never grant this exception to public 195.
+    validation=d
+    if masked_particle:
+        validation={**d,'version':195,'behavior':{k:v for k,v in b.items() if k!='dual'}}
+    if _hatching_mask_candidate:
+        if engine!='hatchingbrush':raise ValueError('Invalid Hatching mask timer authority')
+        validation={k:v for k,v in d.items() if k!='texture'}
+        validation['tip']={k:v for k,v in d['tip'].items() if k!='autoNoise'}
+        validation['behavior']={k:v for k,v in d['behavior'].items() if k!='erase'}
+    validate_portable195(validation,{key:value['size']for key,value in catalog.assets.items()},validate_portable_profile,validate_portable_dynamics,raw_assets={key:(catalog.output/value['file']).read_bytes()for key,value in catalog.assets.items()})
     return result

@@ -17,6 +17,39 @@ function integerRange(min: number, max: number, exclusive = false): void {
     throw new RangeError('Invalid native int32 range')
   }
 }
+const stepA = (a: number) => (((a & 0xfffffffe) << 12) ^ (((a << 13) ^ a) >>> 19)) >>> 0
+const stepB = (b: number) => (((b & 0xfffffff8) << 4) ^ (((b << 2) ^ b) >>> 25)) >>> 0
+const stepC = (c: number) => (((c & 0xfffffff0) << 17) ^ (((c << 3) ^ c) >>> 11)) >>> 0
+
+function applyTransition(columns: Uint32Array, value: number): number {
+  let result = 0
+  while (value !== 0) {
+    const bit = 31 - Math.clz32(value & -value)
+    result ^= columns[bit]
+    value = (value & (value - 1)) >>> 0
+  }
+  return result >>> 0
+}
+
+// Each generator component is linear over GF(2). Cache squared transitions
+// so replay time is bounded even when the recorded count is very large.
+function jumpTransition(step: (value: number) => number) {
+  const powers = [Uint32Array.from({ length: 32 }, (_, bit) => step((1 << bit) >>> 0))]
+  return (value: number, count: number): number => {
+    for (let bit = 0; count > 0; bit++, count = Math.floor(count / 2)) {
+      if (!powers[bit]) {
+        const previous = powers[bit - 1]
+        powers.push(previous.map(column => applyTransition(previous, column)))
+      }
+      if (count % 2 !== 0) value = applyTransition(powers[bit], value)
+    }
+    return value
+  }
+}
+const jumpA = jumpTransition(stepA)
+const jumpB = jumpTransition(stepB)
+const jumpC = jumpTransition(stepC)
+
 /** A mutable sequential source. A bounded draw also advances the source for [n,n]. */
 export class KritaRandomSource {
   private state: [number, number, number]
@@ -35,10 +68,9 @@ export class KritaRandomSource {
       integerRange(min, max)
     }
     if (this.draws >= Number.MAX_SAFE_INTEGER) throw new RangeError('Random draw cursor exhausted')
-    const [a, b, c] = this.state
-    const nextA = (((a & 0xfffffffe) << 12) ^ (((a << 13) ^ a) >>> 19)) >>> 0
-    const nextB = (((b & 0xfffffff8) << 4) ^ (((b << 2) ^ b) >>> 25)) >>> 0
-    const nextC = (((c & 0xfffffff0) << 17) ^ (((c << 3) ^ c) >>> 11)) >>> 0
+    const nextA = stepA(this.state[0])
+    const nextB = stepB(this.state[1])
+    const nextC = stepC(this.state[2])
     this.state = [nextA, nextB, nextC]
     this.draws++
     const raw = (nextA ^ nextB ^ nextC) >>> 0
@@ -46,6 +78,15 @@ export class KritaRandomSource {
   }
 
   generateNormalized(): number { return this.generate() / UINT32_MAX }
+
+  advance(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(this.draws + count)) {
+      throw new RangeError('Invalid native random draw count')
+    }
+    const [a, b, c] = this.state
+    this.state = [jumpA(a, count), jumpB(b, count), jumpC(c, count)]
+    this.draws += count
+  }
 
   snapshot(): KritaRandomSnapshot { return { version: 1, state: [...this.state], draws: this.draws } }
 
@@ -70,6 +111,52 @@ export function qt5QStringHash(key: string): number {
   let hash = 0
   for (let i = 0; i < key.length; i++) hash = (Math.imul(hash, 31) + key.charCodeAt(i)) >>> 0
   return hash
+}
+/** Low uint32 of Qt 6's unseeded QString hash on 64-bit little-endian hosts.
+ * Native FuzzyStroke keys always select the SipHash-1-2 path (>8 UTF-16 bytes).
+ * Qt uses the UTF-16 byte length as the second SipHash key word.
+ */
+export function qt6FuzzyStrokeHash(key: string): number {
+  const byteLength = key.length * 2
+  const length = BigInt(byteLength)
+  const word = (value: bigint): bigint => BigInt.asUintN(64, value)
+  const rotate = (value: bigint, bits: bigint): bigint => word((value << bits) | (value >> (64n - bits)))
+  let v0 = 0x736f6d6570736575n
+  let v1 = 0x646f72616e646f6dn ^ length
+  let v2 = 0x6c7967656e657261n
+  let v3 = 0x7465646279746573n ^ length
+
+  const round = () => {
+    v0 = word(v0 + v1)
+    v1 = rotate(v1, 13n) ^ v0
+    v0 = rotate(v0, 32n)
+    v2 = word(v2 + v3)
+    v3 = rotate(v3, 16n) ^ v2
+    v0 = word(v0 + v3)
+    v3 = rotate(v3, 21n) ^ v0
+    v2 = word(v2 + v1)
+    v1 = rotate(v1, 17n) ^ v2
+    v2 = rotate(v2, 32n)
+  }
+  const compress = (block: bigint) => {
+    v3 ^= block
+    round()
+    v0 ^= block
+  }
+
+  let block = 0n
+  for (let i = 0; i < key.length; i++) {
+    block |= BigInt(key.charCodeAt(i)) << BigInt((i % 4) * 16)
+    if (i % 4 === 3) {
+      compress(block)
+      block = 0n
+    }
+  }
+  compress(block | ((length & 0xffn) << 56n))
+  v2 ^= 0xffn
+  round()
+  round()
+  return Number((v0 ^ v1 ^ v2 ^ v3) & 0xffffffffn)
 }
 export interface KritaPerStrokeRandomSnapshot {
   readonly version: 1

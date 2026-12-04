@@ -19,8 +19,9 @@ CPU readPixels в рабочем пути отсутствует. Source depende
 Pressure division сначала truncates level*pressure, затем округляет scale*level.
 Слишком широкие borders нормализуют перевёрнутую клетку. Равные random borders
 разделяют одну случайную величину. Color-per-cell=false выбирает цвет первого
-центра на весь запрос; true — отдельного центра каждой клетки. Random opacity
-имеет двойное применение alpha, как native color+painter opacity.
+центра на весь запрос; true — отдельного центра каждой клетки. Деление допускает уровни 0–25. Random opacity заменяет альфу цвета.
+Для прямой заливки прямоугольника этого достаточно. У остальных форм
+непрозрачность дополнительно применяет painter.
 
 Лимиты:4096 ячеек за запрос; превышение отклоняется целиком до allocation/read,
 без зависящего от кадра частичного префикса. GPU staging216KiB/1024ячейки,
@@ -31,8 +32,10 @@ loss/forget и destroy интегрированы в SmudgePainter.
 Границы: источник — pre-request canvas, не native transaction-old изображение
 начала жеста. Для нестандартных перекрывающихся/разделяемых сеток обратная связь
 может отличаться. Qt/DDA endpoints/AA, случайные числа и пересечения ячеек при
-пониженной общей opacity приблизительны. Background fill/mix, активный random
-HSV, timed input, eraser и nonnormal composite отклоняются явно.
+пониженной общей opacity приблизительны. Build-up поддерживает заливку фона, смешивание с фоном и случайную коррекцию
+цвета. Опция Krita useRandomHSV выбирает тип 1 в hsv_adjustment с включённой
+совместимостью, поэтому расчёт идёт через HSL. Timed input, eraser и nonnormal
+composite отклоняются явно.
 
 208unit/19files,221Python; web2249 inputs0diagnostics. Соседние тесты старой
 растушёвки/image sampler проходят. Linux AMD: цветной слой, live до pen-up,

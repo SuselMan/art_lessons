@@ -1,5 +1,5 @@
 import { importedBrushes } from '../../engine/brushLibrary'
-import {hasBristleInitializationScope}from'@grafetto/shared'
+import { hasBristleInitializationScope, MYPAINT_SCHEMA, myPaintKritaOpacityScale } from '@grafetto/shared'
 import { pickerImportedBrushes } from './brushCatalog'
 
 import {
@@ -417,6 +417,14 @@ const digitalBrushSchema = (): ToolSchema => ({
     uiControls: ['slider'],
     quickAccess: true,
     default: 1,
+  },
+  angle: {
+    nameKey: 'tool.field.angle',
+    valueType: { kind: 'numberRange', min: 0, max: 180, step: 1 / 60, format: formatDegreesMinutes, parse: degreesMinutesParse },
+    uiControls: ['slider'],
+    quickAccess: false,
+    default: 90,
+    visibleWhen: values => importedBrushes().some(brush => brush.descriptor.id === values.brush && brush.descriptor.mypaint?.opacityPolicy !== undefined),
   },
   // #547, #573 — the two behavioural settings this tool offers, one per thing
   // pressure can drive. They are switches on *every* brush rather than brushes
@@ -1598,8 +1606,26 @@ export function clampToolSize140(toolId:UiToolId,values:ToolSettingsValue):ToolS
 }
 export function toolSettingDescriptor(toolId:UiToolId,key:string,values:ToolSettingsValue):SettingDescriptor {
   const descriptor=TOOL_SCHEMAS[toolId][key]
-  return key==='size'&&usesBristleSizeLimit140(toolId,values)&&descriptor.valueType.kind==='numberRange'
-    ?{...descriptor,valueType:{...descriptor.valueType,min:1,max:64,step:1}}:descriptor
+  if (descriptor?.valueType.kind !== 'numberRange') return descriptor
+  if (key === 'size' && usesBristleSizeLimit140(toolId, values)) {
+    return { ...descriptor, valueType: { ...descriptor.valueType, min: 1, max: 64, step: 1 } }
+  }
+  const mypaint = toolId === 'digitalBrush' && (key === 'size' || key === 'opacity')
+    ? importedBrushes().find(brush => brush.descriptor.id === values.brush)?.descriptor.mypaint
+    : undefined
+  if (!mypaint?.opacityPolicy) return descriptor
+  if (key === 'size') {
+    const radius = MYPAINT_SCHEMA.settings.find(setting => setting.name === 'radius_logarithmic')!
+    return { ...descriptor, valueType: {
+      ...descriptor.valueType, min: 2 * Math.exp(radius.min), max: 2 * Math.exp(radius.max), step: 0.01,
+      format: value => pxFormat(Math.round(value * 100) / 100),
+    } }
+  }
+  const scale = myPaintKritaOpacityScale(mypaint)
+  return scale === 1 ? descriptor : { ...descriptor, valueType: {
+    ...descriptor.valueType, step: 0.01 / scale, format: value => percentFormat(value * scale),
+    parse: text => { const value = percentParse(text); return value === null ? null : value / scale },
+  } }
 }
 export function toolSizeRange(toolId: UiToolId,values?:ToolSettingsValue): { min: number; max: number } | null {
   const valueType = values?toolSettingDescriptor(toolId,'size',values)?.valueType:TOOL_SCHEMAS[toolId].size?.valueType
@@ -1753,9 +1779,16 @@ export function loadToolSettings(storage: KeyValueStorage, roomId: string): Tool
   const map = {} as ToolSettingsMap
   for (const toolId of Object.keys(TOOL_SCHEMAS) as UiToolId[]) {
     const values: ToolSettingsValue = {}
-    for (const [key, descriptor] of Object.entries(TOOL_SCHEMAS[toolId])) {
+    for (const key of Object.keys(TOOL_SCHEMAS[toolId])) {
+      const descriptor = toolSettingDescriptor(toolId, key, values)
       const storedValue = descriptor.transient ? undefined : stored?.[toolId]?.[key]
       values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
+    }
+    const raw=stored?.[toolId]
+    if((raw?.curveCosmeticWidth===true || raw?.sprayZeroDiameter===true) && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
+      values.size=0
+      if(raw.sprayZeroDiameter===true)values.sprayZeroDiameter=true
+      else values.curveCosmeticWidth=true
     }
     map[toolId] = clampToolSize140(toolId,values)
   }
@@ -1796,6 +1829,8 @@ export function saveToolSettings(storage: KeyValueStorage, roomId: string, setti
       if (descriptor.transient) continue
       values[key] = settings[toolId][key]
     }
+    if(settings[toolId].sprayZeroDiameter===true && values.size===0)values.sprayZeroDiameter=true
+    if(settings[toolId].curveCosmeticWidth===true && values.size===0)values.curveCosmeticWidth=true
     persisted[toolId] = values
   }
   writeRoomSettings(storage, roomId, { toolSettings: persisted })

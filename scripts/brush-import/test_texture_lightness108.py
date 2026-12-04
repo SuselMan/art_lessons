@@ -54,14 +54,21 @@ class TextureLightness108Tests(unittest.TestCase):
                 self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
 
     def test_private_nonpixel_bridges_never_admit_lightness108(self):
-        # Real adapters rewrite the private PNG to paintbrush; their original
-        # family must still retain the existing explicit unsupported fallback.
+        # These families have distinct native consumers, not the Pixel108
+        # material path; Hatching falls back to subtract, Sketch ignores it.
         for engine in ['hatchingbrush','sketchbrush','hairybrush','curvebrush']:
             with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
-                _,m,_=fixture(Path(tmp),engine=engine)
-                self.assertNotIn('material',m['brushes'][0]['descriptor'].get('texture',{}))
-                self.assertFalse(any(n['feature']=='textureLightness'and n['status']=='supported'for n in m['brushes'][0]['compatibility']))
-                self.assertTrue(any(n['feature']=='textureApplication'and n['status']=='unsupported'for n in m['brushes'][0]['compatibility']))
+                root=Path(tmp);c,m,_=fixture(root,engine=engine);brush=m['brushes'][0];d=brush['descriptor'];notes=brush['compatibility']
+                self.assertNotIn('material',d.get('texture',{}))
+                self.assertFalse(any(n['feature']=='textureLightness' and n['status']=='supported' for n in notes))
+                if engine=='hatchingbrush':
+                    self.assertEqual(d['texture']['application'],{'mode':'subtract','soft':False})
+                    self.assertTrue(any(n['feature']=='nativeTextureModeFallback' and n['status']=='supported' for n in notes))
+                elif engine=='sketchbrush':
+                    self.assertNotIn('texture',d)
+                    self.assertTrue(any(n['feature']=='ignoredNative194' and 'Texture/Pattern/Enabled' in n['detail'] for n in notes))
+                else:self.assertTrue(any(n['feature']=='textureApplication' and n['status']=='unsupported' for n in notes))
+                _,out=portable(root,c,m);self.assertEqual(out.brushes,m['brushes'])
 
     def test_original_channel_presence_controls_cutoff_not_opaque_rgba_conversion(self):
         from krita_texture import preprocess_texture
@@ -70,5 +77,8 @@ class TextureLightness108Tests(unittest.TestCase):
                 im=Image.new(mode,(1,1),(64,64,64)if mode=='RGB'else 64)
                 out=preprocess_texture(im,preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
                 self.assertEqual(out.mode,'L');self.assertEqual(out.tobytes(),bytes([expected_gray]))
+            # KoPattern::hasAlpha scans pixels: opaque RGBA takes the alpha8 path.
             out=preprocess_texture(Image.new('RGBA',(1,1),(64,64,64,255)),preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
-            self.assertEqual(out.tobytes(),bytes([64,64,64,0 if policy==1 else 255]))
+            self.assertEqual(out.mode,'L');self.assertEqual(out.tobytes(),bytes([expected_gray]))
+            out=preprocess_texture(Image.new('RGBA',(1,1),(64,64,64,254)),preserve_alpha=True,cutoff_policy=policy,cutoff_left=100,cutoff_right=200)
+            self.assertEqual(out.mode,'RGBA');self.assertEqual(out.getchannel('A').tobytes(),bytes([0 if policy==1 else 255]))

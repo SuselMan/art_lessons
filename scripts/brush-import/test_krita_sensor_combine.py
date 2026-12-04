@@ -11,9 +11,17 @@ class SensorCombineTests(unittest.TestCase):
             controls,notes=self.controls(mode);c=controls[0]['combine'];self.assertEqual(c['mode'],name);self.assertEqual([x['control']for x in c['scaling']],['pressure','tiltElevation']);validate_portable_dynamics(controls)
             self.assertFalse(any(n['status']=='unsupported'for n in notes))
     def test_additive_groups_and_keyed_source(self):
-        controls,_=self.controls(0,('pressure','fuzzy','fuzzystroke','ascension'));c=controls[0]['combine'];self.assertEqual(len(c['scaling']),1);self.assertEqual([x['control']for x in c['additive']],['random','strokeRandom','tiltDirection']);self.assertEqual(c['additive'][1]['randomSource']['key'],'SizeFuzzyStroke');validate_portable_dynamics(controls)
+        controls,_=self.controls(0,('pressure','fuzzy','fuzzystroke','ascension'));c=controls[0]['combine'];self.assertEqual(len(c['scaling']),1);self.assertEqual([x['control']for x in c['additive']],['tiltDirection','random','strokeRandom']);self.assertEqual(c['additive'][2]['randomSource']['key'],'SizeFuzzyStroke');validate_portable_dynamics(controls)
     def test_legacy_product_is_unchanged(self):
         controls,_=self.controls();self.assertEqual([x['control']for x in controls],['pressure','tiltElevation'])
+    def test_unknown_and_malformed_modes_use_product(self):
+        expected, _ = self.controls()
+        for mode in ('-1', '5', '1.0', 'invalid'):
+            with self.subTest(mode=mode):
+                controls, notes = self.controls(mode)
+                self.assertEqual(controls, expected)
+                self.assertFalse(any(note['status'] == 'unsupported' for note in notes))
+
     def test_absolute_group_is_not_multiplied_as_scaling(self):
         controls,_=self.controls(0,('pressure','drawingangle'))
         c=controls[0]['combine'];self.assertEqual([x['control']for x in c['scaling']],['pressure']);self.assertEqual(c['absolute']['angleOffset'],0);validate_portable_dynamics(controls)

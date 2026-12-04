@@ -31,9 +31,9 @@ class MaskThresholdTests(unittest.TestCase):
 
     def test_active_response_is_transferred_and_alignment_is_explicit(self):
         brush=self.brush({'PressureSharpness':'true','SharpnessUseCurve':'true','SharpnessValue':'.4','Sharpness/alignoutline':'true'})
-        self.assertEqual(brush['descriptor']['tip']['alphaThreshold'],{'value':.4,'softness':0})
+        self.assertEqual(brush['descriptor']['tip']['alphaThreshold'],{'value':.4,'softness':0,'alignment':{'width':1,'height':1}})
         self.assertEqual(brush['descriptor']['behavior']['modulations']['sharpness'][0]['control'],'pressure')
-        self.assertEqual(brush['descriptor']['version'],28)
+        self.assertEqual(brush['descriptor']['version'],211)
         self.assertTrue(any(n['feature']=='maskThresholdAlignment' for n in brush['compatibility']))
 
     def test_softness_percent_and_legacy_factor_migration(self):
@@ -43,10 +43,17 @@ class MaskThresholdTests(unittest.TestCase):
         self.assertEqual(self.brush(params)['descriptor']['tip']['alphaThreshold'],{'value':.6,'softness':.6})
 
     def test_unsupported_sensor_does_not_become_a_constant(self):
-        b=self.brush({'PressureSharpness':'true','SharpnessSensor':'<params id="perspective"/>','SharpnessValue':'.4'})
+        b=self.brush({'PressureSharpness':'true','SharpnessSensor':'<params id="unknown-sensor"/>','SharpnessValue':'.4'})
         self.assertNotIn('alphaThreshold',b['descriptor']['tip'])
         self.assertNotIn('sharpness',b['descriptor'].get('behavior',{}).get('modulations',{}))
         self.assertTrue(any(n['feature']=='maskThreshold' and n['status']=='unsupported' for n in b['compatibility']))
+
+    def test_perspective_retains_authored_sharpness_curve(self):
+        b=self.brush({'PressureSharpness':'true','SharpnessSensor':'<params id="perspective"><curve>0,0;1,0.4;</curve></params>','SharpnessUseCurve':'true','SharpnessValue':'.4'})
+        d=b['descriptor'];self.assertEqual(d['tip']['alphaThreshold'],{'value':.4,'softness':0})
+        control=d['behavior']['modulations']['sharpness'][0];self.assertEqual(control['control'],'perspective')
+        curve=control['curve'];self.assertAlmostEqual(curve[-1][1] if isinstance(curve,list) else curve['samples'][-1],.4)
+        self.assertFalse(any(n['feature']=='maskThreshold' and n['status']=='unsupported' for n in b['compatibility']))
 
     def test_time_sensor_uses_recorded_stroke_clock(self):
         b=self.brush({'PressureSharpness':'true','SharpnessSensor':'<params id="time"/>','SharpnessValue':'.4'})

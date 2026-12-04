@@ -201,3 +201,46 @@ it('authorizes selected private masks before the first stroke and retains accept
     expect((await server.inject('/api/brush-library/assets/'+hash+'?roomId=board')).statusCode).toBe(403)
   } finally { await server.close() }
 })
+
+it('retains Krita resource bundles across restarts and isolates contextual imports by owner', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'krita-bundle-context-'))
+  directories.push(root)
+  const script = join(root, 'converter.cjs')
+  await writeFile(script, `
+    const fs = require('node:fs'), path = require('node:path')
+    const flag = process.argv.indexOf('--resource-bundles-from')
+    const bundles = flag < 0 ? [] : JSON.parse(fs.readFileSync(process.argv[flag + 1], 'utf8'))
+    const missing = process.argv[2].endsWith('dependent.kpp') && !bundles.some(file => fs.readFileSync(file, 'utf8') === 'original bundle')
+    const skipped = missing ? [{ name: 'dependent', reasons: ['Missing linked tip'] }] : []
+    fs.writeFileSync(path.join(process.argv.at(-1), 'manifest.json'), JSON.stringify({ schemaVersion: 1, brushes: [], assets: [], skipped }))
+  `)
+  vi.stubEnv('GRAFETTO_BRUSH_IMPORT_PYTHON', process.execPath)
+  vi.stubEnv('GRAFETTO_BRUSH_IMPORT_SCRIPT', script)
+  vi.stubEnv('GRAFETTO_BRUSH_STORAGE_DIR', join(root, 'storage'))
+
+  async function server() {
+    const instance = Fastify()
+    instance.addHook('onRequest', async request => { request.userId = String(request.headers['x-test-owner']) })
+    await registerBrushLibraryRoutes(instance, '')
+    return instance
+  }
+  async function upload(instance: Awaited<ReturnType<typeof server>>, owner: string, filename: string, bytes: string) {
+    const headers = { 'x-test-owner': owner, 'content-type': 'application/octet-stream', 'x-brush-filename': filename }
+    const response = await instance.inject({ method: 'POST', url: '/api/brush-library/imports', headers, payload: Buffer.from(bytes) })
+    expect(response.statusCode).toBe(202)
+    const url = '/api/brush-library/imports/' + response.json().id
+    const readJob = async () => (await instance.inject({ url, headers: { 'x-test-owner': owner } })).json()
+    await expect.poll(async () => (await readJob()).status, { timeout: 5000 }).toBe('complete')
+    return (await readJob()).library.skipped
+  }
+  const first = await server()
+  try {
+    expect(await upload(first, 'alice', 'dependent.kpp', 'same KPP')).toHaveLength(1)
+    expect(await upload(first, 'alice', 'original.bundle', 'original bundle')).toEqual([])
+  } finally { await first.close() }
+  const second = await server()
+  try {
+    expect(await upload(second, 'alice', 'dependent.kpp', 'same KPP')).toEqual([])
+    expect(await upload(second, 'bob', 'dependent.kpp', 'same KPP')).toHaveLength(1)
+  } finally { await second.close() }
+})

@@ -20,8 +20,8 @@ describe('GIH92 bounded capture admission',()=>{
  it('admits bounded declared velocity rank only at92 with compatible source capture',()=>{
   const c=library(),d=c.brushes[0].descriptor,id=c.assets[0].id;d.version=92;d.behavior={version:2,speedInput};d.tip.animation={mode:'velocity',rank:5,frames:[id,id]}
   expect(isBrushLibrary(c)).toBe(true)
-  for(const rank of[1,2,256]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(true)}
-  for(const rank of[undefined,0,-1,257,1.5,Infinity,NaN]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(false)}
+  for(const rank of[1,2,256,257,2147483647]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(true)}
+  for(const rank of[undefined,0,-1,2147483648,1.5,Infinity,NaN]){d.tip.animation.rank=rank;expect(isBrushLibrary(c)).toBe(false)}
   d.tip.animation.rank=5;d.version=91;expect(isBrushLibrary(c)).toBe(false);d.version=92
   delete d.behavior.speedInput;expect(isBrushLibrary(c)).toBe(false);d.behavior.speedInput={...speedInput,maximum:60};expect(isBrushLibrary(c)).toBe(false)
   d.behavior.speedInput=speedInput;d.tip.animation.mode='pressure';d.tip.animation.rank=2147483647;d.version=91;expect(isBrushLibrary(c)).toBe(true)
@@ -44,4 +44,14 @@ describe('GIH92 bounded capture admission',()=>{
   const child=structuredClone(d);d.tip.animation=undefined;d.behavior.dual={brush:child,blendMode:'multiply',sampling:'independent'};expect(hasBrushSourceInputs(d,[{...input,normalizedSpeed:undefined}])).toBe(false)
   delete d.behavior.dual;expect(hasBrushSourceInputs(d,[{...input,normalizedSpeed:undefined}])).toBe(true)
  })
+})
+
+it('admits wide random banks in ordinary Pixel and counts repeated alpha assets once',()=>{
+ const c=library(),d=c.brushes[0].descriptor,id=c.assets[0].id
+ d.version=234;d.paperInteraction=0;d.tip.rotation='fixed';d.tip.animation={mode:'random',frames:Array(257).fill(id)}
+ d.behavior={version:2,rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}
+ expect(isBrushLibrary(c)).toBe(true)
+ d.version=27;expect(isBrushLibrary(c)).toBe(true);d.version=234
+ d.tip.animation.frames=Array(1025).fill(id);expect(isBrushLibrary(c)).toBe(false)
+ d.tip.animation.frames=Array(257).fill(id);c.assets[0].size=128;expect(isBrushLibrary(c)).toBe(true)
 })

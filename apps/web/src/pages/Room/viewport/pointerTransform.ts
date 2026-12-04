@@ -12,19 +12,22 @@
 // widening PointerInput's gating (a broader engine behavior change than this
 // task calls for).
 
-export interface ViewportTransform { cx: number; cy: number; zoom: number; angle: number }
+export interface ViewportTransform { cx: number; cy: number; zoom: number; angle: number; mirror?: number }
 export interface CanvasSize { width: number; height: number }
 
 export function clientToCanvas(
   clientX: number, clientY: number,
   viewport: ViewportTransform, canvas: CanvasSize,
 ): { x: number; y: number } {
-  const { cx, cy, zoom, angle } = viewport
+  const { cx, cy, zoom, angle, mirror = 0 } = viewport
   const cos = Math.cos(-angle)
   const sin = Math.sin(-angle)
   const dx = clientX - cx
   const dy = clientY - cy
   const rx = dx * cos - dy * sin
   const ry = dx * sin + dy * cos
-  return { x: rx / zoom + canvas.width / 2, y: ry / zoom + canvas.height / 2 }
+  return {
+    x: (mirror & 1 ? -rx : rx) / zoom + canvas.width / 2,
+    y: (mirror & 2 ? -ry : ry) / zoom + canvas.height / 2,
+  }
 }

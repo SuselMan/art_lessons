@@ -14,7 +14,7 @@ def legacy_smudge_timing_core(d,require_timing=True,texture191=False):
     texture=d.get('texture')
     if not texture191 and 'texture'in d and(not isinstance(texture,dict)or 'material'in texture or 'eraseId'in texture or not isinstance(texture.get('application'),dict)or texture['application'].get('mode')!='multiply'or texture['application'].get('soft')is not False):return False
     a=t.get('animation')
-    if a is not None and(not isinstance(a,dict)or a.get('mode')not in('random','incremental')or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=256 or set(a)-{'mode','frames'}):return False
+    if a is not None and(not isinstance(a,dict)or a.get('mode')not in('random','incremental')or not isinstance(a.get('frames'),list)or not 2<=len(a['frames'])<=(1024 if a['mode']=='random' else 256) or set(a)-{'mode','frames'}):return False
     pickup=m.get('pickupDynamics')
     if 'pickupDynamics'in m and(not isinstance(pickup,list)or len(pickup)>4 or any(not isinstance(c,dict)or c.get('control')not in('pressure','off')or 'combine'in c or 'randomSource'in c for c in pickup)):return False
     if require_timing:

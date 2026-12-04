@@ -14,3 +14,10 @@ it('mixes per-dab pressure with the author-captured opaque background',()=>{
  const paint=(pressure:number)=>behaviorStampsForDab(brush,{...input,pressure},state,[1,0,0])[0].color
  expect(paint(0)).toEqual([0,0,1]);expect(paint(1)).toEqual([1,0,0]);const mid=paint(.5);expect(mid[0]).toBeCloseTo(128/255);expect(mid[2]).toBeCloseTo(127/255)
 })
+it('mixes through a general Krita sensor response',()=>{
+ const brush=structuredClone(digitalBrushFromPreset('hard-round'));brush.version=197
+ brush.behavior={version:2,colorMix:{version:2,value:1,dynamic:{control:'off',minimum:0,jitter:0,combine:{mode:'max',constant:1,scaling:[{control:'pressure',minimum:0,jitter:0,curve:[[0,0],[1,.5]]},{control:'pressure',minimum:0,jitter:0,curve:[[0,.25],[1,.25]]}],additive:[]}}}}
+ const context=brushExecutionContext(undefined,{version:1,background:[0,0,255,255]}),state=beginBrushBehavior(input,context)
+ const paint=(pressure:number)=>behaviorStampsForDab(brush,{...input,pressure},state,[1,0,0])[0].color
+ expect(paint(0)[0]).toBeCloseTo(64/255);expect(paint(1)[0]).toBeCloseTo(128/255)
+})

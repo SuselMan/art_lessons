@@ -1,6 +1,6 @@
-import { BRUSH_SAMPLE_VERSION, strokeDabs, galleryBrushRole, type Operation, type BrushLibrary, type ToolType } from '@grafetto/shared'
+import { myPaintKritaAngle, BRUSH_SAMPLE_VERSION, strokeDabs, galleryBrushRole, type Operation, type BrushLibrary, type ToolType } from '@grafetto/shared'
 import { PencilEngine } from './index'
-import { installBrushLibrary, installBrushPixels, retainImportedBrushResources, prepareMyPaintKernel, prepareBristleSaturationLookup } from './brushLibrary'
+import { installBrushLibrary, installBrushPixels, retainImportedBrushResources, prepareMyPaintKernel, prepareBristleSaturationLookup, prepareKSeExprKernel, usesKSeExpr } from './brushLibrary'
 
 export { BRUSH_SAMPLE_VERSION }
 export interface BrushSampleInput { library: BrushLibrary; reference: string; assets: Record<string, string> }
@@ -60,13 +60,16 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
       } else await draw([{ x: 250, y: underlayY, pressure: 1 }, { x: 470, y: underlayY, pressure: 1 }, { x: 470, y: underlayY, pressure: 1 }])
     }
     if (brush?.descriptor.mypaint) await prepareMyPaintKernel()
+    if (usesKSeExpr(brush?.descriptor.filter)) await prepareKSeExprKernel()
     if (brush?.descriptor.bristle?.ink?.useSaturation) { const work = prepareBristleSaturationLookup(brush.descriptor.bristle); if (work) await work }
-    const tool: ToolType = brush ? role === 'drawing' ? 'digitalBrush' : role : input.reference as ToolType
+    const tool: ToolType = brush ? 'digitalBrush' : input.reference as ToolType
     engine.setTool(tool); engine.setPencil(brush ? input.reference : tool === 'eraser' || tool === 'smudge' ? 'native' : 'HB')
-    engine.setSize(brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
+    engine.setSize((brush?.descriptor.spray?.version===3 || brush?.descriptor.curveTrace?.version===3 || brush?.descriptor.mypaint?.opacityPolicy) ? brush.sourceDefaults?.sizePx ?? 0 : brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
+    const mypaint = brush?.descriptor.mypaint
+    if (mypaint?.opacityPolicy) engine.setNibAngle(myPaintKritaAngle(mypaint) * Math.PI / 180, 'canvas')
     if (!brush && tool === 'marker') { engine.setPencil('chisel'); engine.setNibAngle(Math.PI / 4, 'screen') }
     if (!brush && tool === 'liner') { engine.setPencil('0.1'); engine.setSize(2) }
-    engine.setOpacity(1); engine.setColor([0.12, 0.14, 0.18])
+    engine.setOpacity(brush?.descriptor.mypaint?.opacityPolicy ? brush.sourceDefaults?.opacity ?? 1 : 1); engine.setColor([0.12, 0.14, 0.18])
     if (brush) await engine.prepareBrush(input.reference)
     await wait(50)
     if (clone) {

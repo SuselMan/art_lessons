@@ -15,6 +15,21 @@ const dabs: Dab[] = Array.from({ length: 20 }, (_, index) => ({ x: 10 + index * 
 const color: [number, number, number] = [.2, .4, .6]
 
 describe('bitmap pipe frame selection', () => {
+  it('uses the declared sequence before applying stride and actual frame modulo', () => {
+    const source = brush()
+    source.tip.animation = { mode: 'incremental', frames, rank: 257, nativePipeCells: 514 }
+    const state = beginBrushBehavior(dabs[0])
+    // Krita's KisImagePipeBrush applies seqNo % rank, then stride 2,
+    // then modulo the three physical frames, even after the rank wraps.
+    for (let ordinal = 0; ordinal < 255; ordinal++) {
+      advanceBrushAnimation(source, state)
+    }
+    const selectedMasks = dabs.slice(0, 4).map(dab =>
+      behaviorStampsForDab(source, dab, state, color).map(stamp => stamp.mask),
+    )
+    expect(selectedMasks).toEqual([0, 2, 0, 2].map(index => Array(3).fill(frames[index])))
+  })
+
   it('advances incremental frames once per logical dab, before scatter count', () => {
     const source = brush(), state = beginBrushBehavior(dabs[0])
     for (const [index, dab] of dabs.entries()) {
@@ -104,6 +119,35 @@ describe('revision91 native pipe selectors',()=>{
       const n=BigInt(Math.trunc(Math.fround(pressure)*(rank-1)+.5))
       const expected=Number(BigInt.asUintN(32,n)%2n)
       expect(brushAnimationIndex(b.tip,123,19,0,pressure)).toBe(expected)
+    }
+  })
+  it('uses the full native int range for a short velocity pipe', () => {
+    const b = brush()
+    for (const rank of [257, 2147483647]) {
+      b.tip.animation = {mode:'velocity', frames, rank, nativePipeCells:rank}
+      // The native cap of 3 saturates at the declared rank before EOF modulo.
+      expect(brushAnimationIndex(b.tip, 0, 0, 0, 1, 1)).toBe(rank % frames.length)
+    }
+  })
+  it('represents a four-cell rank-two pressure pipe with native strided frames',()=>{
+    const b=selected('pressure',2), selectedCells=[0,2]
+    b.tip.animation!.frames=frames.slice(0,2)
+    for(const pressure of [-1,0,.499,.5,1,1.5,2]){
+      const index=BigInt(Math.trunc(Math.fround(pressure)+.5))
+      const nativeCell=Number(BigInt.asUintN(32,2n*index)%4n)
+      expect(selectedCells[brushAnimationIndex(b.tip,0,0,0,pressure)]).toBe(nativeCell)
+    }
+  })
+  it('preserves strided pressure frame selection for admitted EOF counts',()=>{
+    for(const [count,rank,actual] of [[4,2,1],[6,3,2],[8,4,4],[12,3,4],[16,4,8]]){
+      const b=selected('pressure',rank), stride=count/rank
+      b.tip.animation!.frames=Array.from({length:rank},(_,i)=>frames[(stride*i)%actual%frames.length])
+      for(const pressure of [-1,0,.25,.5,1,1.5,2]){
+        const raw=BigInt(Math.trunc(Math.fround(pressure)*(rank-1)+.5))
+        const native=Number(BigInt.asUintN(32,BigInt(stride)*raw)%BigInt(actual))
+        const selectedIndex=brushAnimationIndex(b.tip,0,0,0,pressure)
+        expect((stride*selectedIndex)%actual).toBe(native)
+      }
     }
   })
   it('agrees with recorded f32 at every half threshold and both neighboring floats',()=>{

@@ -17,6 +17,15 @@ function library(): BrushLibrary {
 
 function tensor(){const c=library(),d=c.brushes[0].descriptor,id=c.assets[0].id;d.version=113;d.category='paint';d.paperInteraction=0;d.tip.rotation='fixed';d.tip.animation={mode:'dimensions',dimensions:[{mode:'pressure',rank:2},{mode:'xtilt',rank:2},{mode:'velocity',rank:2},{mode:'angular',rank:2}],frames:[id],cursorPolicy:'first-request-v1',roundingPolicy:'qt5-half-up-v1'};d.behavior={version:2,strokeInput:{version:1,initialDirection:'cursorHistory'},speedInput:{version:1,space:'view',maximum:30,estimator:'grafettoEMA30ms'},rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}};return c}
 describe('113 closed tensor admission',()=>{
+ it('admits rank-one pressure and constant axes while rejecting unsupported modes and surplus frames',()=>{
+  const c=tensor(),d=c.brushes[0].descriptor,a=d.tip.animation!,id=c.assets[0].id
+  a.dimensions=[{mode:'pressure',rank:2},{mode:'constant',rank:1}];a.frames=[id,id]
+  delete a.cursorPolicy;delete a.roundingPolicy;delete d.behavior!.strokeInput;delete d.behavior!.speedInput
+  expect(isBrushLibrary(c)).toBe(true)
+  a.dimensions[1].rank=0;expect(isBrushLibrary(c)).toBe(false)
+  a.dimensions[1].rank=1;a.frames.push(id);expect(isBrushLibrary(c)).toBe(true);a.frames.push(id);expect(isBrushLibrary(c)).toBe(false)
+ })
+ it('admits alpha-only rank-one products up to 1024',()=>{const c=tensor(),d=c.brushes[0].descriptor,a=d.tip.animation!;a.dimensions=[{mode:'pressure',rank:1},{mode:'xtilt',rank:32},{mode:'incremental',rank:32}];a.frames=[c.assets[0].id];delete a.cursorPolicy;delete d.behavior!.strokeInput;delete d.behavior!.speedInput;d.version=115;expect(isBrushLibrary(c)).toBe(true);a.dimensions[1].rank=33;expect(isBrushLibrary(c)).toBe(false)})
  it('admits single actual EOF frame and rejects shape/product/policy/downgrade',()=>{
   expect(isBrushLibrary(tensor())).toBe(true)
   const edits:Array<(d:BrushLibrary['brushes'][number]['descriptor'])=>void>=[d=>{d.version=112},d=>{d.tip.animation!.dimensions!.pop();d.tip.animation!.dimensions!.pop();d.tip.animation!.dimensions!.pop()},d=>{d.tip.animation!.dimensions![0].rank=256},d=>{d.tip.animation!.rank=8},d=>{delete d.tip.animation!.roundingPolicy},d=>{delete d.tip.animation!.cursorPolicy},d=>{delete d.behavior!.speedInput},d=>{delete d.behavior!.strokeInput},d=>{d.behavior!.erase=true}]

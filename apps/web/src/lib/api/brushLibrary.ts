@@ -2,7 +2,7 @@ import { setCurrentBrushSelection } from '../browser/brushSelection'
 export { currentBrushSelection } from '../browser/brushSelection'
 import {brushSourcePatternAssetIds,type BrushSourceContext,type BrushPattern,type BrushAsset} from '@grafetto/shared'
 import { isBrushLibrary, type BrushLibrary, type BrushImportJob } from '@grafetto/shared'
-import { bristleSaturationLookupReady,prepareBristleSaturationLookup,mypaintKernelReady,prepareMyPaintKernel,digitalBrushFromPreset,installBrushLibrary, installBrushPixels, retainImportedBrushResources, importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
+import { kseexprKernelReady,prepareKSeExprKernel,usesKSeExpr,bristleSaturationLookupReady,prepareBristleSaturationLookup,mypaintKernelReady,prepareMyPaintKernel,digitalBrushFromPreset,installBrushLibrary, installBrushPixels, retainImportedBrushResources, importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
 import { apiResponse, apiPath, api } from './api'
 import { cachedBrushAsset, cacheBrushAsset } from './brushAssetCache'
 
@@ -152,10 +152,11 @@ function prepareBrushPresetsKnown(presets: readonly (string | undefined)[],sourc
   const scope = roomScope
   const needed = new Set([...presets.flatMap(p => importedBrushAssets(p)),...sourceIds].filter(id => !isBrushAssetReady(id)))
   const native=!mypaintKernelReady()&&presets.some(p=>!!p&&/^(brush:)?imported-/.test(p)&&!!digitalBrushFromPreset(p).mypaint)
+  const expression=!kseexprKernelReady()&&presets.some(p=>!!p&&/^(brush:)?imported-/.test(p)&&usesKSeExpr(digitalBrushFromPreset(p).filter))
   const saturation=presets.flatMap(p=>{const b=p&&/^(brush:)?imported-/.test(p)?digitalBrushFromPreset(p).bristle:undefined;return b?.version===2&&b.ink.useSaturation?[b]:[]})
   const lookupMissing=saturation.some(b=>!bristleSaturationLookupReady(b))
-  return needed.size||native||lookupMissing ? (async () => {
-    if(native)await prepareMyPaintKernel()
+  return needed.size||native||expression||lookupMissing ? (async () => {
+    await Promise.all([native&&prepareMyPaintKernel(),expression&&prepareKSeExprKernel()])
     // Bound cold history downloads without serialising one network round trip
     // per mask. The ordered room gate still waits for all verified resources.
     const ids = [...needed]

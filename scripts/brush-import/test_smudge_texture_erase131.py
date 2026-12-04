@@ -35,10 +35,16 @@ class SmudgeTextureErase131Tests(unittest.TestCase):
     root=Path(tmp);c=texture103.historical_catalog(root,'texture131');self.assertEqual(c.skipped,[]);d=copy.deepcopy(c.brushes[0]['descriptor']);mutation(d)
     with self.assertRaises(ValueError):texture103.ModernTexture103Tests().portable(root,c,d)
     self.assertFalse(list((root/'portable').rglob('*.bin')))
- def test_native_scope_no_silent_foreign_modern_projection_pair(self):
-  for extra in({'MergedPaint':'true'},{'PressureGradient':'true','GradientValue':'.5'}):
-   with tempfile.TemporaryDirectory()as tmp:
-    c=self.fixture(Path(tmp),0,extra);self.assertEqual(c.brushes,[]);self.assertEqual(len(c.skipped),1)
+ def test_native193_projection_pair_and_gradient(self):
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp);c=self.fixture(root,0,{'MergedPaint':'true'});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+   self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['source'],'projectionCanvas');self.assertEqual(d['mixer']['algorithm'],'krita-mask');self.assertEqual(d['mixer']['colorRateComposite'],'erase');self.assertTrue(d['behavior']['erase']);self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+   self.assertEqual(texture103.ModernTexture103Tests().portable(root,c).brushes[0]['descriptor'],d)
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp);c=self.fixture(root,0,{'PressureGradient':'true','GradientValue':'.5'});self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor']
+   self.assertEqual(d['version'],193);self.assertEqual(d['mixer']['foreground']['gradient']['value'],.5);self.assertEqual(d['mixer']['foreground']['gradient']['rate'],.7);self.assertNotEqual(d['texture']['id'],d['texture']['eraseId'])
+   self.assertTrue(any(n['feature']=='foregroundGradient' and n['status']=='approximate' for n in c.brushes[0]['compatibility']))
+   self.assertEqual(texture103.ModernTexture103Tests().portable(root,c).brushes[0]['descriptor'],d)
  def test_old_modes_without_auto_and_legacy_are_unchanged(self):
   for mode in(0,1):
    with tempfile.TemporaryDirectory()as tmp:

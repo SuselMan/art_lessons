@@ -47,14 +47,25 @@ function coverage(view:DataView,basis:RadialSoftnessBasis,index:number,softness:
   const a=view.getUint32(index*8,false),b=view.getUint32(index*8+4,false)
   return Math.max(0,Math.min(1,basis.minimum+basis.span*((a+(b-a)*softness)/U32)))
 }
-export function radialSoftnessAlpha(q:number,basis:RadialSoftnessBasis,softness=1):number {
-  const view=data(basis)
-  if(!Number.isFinite(q)||!Number.isFinite(softness)||softness<0||softness>1)throw new RangeError('Invalid radial softness sample')
-  if(q<0||q>1)return 0
+function softnessTransparency(q:number,view:DataView,basis:RadialSoftnessBasis,softness:number):number {
   const position=q*basis.resolution,index=Math.floor(position)
   const left=coverage(view,basis,index,softness),right=coverage(view,basis,index+1,softness)
   const value=left+(right-left)*(position-index)
-  return 255-Math.floor(Math.max(0,Math.min(255,(1-value)*255)))
+  return Math.floor(Math.max(0,Math.min(255,(1-value)*255)))
+}
+export function radialSoftnessAlpha(q:number,basis:RadialSoftnessBasis,softness=1,radii?:readonly [number,number]):number {
+  const view=data(basis)
+  if(!Number.isFinite(q)||!Number.isFinite(softness)||softness<0||softness>1)throw new RangeError('Invalid radial softness sample')
+  if(q<0||q>1)return 0
+  if(radii){
+    const [rx,ry]=radii
+    const start=(.5*(Math.max(0,1-1/rx)+Math.max(0,1-1/ry)))**2
+    if(q>start){
+      const base=softnessTransparency(start,view,basis,softness)
+      return 255-Math.floor(base+(q-start)*(255-base)/(1-start))
+    }
+  }
+  return 255-softnessTransparency(q,view,basis,softness)
 }
 /** Self-contained GLSL ES1 helper, also valid in the existing ES3 conversion.
  * lookup is RGBA8/NEAREST, UNORM32BE bytes, unpacked without filtering.
@@ -73,12 +84,23 @@ float brushSoftnessSample(sampler2D lookup,float index,vec4 profile,float softne
  float b=brushSoftnessBasisValue(lookup,index*2.0+1.0,profile.y);
  return clamp(profile.z+profile.w*mix(a,b,softness),0.0,1.0);
 }
-float brushRadialSoftnessMask(sampler2D lookup,float q,vec4 profile,float softness) {
- if(q<0.0||q>1.0)return 0.0;
+float brushSoftnessTransparency(sampler2D lookup,float q,vec4 profile,float softness) {
  float position=q*profile.x,index=floor(position);
  float left=brushSoftnessSample(lookup,index,profile,softness);
  float right=brushSoftnessSample(lookup,index+1.0,profile,softness);
  float value=mix(left,right,position-index);
- return (255.0-floor(clamp((1.0-value)*255.0,0.0,255.0)))/255.0;
+ return floor(clamp((1.0-value)*255.0,0.0,255.0));
+}
+float brushRadialSoftnessMask(sampler2D lookup,float q,vec4 profile,float softness) {
+ if(q<0.0||q>1.0)return 0.0;
+ return (255.0-brushSoftnessTransparency(lookup,q,profile,softness))/255.0;
+}
+float brushRadialSoftnessMaskAA(sampler2D lookup,float q,vec4 profile,float softness,vec2 radii) {
+ if(q>=1.0)return 0.0;
+ vec2 f=max(vec2(0.0),vec2(1.0)-vec2(1.0)/radii);
+ float start=pow(.5*(f.x+f.y),2.0);
+ if(q<=start)return brushRadialSoftnessMask(lookup,q,profile,softness);
+ float base=brushSoftnessTransparency(lookup,start,profile,softness);
+ return (255.0-floor(base+(q-start)*(255.0-base)/(1.0-start)))/255.0;
 }
 `

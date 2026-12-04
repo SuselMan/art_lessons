@@ -58,6 +58,39 @@ class TimingTests(unittest.TestCase):
   c=b['descriptor']['behavior']['modulations']['size'][0]
   self.assertEqual((c['period'],c['periodic']),(30,True))
 
+ def test_fade_uses_native_signed_integer_length(self):
+  p={'PressureSize':'true','SizeSensor':'<params id="fade" length="2147483647" periodic="-1"/>'}
+  d=self.brush(p)['descriptor']
+  control=d['behavior']['modulations']['size'][0]
+  self.assertEqual((control['control'],control['period'],control['periodic']),('dabProgress',2147483647,True))
+  convert.validate_portable_dynamics([control])
+  for length in (0,-1,2147483648):
+   p['SizeSensor']=f'<params id="fade" length="{length}"/>'
+   brush=self.brush(p)
+   self.assertTrue(any(note['feature']=='SizeSensor' and note['status']=='unsupported' for note in brush['compatibility']))
+   with self.assertRaises(ValueError):
+    convert.validate_portable_dynamics([{**control,'period':length}])
+
+ def test_pixel_rotation_imports_max_pressure_as_a_scaling_sensor(self):
+  p={'PressureRotation':'true','RotationSensor':'<params id="pressurein"/>'}
+  d=self.brush(p)['descriptor']
+  self.assertEqual(d['version'],231)
+  rotation=d['behavior']['rotation']['composition']
+  self.assertEqual(rotation['additive'],[])
+  self.assertEqual([leaf['control'] for leaf in rotation['scaling']],['pressureIn'])
+
+ def test_pixel_rotation_combines_max_pressure_and_recorded_drawing_angle(self):
+  p={'PressureRotation':'true','RotationSensor':(
+   '<params id="sensorslist"><ChildSensor id="pressurein"/>'
+   '<ChildSensor id="drawingangle" fanCornersEnabled="1" fanCornersStep="30"/>'
+   '</params>')}
+  d=self.brush(p)['descriptor']
+  self.assertEqual(d['version'],231)
+  rotation=d['behavior']['rotation']['composition']
+  self.assertEqual(rotation['absolute']['angleOffset'],0)
+  self.assertEqual(d['behavior']['strokeInput']['fanCorners'],{'stepDegrees':30})
+  self.assertEqual([leaf['control'] for leaf in rotation['scaling']],['pressureIn'])
+
  def test_nonpainting_random_refresh_requires_a_source_event_contract(self):
   for option in ('Size','Rotation','Spacing'):
    p={'PaintOpSettings/isAirbrushing':'true','Pressure'+option:'true',option+'Sensor':'<params id="fuzzy"/>'}

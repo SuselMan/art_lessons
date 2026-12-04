@@ -28,7 +28,7 @@ function setup() {
     engineRef: { current: engine },
     appliedOpIdsRef: { current: new Set<string>() },
     pendingIdsRef: { current: new Set<string>() },
-    outbox: { enqueue: vi.fn(async () => {}) },
+    outbox: { enqueue: vi.fn(async () => {}), enqueueDurable: vi.fn(async () => {}), stageGeneratorBatch: vi.fn(async () => {}), releaseGeneratorBatch: vi.fn(async () => {}) },
     markActive: vi.fn(),
     pendingPreviewsRef: { current: createPendingPreviews() },
     applyRemoteOp: vi.fn(),
@@ -47,6 +47,13 @@ beforeEach(() => {
 })
 
 describe('an operation of this person’s', () => {
+  it('clears the applied marker if durable storage rejects the generator operation', async () => {
+    const { deps, on } = setup()
+    deps.outbox.enqueueDurable.mockRejectedValueOnce(Error('storage failed'))
+    const operation = stroke('durable')
+    await expect(on.onDurableGeneratorOperation264(operation)).rejects.toThrow('storage failed')
+    expect(deps.appliedOpIdsRef.current.has(operation.id)).toBe(false)
+  })
   // Marked applied before it is even sent, so its own confirmation arriving
   // later does not paint it twice.
   it('is marked applied, queued in the outbox, and lights this person as drawing', () => {

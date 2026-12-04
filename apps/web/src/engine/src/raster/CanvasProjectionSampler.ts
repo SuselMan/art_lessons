@@ -1,4 +1,4 @@
-import type {ILayerBuffer} from '../buffers/ILayerBuffer'
+import type {ILayerBuffer,PaintTarget} from '../buffers/ILayerBuffer'
 import type {AccumulationBuffer} from '../buffers/AccumulationBuffer'
 import type {WorldRect} from '../buffers/tileMath'
 import {DISPLAY_VERT} from './shaders'
@@ -6,6 +6,35 @@ import {createProgram,getUniforms} from './utils'
 
 export interface ProjectionSampleLayer {readonly buffer:Pick<ILayerBuffer,'resolveVisible'>;readonly opacity:number}
 export interface ProjectionReadSession {readonly layers:readonly ProjectionSampleLayer[];release():void}
+/** Flattened projection tiles owned by one Color Smudge gesture. */
+export class CanvasProjectionOverlay {
+ private readonly tiles = new Map<string, PaintTarget>()
+
+ read(rect:WorldRect):PaintTarget[] {
+  return [...this.tiles.values()].filter(({contentRect:r})=>r&&
+   r.minX<rect.maxX&&r.minY<rect.maxY&&r.maxX>rect.minX&&r.maxY>rect.minY)
+ }
+
+ write(tile:PaintTarget,initialize:(bounds:WorldRect)=>AccumulationBuffer):PaintTarget {
+  const {originX,originY,buffer}=tile
+  const key=originX+':'+originY
+  const previous=this.tiles.get(key)
+  if(previous)return previous
+  const bounds={minX:originX,minY:originY,maxX:originX+buffer.width,maxY:originY+buffer.height}
+  const next={buffer:initialize(bounds),originX,originY,contentRect:bounds}
+  this.tiles.set(key,next)
+  return next
+ }
+
+ dispose(lost=false):void {
+  const tiles=[...this.tiles.values()]
+  this.tiles.clear()
+  if(lost)return
+  let failed=false,first:unknown
+  for(const {buffer} of tiles)try{buffer.destroy()}catch(error){if(!failed){failed=true;first=error}}
+  if(failed)throw first
+ }
+}
 const FRAG=`
 precision highp float;
 uniform sampler2D u_tile;
@@ -17,7 +46,7 @@ uniform vec4 u_sourceCrop;
 uniform sampler2D u_addressX;
 uniform sampler2D u_addressY;
 void main(){
- vec2 world=vec2(gl_FragCoord.x,u_patch.w-gl_FragCoord.y)*u_patch.z/u_patch.w;
+ vec2 world=vec2(gl_FragCoord.x,u_patch.w-gl_FragCoord.y)*u_patch.xy/u_patch.zw;
  if(any(lessThan(world,u_tileRect.xy))||any(greaterThanEqual(world,u_tileRect.xy+u_tileRect.zw)))discard;
  vec2 local=(world-u_tileRect.xy)/u_tileRect.zw;
  if(u_sourceCrop.z>0.0){
@@ -36,7 +65,7 @@ void main(){
 
 /** Samples canonical content only, never paper, display previews or viewport
  * caches. Caller supplies historical or live layer buffers and owns the bounded
- * patch. No whole-canvas composite or additional persistent tile population. */
+ * patch and any flattened feedback tiles for the current gesture. */
 export class CanvasProjectionSampler {
  private binding?:{program:WebGLProgram;position:number;uniforms:ReturnType<typeof getUniforms>}
  /** At most two original dimension pairs; no source pixels or scene owner. */
@@ -91,13 +120,14 @@ export class CanvasProjectionSampler {
   catch(error){if(x)try{this.gl.deleteTexture(x)}catch{/* Preserve allocation failure. */}if(y)try{this.gl.deleteTexture(y)}catch{/* Preserve allocation failure. */}throw error}
   const pair={x,y};this.addresses.set(key,pair);return pair
  }
- gather(patch:AccumulationBuffer,rect:WorldRect,layers:readonly ProjectionSampleLayer[]):void {
-  this.prepare();const binding=this.binding!,gl=this.gl,size=patch.width,span=rect.maxX-rect.minX
-  if(size!==patch.height||span<=0||rect.maxY-rect.minY!==span)throw Error('Projection requires a bounded square patch')
+ gather(patch:AccumulationBuffer,rect:WorldRect,layers:readonly ProjectionSampleLayer[],overlay?:CanvasProjectionOverlay):void {
+  this.prepare();const binding=this.binding!,gl=this.gl,spanX=rect.maxX-rect.minX,spanY=rect.maxY-rect.minY
+  if(spanX<=0||spanY<=0)throw Error('Projection requires a nonempty patch')
   patch.clear();patch.beginDraw()
   let addressStateStarted=false,hasX=false,hasY=false,oldX:WebGLTexture|null=null,oldY:WebGLTexture|null=null,failed=false
   try {
-   for(const layer of layers){
+   const sources=overlay?[...layers,{opacity:1,buffer:{resolveVisible:(rect:WorldRect)=>overlay.read(rect)}}]:layers
+   for(const [index,layer] of sources.entries()){
     if(layer.opacity<=0)continue
     for(const tile of layer.buffer.resolveVisible(rect)){
      const b=tile.buffer,c=tile.contentRect
@@ -110,8 +140,8 @@ export class CanvasProjectionSampler {
      if(sourceRect&&(![originX,originY,width,height,tile.originX,tile.originY,b.width,b.height].every(Number.isSafeInteger)||width<=0||height<=0||tile.originX<originX||tile.originY<originY||tile.originX+b.width>originX+width||tile.originY+b.height>originY+height))throw Error('Invalid historical projection source geometry')
      const x0=Math.max(rect.minX,originX),x1=Math.min(rect.maxX,originX+width)
      const y0=Math.max(rect.minY,originY),y1=Math.min(rect.maxY,originY+height)
-     const x=Math.floor((x0-rect.minX)*size/span),right=Math.ceil((x1-rect.minX)*size/span)
-     const y=Math.floor((rect.maxY-y1)*size/span),top=Math.ceil((rect.maxY-y0)*size/span)
+     const x=Math.floor((x0-rect.minX)*patch.width/spanX),right=Math.ceil((x1-rect.minX)*patch.width/spanX)
+     const y=Math.floor((rect.maxY-y1)*patch.height/spanY),top=Math.ceil((rect.maxY-y0)*patch.height/spanY)
      if(right<=x||top<=y)continue
      // The outer canonical reader only saves unit0. Preserve foreign unit1/2
      // bindings once per cropped gather, including partial acquisition failure.
@@ -124,9 +154,10 @@ export class CanvasProjectionSampler {
      const address=sourceRect?this.addressPair(width,height):undefined
      // Resolving an evicted source may have changed the framebuffer/program.
      // Re-establish the complete sampling pass after that read resolver.
-     patch.beginDraw();gl.viewport(x,y,right-x,top-y);gl.useProgram(binding.program)
+     if(overlay&&index===layers.length)patch.beginReplaceDraw();else patch.beginDraw()
+     gl.viewport(x,y,right-x,top-y);gl.useProgram(binding.program)
      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,b.texture);gl.uniform1i(binding.uniforms.u_tile,0)
-     gl.uniform4f(binding.uniforms.u_patch,0,0,span,size);gl.uniform1f(binding.uniforms.u_opacity,layer.opacity)
+     gl.uniform4f(binding.uniforms.u_patch,spanX,spanY,patch.width,patch.height);gl.uniform1f(binding.uniforms.u_opacity,layer.opacity)
      gl.uniform4f(binding.uniforms.u_tileRect,originX-rect.minX,originY-rect.minY,width,height)
      if(sourceRect)gl.uniform4f(binding.uniforms.u_sourceCrop,tile.originX-originX,originY+height-tile.originY-b.height,b.width,b.height)
      else gl.uniform4f(binding.uniforms.u_sourceCrop,0,0,0,0)
