@@ -67,7 +67,9 @@ class StrokeInputTests(unittest.TestCase):
                         self.assertEqual(behavior['rotation']['follow'],1)
                         curve=[[0,0],[1,1]]
                     else:
-                        curve=behavior['dynamics']['angle']['curve']
+                        additive=behavior['rotation']['composition']['additive']
+                        self.assertEqual([control['control'] for control in additive],['random'])
+                        curve=additive[0]['curve']
                     self.assertEqual(curve!=[[0,0],[1,1]],expected=='curved')
 
     def test_empty_common_curve_overrides_legacy_for_shared_controls(self):
@@ -90,7 +92,6 @@ class StrokeInputTests(unittest.TestCase):
     def test_shared_curve_flags_follow_qt_conversion(self):
         from krita_import import sensor_controls
         identity = [[0, 0], [1, 1]]
-        reversed_curve = [[0, 1], [1, 0]]
         for option, sensor in (('Rotation', 'ascension'), ('Size', 'pressure'), ('Rate', 'pressure')):
             base = {
                 option+'Sensor': f'<params id="{sensor}"/>',
@@ -102,7 +103,12 @@ class StrokeInputTests(unittest.TestCase):
                 return sensor_controls({**base, **flags}, option, [], allow_time=True)
             with self.subTest(option=option):
                 self.assertEqual(controls(**{option+'UseSameCurve': 'yes'})[0]['curve'], identity)
-                self.assertEqual(controls(**{option+'UseSameCurve': ''})[0]['curve'], reversed_curve)
+                curve = controls(**{option+'UseSameCurve': ''})[0]['curve']
+                self.assertEqual(curve['kind'], 'uniform')
+                self.assertTrue(curve['preserveInputSign'])
+                self.assertEqual(len(curve['samples']), 256)
+                for index, value in enumerate(curve['samples']):
+                    self.assertAlmostEqual(value, 1 - index / 255, places=12)
                 self.assertEqual(controls(**{option+'UseSameCurve': '0', 'Custom'+option: 'FALSE'})[0]['curve'], identity)
                 self.assertEqual(controls(**{option+'UseCurve': 'FaLsE'}), [])
                 self.assertEqual(controls(**{option+'UseCurve': ' false '})[0]['curve'], identity)
