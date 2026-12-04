@@ -41,9 +41,15 @@ class Unsharp159(unittest.TestCase):
      f=root/'portable.grafetto-brushes.json';f.write_text(json.dumps(env));out=Catalog(root/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,cat.brushes)
   with tempfile.TemporaryDirectory() as t:
    cat=self.record(Path(t),amount=100);self.assertEqual(cat.brushes,[]);self.assertTrue(cat.skipped)
- def test_ordinary52unchanged_andinvalidnewmarkers_preoutput(self):
+ def test_current_native_mask_and_invalid_legacy_markers(self):
   with tempfile.TemporaryDirectory()as t:
-   cat=self.record(Path(t),smudge=False);self.assertEqual(cat.brushes[0]['descriptor']['version'],52);self.assertNotIn('spatialPolicy',cat.brushes[0]['descriptor']['filter'])
+   cat=self.record(Path(t),smudge=False)
+   self.assertEqual(cat.skipped, [])
+   descriptor=cat.brushes[0]['descriptor']
+   self.assertEqual(descriptor['version'],192)
+   self.assertEqual(descriptor['filter']['maskPolicy'],'native-dab-v1')
+   self.assertFalse(descriptor['filter']['smudgeMode'])
+   self.assertEqual(descriptor['filter']['spatialPolicy'],'unsharp-lab-halo-v1')
   with tempfile.TemporaryDirectory()as t:d=self.record(Path(t)).brushes[0]['descriptor']
   for case in['version','policy','threshold','aspect','erase','dual']:
    x=copy.deepcopy(d)

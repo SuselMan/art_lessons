@@ -282,7 +282,14 @@ Name: Two segments
                     p=root/(kind+'.kpp');p.write_bytes(kpp(engine='filter',resources=prefix+nested));c=Catalog(root/(kind+'out'));convert_krita(p,c)
                     self.assertFalse(c.skipped);self.assertTrue(check(c.brushes[0]['descriptor']['filter']))
                     for mode,property in [('bytearray','<param name="'+key+'" type="bytearray">1234</param>'),('underscore','<param name="'+key+'">1_0</param>')]:
-                        p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'));c=Catalog(root/(kind+mode));convert_krita(p,c);self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
+                        p.write_bytes(kpp(engine='filter',resources=prefix+'<filterconfig>'+fixed+property+'</filterconfig>'))
+                        c=Catalog(root/(kind+mode));convert_krita(p,c)
+                        if kind == 'blur':
+                            self.assertEqual(c.skipped, [])
+                            config = c.brushes[0]['descriptor']['filter']
+                            self.assertEqual((config['radiusX'], config['radiusY']), (0, 5))
+                        else:
+                            self.assertFalse(c.brushes,(kind,mode));self.assertTrue(c.skipped)
     def test_spatial_filter_settings_from_public_kpp(self):
         cases=[
             ('oilpaint', '<param name="brushSize">5</param>', {'kind':'oilPaint','brushSize':5,'smooth':30}),
@@ -672,7 +679,13 @@ Name: Two segments
         rgb = (Path(__file__).resolve().parents[2]/'packages/shared/src/brushRgbComposite.ts').read_text()
         rgb_bank = rgb.split('const rgbCodes = {', 1)[1].split('} as const', 1)[0]
         rgb_modes = re.findall(r'^  (\w+): \d+,$', rgb_bank, flags=re.MULTILINE)
-        self.assertEqual(set(COMPOSITES), {'copy', 'erase', *modes, *rgb_modes, *BINARY_MODES})
+        shared_root = Path(__file__).resolve().parents[2] / 'packages/shared/src'
+        filter_source = (shared_root / 'brushFilterMask192.ts').read_text()
+        modulo_source = (shared_root / 'brushPixelModulo.ts').read_text()
+        extended_bank = filter_source.split('const FILTER_EXTENDED_MODES = [', 1)[1].split('] as const', 1)[0]
+        modulo_bank = modulo_source.split('const PIXEL_MODULO_MODES = [', 1)[1].split('] as const', 1)[0]
+        additional_modes = re.findall(r"'([^']+)'", extended_bank + modulo_bank)
+        self.assertEqual(set(COMPOSITES), {'copy', 'erase', 'dissolve', *modes, *rgb_modes, *BINARY_MODES, *additional_modes})
         with tempfile.TemporaryDirectory()as tmp:
             c=Catalog(Path(tmp));d=preset(fixtures192()[0][1],'mode.kpp',c,{})['descriptor']
             for mode in COMPOSITES:
