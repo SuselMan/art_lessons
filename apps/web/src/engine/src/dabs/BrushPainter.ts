@@ -171,11 +171,18 @@ export class BrushPainter {
     assertNativeImageAdmission(resources,limit)
     if(hatchingImage){if(!resources.some(r=>r.nativeImage))throw Error('Hatching image bank missing');if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Hatching image exceeds GPU dimensions');if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Hatching image bank exceeds brush texture budget')}
     if(wideRandom){if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Wide GIH frame exceeds GPU dimensions');if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Wide GIH bank exceeds brush texture budget')}
-    if(wash){if(!Number.isFinite(limit)||resources.some(r=>!r.grain&&r.id.startsWith('asset:')&&Math.sqrt(importedAssetPixels(r.id).length)>limit))throw Error('Spray Wash mask exceeds GPU dimensions');if(!brushSelectionFitsBudget(brush,resources,limit))throw Error('Spray Wash bank exceeds the brush texture budget')}
+    if (wash) {
+      const oversizedMask = resources.some(resource =>
+        !resource.grain && resource.id.startsWith('asset:') &&
+        Math.sqrt(importedAssetPixels(resource.id).length) > limit)
+      if (!Number.isFinite(limit) || oversizedMask) throw Error('Spray Wash mask exceeds GPU dimensions')
+    }
     if(textureWash180||textureWash171||bitmapFilter||lightness||originalDual||alphaDual){
       if(!Number.isFinite(limit)||resources.some(r=>r.materialGroup&&r.materialGroup.size>limit))throw Error('Lightness123 bank exceeds GPU dimensions')
-      if(brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Lightness123 bank exceeds the brush texture budget')
+      const oversizedSpray = wash && brush.spray && isLargeStaticAlphaGroup(brush, resources, limit)
+      if(!oversizedSpray && brushPreparationBytes(resources,id=>id.startsWith('asset:')?Math.sqrt(importedAssetPixels(id).length):256)+brushPreparationTransientBytes(resources)>BRUSH_PREPARATION_BYTES)throw Error('Lightness123 bank exceeds the brush texture budget')
     }
+    if(wash && !brushSelectionFitsBudget(brush,resources,limit))throw Error('Spray Wash bank exceeds the brush texture budget')
     return resources
   }
   private acquireRecordedStampResources(resources:readonly BrushPreparationResource[],prepare:boolean,brush?:BrushDescriptor,filteredGradient=false,streaming=false):()=>void {
