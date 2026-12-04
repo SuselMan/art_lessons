@@ -1875,6 +1875,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(bounds.maxX<=bounds.minX||bounds.maxY<=bounds.minY)return
     }
     const secondary = independent ? undefined : behavior.dual?.brush
+    // Threshold settings are stroke-stable, so they are bound once here: the
+    // stamp target binds the static values and the per-dab pass below scales
+    // the same pair by the dab sharpness.
+    const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
     const protect=(tip?:TipMaskId,grain?:BrushTextureId,dual?:TipMaskId,dualGrain?:BrushTextureId,grid?:boolean,dualGrid?:boolean,gray?:string,dualGray?:string,mainImage?:NativeImageResource,dualImage?:NativeImageResource,planes?:readonly[string,string,string]):void=>{
       const colorPlanes=planes??originalFrames?.[0].planes
       if(originalRgba&&tip&&!colorPlanes)throw Error('Missing protected RGB frame')
@@ -2025,7 +2029,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           gl.uniform1i(u[name], unit)
         }
         if(filteredGradient&&!pixelSource){gl.activeTexture(gl.TEXTURE0+6);gl.bindTexture(gl.TEXTURE_2D,paper.texture);gl.uniform1i(u.u_gradientPalette,6)}
-        const threshold=brush.tip.alphaThreshold, dualThreshold=secondary?.tip.alphaThreshold
         gl.uniform3f(u.u_alphaThreshold,threshold?.value ?? 0,threshold?.softness ?? 0,threshold ? 1 : 0)
         gl.uniform3f(u.u_dualAlphaThreshold,dualThreshold?.value ?? 0,dualThreshold?.softness ?? 0,dualThreshold ? 1 : 0)
         gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
