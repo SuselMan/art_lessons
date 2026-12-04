@@ -70,6 +70,7 @@ STYLE={'fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity
 REF=re.compile(r'url\(\s*#([A-Za-z_][A-Za-z0-9_.:-]*)\s*\)',re.I)
 NUMERIC_ATTRS={'x','y','x1','y1','x2','y2','cx','cy','r','rx','ry','fx','fy','width','height','viewBox','d','points','transform','fill-opacity','stroke-width','stroke-opacity','stroke-miterlimit','stroke-dasharray','stroke-dashoffset','opacity','gradientTransform','offset','stop-opacity'}
 EDITOR_NAMESPACES={'http://www.inkscape.org/namespaces/inkscape','http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd'}
+SVG_VERSION=re.compile(r'[0-9]+(?:\.[0-9]+)?')
 NUMBER=re.compile(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?')
 
 def _qt_round(value):
@@ -704,6 +705,10 @@ def sanitize_svg(data,policy):
         for child in list(parent):
             if child.tag in {'title','desc','metadata','{'+SVG+'}title','{'+SVG+'}desc','{'+SVG+'}metadata'}:
                 parent.remove(child)
+            elif parent is root and child.tag == '{http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd}namedview':
+                # Editor-only elements such as sodipodi:namedview are view state,
+                # not renderable content and never a local reference target.
+                parent.remove(child)
     disabled_filters = set()
     if policy == 'krita-mask-v1':
         for parent in list(root.iter()):
@@ -871,6 +876,12 @@ def sanitize_svg(data,policy):
             elif tag == 'mask' and key in MASK_ATTRS:
                 if value not in ('userSpaceOnUse', 'objectBoundingBox'):
                     raise ValueError('Unsupported SVG mask units')
+            elif key == 'version' and node is root:
+                # The SVG version declaration is inert metadata on the root
+                # element. Stock Krita tips carry it, so it is accepted there
+                # only, and only as a bare version number.
+                if not SVG_VERSION.fullmatch(value.strip()):
+                    raise ValueError('Unsupported SVG version')
             elif key not in ATTRS and not (tag == 'pattern' and key in PATTERN_ATTRS):
                 raise ValueError('Unsupported SVG attribute')
             if len(value)>512*1024:raise ValueError('Unsupported SVG attribute')

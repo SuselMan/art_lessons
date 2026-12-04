@@ -570,4 +570,50 @@ class CapturedSvgTests(unittest.TestCase):
       self.assertNotIn('color', tip)
      if attributes.endswith('"3"'):
       self.assertEqual(tip['color']['gradient']['sampling'], 'filteredGray-v1')
+ def test_stock_svg_root_version_and_editor_elements_are_accepted(self):
+  # #879: the stock Krita_4_Default_Resources.bundle tip leaves-scattered.svg
+  # declares version="1.1" on the root element and carries a sodipodi:namedview
+  # editor element. Both are metadata: neither renders nor references anything.
+  data = (b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"'
+          b' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"'
+          b' version="1.1" width="4" height="2" viewBox="0 0 4 2">'
+          b'<sodipodi:namedview id="base" pagecolor="#ffffff" inkscape:zoom="0.35"/>'
+          b'<rect width="2" height="2" fill="#000000"/></svg>')
+  captured, size = sanitize_svg(data, 'krita-mask-v1')
+  self.assertEqual(size, (1000, 500))
+  self.assertIn(b'version="1.1"', captured)
+  self.assertNotIn(b'namedview', captured)
+  self.assertNotIn(b'pagecolor', captured)
+  image = captured_svg(data, 'krita-mask-v1')
+  self.assertEqual(image.getpixel((100, 100)), (0, 0, 0, 255))
+  self.assertEqual(image.getpixel((900, 100)), (255, 255, 255, 255))
+
+ def test_svg_version_stays_root_only_and_stays_a_bare_number(self):
+  # The version declaration is accepted on the root element only, and only as
+  # a bare version number, so it cannot smuggle markup or a second attribute.
+  nested = (b'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="4" height="2">'
+            b'<g version="1.1"><rect width="2" height="2"/></g></svg>')
+  with self.assertRaisesRegex(ValueError, 'Unsupported SVG attribute'):
+   sanitize_svg(nested, 'krita-mask-v1')
+  for bad in (b'1.1;evil', b'url(#x)', b'1.1&amp;evil', b'1.1 2.2'):
+   payload = (b'<svg xmlns="http://www.w3.org/2000/svg" version="' + bad +
+              b'" width="4" height="2"><rect width="2" height="2"/></svg>')
+   with self.assertRaisesRegex(ValueError, 'Unsupported SVG version'):
+    sanitize_svg(payload, 'krita-mask-v1')
+
+ def test_editor_elements_do_not_disable_the_remaining_fail_closed_checks(self):
+  # Removing editor metadata must not weaken the attribute allowlist or the
+  # external-reference ban for the rest of the same document.
+  data = (b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"'
+          b' version="1.1" width="4" height="2">'
+          b'<sodipodi:namedview id="base"/>'
+          b'<rect width="2" height="2" onload="alert(1)"/></svg>')
+  with self.assertRaisesRegex(ValueError, 'Unsupported SVG attribute'):
+   sanitize_svg(data, 'krita-mask-v1')
+  external = (b'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="4" height="2">'
+              b'<sodipodi:namedview xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"/>'
+              b'<rect width="2" height="2" fill="url(https://example.invalid/x.svg)"/></svg>')
+  with self.assertRaisesRegex(ValueError, 'External SVG reference forbidden'):
+   sanitize_svg(external, 'krita-mask-v1')
+
 if __name__=='__main__':unittest.main()
