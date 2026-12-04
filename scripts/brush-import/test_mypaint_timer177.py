@@ -55,7 +55,11 @@ class MyPaintTimer177(unittest.TestCase):
     d=preset(self.raw(flag='false',paint=paint),'Old.kpp',Catalog(Path(t)),{})['descriptor']
     self.assertEqual(d['mypaint']['inputPolicy'],'krita-freehand-v2')
     self.assertNotEqual(d['id'],saved['id'])
-    self.assertEqual({key:value for key,value in d['mypaint'].items() if key!='inputPolicy'},saved['mypaint'])
+    # d4e720f32: the kernel opacity base marker was added after this record was
+    # saved. The saved descriptor stays the historical authority and keeps
+    # validating; the new import differs only by that recorded policy.
+    self.assertNotIn('opacityPolicy',saved['mypaint']);self.assertEqual(d['mypaint']['opacityPolicy'],'krita-base-v1')
+    self.assertEqual({key:value for key,value in d['mypaint'].items() if key not in('inputPolicy','opacityPolicy')},saved['mypaint'])
     self.assertEqual(d['version'],saved['version']);self.assertEqual(d['behavior'],saved['behavior'])
     self.assertEqual(d['behavior']['timing']['rate'],60)
  def test_default_import_keeps_internal_dabs_without_a_host_timer(self):

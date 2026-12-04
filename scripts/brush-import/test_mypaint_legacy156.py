@@ -12,9 +12,21 @@ class MyPaintLegacy156(unittest.TestCase):
  def test_kpp_actualnative_preserves_allsettings_andportable(self):
   with tempfile.TemporaryDirectory()as t:
    cat=Catalog(Path(t)/'native');record=preset(self.raw(),'SelfAuthored156.kpp',cat,{});cat.brushes.append(record);d=record['descriptor'];self.assertEqual(d['version'],156);self.assertEqual(d['mypaint']['surfacePolicy'],'krita-legacy-v1');self.assertEqual(len(d['mypaint']['settings']),2);setting=next(x for x in d['mypaint']['settings']if x['id']==63);self.assertEqual(setting,{'id':63,'base':.8,'inputs':[{'id':0,'points':[[0,-.2],[1,.2]]}]});validate_portable_profile(d);self.assertIn('native-ignored',record['compatibility'][0]['detail']);lib=cat.write();f=Path(t)/'own.grafetto-brushes.json';f.write_text(json.dumps({'library':lib,'assets':{}}));out=Catalog(Path(t)/'portable');portable_bundle(f,out);self.assertEqual(out.brushes,cat.brushes);self.assertEqual(out.assets,{})
- def test_old55_keyword_noop_exactidentity(self):
+ def test_legacy_policy_retains_version55_schema(self):
   with tempfile.TemporaryDirectory()as t:
-   cat=Catalog(Path(t));raw=json.dumps(self.document(False)).encode();a=mypaint_preset(raw,'same.kpp',cat);b=mypaint_preset(raw,'same.kpp',cat,surface_policy='krita-legacy-v1');self.assertEqual(a,b);self.assertEqual(a['descriptor']['version'],55)
+   cat=Catalog(Path(t));raw=json.dumps(self.document(False)).encode();a=mypaint_preset(raw,'same.kpp',cat);b=mypaint_preset(raw,'same.kpp',cat,surface_policy='krita-legacy-v1')
+   # d4e720f32: the Krita legacy surface applies the kernel opacity base and the
+   # native float32 radius recovery, so the keyword is no longer an exact no-op.
+   # The old 55 record keeps its version, makes no legacy-156 claim and keeps
+   # the same settings, radius and source identity.
+   self.assertEqual(a['descriptor']['version'],55);self.assertEqual(b['descriptor']['version'],55)
+   self.assertNotIn('surfacePolicy',a['descriptor']['mypaint']);self.assertNotIn('surfacePolicy',b['descriptor']['mypaint'])
+   self.assertNotIn('opacityPolicy',a['descriptor']['mypaint']);self.assertEqual(b['descriptor']['mypaint']['opacityPolicy'],'krita-base-v1')
+   self.assertEqual(a['descriptor']['mypaint'],{k:v for k,v in b['descriptor']['mypaint'].items() if k!='opacityPolicy'})
+   for key in('name','source','preview','sourceDefaults'):self.assertEqual(a[key],b[key])
+   self.assertNotIn('mypaintRawCurveRecovery',[n['feature']for n in a['compatibility']])
+   self.assertIn('mypaintRawCurveRecovery',[n['feature']for n in b['compatibility']])
+   validate_portable_profile(a['descriptor']);validate_portable_profile(b['descriptor'])
  def test_standalone_myb_stays_strict_bundle_uses_krita_policy(self):
   with tempfile.TemporaryDirectory()as t:
    cat=Catalog(Path(t)/'out');raw=json.dumps(self.document()).encode()
