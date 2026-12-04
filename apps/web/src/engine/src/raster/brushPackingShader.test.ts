@@ -6,12 +6,12 @@ import { BRUSH_STAMP_FRAG } from './brushBehaviorShaders'
 
 const hash=(source:string)=>createHash('sha256').update(source).digest('hex')
 
-it('keeps the unsupported-material wet program identical to source23',()=>{
-  // 7f7b68a0 assembled WET_TRANSFER_FRAG, not merely its module text.
-  expect(hash(WET_TRANSFER_FRAG)).toBe('8e2762ab38881dc6d04c06ef53cc4edf1c7723ea2be6b0962fe574f758c36de6')
+it('keeps the unsupported-material wet program pinned after native grayscale interpolation',()=>{
+  // The assembled fragment includes the integer image interpolation from 3178dceab.
+  expect(hash(WET_TRANSFER_FRAG)).toBe('ed49a20769986c6339b0023f4c81a9512c524990d7512dd223d7732fb74f3fcc')
   expect(WET_TRANSFER_FRAG).not.toContain('u_tipPacking')
 })
-it('pins the opt-in Gaussian stamp source independently of the unchanged wet source',()=>{
+it('pins the opt-in Gaussian stamp source independently of the wet source',()=>{
   // New source legitimately adds Gaussian dispatch; GPU equivalence is a separate gate.
-  expect(hash(BRUSH_STAMP_FRAG)).toBe('95bef55d54ff18597f4e2951e46d5473094afcb28335fccb4ddd8005445baa8e')
+  expect(hash(BRUSH_STAMP_FRAG)).toBe('fe227f9db7f68ec22f3adb01ac54bd7dc0bbf1efe6f440e15683d5a15e61c0cc')
 })

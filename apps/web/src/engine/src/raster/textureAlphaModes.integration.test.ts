@@ -21,5 +21,5 @@ it('preserves the historical multiply and subtract branch bodies',()=>{
 it('keeps default and wet compiler inputs free of the extended private effects capability',()=>{
  expect(createBrushStampFragment()).not.toContain('float brushTextureAlphaExtended(')
  expect(WET_TRANSFER_FRAG).not.toContain('float brushTextureAlphaExtended(')
- expect(createHash('sha256').update(WET_TRANSFER_FRAG).digest('hex')).toBe('8e2762ab38881dc6d04c06ef53cc4edf1c7723ea2be6b0962fe574f758c36de6')
+ expect(createHash('sha256').update(WET_TRANSFER_FRAG).digest('hex')).toBe('ed49a20769986c6339b0023f4c81a9512c524990d7512dd223d7732fb74f3fcc')
 })

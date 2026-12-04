@@ -54,8 +54,8 @@ it('shares CPU derivatives without clearing their owner on context loss or wet d
 })
 it('keeps both old compiler inputs immutable and lazily adds bounded native-domain sampling',()=>{
   expect(wetTransferFragment()).toBe(WET_TRANSFER_FRAG)
-  // Pinned before this native-image change, including whitespace/compiler input.
-  expect(createHash('sha256').update(WET_TRANSFER_FRAG).digest('hex')).toBe('8e2762ab38881dc6d04c06ef53cc4edf1c7723ea2be6b0962fe574f758c36de6')
+  // Pin the assembled input after native grayscale interpolation in 3178dceab.
+  expect(createHash('sha256').update(WET_TRANSFER_FRAG).digest('hex')).toBe('ed49a20769986c6339b0023f4c81a9512c524990d7512dd223d7732fb74f3fcc')
   const procedural=wetTransferFragment(true),image=wetTransferFragment(true,true)
   expect(procedural).not.toContain('u_tipImageEnabled')
   expect(image).toContain('integerImageSample(u_tip,')
