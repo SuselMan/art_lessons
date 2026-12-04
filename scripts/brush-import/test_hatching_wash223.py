@@ -162,7 +162,11 @@ class HatchingWash223(unittest.TestCase):
    d['version']=267;d['hatching']['opaqueBackground']=True
    d['texture']={'id':'asset:'+'a'*64,'periodPx':8,'strength':.5,'application':{'mode':'overlay','soft':False},'patternSize':{'width':4,'height':4},'offset':{'x':0,'y':0,'randomX':False,'randomY':False}}
    self.assertTrue(hatching_texture_wash267_candidate(d))
-   for change in (lambda x:x['texture'].update(id='bad'),lambda x:x['texture'].update(periodPx=float('inf')),lambda x:x['texture']['application'].update(mode='height'),lambda x:x['texture']['patternSize'].update(width=0),lambda x:x['texture']['offset'].update(randomX=None)):
+   for mode in ('height', 'linearHeight', 'heightPhotoshop', 'linearHeightPhotoshop'):
+    d['texture']['application']['mode']=mode
+    self.assertTrue(hatching_texture_wash267_candidate(d), mode)
+   d['texture']['application']['mode']='overlay'
+   for change in (lambda x:x['texture'].update(id='bad'),lambda x:x['texture'].update(periodPx=float('inf')),lambda x:x['texture']['application'].update(mode='bogus'),lambda x:x['texture']['patternSize'].update(width=0),lambda x:x['texture']['offset'].update(randomX=None)):
     bad=copy.deepcopy(d);change(bad);self.assertFalse(hatching_texture_wash267_candidate(bad))
  def test_opaque_wash263_portable_rejects_malformed_descriptors(self):
   with tempfile.TemporaryDirectory() as tmp:

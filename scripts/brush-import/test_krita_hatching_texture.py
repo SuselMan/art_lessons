@@ -109,10 +109,12 @@ class HatchingTextureTests(unittest.TestCase):
         texture = result['descriptor']['texture']
         self.assertEqual(texture['strength'], 1)
 
-    def test_unsupported_texture_modes_are_refused_explicitly(self):
-        for mode in (12, 13):
-            with self.assertRaises(ValueError):
-                import_hatching(embedded_texture_params(mode=mode))
+    def test_height_texture_modes_are_retained(self):
+        for raw, mode in ((12, 'height'), (13, 'linearHeight'), (14, 'heightPhotoshop'), (15, 'linearHeightPhotoshop')):
+            with self.subTest(mode=mode):
+                descriptor = import_hatching(embedded_texture_params(mode=raw))['descriptor']
+                self.assertEqual(descriptor['version'], 222)
+                self.assertEqual(descriptor['texture']['application']['mode'], mode)
 
     def test_texture_erase_inversion_selects_paired_erase_texture(self):
         # 00777bf92: AutoInvertOnErase is honored with a paired erase pattern.
@@ -120,8 +122,10 @@ class HatchingTextureTests(unittest.TestCase):
         self.assertEqual(d['version'], 275)
         self.assertNotEqual(d['texture']['id'], d['texture']['eraseId'])
         self.assertNotEqual(d['behavior'].get('erase'), True)
-        with self.assertRaises(ValueError):
-            import_hatching(embedded_texture_params(mode=12, auto_invert=True))
+        height = import_hatching(embedded_texture_params(mode=12, auto_invert=True))['descriptor']
+        self.assertEqual(height['version'], 275)
+        self.assertEqual(height['texture']['application']['mode'], 'height')
+        self.assertNotEqual(height['texture']['id'], height['texture']['eraseId'])
 
     def test_hatching_without_a_texture_is_unaffected(self):
         result = import_hatching()
