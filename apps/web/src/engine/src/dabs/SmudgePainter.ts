@@ -327,6 +327,7 @@ export class SmudgePainter {
   // FRAG's own doc comment for why it never uses DAB_VERT_INSTANCED).
   private proceduralTransfer?: { program: WebGLProgram; uniforms: Uniforms; position: number }
   private transferProg!: WebGLProgram
+  private readonly initializedTransferSamplers = new WeakSet<WebGLProgram>()
   // The imprint-refresh pass (#416) — paired with DISPLAY_VERT (a plain
   // full-screen quad over the imprint texture; it needs no dab-quad
   // geometry, only the patch's own normalized square) rather than DAB_VERT.
@@ -1795,8 +1796,21 @@ export class SmudgePainter {
       this.prepareProcedural()
       binding = this.proceduralTransfer
     } else binding = undefined
-    gl.useProgram(binding?.program ?? this.transferProg)
+    const program = binding?.program ?? this.transferProg
+    gl.useProgram(program)
     const u = binding?.uniforms ?? this.transferUni
+    // Sampler slots persist on the linked program, including across dab passes.
+    if (!this.initializedTransferSamplers.has(program)) {
+      gl.uniform1i(u.u_paperHeightMap, 0)
+      gl.uniform1i(u.u_carried, 1)
+      gl.uniform1i(u.u_tip, 2)
+      gl.uniform1i(u.u_wetGrain, 3)
+      gl.uniform1i(u.u_dual, 4)
+      gl.uniform1i(u.u_wetOriginal, 5)
+      gl.uniform1i(u.u_secondaryCoverage, 6)
+      gl.uniform1i(u.u_dualGrain, 7)
+      this.initializedTransferSamplers.add(program)
+    }
     if (binding) {
       // Physical axes, not reconstructed inverse float matrices: the native
       // 10px stencil transition must not become 9.999999 after inversion.
@@ -1873,12 +1887,10 @@ export class SmudgePainter {
     gl.uniform2f(u.u_paperOrigin, tile.originX, -tile.originY || 0)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, actual?.texture ?? paper.texture)
-    gl.uniform1i(u.u_paperHeightMap, 0)
     // Feedback returns before the paper pass: reuse sampler0 for actual layer.
     if(brush?.mixer?.algorithm)gl.uniform1f(u.u_projectionCanvas,actual?1:0)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, carried.texture)
-    gl.uniform1i(u.u_carried, 1)
     gl.uniform2f(u.u_patchOrigin, patchX, patchGlY)
     gl.uniform1f(u.u_patchSize, patchSize)
     gl.uniform1f(u.u_edgeBleed,wet?.stamp.edgeSoftness ?? 0)
@@ -1911,19 +1923,16 @@ export class SmudgePainter {
     gl.uniform4f(u.u_tipBounds,tipBounds?.x ?? 0,tipBounds?.y ?? 0,tipBounds?.width ?? 1,tipBounds?.height ?? 1)
     const dualBounds=childImage?.bounds ?? dual?.brush.tip.maskBounds
     gl.uniform4f(u.u_dualBounds,dualBounds?.x ?? 0,dualBounds?.y ?? 0,dualBounds?.width ?? 1,dualBounds?.height ?? 1)
-    for (const [unit,texture,name] of [
-      [2,tipTexture,'u_tip'],
-      [3,grainTexture,'u_wetGrain'],
-      [4,dualTexture,'u_dual'],
-      [5,original?.texture ?? carried.texture,'u_wetOriginal'],
-      [7,dualGrainTexture,'u_dualGrain'],
+    for (const [unit, texture] of [
+      [2, tipTexture],
+      [3, grainTexture],
+      [4, dualTexture],
+      [5, original?.texture ?? carried.texture],
+      [7, dualGrainTexture],
     ] as const) {
-      gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(u[name],unit)
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
     }
-    // Uploads bind on the current active unit; restore the carried sampler
-    // after resolving all lazily-created masks and grain.
-    gl.activeTexture(gl.TEXTURE1)
-    gl.bindTexture(gl.TEXTURE_2D,carried.texture)
     const blend=(name:typeof BRUSH_BLEND_MODES[number] | undefined):number=>Math.max(0,BRUSH_BLEND_MODES.indexOf(name ?? 'normal'))
     const dualAngle=(dual?.brush.tip.angle ?? 0)-(brush?.tip.angle ?? 0)
     gl.uniform1f(u.u_dualKind,dual && !wet?.secondary ? dual.brush.tip.kind === 'bitmap' ? 2 : 1 : 0)
@@ -1932,7 +1941,6 @@ export class SmudgePainter {
     gl.uniform4f(u.u_dualTransform,1+(wet?.stamp.edgeSoftness ?? 0)*.15,(1+(wet?.stamp.edgeSoftness ?? 0)*.15)*(brush?.tip.aspect ?? 1)/(dual?.brush.tip.aspect ?? 1),Math.cos(dualAngle),Math.sin(dualAngle))
     gl.activeTexture(gl.TEXTURE6)
     gl.bindTexture(gl.TEXTURE_2D,secondaryTexture)
-    gl.uniform1i(u.u_secondaryCoverage,6)
     gl.uniform1f(u.u_secondaryEnabled,wet?.secondary?1:0)
     const primaryApplication=brushTextureApplication(brush?.texture,wet?.seed ?? 0,tile.originX,tile.originY)
     const secondaryApplication=brushTextureApplication(dualGrain,wet?.seed ?? 0,tile.originX,tile.originY,1)

@@ -64,6 +64,7 @@ it.each([false,true])('cold recorded193 (modern%s) prewarms before target writes
  try{
   await paperReady(engine);engine.appendOperation(makeLayerAdd('peer','ink'))
   const gl=engine['gl'],compile=vi.spyOn(gl,'createProgram'),upload=vi.spyOn(gl,'texImage2D')
+  const sampler = vi.spyOn(gl, 'uniform1i')
   const p=engine['_smudge'],paint=vi.spyOn(p,'paint'),draw=vi.spyOn(p as unknown as{drawTransferDab:(...a:unknown[])=>void},'drawTransferDab')
   engine.appendOperation(makeStroke('peer','ink',input(),{tool:'digitalBrush',preset,strokeId:'whole193',strokeEnd:true}),'remote')
   expect(paint).toHaveBeenCalled();expect(draw.mock.calls.filter(c=>c[7]==='lay')).toHaveLength(3)
@@ -73,6 +74,14 @@ it.each([false,true])('cold recorded193 (modern%s) prewarms before target writes
   expect(compile).toHaveBeenCalledTimes(warm.programs);expect(upload).toHaveBeenCalledTimes(warm.uploads)
   const binding=(Reflect.get(p,'texture191Transfers')as Map<string,{program:{uniforms:Map<string,unknown>}}>).get(modern?'193:modern':'193:legacy')!
   expect(binding.program.uniforms.get('u_colorSmudgeComposite')).toBe(BRUSH_BLEND_MODES.indexOf('overlay'))
+  const samplerWrites = sampler.mock.calls.flatMap(([location, slot]) => {
+   const uniform = location as { program: unknown; name: string } | null
+   return uniform?.program === binding.program ? [[uniform.name, slot]] : []
+  })
+  expect(samplerWrites).toEqual([
+   ['u_paperHeightMap', 0], ['u_carried', 1], ['u_tip', 2], ['u_wetGrain', 3],
+   ['u_dual', 4], ['u_wetOriginal', 5], ['u_secondaryCoverage', 6], ['u_dualGrain', 7],
+  ])
  }finally{engine.destroy()}
 })
 it.each([[false,false],[true,false],[false,true],[true,true]]as const)('unequal multidimensional GIH193 preserves geometry and source rect across chunks: modern%s dulling%s',async(modern,dulling)=>{
