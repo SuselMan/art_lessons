@@ -7,7 +7,7 @@
 // `appendOperation` in engine/index.ts: it is deliberately origin-agnostic).
 
 import { nanoid } from 'nanoid'
-import { isBrushLibrary } from '@grafetto/shared'
+import { isBrushLibrary, type BrushDescriptor } from '@grafetto/shared'
 import hatchingCandidate from './hatching265.fixture.json'
 import type {
   AreaClearOperation, AreaFillOperation, AreaPasteOperation, AreaTransformOperation, Dab, ImageImportOperation, LayerAddOperation,
@@ -903,7 +903,7 @@ export function alphaAt(pixels: Uint8Array, x: number, y: number, width: number)
   return pixels[(y * width + x) * 4 + 3]
 }
 
-export function hatchingFixture() {
+export function hatchingFixture(): BrushDescriptor {
   const library = {
     schemaVersion: 1,
     assets: [],
