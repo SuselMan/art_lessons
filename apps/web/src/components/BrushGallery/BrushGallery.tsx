@@ -10,6 +10,8 @@ import { OptionSelect } from '../OptionPicker/OptionSelect'
 import { OptionGroup } from '../OptionGroup'
 import { useT } from '../../i18n'
 import { Tooltip } from '../Tooltip'
+import { Spinner } from '../Spinner'
+import { EmptyState } from '../ListState'
 import { TextInput } from '../TextInput'
 import styles from './BrushGallery.module.css'
 
@@ -71,6 +73,12 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     finally { setBusy(false) }
   }
   const brushName = (reference: string, name: string) => { const native = NATIVE_GALLERY_BRUSHES.find(b => b.reference === reference); return native ? t(TOOL_DISPLAY[native.tool].labelKey) : name }
+  const items = (tab === 'room' ? selectedItems.filter(item => (!search || brushName(item.reference, item.name).toLowerCase().includes(search.toLowerCase())) && (!role || item.role === role) && (!category || item.category === category)) : page?.items ?? [])
+  const filtered = Boolean(search.trim() || role || category)
+  const emptyTitle = filtered ? 'gallery.emptySearch' : tab === 'favorites' ? 'gallery.emptyFavorites'
+    : tab === 'uploads' ? 'gallery.emptyUploads' : tab === 'room' ? 'gallery.emptyRoom' : 'gallery.empty'
+  const emptyIcon = filtered ? 'search_off' : tab === 'favorites' ? 'star'
+    : tab === 'uploads' ? 'cloud_sync' : 'brush'
   return <Modal title={t('gallery.title')} onClose={onClose} size="lg" className={styles.modal}><div className={styles.body}>
     <div className={styles.tabs}><OptionGroup active={tab} onSelect={value => { setTab(value); setOffset(0) }} ariaLabel={t('gallery.title')}
       options={[{ id: 'library', label: t('gallery.library'), icon: 'folder_open' }, { id: 'favorites', label: t('gallery.favorites'), icon: 'star' }, { id: 'uploads', label: t('gallery.uploads'), icon: 'cloud_sync' }, { id: 'room', label: t('gallery.inRoom', { n: selected.length }), icon: 'group' }]} /></div>
@@ -102,10 +110,16 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     {uploadPhase !== 'idle' && <div role="status"><p>{uploadPhase === 'uploading' ? `${t('brushLibrary.uploading')} ${Math.round(uploadProgress * 100)}%` : t('brushLibrary.converting')}</p>{uploadPhase === 'uploading' && <><progress value={uploadProgress} max={1} /><Button size="md" variant="ghost" onClick={() => uploadAbort.current?.abort()}>{t('common.cancel')}</Button></>}</div>}
     {importResult && <div role="status"><p>{t('brushLibrary.imported', { n: importResult.count })}</p>{importResult.skipped.length > 0 && <details><summary>{t('brushLibrary.skipped', { n: importResult.skipped.length })}</summary><ul>{importResult.skipped.map((b, i) => <li key={i}>{b.name}: {b.reasons.join('; ')}</li>)}</ul></details>}</div>}
     {error && <p role="alert">{error}</p>}
-    {tab !== 'room' && !page && !error && <p role="status">{t('gallery.loading')}</p>}
+    {tab !== 'room' && !page && !error && (
+      <div className={styles.loading} role="status" aria-label={t('gallery.loading')}>
+        <Spinner animation="rotate" />
+      </div>
+    )}
     {(tab === 'room' || page) && <>
-      {!(tab === 'room' ? selectedItems : page?.items ?? []).length && <p>{t('gallery.empty')}</p>}
-      <div className={tab === 'uploads' ? `${styles.list} ${styles.uploadsList}` : styles.list}>{(tab === 'room' ? selectedItems.filter(item => (!search || brushName(item.reference, item.name).toLowerCase().includes(search.toLowerCase())) && (!role || item.role === role) && (!category || item.category === category)) : page?.items ?? []).map(item => {
+      {items.length === 0 && !error && (
+        <EmptyState icon={emptyIcon} message={t(emptyTitle)} />
+      )}
+      <div className={tab === 'uploads' ? `${styles.list} ${styles.uploadsList}` : styles.list}>{items.map(item => {
         const credit = BRUSH_CREDITS[item.source]
         return <div key={item.reference} className={styles.row}>
           <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await api('PATCH /api/brush-gallery/favorites', { body: { reference: item.reference, favorite } }); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />

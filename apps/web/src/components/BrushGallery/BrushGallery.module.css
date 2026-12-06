@@ -68,3 +68,9 @@
   .list .stroke + button { grid-area: 2 / 5; }
   .uploadsList .row > :last-child { grid-area: 1 / 6; }
 }
+
+.loading {
+  display: grid;
+  place-items: center;
+  min-block-size: 144px;
+}

@@ -838,7 +838,7 @@ export function MyLessons() {
           {searchError && <ErrorState message={searchError} onRetry={() => refetchSearch()} />}
           <section className={styles.section}>
             {searchData === undefined ? (
-              <div className={styles.empty}>{t('lessons.searching')}</div>
+              <div className={styles.empty} role="status" aria-label={t('lessons.searching')}><Spinner animation="rotate" /></div>
             ) : isSearchEmpty ? (
               <EmptyState icon="search_off" message={t('lessons.noMatches', { query: debouncedSearch })} />
             ) : (
@@ -918,7 +918,7 @@ export function MyLessons() {
 
           <section className={styles.section}>
             {data === undefined ? (
-              <div className={styles.empty}>{t('common.loading')}</div>
+              <div className={styles.empty} role="status" aria-label={t('common.loading')}><Spinner animation="rotate" /></div>
             ) : isEmpty ? (
               <EmptyState
                 icon="folder_open"
