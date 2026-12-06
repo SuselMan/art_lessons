@@ -46,9 +46,30 @@
          there is nothing left to put in <head>: it ships with the bundle,
          Vite content-hashes it, and it works offline. The #179 reasoning
          about display=block moved to the @font-face rule with it. -->
+    <!-- This loading screen also works before the JavaScript bundle starts. -->
+    <style>
+      .app-loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--color-bg, #202024);
+      }
+      .app-loading > img {
+        animation: app-loading-spin 1.4s linear infinite;
+      }
+      @keyframes app-loading-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .app-loading > img { animation: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-loading" role="status" aria-label="Loading Grafetto">
+        <img src="/src/assets/logo.svg" width="40" height="40" alt="" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
