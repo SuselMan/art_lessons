@@ -1,3 +1,4 @@
+import { hexToRgb } from '../../lib/browser/color'
 import { useEffect, type RefObject } from 'react'
 
 import { computeCompositeOrder, isLayerLocked, isVisibleUnderSolo, soloKeepSet } from '../../lib/layers/layers'
@@ -51,7 +52,8 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
     // The picture, then this viewer's look at it. The order is the shared
     // visibility and nothing else, so exportPNG (and the room thumbnail
     // through it) never sees the solo; only the on-screen composite does.
-    engine.setCompositeOrder(computeCompositeOrder(layerState))
+    engine.setCompositeOrder(computeCompositeOrder(layerState),
+      layerState.backgroundColor ? hexToRgb(layerState.backgroundColor) : undefined)
     const soloKeep = soloKeepSet(layerState, soloIds)
     engine.setDisplayFilter(soloKeep)
     // A solo whose every target has been deleted (by a peer, say) is over —

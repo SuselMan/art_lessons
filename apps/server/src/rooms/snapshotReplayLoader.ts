@@ -6,7 +6,7 @@ import { layerStateIdsOf } from './snapshotCoverage.js'
 import { planSnapshotReplay, type SnapshotReplayPlan, type SnapshotCandidate } from './snapshotReplayPlan.js'
 
 const HISTORY_TYPES = ['operation_undo', 'operation_redo', 'operation_revoke']
-const STRUCTURE_TYPES = ['layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_transform', 'layer_move', 'layer_opacity', 'layer_visibility', 'layer_rename', 'layer_owner_lock', 'layer_lock']
+const STRUCTURE_TYPES = ['layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_transform', 'layer_move', 'layer_opacity', 'layer_visibility', 'layer_background_color', 'layer_rename', 'layer_owner_lock', 'layer_lock']
 
 export interface PreparedSnapshotReplay extends SnapshotReplayPlan {
   index: { seq: number; layerState: unknown; layers: SnapshotCandidate[]; storedCoverage?: Array<{ layerId: string; seq: number }>; replayStructure?: true; historyLayers?: string[] } | null

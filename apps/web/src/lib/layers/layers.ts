@@ -526,6 +526,8 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
     // replays on every join.
     case 'layer_opacity':
       return patchItems(state, operationLayerIds(op), item => ({ ...item, opacity: op.opacity }))
+    case 'layer_background_color':
+      return { ...state, backgroundColor: op.color }
     case 'layer_visibility':
       return patchItems(state, operationLayerIds(op), item => ({ ...item, visible: op.visible }))
     case 'layer_owner_lock': {
