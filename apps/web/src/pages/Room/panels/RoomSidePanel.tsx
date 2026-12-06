@@ -1,3 +1,4 @@
+import { DEFAULT_PAPER_COLORS } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
 import { TeacherMonitor } from './TeacherMonitor'
 import { useMemo, useState, type ComponentProps } from 'react'
@@ -62,6 +63,7 @@ export function RoomSidePanel({
   const t = useT()
   const [monitorOpen, setMonitorOpen] = useState(false)
   const handedness = useSettingsStore(s => s.handedness)
+  const room = useRoomStore(s => s.room)
   const layerState = useRoomStore(s => s.layerState)
   const setLayerStateLocal = useRoomStore(s => s.setLayerStateLocal)
   // (#557) The layer solo: private view state like `annotationsHidden`,
@@ -112,6 +114,8 @@ export function RoomSidePanel({
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (
               <LayerPanel
+                key={boardId}
+                initialBackgroundColor={room?.paperColor ?? DEFAULT_PAPER_COLORS[room?.paper ?? 'flat']}
                 layerState={layerState} onChange={setLayerStateLocal} onOp={dispatchOp}
                 isOwner={isOwner} {...layerPanelBridge}
                 soloIds={soloIds} onSoloChange={setSoloIds}

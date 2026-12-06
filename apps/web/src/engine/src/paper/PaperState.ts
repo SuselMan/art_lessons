@@ -99,6 +99,7 @@ export class PaperState implements PaperRead {
 
   private readonly gl: WebGLRenderingContext
   private readonly infinite: boolean
+  backgroundColor: [number, number, number] | undefined
   private readonly colorOverride: [number, number, number] | undefined
   private readonly pageWidth: number | undefined
   private readonly pageHeight: number | undefined
@@ -164,7 +165,7 @@ export class PaperState implements PaperRead {
 
   /** The room's background colour: the override, or the type's own. */
   color(): [number, number, number] {
-    return this.colorOverride ?? paperColorOf(this._type)
+    return this.backgroundColor ?? this.colorOverride ?? paperColorOf(this._type)
   }
 
   /** Binds a flat mid-gray placeholder immediately — so every paint call

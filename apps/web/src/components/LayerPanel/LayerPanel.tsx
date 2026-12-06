@@ -23,6 +23,10 @@ import { CSS } from '@dnd-kit/utilities'
 import type { LayerState, OperationDraft } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
+import { hexToRgb, rgbToHex } from '../../lib/browser/color'
+import { Button } from '../Button'
+import { Modal } from '../Modal'
+import { ColorPicker } from '../ColorPicker'
 import { Icon } from '../Icon'
 import { PrecisionSlider } from '../PrecisionSlider'
 import { useConfirmDialog } from '../ConfirmDialog/useConfirmDialog'
@@ -42,6 +46,7 @@ import { readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
 
 export interface LayerPanelProps {
+  initialBackgroundColor: string
   layerState: LayerState
   /** Local per-user view state only: selection, collapse, local lock. */
   onChange:   Dispatch<SetStateAction<LayerState>>
@@ -103,12 +108,15 @@ const TOUCH_DRAG_DELAY_MS = 400
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  layerState, onChange, onOp, isOwner, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
+  initialBackgroundColor, layerState, onChange, onOp, isOwner, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
   const { items, rootOrder, activeId, selectedIds } = layerState
   const activeItem = items[activeId]
+  const backgroundColor = layerState.backgroundColor ?? initialBackgroundColor
+  const [backgroundDraft, setBackgroundDraft] = useState<[number, number, number] | null>(null)
+  const openBackgroundColor = useCallback(() => setBackgroundDraft(hexToRgb(backgroundColor)), [backgroundColor])
 
   const flatList = useMemo(() => buildFlatList(layerState), [layerState])
   const flatIds  = useMemo(() => flatList.map(f => f.id), [flatList])
@@ -1174,6 +1182,7 @@ export const LayerPanel = memo(function LayerPanel({
                   soloHidden={soloKeep !== null && !soloKeep.has(entry.id)}
                   onSolo={handleSolo}
                   onActivate={handleActivate}
+                  onChooseBackgroundColor={openBackgroundColor}
                   onToggleVisible={handleToggleVisible}
                   onToggleLock={handleToggleLock}
                   onToggleOwnerLock={handleToggleOwnerLock}
@@ -1213,6 +1222,19 @@ export const LayerPanel = memo(function LayerPanel({
           </DragOverlay>
         </DndContext>
       </div>
+      {backgroundDraft && (
+        <Modal title={t('layers.backgroundColor')} size="sm" onClose={() => setBackgroundDraft(null)}>
+          <ColorPicker value={backgroundDraft} onChange={setBackgroundDraft} />
+          <div className={styles.backgroundColorActions}>
+            <Button variant="subtle" onClick={() => setBackgroundDraft(null)}>{t('common.cancel')}</Button>
+            <Button onClick={() => {
+              const color = rgbToHex(backgroundDraft)
+              if (color !== backgroundColor.toLowerCase()) onOp({ type: 'layer_background_color', color })
+              setBackgroundDraft(null)
+            }}>{t('common.save')}</Button>
+          </div>
+        </Modal>
+      )}
 
     </div>
   )

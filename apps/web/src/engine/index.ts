@@ -656,7 +656,7 @@ export interface PencilEngineAPI {
   // to be settled before any of it ships as a constant.
   setSmudgeGrain(patch: Partial<SmudgeGrainConfig>): void
   getSmudgeGrain(): SmudgeGrainConfig
-  setCompositeOrder(items: CompositeItem[]): void
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number]): void
   // (#557) Narrows what *this screen* composites to the given ids, without
   // changing what the picture is. `setCompositeOrder` stays the one truth
   // about the picture — the shared visibility every participant agrees on —
@@ -3475,7 +3475,8 @@ export class PencilEngine implements PencilEngineAPI {
     return { ...SMUDGE_GRAIN }
   }
 
-  setCompositeOrder(items: CompositeItem[]): void {
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number]): void {
+    this._paper.backgroundColor = backgroundColor
     this._compositeOrder = items
     // #122: order/opacity/visibility/add/delete/merge/reorder all funnel
     // through here (the caller always pushes a freshly computed array — see

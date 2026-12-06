@@ -113,6 +113,11 @@ export type LayerOpacityOperation = OperationBase & {
 
 /** (#412) Same plural shape and the same reasoning as `LayerOpacityOperation`
  *  above — including the legacy `layerId`, which recorded logs still carry. */
+export type BackgroundColorOperation = OperationBase & {
+  type: 'layer_background_color'
+  color: string
+}
+
 export type LayerVisibilityOperation = OperationBase & {
   type: 'layer_visibility'
   layerId?: string
