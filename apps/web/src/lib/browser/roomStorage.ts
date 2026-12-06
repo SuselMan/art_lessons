@@ -10,6 +10,7 @@ export interface KeyValueStorage {
 
 const KEY_PREFIX = 'al_room_settings:'
 const FORMAT_VERSION = 1
+const pendingWrites = new WeakMap<KeyValueStorage, Map<string, object>>()
 
 interface Envelope<T> {
   v: number
@@ -20,9 +21,11 @@ interface Envelope<T> {
  *  on missing, corrupt, or version-mismatched data — callers fall back to
  *  their own defaults in that case. */
 export function readRoomSettings<T>(storage: KeyValueStorage, roomId: string): T | null {
-  const raw = storage.getItem(KEY_PREFIX + roomId)
-  if (!raw) return null
+  const pending = pendingWrites.get(storage)?.get(roomId)
+  if (pending) return pending as T
   try {
+    const raw = storage.getItem(KEY_PREFIX + roomId)
+    if (!raw) return null
     const parsed = JSON.parse(raw) as Envelope<T>
     return parsed.v === FORMAT_VERSION ? parsed.data : null
   } catch {
@@ -43,5 +46,14 @@ export function readRoomSettings<T>(storage: KeyValueStorage, roomId: string): T
 export function writeRoomSettings<T extends object>(storage: KeyValueStorage, roomId: string, patch: Partial<T>): void {
   const existing = readRoomSettings<T>(storage, roomId) ?? ({} as T)
   const envelope: Envelope<T> = { v: FORMAT_VERSION, data: { ...existing, ...patch } }
-  storage.setItem(KEY_PREFIX + roomId, JSON.stringify(envelope))
+  try {
+    storage.setItem(KEY_PREFIX + roomId, JSON.stringify(envelope))
+    pendingWrites.get(storage)?.delete(roomId)
+  } catch {
+    // Keep settings consistent between independently mounted room controls,
+    // even if the browser currently refuses persistent writes.
+    const pending = pendingWrites.get(storage) ?? new Map<string, object>()
+    pending.set(roomId, envelope.data)
+    pendingWrites.set(storage, pending)
+  }
 }
