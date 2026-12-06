@@ -61,27 +61,34 @@ test('new folders group selections in stacking order and preserve selected subtr
   expect((await folders()).find(f => f.id === first)!.children).toEqual([empty, upper, lower])
 })
 
-test('touch dragging the grip immediately reorders a layer', async ({ page }) => {
-  await createRoom(page)
-  await waitForRoomReady(page)
-  const lower = await activeLayerId(page)
-  await page.getByRole('button', { name: 'Add layer', exact: true }).click()
-  await waitForOperations(page, 'layer_add', 1)
-  const upper = await activeLayerId(page)
-  const grips = page.getByTitle('Drag to reorder')
-  const from = (await grips.nth(1).boundingBox())!
-  const to = (await grips.first().boundingBox())!
-  const x = from.x + from.width / 2
-  const y = from.y + from.height / 2
+test.describe('touch layer editing', () => {
+  test.use({ hasTouch: true })
 
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 10 }] })
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: to.y + to.height / 2 }] })
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await cdp.detach()
+  test('touch dragging the grip immediately reorders a layer', async ({ page }) => {
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const lower = await activeLayerId(page)
+    await page.getByRole('button', { name: 'Add layer', exact: true }).click()
+    await waitForOperations(page, 'layer_add', 1)
+    const upper = await activeLayerId(page)
+    const grips = page.locator('[data-layer-drag-grip]')
+    await expect(grips).toHaveCount(2)
+    const from = (await grips.nth(1).boundingBox())!
+    const to = (await grips.first().boundingBox())!
+    const x = from.x + from.width / 2
+    const y = from.y + from.height / 2
 
-  await waitForOperations(page, 'layer_move', 1)
-  await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().layerState.rootOrder.slice(0, 2)))
-    .toEqual([lower, upper])
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 14 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 24 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: to.y + to.height / 2 }] })
+    await expect(grips.nth(1).locator('..')).toHaveCSS('opacity', '0.4')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+
+    await waitForOperations(page, 'layer_move', 1)
+    await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().layerState.rootOrder.slice(0, 2)))
+      .toEqual([lower, upper])
+  })
 })
