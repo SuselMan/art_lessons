@@ -38,6 +38,7 @@ export function usePencilSound(paper: PaperType | undefined): RefObject<PencilSo
   const soundEnabled = useSettingsStore(s => s.soundEnabled)
   const soundVolume = useSettingsStore(s => s.soundVolume)
   const drawingTool = useRoomStore(s => s.drawingTool)
+  const audible = soundEnabled && TOOL_SOUND_CONFIGS[drawingTool] !== null
   const pencilGrade = useRoomStore(s => s.toolSettings.pencil.grade) as PencilGradeName
 
   // (#321) Sound is a live setting, so its whole lifetime hangs off this one
@@ -57,7 +58,7 @@ export function usePencilSound(paper: PaperType | undefined): RefObject<PencilSo
   // mount-engine effect is: a rename is not a reason to drop an AudioContext
   // mid-lesson either.
   useEffect(() => {
-    if (!soundEnabled || paper === undefined) return
+    if (!audible || paper === undefined) return
     const { drawingTool: currentTool, toolSettings: currentSettings } = useRoomStore.getState()
     const grain = TOOL_SOUND_CONFIGS[currentTool]
     if (!grain) return
@@ -65,11 +66,19 @@ export function usePencilSound(paper: PaperType | undefined): RefObject<PencilSo
     sound.setHardness(PENCIL_PRESETS[currentSettings.pencil.grade as PencilGradeName].hardness)
     sound.setVolume(useSettingsStore.getState().soundVolume)
     soundRef.current = sound
+    // Autoplay activation for pen/touch is available on release.
+    const resumeSound = (event: Event) => {
+      if (event.isTrusted) sound.resume()
+    }
+    window.addEventListener('pointerup', resumeSound, true)
+    window.addEventListener('touchend', resumeSound, true)
     return () => {
+      window.removeEventListener('pointerup', resumeSound, true)
+      window.removeEventListener('touchend', resumeSound, true)
       sound.destroy()
       if (soundRef.current === sound) soundRef.current = null
     }
-  }, [soundEnabled, paper])
+  }, [audible, paper])
 
   useEffect(() => {
     soundRef.current?.setHardness(PENCIL_PRESETS[pencilGrade].hardness)

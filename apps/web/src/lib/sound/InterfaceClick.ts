@@ -70,6 +70,10 @@ export class InterfaceClick {
     source.start()
   }
 
+  resume(): void {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined)
+  }
+
   destroy(): void {
     void this.ctx?.close()
     this.ctx = null

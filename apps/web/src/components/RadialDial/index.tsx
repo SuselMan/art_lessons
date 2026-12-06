@@ -150,7 +150,8 @@ export function RadialDial({
       onChange(next)
       diagLog('dial: move', { n: moveCount, clientX: ev.clientX, clientY: ev.clientY, value: next })
     }
-    const handleUp = () => {
+    const handleUp = (event: PointerEvent) => {
+      if (event.type === 'pointerup' && event.isTrusted) clickRef.current?.resume()
       diagLog('dial: up', { moveCount, finalValue: currentValue })
       setDragging(false)
       el.removeEventListener('pointermove', handleMove)

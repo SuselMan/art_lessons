@@ -1047,10 +1047,16 @@ export class PencilSound implements PencilSoundAPI {
     return this.grain
   }
 
+  /** Touch and pen grant user activation on release, after strokeStart. */
+  resume(): void {
+    const ctx = this.graph?.ctx
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => undefined)
+  }
+
   /** Call on strokeStart. */
   start(pressure: number, speed: number, tiltX = 0, tiltY = 0): void {
     const graph = this.ensureGraph()
-    void graph.ctx.resume()
+    this.resume()
     this.lastSampleAt = performance.now()
     // dtMs=0: a fresh touchdown shouldn't credit distance for the (arbitrarily
     // long) gap since the previous stroke ended — only update()'s real
