@@ -8,6 +8,7 @@ import { ColorWell } from '../../../components/ColorWell'
 import { TOOL_DISPLAY } from '../../../components/FloatingToolPanel/tools'
 import { Icon } from '../../../components/Icon'
 import type { PickerOption } from '../../../components/OptionPicker/types'
+import { TooltipButton } from '../../../components/Tooltip'
 import { ToolGroupButton } from '../../../components/ToolGroupButton'
 import { useT } from '../../../i18n'
 import { formatHotkeyLabel } from '../../../lib/input/hotkeys'
@@ -137,6 +138,7 @@ export function ToolRail({
           { tool: t(TOOL_DISPLAY[drawingGroupTool].labelKey), hotkeys: gradeHotkeyLabels },
         )}
         label={t('tool.drawing')}
+        touchLabel={t(TOOL_DISPLAY[drawingGroupTool].labelKey)}
         options={drawingGroupOptions}
         value={drawingGroupValue}
         onSelect={value => selectGroupMember('drawing', value)}
@@ -168,13 +170,13 @@ export function ToolRail({
           that two things were on at once, which is precisely what #405
           set out to remove everywhere else. */}
       {toolOffered('hand') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, tool === 'hand' && styles.toolIconBtnActive)}
           title={t('tool.handTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleHand) })}
           aria-label={t('tool.hand')}
           aria-pressed={tool === 'hand'}
           onClick={() => selectTool('hand')}
-        ><Icon name="pan_tool" /></button>
+        ><Icon name="pan_tool" /></TooltipButton>
       )}
 
       {/* (#405) The four tools below the divider select like every button
@@ -188,25 +190,25 @@ export function ToolRail({
           unified right-side SidePanel (see .layerPanelWrap below) to
           refine it. */}
       {toolOffered('eyedropper') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, eyedropperActive && styles.toolIconBtnActive)}
           title={t('tool.eyedropperTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleEyedropper) })}
           aria-label={t('tool.eyedropper')}
           aria-pressed={eyedropperActive}
           onClick={() => selectTool('eyedropper')}
-        ><Icon name="colorize" /></button>
+        ><Icon name="colorize" /></TooltipButton>
       )}
       {toolOffered('ruler') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, rulerActive && styles.toolIconBtnActive)}
           title={t('tool.rulerTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleRuler) })}
           aria-label={t('tool.ruler')}
           aria-pressed={rulerActive}
           onClick={() => selectTool('ruler')}
-        ><Icon name="square_foot" /></button>
+        ><Icon name="square_foot" /></TooltipButton>
       )}
       {toolOffered('transform') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, transformActive && styles.toolIconBtnActive)}
           title={t('tool.transformTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleTransform) })}
           aria-label={t('tool.transform')}
@@ -216,33 +218,33 @@ export function ToolRail({
           // only way out of a tool is how you get stuck in it.
           disabled={!transformActive && !hasTransformTargets}
           onClick={() => selectTool('transform')}
-        ><Icon name="free-transform" /></button>
+        ><Icon name="free-transform" /></TooltipButton>
       )}
       {/* (#446) Next to transform because that is what it is for: mark a
           region, then move it with the gizmo. Never disabled — with
           nothing selectable the gestures simply do not start, and a
           disabled tool button is a dead end rather than an explanation. */}
       {toolOffered('selection') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, selectionActive && styles.toolIconBtnActive)}
           title={t('tool.selectionTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleSelection) })}
           aria-label={t('tool.selection')}
           aria-pressed={selectionActive}
           onClick={() => selectTool('selection')}
-        ><Icon name="highlight_alt" /></button>
+        ><Icon name="highlight_alt" /></TooltipButton>
       )}
       {/* (#453) Next to the selection rather than among the brushes: it
           addresses a region and stamps pixels into it, which is what the
           two tools beside it do. It is not a brush and does not emit a
           stroke (see NON_DRAWING_TOOLS). */}
       {toolOffered('fill') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, fillActive && styles.toolIconBtnActive)}
           title={t('tool.fill')}
           aria-label={t('tool.fill')}
           aria-pressed={fillActive}
           onClick={() => selectTool('fill')}
-        ><Icon name="format_color_fill" /></button>
+        ><Icon name="format_color_fill" /></TooltipButton>
       )}
 
       {/* (#525) The shape tool, next to the fill for the same reason the
@@ -297,13 +299,13 @@ export function ToolRail({
           nothing but put those settings on screen — the grid has no canvas
           gesture of its own until #406 gives it move and rotate. */}
       {toolOffered('grid') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, tool === 'grid' && styles.toolIconBtnActive)}
           title={t('tool.gridTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleGrid) })}
           aria-label={t('tool.grid')}
           aria-pressed={tool === 'grid'}
           onClick={() => selectTool('grid')}
-        ><Icon name="grid_on" /></button>
+        ><Icon name="grid_on" /></TooltipButton>
       )}
       </>)}
       {/* (#512) The hand, in the compact shell only — its full-layout twin
@@ -314,13 +316,13 @@ export function ToolRail({
           up the hand gives the finger back to the canvas, because with no
           annotation tool selected nothing reserves it. */}
       {compact && toolOffered('hand') && (
-        <button
+        <TooltipButton tooltipPlacement="right" tapTooltip
           className={clsx(styles.toolIconBtn, tool === 'hand' && styles.toolIconBtnActive)}
           title={t('tool.hand')}
           aria-label={t('tool.hand')}
           aria-pressed={tool === 'hand'}
           onClick={() => selectTool('hand')}
-        ><Icon name="pan_tool" /></button>
+        ><Icon name="pan_tool" /></TooltipButton>
       )}
       {/* (#509/#510, эпик #87) The annotation tools. They used to sit at
           the bottom of the full toolbar, under the drawing tools, and read
@@ -328,39 +330,39 @@ export function ToolRail({
           Now they are a mode: the rail shows these *or* the drawing tools,
           never both, and the header says which. */}
       {annotationRail && (<>
-      <button
+      <TooltipButton tooltipPlacement="right" tapTooltip
         className={clsx(styles.toolIconBtn, annotateTextActive && styles.toolIconBtnActive)}
         title={t('tool.annotateTitle')}
         aria-label={t('tool.annotateText')}
         aria-pressed={annotateTextActive}
         onClick={() => selectTool('annotateText')}
-      ><Icon name="text_fields" /></button>
-      <button
+      ><Icon name="text_fields" /></TooltipButton>
+      <TooltipButton tooltipPlacement="right" tapTooltip
         className={clsx(styles.toolIconBtn, annotatePenActive && styles.toolIconBtnActive)}
         title={t('tool.annotatePenTitle')}
         aria-label={t('tool.annotatePen')}
         aria-pressed={annotatePenActive}
         onClick={() => selectTool('annotatePen')}
-      ><Icon name="draw" /></button>
-      <button
+      ><Icon name="draw" /></TooltipButton>
+      <TooltipButton tooltipPlacement="right" tapTooltip
         className={clsx(styles.toolIconBtn, annotateEraserActive && styles.toolIconBtnActive)}
         title={t('tool.annotateEraserTitle')}
         aria-label={t('tool.annotateEraser')}
         aria-pressed={annotateEraserActive}
         onClick={() => selectTool('annotateEraser')}
-      ><Icon name="ink_eraser" /></button>
+      ><Icon name="ink_eraser" /></TooltipButton>
       {/* Not a tool, so it sits below a divider and selects nothing. One
           operation for the whole set, so a single undo brings every remark
           back — which is also why it asks no confirmation. Absent while
           there is nothing to remove, like the header's hide toggle. */}
       {annotations.order.length > 0 && (<>
         <div className={styles.toolDivider} />
-        <button
+        <TooltipButton tooltipPlacement="right"
           className={styles.toolIconBtn}
           title={t('tool.annotationsClearTitle')}
           aria-label={t('tool.annotationsClear')}
           onClick={clearAllAnnotations}
-        ><Icon name="delete_sweep" /></button>
+        ><Icon name="delete_sweep" /></TooltipButton>
       </>)}
       </>)}
 

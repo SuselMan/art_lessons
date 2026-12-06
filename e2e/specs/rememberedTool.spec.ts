@@ -14,7 +14,8 @@ async function englishRoom(page: Page): Promise<void> {
 async function takeMaterial(page: Page, name: string): Promise<void> {
   await page.locator(GROUP).click()
   await page.locator(`${LIST} [role="option"]`, { hasText: name }).click()
-  await expect(page.locator(GROUP)).toHaveAttribute('title', new RegExp(`^${name}`))
+  await page.locator(GROUP).hover()
+  await expect(page.getByRole('tooltip')).toHaveText(new RegExp(`^${name}`))
 }
 
 /** Back into the same room on the same device. A reload may stop at the name
@@ -44,7 +45,8 @@ test.describe('the remembered tool (#682)', () => {
     await takeMaterial(page, 'Marker')
     await reenter(page)
 
-    await expect(page.locator(GROUP)).toHaveAttribute('title', /^Marker/)
+    await page.locator(GROUP).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Marker/)
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
     // The engine was built for it too, not only the button: the quick column
     // shows the marker's own nib picker.
@@ -61,7 +63,8 @@ test.describe('the remembered tool (#682)', () => {
     await expect(page.locator('aside button[aria-label="Ruler"]')).toHaveAttribute('aria-pressed', 'true')
     await reenter(page)
 
-    await expect(page.locator(GROUP)).toHaveAttribute('title', /^Charcoal/)
+    await page.locator(GROUP).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Charcoal/)
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('aside button[aria-label="Ruler"]')).not.toHaveAttribute('aria-pressed', 'true')
   })
