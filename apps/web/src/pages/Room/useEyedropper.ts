@@ -62,7 +62,7 @@ export function useEyedropper({
       ? { x: (e.clientX - rect.left) / nz, y: (e.clientY - rect.top) / nz }
       : clientToCanvas(
           e.clientX, e.clientY,
-          { cx: rect.left + vp.cx, cy: rect.top + vp.cy, zoom: vp.zoom, angle: vp.angle },
+          { ...vp, cx: rect.left + vp.cx, cy: rect.top + vp.cy },
           config,
         )
     const engine = engineRef.current

@@ -344,23 +344,17 @@ export function RoomHeader({
               <Icon name={rotationLocked ? 'lock' : 'lock_open'} />
             </button>
 
-            {([1, 2] as const).map(axis => {
-              const label = t(axis === 1 ? 'room.mirrorHorizontal' : 'room.mirrorVertical')
-              const enabled = Boolean(mirror & axis)
-              return (
-                <button
-                  key={axis}
-                  type="button"
-                  className={clsx(styles.rotationLockBtn, enabled && styles.rotationLockBtnOn)}
-                  onClick={() => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis }))}
-                  aria-pressed={enabled}
-                  title={label}
-                  aria-label={label}
-                >
-                  {axis === 1 ? '↔' : '↕'}
-                </button>
-              )
-            })}
+            <Menu
+              trigger={<Icon name="flip" />}
+              triggerLabel={t('room.mirror')}
+              triggerClassName={clsx(styles.rotationLockBtn, mirror !== 0 && styles.rotationLockBtnOn)}
+              actions={([1, 2] as const).map(axis => ({
+                label: t(axis === 1 ? 'room.mirrorHorizontal' : 'room.mirrorVertical'),
+                icon: axis === 1 ? 'swap_horiz' : 'swap_vert',
+                checked: Boolean(mirror & axis),
+                onClick: () => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis })),
+              }))}
+            />
             <div className={styles.headerDivider} />
           </>
         )}
