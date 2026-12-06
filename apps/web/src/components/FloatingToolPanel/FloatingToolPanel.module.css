@@ -102,10 +102,14 @@
   border-radius: 50%;
   cursor: pointer;
 }
-/* The slot holding the tool currently in hand. */
-.btnActive {
+/* The selected tool and any slot while it is pressed. */
+.btn.btnActive,
+.btn:active {
   background: color-mix(in srgb, var(--color-accent) 18%, transparent);
   color: var(--color-accent);
+}
+.btn:active {
+  transition-duration: 0s;
 }
 /* The slot whose chooser is fanned out right now — marked so the ring of
    twenty entries has a visible origin, and so the button that will close it

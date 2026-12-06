@@ -122,26 +122,13 @@ export function ToolRail({
           a screen this size is worse than no column. Undo/redo, the view
           controls and the annotation tools below stay. */}
       {!annotationRail && (<>
-      {/* (#544) One button for every drawing material, with the chooser
-          behind it — see components/ToolGroupButton. There used to be
-          seven buttons here, one per material, and the rail grew by one
-          with every material this app learned; the research in #544 found
-          that none of the seven editors surveyed does that. A rail is
-          verbs. What you draw *with* is a choice inside the verb.
-
-          The button wears the current material's own icon rather than a
-          fixed brush, so the rail still answers "what is in my hand"; the
-          corner mark is what says there is a choice behind it.
-
-          gradeHotkeyLabels and the per-material hotkeys are untouched by
-          this: `,`/`.` still step the pencil's grade, and C/L/M/B/W/D
-          still take their material directly, which is what keeps the
-          chooser optional rather than a toll on every switch. */}
+      {/* The pencil icon identifies the drawing group. The chooser shows the
+          individual materials and the title names the active one. */}
       <ToolGroupButton
         className={styles.toolIconBtn}
         activeClassName={styles.toolIconBtnActive}
         active={drawingGroupActive}
-        icon={TOOL_DISPLAY[drawingGroupTool].icon}
+        icon={TOOL_DISPLAY.pencil.icon}
         title={t(
           // The pencil's grade keys have nowhere else to be announced, so
           // its own variant of the sentence carries them; every other

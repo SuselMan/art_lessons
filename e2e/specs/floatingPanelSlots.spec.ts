@@ -127,6 +127,43 @@ test.describe('the floating panel’s slots', () => {
     })
   })
 
+  test('shows the accent on selected and pressed slots before drawing', async ({ page }) => {
+    await showFloatingPanel(page)
+    await createRoom(page)
+    await waitForRoomReady(page)
+
+    const pen = slot(page, 0)
+    const eraser = slot(page, 4)
+    await expect(pen).toHaveAttribute('aria-pressed', 'true')
+    const accent = await pen.evaluate(button => getComputedStyle(button).color)
+    await eraser.click()
+    await expect(pen).toHaveAttribute('aria-pressed', 'false')
+    await expect(eraser).toHaveAttribute('aria-pressed', 'true')
+    await expect(eraser).toHaveCSS('color', accent)
+
+    for (const index of [6, 2]) {
+      const action = slot(page, index)
+      const hover = await action.evaluate(button => {
+        const sample = document.createElement('span')
+        sample.style.color = 'var(--color-text)'
+        button.append(sample)
+        const color = getComputedStyle(sample).color
+        sample.remove()
+        return color
+      })
+      await action.hover()
+      await expect(action).toHaveCSS('color', hover)
+      await page.mouse.down()
+      try {
+        await expect(action).toHaveCSS('color', accent)
+      } finally {
+        await page.mouse.up()
+      }
+      await expect(action).toHaveCSS('color', hover)
+      await expect(action).toHaveAttribute('aria-pressed', 'false')
+    }
+  })
+
   test('holding an empty slot offers every tool, both groups, undo/redo and “leave empty”', async ({ page }) => {
     await showFloatingPanel(page)
     await createRoom(page)
@@ -197,7 +234,15 @@ test.describe('the floating panel’s slots', () => {
     await createRoom(page)
     await waitForRoomReady(page)
 
+    const drawingSlot = slot(page, 0)
+    const drawingRailButton = page.getByRole('button', { name: 'Drawing tool', exact: true })
+      .and(page.locator('button:not([data-slot])'))
+    const pencilIcon = await drawingSlot.locator('.material-symbols-outlined').innerHTML()
+    await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     await page.evaluate(() => window.__roomStore!.getState().setTool('brushPen'))
+    await expect(drawingRailButton).toHaveAttribute('title', /Brush pen/i)
+    await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
+    await expect(drawingSlot.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     // Tapping it is the way back to that material after erasing.
     await page.evaluate(() => window.__roomStore!.getState().setTool('eraser'))
     await slot(page, 0).click()
