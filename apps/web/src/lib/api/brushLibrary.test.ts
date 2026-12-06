@@ -46,6 +46,27 @@ describe('lazy brush API resources', () => {
     expect(fetch).toHaveBeenCalledWith(`/assets/${f.manifest.assets[0].id.slice(6)}`, expect.objectContaining({ credentials: 'include' }))
     expect(api.prepareBrushPresets([f.token])).toBeNull()
   })
+  it('reports the selected brush download by bytes before preparing it', async () => {
+    const f = fixture()
+    request.mockResolvedValue(f.manifest)
+    let stream!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start(controller) { stream = controller } })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body)))
+    const api = await import('./brushLibrary')
+    await api.loadBrushLibrary()
+    const progress = vi.fn()
+    const preparation = api.prepareBrushPresets([f.token], [], {
+      signal: new AbortController().signal,
+      onProgress: progress,
+    })
+    stream.enqueue(f.pixels.subarray(0, 2))
+    await vi.waitFor(() => expect(progress).toHaveBeenLastCalledWith(50))
+    stream.enqueue(f.pixels.subarray(2))
+    stream.close()
+    await preparation
+    expect(progress.mock.calls.map(([value]) => value)).toEqual([0, 50, 99, null])
+  })
+
   it('refuses corrupted bytes and retries the resource on the next attempt', async () => {
     const f = fixture()
     request.mockResolvedValue(f.manifest)

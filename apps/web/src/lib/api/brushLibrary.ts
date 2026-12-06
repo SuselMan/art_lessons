@@ -10,6 +10,7 @@ let library: BrushLibrary | null = null
 let roomScope: string | undefined
 const metadataWork = new Map<string | undefined, Promise<void>>()
 const pending = new Map<string, Promise<void>>()
+let selectedDownloads: Promise<void> | undefined
 const pinned = new Set<string>()
 const listeners = new Set<() => void>()
 const scopedLibraries = new Map<string | undefined, BrushLibrary>()
@@ -88,7 +89,7 @@ async function verified(id: string, data: Uint8Array, size: number): Promise<boo
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice()))
   return [...digest].map(v => v.toString(16).padStart(2, '0')).join('') === id.slice(6)
 }
-async function fetchAsset(id: string): Promise<void> {
+async function fetchAsset(id: string, onBytes?: (bytes: number) => void): Promise<void> {
   if (isBrushAssetReady(id)) return
   const scope = roomScope
   const key = `${scope ?? 'personal'}:${id}`
@@ -104,7 +105,27 @@ async function fetchAsset(id: string): Promise<void> {
       if (!response.ok) throw new Error('Brush asset download failed')
       const length = Number(response.headers.get('Content-Length'))
       if (length && length !== asset.size * asset.size) throw new Error('Brush asset size mismatch')
-      data = new Uint8Array(await response.arrayBuffer())
+      if (onBytes && response.body) {
+        data = new Uint8Array(asset.size * asset.size)
+        const reader = response.body.getReader()
+        let received = 0
+        try {
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (received + value.length > data.length) {
+              await reader.cancel()
+              throw new Error('Brush asset size mismatch')
+            }
+            data.set(value, received)
+            received += value.length
+            onBytes(received)
+          }
+          if (received !== data.length) throw new Error('Brush asset size mismatch')
+        } finally { reader.releaseLock() }
+      } else {
+        data = new Uint8Array(await response.arrayBuffer())
+      }
       if (data.length !== asset.size * asset.size) throw new Error('Brush asset size mismatch')
       if (!await verified(id, data, asset.size)) throw new Error('Brush asset checksum mismatch')
     }
@@ -115,9 +136,14 @@ async function fetchAsset(id: string): Promise<void> {
   return work
 }
 
+interface SelectedBrushDownload {
+  signal: AbortSignal
+  onProgress: (percent: number | null) => void
+}
+
 /** Built-ins keep their synchronous event path. Unknown imported versions first
  * refresh the current room manifest; cold peers need no manual library reload. */
-export function prepareBrushPresets(presets: readonly (string | undefined)[],sources:readonly (BrushSourceContext|undefined)[]=[]): Promise<void> | null {
+export function prepareBrushPresets(presets: readonly (string | undefined)[],sources:readonly (BrushSourceContext|undefined)[]=[], selected?: SelectedBrushDownload): Promise<void> | null {
   const imported = presets.filter((p): p is string => !!p && (p.startsWith('brush:imported-') || p.startsWith('imported-')))
   const sourceIds=[...new Set(sources.flatMap(brushSourcePatternAssetIds))]
   try { if ((imported.length || sourceIds.length) && !library) throw Error('Destination brush metadata pending'); for(const p of presets)importedBrushAssets(p);if(sourceIds.some(id=>!library?.assets.some(a=>a.id===id)))throw Error('Unknown source resource') }
@@ -142,13 +168,13 @@ export function prepareBrushPresets(presets: readonly (string | undefined)[],sou
           checkScope()
         }
       }
-      const work = prepareBrushPresetsKnown(presets,sourceIds)
+      const work = prepareBrushPresetsKnown(presets,sourceIds,selected)
       if (work) await work
     })()
   }
-  return prepareBrushPresetsKnown(presets,sourceIds)
+  return prepareBrushPresetsKnown(presets,sourceIds,selected)
 }
-function prepareBrushPresetsKnown(presets: readonly (string | undefined)[],sourceIds:readonly string[]=[]): Promise<void> | null {
+function prepareBrushPresetsKnown(presets: readonly (string | undefined)[],sourceIds:readonly string[], selected?: SelectedBrushDownload): Promise<void> | null {
   const scope = roomScope
   const needed = new Set([...presets.flatMap(p => importedBrushAssets(p)),...sourceIds].filter(id => !isBrushAssetReady(id)))
   const native=!mypaintKernelReady()&&presets.some(p=>!!p&&/^(brush:)?imported-/.test(p)&&!!digitalBrushFromPreset(p).mypaint)
@@ -160,16 +186,47 @@ function prepareBrushPresetsKnown(presets: readonly (string | undefined)[],sourc
     // Bound cold history downloads without serialising one network round trip
     // per mask. The ordered room gate still waits for all verified resources.
     const ids = [...needed]
+    if (selected?.signal.aborted) return
+    const sizes = new Map(selected ? library?.assets.filter(asset => needed.has(asset.id)).map(asset => [asset.id, asset.size * asset.size]) : [])
+    const total = [...sizes.values()].reduce((sum, size) => sum + size, 0)
+    const received = new Map<string, number>()
+    let percent = -1
+    const updateProgress = (id: string, bytes: number) => {
+      if (!selected || selected.signal.aborted || !total) return
+      received.set(id, bytes)
+      const next = Math.min(99, Math.floor(100 * [...received.values()].reduce((sum, count) => sum + count, 0) / total))
+      if (next !== percent) { percent = next; selected.onProgress(next) }
+    }
+    let resolveSelection: (() => void) | undefined
+    const release = () => resolveSelection?.()
+    if (selected && ids.length) {
+      const queued = new Promise<void>(resolve => { resolveSelection = resolve })
+      selectedDownloads = queued
+      void queued.then(() => { if (selectedDownloads === queued) selectedDownloads = undefined })
+      selected.signal.addEventListener('abort', release, { once: true })
+      selected.onProgress(0)
+    }
     let cursor = 0, failed = false, firstError: unknown
-    await Promise.all(Array.from({ length: Math.min(4, ids.length) }, async () => {
-      while (!failed && scope === roomScope && cursor < ids.length) {
-        const id = ids[cursor++]
-        try { await fetchAsset(id) }
-        catch (error) { if (!failed) { failed = true; firstError = error } }
+    try {
+      await Promise.all(Array.from({ length: Math.min(4, ids.length) }, async () => {
+        while (!failed && !selected?.signal.aborted && scope === roomScope && cursor < ids.length) {
+          if (!selected && selectedDownloads) { await selectedDownloads; continue }
+          const id = ids[cursor++]
+          try {
+            await fetchAsset(id, selected ? bytes => updateProgress(id, bytes) : undefined)
+            updateProgress(id, sizes.get(id) ?? 0)
+          } catch (error) { if (!failed) { failed = true; firstError = error } }
+        }
+      }))
+    } finally {
+      if (resolveSelection) {
+        selected?.signal.removeEventListener('abort', release)
+        release()
       }
-    }))
+    }
     if (failed) throw firstError
-    if (scope !== roomScope) return
+    if (scope !== roomScope || selected?.signal.aborted) return
+    selected?.onProgress(null)
     for(const b of saturation){const work=prepareBristleSaturationLookup(b);if(work)await work}
   })() : null
 }

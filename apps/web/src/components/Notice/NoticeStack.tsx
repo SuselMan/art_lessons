@@ -9,6 +9,7 @@ function renderNotice(notice: NoticeData): React.JSX.Element {
       variant={notice.variant}
       message={notice.message}
       icon={notice.icon}
+      loading={notice.loading}
       action={notice.action}
       onDismiss={notice.dismissible ? () => dismissNotice(notice.id) : undefined}
       // Pushed notices always report something that just happened and is not

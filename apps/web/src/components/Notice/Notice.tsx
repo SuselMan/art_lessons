@@ -1,5 +1,6 @@
 import { useT } from '../../i18n'
 import { Icon } from '../Icon'
+import { Spinner } from '../Spinner'
 import type { IconName } from '../../icons/iconNames'
 import type { NoticeAction, NoticeVariant } from '../../stores/noticeStore'
 import styles from './Notice.module.css'
@@ -22,6 +23,7 @@ const VARIANT_ICONS: Record<NoticeVariant, IconName> = {
 interface NoticeProps {
   variant: NoticeVariant
   message: React.ReactNode
+  loading?: boolean
   icon?: IconName
   action?: NoticeAction
   actions?: readonly NoticeAction[]
@@ -56,6 +58,7 @@ export function Notice({
   variant,
   message,
   icon,
+  loading,
   action,
   actions = [],
   onDismiss,
@@ -78,7 +81,7 @@ export function Notice({
       role={role}
       aria-live={role === 'status' ? 'polite' : undefined}
     >
-      <Icon name={icon ?? VARIANT_ICONS[variant]} />
+      {loading ? <Spinner size={18} animation="rotate" /> : <Icon name={icon ?? VARIANT_ICONS[variant]} />}
       <span className={styles.message}>{message}</span>
       {[...(action ? [action] : []), ...actions].map((item, index) => (
         <button
