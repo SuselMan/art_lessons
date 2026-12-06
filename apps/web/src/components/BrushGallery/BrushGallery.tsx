@@ -23,8 +23,8 @@ const BRUSH_CREDITS: Record<string, { author: string; source: string; license: s
   'gdquest-v7.bundle': { author: 'GDQuest, GDQuest.com', source: 'https://github.com/GDQuest/krita-free-brushes', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' },
 }
 
-export interface BrushGalleryProps { selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean }
-export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems = [], disabled }: BrushGalleryProps) {
+export interface BrushGalleryProps { selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean; selectionError?: string }
+export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems = [], disabled, selectionError }: BrushGalleryProps) {
   const t = useT()
   const [tab, setTab] = useState<BrushGalleryTab | 'room'>('library')
   const [search, setSearch] = useState(''), [role, setRole] = useState(''), [category, setCategory] = useState('')
@@ -38,36 +38,45 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
   const previewPoll = useRef({ key: '', attempts: 0 })
   useEffect(() => () => uploadAbort.current?.abort(), [])
   useEffect(() => {
-    if (tab === 'room') {
-      const controller = new AbortController()
-      void (async () => {
-        const favorites = new Set<string>()
-        let offset = 0, total = 1
-        while (offset < total && !controller.signal.aborted) {
-          const response = await apiResponse('GET /api/brush-gallery', { query: { tab: 'favorites', offset, limit: 48 } }, { signal: controller.signal })
-          const data: BrushGalleryPage = await response.json()
-          data.items.forEach(item => favorites.add(item.reference)); total = data.total; offset += data.limit
-        }
-        if (!controller.signal.aborted) setFavoriteOverrides(v => ({ ...v, ...Object.fromEntries(selectedItems.map(item => [item.reference, favorites.has(item.reference)])) }))
-      })().catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
-      return () => controller.abort()
-    }
+    if (tab !== 'room') return
+    const controller = new AbortController()
+    void (async () => {
+      const favorites = new Set<string>()
+      let offset = 0, total = 1
+      while (offset < total && !controller.signal.aborted) {
+        const response = await apiResponse('GET /api/brush-gallery', { query: { tab: 'favorites', offset, limit: 48 } }, { signal: controller.signal })
+        const data: BrushGalleryPage = await response.json()
+        data.items.forEach(item => favorites.add(item.reference)); total = data.total; offset += data.limit
+      }
+      if (!controller.signal.aborted) setFavoriteOverrides(v => ({ ...v, ...Object.fromEntries(selectedItems.map(item => [item.reference, favorites.has(item.reference)])) }))
+    })().catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
+    return () => controller.abort()
+  }, [tab, revision, selectedItems, t])
+  useEffect(() => {
+    if (tab === 'room') return
     const controller = new AbortController()
     const key = JSON.stringify([tab, search, role, category, offset])
     if (previewPoll.current.key !== key) { previewPoll.current = { key, attempts: 0 }; setPage(null) }
     setError('')
     const timer = setTimeout(() => {
       void apiResponse('GET /api/brush-gallery', { query: { tab, q: search, role: role || undefined, category: category || undefined, offset, limit: 24 } }, { signal: controller.signal })
-        .then(r => r.json()).then((data: BrushGalleryPage) => { if (!controller.signal.aborted) setPage(data) })
+        .then(r => r.json()).then((data: BrushGalleryPage) => {
+          if (controller.signal.aborted) return
+          if (offset > 0 && offset >= data.total) {
+            setOffset(Math.floor(Math.max(0, data.total - 1) / data.limit) * data.limit)
+            return
+          }
+          setPage(data)
+        })
         .catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
     }, 150)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [tab, search, role, category, offset, revision, selectedItems, t])
+  }, [tab, search, role, category, offset, revision, t])
   useEffect(() => {
-    if (!page || busy || page.items.every(item => item.strokePreview) || previewPoll.current.attempts >= 20) return
+    if (tab === 'room' || !page || busy || page.items.every(item => item.strokePreview) || previewPoll.current.attempts >= 20) return
     const timer = setTimeout(() => { previewPoll.current.attempts++; setRevision(v => v + 1) }, 3000)
     return () => clearTimeout(timer)
-  }, [page, busy])
+  }, [tab, page, busy])
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true); setError('')
     try { await work(); setRevision(v => v + 1) } catch (error) { setError(t(error instanceof ApiError && error.code === 'last_drawing_brush' ? 'gallery.lastDrawing' : 'gallery.actionFailed')) }
@@ -122,7 +131,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
       </div>
     )}
     {importResult && <div role="status"><p>{t('brushLibrary.imported', { n: importResult.count })}</p>{importResult.skipped.length > 0 && <details><summary>{t('brushLibrary.skipped', { n: importResult.skipped.length })}</summary><ul>{importResult.skipped.map((b, i) => <li key={i}>{b.name}: {b.reasons.join('; ')}</li>)}</ul></details>}</div>}
-    {error && <p role="alert">{error}</p>}
+    {(error || selectionError) && <p role="alert">{error || selectionError}</p>}
     {tab !== 'room' && !page && !error && (
       <div className={styles.loading} role="status" aria-label={t('gallery.loading')}>
         <Spinner animation="rotate" />
@@ -148,11 +157,11 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
             </Tooltip>}
           </div>
           <BrushStrokePreview className={styles.stroke} src={item.strokePreview} />
-          <Button className={styles.roomAction} size="md" variant="secondary" disabled={disabled || busy || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => void run(async () => { if (selected.includes(item.reference) && onRemove) await onRemove(item.reference); else await onAdd(item.reference) })}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
+          <Button className={styles.roomAction} size="md" variant="secondary" disabled={disabled || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => { if (selected.includes(item.reference) && onRemove) void onRemove(item.reference); else void onAdd(item.reference) }}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
           {tab === 'uploads' && <IconButton icon="delete" size="md" variant="ghost" aria-label={t('gallery.deleteUpload')} title={t('gallery.deleteUpload')} disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))} />}
         </div>
       })}</div>
-      {tab !== 'room' && page && <div className={styles.pagination}><Button size="md" variant="ghost" disabled={offset === 0} onClick={() => setOffset(v => Math.max(0, v - 24))}>{t('gallery.previous')}</Button><Button size="md" variant="ghost" disabled={offset + page.limit >= page.total} onClick={() => setOffset(v => v + 24)}>{t('gallery.next')}</Button></div>}
+      {tab !== 'room' && page && page.total > page.limit && <div className={styles.pagination}><Button size="md" variant="ghost" disabled={offset === 0} onClick={() => setOffset(v => Math.max(0, v - 24))}>{t('gallery.previous')}</Button><Button size="md" variant="ghost" disabled={offset + page.limit >= page.total} onClick={() => setOffset(v => v + 24)}>{t('gallery.next')}</Button></div>}
     </>}
   </div></Modal>
 }

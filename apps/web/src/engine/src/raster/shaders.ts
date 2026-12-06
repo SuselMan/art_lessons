@@ -4349,6 +4349,7 @@ export const PAPER_COMPOSE_FRAG = `
   // the desk the sheet lies on. maxX <= minX means "no page at all" (an
   // infinite room), and then paper covers the screen exactly as before.
   uniform vec4 u_pageRect;
+  uniform bool u_showCheckerboard;
   uniform vec3 u_deskColor;
   // (#536) Where the paper is still wet — display only, and that is the whole
   // point of it living here rather than anywhere near the accumulation.
@@ -4692,6 +4693,29 @@ export const PAPER_COMPOSE_FRAG = `
     vec3 strokeColor = graphite > 0.001 ? clamp(acc.rgb / graphite, 0.0, 1.0) : vec3(0.0);
 
     vec2 worldPos = (u_screenToWorld * vec3(dstPx, 1.0)).xy;
+    // Antialiased page edge. A hard test leaves the sheet's border crawling
+    // with jaggies at any camera angle, and the border is a straight line the
+    // eye follows — the one place stair-stepping is impossible to miss.
+    // fwidth() would be the usual tool and is not available in WebGL1 without
+    // an extension, so the ramp is one world unit wide: at zoom 1 that is a
+    // pixel, and at any other zoom it stays a fixed, small fraction of the
+    // sheet rather than growing into a visible smear.
+    float onPage = 1.0;
+    if (u_pageRect.z > u_pageRect.x) {
+      vec2 lo = smoothstep(u_pageRect.xy - 1.0, u_pageRect.xy, worldPos);
+      vec2 hi = 1.0 - smoothstep(u_pageRect.zw, u_pageRect.zw + 1.0, worldPos);
+      onPage = lo.x * lo.y * hi.x * hi.y;
+    }
+
+    // Transparency is a screen-only backdrop below the premultiplied strokes.
+    if (u_showCheckerboard) {
+      vec2 cell = floor(dstPx / 16.0);
+      float gray = mix(0.76, 0.90, mod(cell.x + cell.y, 2.0));
+      vec3 color = strokeColor * graphite + vec3(gray) * (1.0 - graphite);
+      gl_FragColor = vec4(mix(u_deskColor, color, onPage), 1.0);
+      return;
+    }
+
     vec2 paperUV = worldPos / u_paperTexSize * u_paperScale;
     float paperHeight = texture2D(u_paperMap, paperUV).r;
 
@@ -4924,20 +4948,6 @@ export const PAPER_COMPOSE_FRAG = `
     color = pow(max(color, vec3(0.0)), vec3(1.0 + WC_POOL_DEEPEN * pool * onPaint * wetToneShare));
     color += vec3(gloss);
     color *= 1.0 - shade;
-
-    // Antialiased page edge. A hard test leaves the sheet's border crawling
-    // with jaggies at any camera angle, and the border is a straight line the
-    // eye follows — the one place stair-stepping is impossible to miss.
-    // fwidth() would be the usual tool and is not available in WebGL1 without
-    // an extension, so the ramp is one world unit wide: at zoom 1 that is a
-    // pixel, and at any other zoom it stays a fixed, small fraction of the
-    // sheet rather than growing into a visible smear.
-    float onPage = 1.0;
-    if (u_pageRect.z > u_pageRect.x) {
-      vec2 lo = smoothstep(u_pageRect.xy - 1.0, u_pageRect.xy, worldPos);
-      vec2 hi = 1.0 - smoothstep(u_pageRect.zw, u_pageRect.zw + 1.0, worldPos);
-      onPage = lo.x * lo.y * hi.x * hi.y;
-    }
 
     gl_FragColor = vec4(mix(u_deskColor, color, onPage), 1.0);
   }

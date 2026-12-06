@@ -208,18 +208,11 @@ function LayerRowImpl({
         )
       )}
 
-      {/* The whole row is the drag handle; this only says so.
-          #411 briefly moved dnd-kit's listeners here, to stop the touch drag
-          and the long-press from fighting over one held finger. That separated
-          them by *where* the finger lands, which cost the row-wide drag people
-          actually use — and a 15px icon is not something you can aim a finger
-          at anyway. They are separated by *what the finger does* now (see the
-          sensors in LayerPanel: distance, not delay), so the grip goes back to
-          being a hint. */}
+      {/* Touching the grip allows a reorder as soon as the finger moves. */}
       {isBackground
         ? <span className={styles.gripSpacer} />
         : (
-          <span className={styles.grip} title={t('layers.dragHandle')}>
+          <span className={styles.grip} data-layer-drag-grip title={t('layers.dragHandle')}>
             <Icon name="drag_indicator" />
           </span>
         )
@@ -231,23 +224,26 @@ function LayerRowImpl({
           means solo now, so the pointerdown stops at the button — which also
           keeps a hold on the eye from arming the row drag. A plain tap still
           toggles visibility exactly as before. */}
-      {isBackground ? <span className={styles.rowIconSpacer} /> : <TooltipButton tooltipPlacement="left" holdTooltip={false}
+      <TooltipButton tooltipPlacement="left" holdTooltip={isBackground}
         className={clsx(
           styles.rowIconBtn,
           soloTarget && styles.rowIconBtnSolo,
           soloHidden && styles.rowIconBtnSoloHidden,
         )}
-        onPointerDown={e => { e.stopPropagation(); soloPress.onPointerDown(e) }}
+        onPointerDown={e => {
+          e.stopPropagation()
+          if (!isBackground) soloPress.onPointerDown(e)
+        }}
         onClick={e => {
           e.stopPropagation()
-          if (e.altKey && onSolo) onSolo(item.id)
+          if (!isBackground && e.altKey && onSolo) onSolo(item.id)
           else onToggleVisible(item.id)
         }}
         title={soloHidden ? t('layers.hiddenBySolo') : t(item.visible ? 'layers.hide' : 'layers.show')}
         aria-label={t(item.visible ? 'layers.hide' : 'layers.show')}
       >
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
-      </TooltipButton>}
+      </TooltipButton>
 
       {/* The background shows the same lock, permanently on and not clickable:
           it is the paper, and painting on it was never meant to be possible. */}

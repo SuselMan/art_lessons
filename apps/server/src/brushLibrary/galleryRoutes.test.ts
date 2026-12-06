@@ -12,7 +12,7 @@ vi.mock('../rooms/boardContentAccess.js', () => ({ mayReadBoardContent: vi.fn(as
 vi.mock('../db/prisma.js', () => ({ prisma: { room: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, lessonId: where.id === 'board' ? 'lesson' : null, ownerId: 'alice', closedAt: null })) } } }))
 const dirs: string[] = []
 afterEach(() => { vi.clearAllMocks(); vi.mocked(mayReadBoardContent).mockResolvedValue(true); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }) })
-async function fixture(operator = empty()) {
+async function fixture(operator = empty(), includeCatalogBrush = false) {
   const dir = mkdtempSync(join(tmpdir(), 'brush-gallery-http-')); dirs.push(dir)
   const storage = new BrushStorage(dir), personal = empty()
   personal.brushes.push({ name: 'Private pen', source: 'private.kpp', warnings: [], descriptor: {
@@ -20,12 +20,27 @@ async function fixture(operator = empty()) {
     tip: { kind: 'round', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0 }, paperInteraction: 0, spacing: .1, flow: 1, flowPer: 'pass', opacity: 1, pressureSmoothingPx: 0,
     sizeByPressure: [[0, 1], [1, 1]], flowByPressure: [[0, 1], [1, 1]], opacityByPressure: [[0, 1], [1, 1]],
   } })
+  if (includeCatalogBrush) operator.brushes.push(personal.brushes[0])
   storage.install('alice', personal, new Map())
   const app = Fastify(), notify = vi.fn(), samples = new BrushSamples(storage, undefined, () => {})
   app.addHook('onRequest', async request => { request.userId = typeof request.headers['x-test-user'] === 'string' ? request.headers['x-test-user'] : 'alice' })
   await registerBrushGalleryRoutes(app, storage, operator, samples, notify)
   return { app, storage, personal, notify, samples }
 }
+it('serves stock previews without loading brush sets and still checks room access', async () => {
+  const { app, storage, personal, samples } = await fixture(empty(), true)
+  const readLibrary = vi.spyOn(storage, 'library')
+  try {
+    for (const key of [sampleKey('pencil'), sampleKey(personal.brushes[0])]) {
+      writeFileSync(samples.path(key), Buffer.from('test preview'))
+      const url = '/api/brush-gallery/previews/' + key + '?roomId=lesson'
+      expect((await app.inject(url)).statusCode).toBe(200)
+      vi.mocked(mayReadBoardContent).mockResolvedValueOnce(false)
+      expect((await app.inject(url)).statusCode).toBe(403)
+    }
+    expect(readLibrary).not.toHaveBeenCalled()
+  } finally { await app.close() }
+})
 it('isolates uploads and hash-addressed previews even when another user knows their reference', async () => {
   const { app, storage, personal, samples } = await fixture()
   try {
