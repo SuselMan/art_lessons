@@ -6,6 +6,7 @@ import { BUTTON_DRAG_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 import { useDraggablePosition } from '../../lib/input/useDraggablePosition'
 import { useLongPress } from '../../lib/input/useLongPress'
 import { useT, type TranslationKey } from '../../i18n'
+import { TooltipButton } from '../Tooltip'
 import { Icon } from '../Icon'
 import { OptionPopup } from '../OptionPicker/OptionPopup'
 import { usePopupAnchor } from '../../lib/input/usePopupAnchor'
@@ -19,10 +20,10 @@ import { layoutFlyoutItems, paletteFlyoutActions, type PaletteFlyoutAction, type
 import {
   SLOT_CHOICES, assignSlot, isGroupWithdrawn, sameSlotContent, slotChoiceKey, slotChoiceLabelKey,
   slotFace, slotOffset, resolveSlotTool,
-  type PanelGroups, type PanelLayout, type SlotChoice, type SlotGroup,
+  type PanelGroups, type PanelLayout, type SlotAction, type SlotChoice, type SlotGroup,
 } from './slots'
 import type { IconName } from '../../icons/iconNames'
-import type { FloatingPanelTool } from './tools'
+import { TOOL_DISPLAY, type FloatingPanelTool } from './tools'
 import styles from './FloatingToolPanel.module.css'
 
 // Palette flyout (#190 follow-up) tuning constants — kept as plain numbers
@@ -35,6 +36,11 @@ import styles from './FloatingToolPanel.module.css'
 const COLOR_FLYOUT_MAX = 32
 const FLYOUT_SWATCH_SIZE = 40
 const FLYOUT_GAP = 8
+const HISTORY_REPEAT_WINDOW_MS = 300
+const HISTORY_HIT_RADIUS_STEP = 6
+// With a 22px button radius, 18px of padding leaves each adjacent slot's
+// center reachable, even when both Undo and Redo sit next to each other.
+const HISTORY_HIT_RADIUS_CAP = 18
 
 /** Which of the panel's mutually-exclusive fans is out, if any: the palette
  *  under the color dot, or the chooser held out of one particular slot. One
@@ -234,9 +240,29 @@ export function FloatingToolPanel({
   // single one) because a single rAF can still land in the same paint as
   // the initial commit in some browsers, skipping the transition entirely.
   const [animateIn, setAnimateIn] = useState(false)
+  const [historyRepeat, setHistoryRepeat] = useState<{ index: number; action: SlotAction; padding: number } | null>(null)
+  const historyRepeatTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(historyRepeatTimer.current), [])
+
+  const stopHistoryRepeat = useCallback(() => {
+    window.clearTimeout(historyRepeatTimer.current)
+    setHistoryRepeat(null)
+  }, [])
+
+  const extendHistoryRepeat = useCallback((index: number, action: SlotAction) => {
+    window.clearTimeout(historyRepeatTimer.current)
+    setHistoryRepeat(previous => {
+      const padding = previous?.index === index && previous.action === action ? previous.padding : 0
+      return { index, action, padding: Math.min(padding + HISTORY_HIT_RADIUS_STEP, HISTORY_HIT_RADIUS_CAP) }
+    })
+    historyRepeatTimer.current = window.setTimeout(stopHistoryRepeat, HISTORY_REPEAT_WINDOW_MS)
+  }, [stopHistoryRepeat])
   const togglePalette = useCallback(
-    () => onFlyoutChange(flyout?.kind === 'palette' ? null : { kind: 'palette' }),
-    [flyout, onFlyoutChange],
+    () => {
+      stopHistoryRepeat()
+      onFlyoutChange(flyout?.kind === 'palette' ? null : { kind: 'palette' })
+    },
+    [flyout, onFlyoutChange, stopHistoryRepeat],
   )
 
   // One hold handler for all eight slots rather than eight hooks: which slot
@@ -295,21 +321,29 @@ export function FloatingToolPanel({
   // unreachable. Note it is deliberately *not* the hold: the hold is how a
   // slot's contents are changed, and that is the only way to lay this panel
   // out at all.
-  const tapSlot = useCallback((index: number) => {
+  const tapSlot = useCallback((index: number, pointerClick: boolean) => {
     if (flyout && (flyout.kind === 'slot' || flyout.kind === 'group') && flyout.index === index) {
+      stopHistoryRepeat()
       onFlyoutChange(null); return
     }
     if (flyout) onFlyoutChange(null)
     const content = layout[index]
+    if (content?.kind === 'action') {
+      if (pointerClick) extendHistoryRepeat(index, content.action)
+      else stopHistoryRepeat()
+      if (content.action === 'undo') onUndo()
+      else onRedo()
+      return
+    }
+    stopHistoryRepeat()
     if (!content) return
-    if (content.kind === 'action') { (content.action === 'undo' ? onUndo : onRedo)(); return }
     const resolved = resolveSlotTool(content, groups)
     if (content.kind === 'group' && resolved === tool && groups[content.group].members.length > 1) {
       onFlyoutChange({ kind: 'group', index })
       return
     }
     if (resolved) onSetTool(resolved)
-  }, [flyout, onFlyoutChange, layout, onUndo, onRedo, onSetTool, groups, tool])
+  }, [flyout, onFlyoutChange, layout, onUndo, onRedo, onSetTool, groups, tool, extendHistoryRepeat, stopHistoryRepeat])
 
   // Picking one member out of a group's fan. Unlike the slot chooser below it
   // changes no layout at all: the slot goes on holding the group, and what
@@ -430,9 +464,10 @@ export function FloatingToolPanel({
     // whatever sector the flyout fanned out into, so close it rather than
     // leave it pointing at empty space relative to the panel's new spot.
     onFlyoutChange(null)
+    stopHistoryRepeat()
     onPositionChange(pos)
     savePanelPosition(localStorage, roomId, pos)
-  }, [onFlyoutChange, onPositionChange, roomId])
+  }, [onFlyoutChange, onPositionChange, roomId, stopHistoryRepeat])
 
   const { onPointerDown } = useDraggablePosition(measureCurrentPosition(), { onChange: handleChange, clamp })
 
@@ -591,6 +626,9 @@ export function FloatingToolPanel({
           // a fixed slot holding the same tool are both lit at once, which is
           // the honest answer: both of them would hand you that tool.
           const active = resolved !== null && resolved === tool
+          const historyPadding = !flyout && content?.kind === 'action'
+            && historyRepeat?.index === index && historyRepeat.action === content.action
+            ? historyRepeat.padding : 0
           // (#548) A slot pinned to a tool this room no longer offers, or to a
           // group it has emptied. Drawn dim and inert; pressing it would be
           // refused upstream anyway (see Room's selectTool), and a button that
@@ -614,15 +652,21 @@ export function FloatingToolPanel({
               ? t('palette.slotGroupHold', { item: titleItem })
               : t('palette.slotHold', { item: titleItem })
           return (
-            <button
+            <TooltipButton
+              holdTooltip={false}
+              touchLabel={resolved ? t(TOOL_DISPLAY[resolved].labelKey) : label}
+              tapTooltip={resolved !== null && !withdrawn && !(active && face?.isGroup) && fannedSlot !== index}
               key={index}
               data-slot={index}
               className={clsx(
                 styles.btn, active && styles.btnActive, fannedSlot === index && styles.btnOpen,
-                withdrawn && styles.btnWithdrawn,
+                withdrawn && styles.btnWithdrawn, historyPadding > 0 && styles.historyRepeat,
               )}
-              style={{ transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)` }}
-              onClick={() => { if (!withdrawn) tapSlot(index) }}
+              style={{
+                transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)`,
+                '--history-hit-padding': `${historyPadding}px`,
+              } as React.CSSProperties}
+              onClick={event => { if (!withdrawn) tapSlot(index, event.detail > 0) }}
               onPointerDown={e => holdSlot(index, e)}
               title={title}
               aria-label={label}
@@ -641,7 +685,7 @@ export function FloatingToolPanel({
               ) : (
                 <span className={styles.emptyDot} aria-hidden="true" />
               )}
-            </button>
+            </TooltipButton>
           )
         })}
 

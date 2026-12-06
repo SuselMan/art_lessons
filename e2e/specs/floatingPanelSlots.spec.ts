@@ -71,6 +71,104 @@ test.describe('the floating panel’s slots', () => {
     }
   })
 
+  test.describe('touch help', () => {
+    test.use({ hasTouch: true })
+
+    test('names tools on tap and explains layer commands on hold', async ({ page }) => {
+      await showFloatingPanel(page)
+      await createRoom(page)
+      await waitForRoomReady(page)
+      const tip = page.getByRole('tooltip')
+      await slot(page, 4).tap()
+      await expect(slot(page, 4)).toHaveAttribute('aria-pressed', 'true')
+      await expect(tip).toHaveText('Eraser')
+      await expect(tip).toBeHidden()
+
+      const hand = page.getByRole('button', { name: 'Hand', exact: true })
+      await hand.tap()
+      await expect(hand).toHaveAttribute('aria-pressed', 'true')
+      await expect(tip).toHaveText('Hand')
+
+      const addLayer = page.getByRole('button', { name: 'Add layer', exact: true })
+      await addLayer.tap()
+      await expect(tip).toHaveText('Add layer')
+      const remove = page.getByRole('button', { name: 'Delete layer', exact: true })
+      await expect(remove).toBeEnabled()
+      const box = await remove.boundingBox()
+      if (!box) throw new Error('e2e: missing Delete layer button')
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+      const layers = () => page.evaluate(() => window.__roomStore!.getState().layerState.rootOrder.length)
+      const count = await layers()
+      try {
+        await expect(tip).toHaveText('Delete layer')
+      } finally {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await touch.detach()
+      }
+      await expect(tip).toBeHidden()
+      expect(await layers()).toBe(count)
+    })
+  })
+
+  test.describe('rapid history actions on touch', () => {
+    test.use({ hasTouch: true })
+
+    test('captures repeated near misses and restores the normal targets after 300 ms', async ({ page }) => {
+      await showFloatingPanel(page)
+      await createRoom(page)
+      await waitForRoomReady(page)
+      await page.clock.install()
+      await page.clock.pauseAt(new Date(Date.now() + 100))
+
+      const center = async (index: number) => {
+        const box = await slot(page, index).boundingBox()
+        if (!box) throw new Error(`The floating panel has no slot ${index}`)
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      }
+      const hitSlot = (x: number, y: number) => page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-slot]')?.getAttribute('data-slot') ?? null,
+        { x, y },
+      )
+
+      for (const [action, neighbor] of [[6, 7], [2, 1]]) {
+        const { x, y } = await center(action)
+        const adjacent = await center(neighbor)
+        const towardNeighbor = Math.hypot(adjacent.x - x, adjacent.y - y)
+        const overlapX = x + (adjacent.x - x) * 36 / towardNeighbor
+        const overlapY = y + (adjacent.y - y) * 36 / towardNeighbor
+
+        expect(await hitSlot(x, y - 25)).toBeNull()
+        await page.touchscreen.tap(x, y)
+        expect(await hitSlot(x, y - 25)).toBe(String(action))
+        expect(await hitSlot(x, y - 31)).not.toBe(String(action))
+
+        await page.clock.runFor(100)
+        await page.touchscreen.tap(x, y - 25)
+        expect(await hitSlot(x, y - 31)).toBe(String(action))
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(neighbor))
+
+        await page.clock.runFor(100)
+        await page.touchscreen.tap(x, y - 31)
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(action))
+        expect(await hitSlot(adjacent.x, adjacent.y)).toBe(String(neighbor))
+        expect(await hitSlot(x, y - 43)).not.toBe(String(action))
+
+        // One more hit in the overlap renews the window without growing it.
+        await page.clock.runFor(150)
+        await page.touchscreen.tap(overlapX, overlapY)
+        await page.clock.runFor(299)
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(action))
+        expect(await hitSlot(x, y - 43)).not.toBe(String(action))
+        await page.clock.runFor(1)
+        await expect.poll(() => hitSlot(overlapX, overlapY)).toBe(String(neighbor))
+        expect(await hitSlot(x, y - 25)).toBeNull()
+      }
+    })
+  })
+
   test('shows the accent on selected and pressed slots before drawing', async ({ page }) => {
     await showFloatingPanel(page)
     await createRoom(page)
@@ -184,7 +282,8 @@ test.describe('the floating panel’s slots', () => {
     const pencilIcon = await drawingSlot.locator('.material-symbols-outlined').innerHTML()
     await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     await page.evaluate(() => window.__roomStore!.getState().setTool('brushPen'))
-    await expect(drawingRailButton).toHaveAttribute('title', /Brush pen/i)
+    await drawingRailButton.hover()
+    await expect(page.getByRole('tooltip')).toContainText(/Brush pen/i)
     await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     await expect(drawingSlot.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     // Tapping it is the way back to that material after erasing.

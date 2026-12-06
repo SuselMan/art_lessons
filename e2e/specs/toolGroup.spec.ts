@@ -46,7 +46,8 @@ test.describe('the drawing-tool group (#544)', () => {
     await expect(page.locator('aside button[aria-label="Smudge"]')).toHaveCount(1)
 
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator(GROUP)).toHaveAttribute('title', /^Pencil/)
+    await page.locator(GROUP).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Pencil/)
   })
 
   test('a second tap opens the chooser; the first one only selects', async ({ page }) => {
@@ -76,7 +77,8 @@ test.describe('the drawing-tool group (#544)', () => {
     await page.locator(`${LIST} [role="option"]`, { hasText: 'Marker' }).click()
 
     await expect(page.locator(LIST)).toHaveCount(0)
-    await expect(page.locator(GROUP)).toHaveAttribute('title', /^Marker/)
+    await page.locator(GROUP).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Marker/)
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
     // The quick column follows the selection — proof the tool actually changed
     // rather than only the button's label. The nib picker is the marker's own
@@ -147,7 +149,8 @@ test.describe('the drawing-tool group (#544)', () => {
       store.setState({ room: { ...room, enabledTools: ['pencil', 'eraser'] } })
     })
 
-    await expect(page.locator(GROUP)).toHaveAttribute('title', /^Pencil/)
+    await page.locator(GROUP).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/^Pencil/)
     await page.locator(GROUP).click()
     await page.locator(GROUP).click()
     await expect(page.locator(LIST)).toHaveCount(0)

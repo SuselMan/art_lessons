@@ -104,6 +104,8 @@ export const en = {
   // in the queue (#313 guards the same thing with beforeunload), and losing
   // them to a background refresh would be the app breaking its own promise.
   'update.available': 'A new version is available',
+  'update.applying': 'Applying update…',
+  'update.failed': 'Could not apply the update. Try again.',
   'update.reload': 'Update',
   // (#343) Was `room.dismiss` — moved into the shared vocabulary when the
   // notification strip became one component used on every page, not just in
@@ -337,7 +339,7 @@ export const en = {
   // the editor's own menu share these. On a tablet this opens the system share
   // sheet, everywhere else it copies; the strings only describe the result, so
   // they read the same either way.
-  'share.action': 'Share',
+  'share.action': 'Invite',
   'room.reviewImage': 'Drawing for review',
   'share.preparingReview': 'Preparing review preview…',
   'share.reviewBackgroundFailed': 'The link works, but its preview could not be prepared. Try Share for review again.',

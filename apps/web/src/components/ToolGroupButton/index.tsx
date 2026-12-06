@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { useLongPress } from '../../lib/input/useLongPress'
 import { usePopupAnchor } from '../../lib/input/usePopupAnchor'
 import type { IconName } from '../../icons/iconNames'
+import { TooltipButton } from '../Tooltip'
 import { Icon } from '../Icon'
 import { OptionPopup } from '../OptionPicker/OptionPopup'
 import type { PickerOption } from '../OptionPicker/types'
@@ -26,6 +27,7 @@ interface ToolGroupButtonProps {
   icon: IconName
   /** Tooltip — the full sentence, hotkey and all. */
   title: string
+  touchLabel?: string
   /** Screen-reader name for the button, and for the chooser it opens. */
   label: string
   /** The toolbar's own button class, passed in rather than duplicated here:
@@ -60,7 +62,7 @@ interface ToolGroupButtonProps {
  *  there is more than one thing behind this button.
  */
 export function ToolGroupButton({
-  options, value, onSelect, onActivate, active, icon, title, label,
+  options, value, onSelect, onActivate, active, icon, title, label, touchLabel = label,
   className, activeClassName,
 }: ToolGroupButtonProps) {
   const [open, setOpen] = useState(false)
@@ -77,7 +79,7 @@ export function ToolGroupButton({
 
   return (
     <>
-      <button
+      <TooltipButton tooltipPlacement="right" touchLabel={touchLabel} tapTooltip={!active || !grouped} holdTooltip={!grouped}
         ref={triggerRef}
         className={clsx(className, active && activeClassName, styles.group)}
         title={title}
@@ -85,7 +87,7 @@ export function ToolGroupButton({
         aria-pressed={active}
         aria-haspopup={grouped ? 'listbox' : undefined}
         aria-expanded={grouped ? open : undefined}
-        onPointerDown={onPointerDown}
+        onPointerDown={grouped ? onPointerDown : undefined}
         // The tap that opens the chooser is the *second* one, so the first tap
         // on an unselected button must not open anything — otherwise picking
         // up the pencil from the ruler would put a list on screen nobody asked
@@ -97,7 +99,7 @@ export function ToolGroupButton({
       >
         <Icon name={icon} />
         {grouped && <span className={styles.groupMark} aria-hidden="true" />}
-      </button>
+      </TooltipButton>
       {open && (
         <OptionPopup
           options={options}

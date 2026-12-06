@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react'
+import { TooltipButton } from '../Tooltip'
 import type { Dispatch, SetStateAction } from 'react'
 import clsx from 'clsx'
 import { nanoid } from 'nanoid'
@@ -1011,24 +1012,24 @@ export const LayerPanel = memo(function LayerPanel({
       <div className={styles.listToolbar}>
         {selectionMode ? (
           <>
-            <button
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={styles.toolbarBtn}
               onClick={handleSelectAll}
               title={t(allSelected ? 'layers.deselectAll' : 'layers.selectAll')}
               aria-label={t(allSelected ? 'layers.deselectAll' : 'layers.selectAll')}>
               <Icon name={allSelected ? 'deselect' : 'select_all'} />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={styles.toolbarBtn}
               onClick={handleToggleVisibleMass}
               disabled={targets.length === 0}
               title={t(allTargetsVisible ? 'layers.hide' : 'layers.show')}
               aria-label={t(allTargetsVisible ? 'layers.hide' : 'layers.show')}>
               <Icon name={allTargetsVisible ? 'visibility' : 'visibility_off'} />
-            </button>
+            </TooltipButton>
             {/* (#557) Next to the mass eye, for the same reason the row's solo
                 sits under Hide/Show: the selection is what gets soloed. */}
-            <button
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={clsx(styles.toolbarBtn, soloActive && styles.toolbarBtnSolo)}
               onClick={handleSoloToolbar}
               disabled={!soloActive && targets.length === 0}
@@ -1036,54 +1037,54 @@ export const LayerPanel = memo(function LayerPanel({
               title={t(soloActive ? 'layers.unsolo' : 'layers.soloSelected')}
               aria-label={t(soloActive ? 'layers.unsolo' : 'layers.soloSelected')}>
               <Icon name={soloActive ? 'center_focus_strong' : 'center_focus_weak'} />
-            </button>
+            </TooltipButton>
             {/* Lock, merge and delete keep the places they occupy outside the
                 mode — the same buttons, aimed at the selection instead of the
                 active row. */}
             <span className={styles.toolbarSpacer} />
-            <button
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={clsx(styles.toolbarBtn, allTargetsLocked && styles.toolbarBtnLocked)}
               onClick={handleToggleLockMass}
               disabled={targets.length === 0}
               title={t(allTargetsLocked ? 'layers.unlock' : 'layers.lock')}
               aria-label={t(allTargetsLocked ? 'layers.unlock' : 'layers.lock')}>
               <Icon name={allTargetsLocked ? 'lock' : 'lock_open'} />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
               disabled={!canMergeSelected}
               onClick={handleMergeSelected}
               title={t('layers.mergeSelected')}
               aria-label={t('layers.mergeSelected')}>
               <Icon name="move_down" />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, styles.toolbarBtnDanger)}
               onClick={() => void handleDelete()}
               disabled={!canDelete}
               title={t('layers.deleteSelected')}
               aria-label={t('layers.deleteSelected')}>
               <Icon name="delete" />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, styles.toolbarBtnDone)}
               onClick={handleExitSelection}
               title={t('common.done')}
               aria-label={t('common.done')}>
               <Icon name="check" />
-            </button>
+            </TooltipButton>
           </>
         ) : (
           <>
-            <button className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
+            <TooltipButton tooltipPlacement="left" tapTooltip className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
               <Icon name="add" />
-            </button>
-            <button className={styles.toolbarBtn} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left" tapTooltip className={styles.toolbarBtn} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
-            </button>
-            <button className={styles.toolbarBtn} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
               <Icon name="add_photo_alternate" />
-            </button>
+            </TooltipButton>
             <input
               ref={importInputRef}
               type="file"
@@ -1092,23 +1093,23 @@ export const LayerPanel = memo(function LayerPanel({
               onChange={handleImportImageChange}
             />
             <span className={styles.toolbarSpacer} />
-            <button
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={clsx(styles.toolbarBtn, isActiveLocked && styles.toolbarBtnLocked)}
               onClick={() => handleToggleLock(activeId)}
               disabled={activeId === BACKGROUND_LAYER_ID}
               title={t(isActiveLocked ? 'layers.unlockLayer' : 'layers.lockLayer')}
               aria-label={t(isActiveLocked ? 'layers.unlockLayer' : 'layers.lockLayer')}>
               <Icon name={isActiveLocked ? 'lock' : 'lock_open'} />
-            </button>
+            </TooltipButton>
             {isOwner && (
-              <button
+              <TooltipButton tooltipPlacement="left" tapTooltip
                 className={clsx(styles.toolbarBtn, isActiveOwnerLocked && styles.toolbarBtnOwnerLocked)}
                 onClick={() => handleToggleOwnerLock(activeId)}
                 disabled={activeId === BACKGROUND_LAYER_ID}
                 title={t(isActiveOwnerLocked ? 'layers.ownerUnlock' : 'layers.ownerLock')}
                 aria-label={t(isActiveOwnerLocked ? 'layers.ownerUnlockShort' : 'layers.ownerLockShort')}>
                 <Icon name="lock_person" />
-              </button>
+              </TooltipButton>
             )}
             {/* (#557) Solo, as a switch: lit while on, and then one press ends
                 it wherever it was started from. Here rather than in a banner
@@ -1116,7 +1117,7 @@ export const LayerPanel = memo(function LayerPanel({
                 still resting on the eye that summoned it (the #411 lesson),
                 and because this row is the one place the panel already shows
                 state at a glance. */}
-            <button
+            <TooltipButton tooltipPlacement="left" tapTooltip
               className={clsx(styles.toolbarBtn, soloActive && styles.toolbarBtnSolo)}
               onClick={handleSoloToolbar}
               disabled={!soloActive && targets.length === 0}
@@ -1124,23 +1125,23 @@ export const LayerPanel = memo(function LayerPanel({
               title={t(soloActive ? 'layers.unsolo' : selectedIds.length > 0 ? 'layers.soloSelected' : 'layers.solo')}
               aria-label={t(soloActive ? 'layers.unsolo' : selectedIds.length > 0 ? 'layers.soloSelected' : 'layers.solo')}>
               <Icon name={soloActive ? 'center_focus_strong' : 'center_focus_weak'} />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
               disabled={!canMerge}
               onClick={() => canMergeSelected ? handleMergeSelected() : handleMergeDown()}
               title={t(canMergeSelected ? 'layers.mergeSelected' : 'layers.mergeDown')}
               aria-label={t(canMergeSelected ? 'layers.mergeSelected' : 'layers.mergeDown')}>
               <Icon name="move_down" />
-            </button>
-            <button
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, styles.toolbarBtnDanger)}
               onClick={() => void handleDelete()}
               disabled={!canDelete}
               title={t(selectedIds.length > 0 ? 'layers.deleteSelected' : 'layers.deleteLayer')}
               aria-label={t(selectedIds.length > 0 ? 'layers.deleteSelected' : 'layers.deleteLayer')}>
               <Icon name="delete" />
-            </button>
+            </TooltipButton>
           </>
         )}
       </div>

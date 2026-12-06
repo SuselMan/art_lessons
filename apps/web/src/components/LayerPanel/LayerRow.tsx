@@ -1,4 +1,5 @@
 import { useRef, memo } from 'react'
+import { TooltipButton } from '../Tooltip'
 import clsx from 'clsx'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -195,7 +196,7 @@ function LayerRowImpl({
       {selectionMode && (isBackground
         ? <span className={styles.rowIconSpacer} />
         : (
-          <button
+          <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
             className={clsx(styles.rowIconBtn, isSelected && styles.rowCheckboxOn)}
             onClick={e => { e.stopPropagation(); onToggleSelected?.(item.id) }}
             title={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
@@ -203,7 +204,7 @@ function LayerRowImpl({
             aria-pressed={isSelected}
           >
             <Icon name={isSelected ? 'check_box' : 'check_box_outline_blank'} />
-          </button>
+          </TooltipButton>
         )
       )}
 
@@ -230,7 +231,7 @@ function LayerRowImpl({
           means solo now, so the pointerdown stops at the button — which also
           keeps a hold on the eye from arming the row drag. A plain tap still
           toggles visibility exactly as before. */}
-      {isBackground ? <span className={styles.rowIconSpacer} /> : <button
+      {isBackground ? <span className={styles.rowIconSpacer} /> : <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
         className={clsx(
           styles.rowIconBtn,
           soloTarget && styles.rowIconBtnSolo,
@@ -246,11 +247,11 @@ function LayerRowImpl({
         aria-label={t(item.visible ? 'layers.hide' : 'layers.show')}
       >
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
-      </button>}
+      </TooltipButton>}
 
       {/* The background shows the same lock, permanently on and not clickable:
           it is the paper, and painting on it was never meant to be possible. */}
-      <button
+      <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
         className={clsx(styles.rowIconBtn, showsLocked ? styles.rowIconBtnLocked : styles.rowIconBtnDim)}
         onClick={e => { e.stopPropagation(); onToggleLock(item.id) }}
         disabled={isBackground || lockInherited}
@@ -258,7 +259,7 @@ function LayerRowImpl({
         aria-label={lockLabel}
       >
         <Icon name={showsLocked ? 'lock' : 'lock_open'} />
-      </button>
+      </TooltipButton>
 
       {/* Owner-lock badge (#254/#260) — visually distinct from the plain
           lock button above (amber, `lock_person` icon), and shown to
@@ -273,7 +274,7 @@ function LayerRowImpl({
           reason `.gripSpacer` above exists for the background's missing
           drag handle. */}
       {!isBackground && (isOwner || isOwnerLocked) ? (
-        <button
+        <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
           className={clsx(
             styles.rowIconBtn,
             isOwner
@@ -290,13 +291,13 @@ function LayerRowImpl({
             : t('layers.lockedByOwner')}
         >
           <Icon name="lock_person" />
-        </button>
+        </TooltipButton>
       ) : (
         <span className={styles.rowIconSpacer} />
       )}
 
       {isFolderItem ? (
-        <button
+        <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
           className={styles.folderToggleBtn}
           onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
           title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
@@ -304,7 +305,7 @@ function LayerRowImpl({
         >
           <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
           <Icon name={collapsed ? 'folder' : 'folder_open'} />
-        </button>
+        </TooltipButton>
       ) : (
         <span className={styles.typeIcon}><Icon name="brush" /></span>
       )}
