@@ -443,7 +443,6 @@ function RoomEditor() {
   // (#446) The selection (selectionSlice.ts) — local to this participant: a
   // selection is what someone is about to do, and only what they did travels.
   const selection = useRoomStore(s => s.selection)
-  const setSelection = useRoomStore(s => s.setSelection)
   const setPendingSelection = useRoomStore(s => s.setPendingSelection)
   // (#399) Throws the open session's uncommitted gestures away and re-opens an
   // empty one on whatever the layer holds now. Assigned further down, where
@@ -1242,7 +1241,6 @@ function RoomEditor() {
   // now".
   const paintTargetIdRef = useRef(paintTargetId)
   paintTargetIdRef.current = paintTargetId
-
   // ── Selection (#446) ────────────────────────────────────────────────────
   // (#493) The gestures that draw an outline and the four things that can be
   // done with one live in useSelection; what comes back is what the markup,
@@ -1250,12 +1248,12 @@ function RoomEditor() {
   const {
     selectionShapeKind, selectionCursor, setSelectionCursor, selectionRectRef, finishSelection,
     handleSelectionDown, handleSelectionDoubleClick, handleSelectionHover,
-    copySelection, deleteSelectionContents, cutSelection, pasteClipboard,
+    copySelection, deleteSelectionContents, cutSelection, pasteClipboard, clearSelection, transformSelectionAvailable,
   } = useSelection({
     roomId: id, vpRef, vpEl, handActive, handActiveRef, engineRef, dispatchOp,
-    paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef,
+    paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, transformTargetIds,
+    transformSessionRef, pendingTransformCommitRef, commitTransformSessionRef, resetTransformSessionRef,
   })
-
   // (#530) The shape tool's own session. Everything it needs is already here
   // for the tools next to it: the same paint target, the same lock ref, the
   // same dispatch. What it adds is a frame that stays editable after the pen
@@ -1408,7 +1406,7 @@ function RoomEditor() {
     cancelShape: () => shapeRef.current.cancel(),
     finishSelection,
     cancelLasso: () => { setPendingSelection(null); setSelectionCursor(null) },
-    clearSelection: () => setSelection(null),
+    clearSelection,
     copySelection: () => { void copySelection() },
     cutSelection: () => { void cutSelection() },
     pasteClipboard: () => { void pasteClipboard() },
@@ -1568,6 +1566,7 @@ function RoomEditor() {
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}
           pasteClipboard={() => { void pasteClipboard() }} deleteSelectionContents={deleteSelectionContents}
+          clearSelection={clearSelection} transformSelectionAvailable={transformSelectionAvailable}
           onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
         />

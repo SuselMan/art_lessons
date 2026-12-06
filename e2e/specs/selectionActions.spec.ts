@@ -35,6 +35,10 @@ function selection(page: Page): Promise<{ points: number[] } | null> {
 async function drawAndMark(page: Page): Promise<void> {
   await drawStroke(page, [[320, 280], [420, 320], [500, 300]])
   await waitForOperations(page, 'stroke', 1)
+  await markRectangle(page)
+}
+
+async function markRectangle(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Select', exact: true }).click()
   const box = await canvasBox(page)
   await page.mouse.move(box.x + 280, box.y + 240)
@@ -85,6 +89,62 @@ test.describe('what a selection does', () => {
     // Only after the copy took — a cut that erased first would lose the work
     // whenever the clipboard refused it.
     expect(await page.evaluate(() => localStorage.getItem('al_clipboard'))).not.toBeNull()
+  })
+
+  test('Transform can delete, undo, cut, paste and deselect from the quick column', async ({ page }) => {
+    await inEnglish(page)
+    await createRoom(page)
+    await waitForRoomReady(page)
+    await drawAndMark(page)
+    const layerId = await page.evaluate(() => window.__roomStore!.getState().layerState.activeId)
+    const inked = await contentBounds(page, layerId)
+    if (!inked) throw new Error('e2e: the stroke left no content')
+    const original = await selection(page)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Transform').click()
+
+    // Delete acts on the selected ink even while it is being previewed elsewhere.
+    const body = page.locator('[data-transform-gizmo] polygon').first()
+    await expect(body).toBeVisible()
+    const frame = await body.boundingBox()
+    if (!frame) throw new Error('e2e: the selection has no transform frame')
+    const x = frame.x + frame.width / 5
+    const y = frame.y + frame.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 150, y + 90, { steps: 8 })
+    await page.mouse.up()
+
+    await button('Delete contents').click()
+    await waitForOperations(page, 'area_clear', 1)
+    expect((await lastAreaClear(page)).selection).toEqual(original)
+    expect((await operations(page)).some(op => op.type === 'area_transform')).toBe(false)
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeLessThan(INK)
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeGreaterThan(INK)
+
+    await markRectangle(page)
+    await button('Transform').click()
+    const beforeCut = (await operations(page)).filter(op => op.type === 'area_clear').length
+    await button('Cut').click()
+    await waitForOperations(page, 'area_clear', beforeCut + 1)
+    await expect(button('Paste')).toBeEnabled()
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeLessThan(INK)
+
+    await button('Paste').click()
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeGreaterThan(INK)
+    await button('Delete contents').click()
+    await expect.poll(() => selection(page)).toBeNull()
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeLessThan(INK)
+    expect((await operations(page)).filter(op => op.type === 'area_clear')).toHaveLength(beforeCut + 1)
+
+    await button('Paste').click()
+    await expect(button('Deselect')).toBeEnabled()
+    await button('Deselect').click()
+    await waitForOperations(page, 'area_paste', 1)
+    await expect.poll(() => selection(page)).toBeNull()
+    await expect.poll(() => maxDarknessOverRect(page, inked)).toBeGreaterThan(INK)
   })
 
   test('a locked layer refuses Delete', async ({ page }) => {
