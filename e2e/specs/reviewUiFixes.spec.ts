@@ -233,26 +233,57 @@ test('gallery filters reuse the shared option menu and apply role/category filte
   expect(await gallery.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
 })
 
-test('gallery displays author and license for a bundled brush', async ({ page }) => {
+test('gallery keeps brush credits and upload actions aligned', async ({ page }) => {
   await createRoom(page); await waitForRoomReady(page)
   const dialog = await settings(page)
   await dialog.getByRole('tab', { name: 'Tools', exact: true }).click()
-  await dialog.getByRole('button', { name: /More brushes/ }).click()
-  const gallery = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Purpose', exact: true }) })
   await page.route('**/api/brush-gallery?*', async route => {
     const url = new URL(route.request().url())
-    if (url.searchParams.get('q') !== 'GDquest_Airbrush') return route.continue()
-    return route.fulfill({ json: { items: [{ reference: 'brush:imported-aaaaaaaaaaaaaaaa@1', name: 'GDquest_Airbrush', source: 'gdquest-v7.bundle', role: 'drawing', category: 'paint', favorite: false }], total: 1, offset: 0, limit: 24 } })
+    if (url.searchParams.get('tab') !== 'uploads') return route.continue()
+    const preview = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="160" height="50"/%3E'
+    return route.fulfill({ json: {
+      items: [
+        { reference: 'brush:imported-aaaaaaaaaaaaaaaa@1', name: 'GDquest_Airbrush', source: 'gdquest-v7.bundle', role: 'drawing', category: 'paint', favorite: false, strokePreview: preview },
+        { reference: 'native:eraser', name: 'Eraser', source: 'Grafetto', role: 'eraser', category: 'eraser', favorite: false, strokePreview: preview },
+      ],
+      total: 2, offset: 0, limit: 24,
+    } })
   })
-  await gallery.getByRole('searchbox', { name: 'Search brushes' }).fill('GDquest_Airbrush')
-  const info = gallery.getByRole('button', { name: 'Brush credits and license' }).first()
-  await expect(info).toBeVisible()
+  await dialog.getByRole('button', { name: /More brushes/ }).click()
+  const gallery = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Purpose', exact: true }) })
+  await gallery.getByRole('tab', { name: 'My uploads' }).click()
+  const info = gallery.getByRole('button', { name: 'Brush credits and license' })
+  const credited = gallery.getByText('GDquest_Airbrush', { exact: true }).locator('../..')
+  const uncredited = gallery.getByText('Eraser', { exact: true }).locator('../..')
+  const positions = async () => {
+    const preview = (row: typeof credited) => row.locator('img').last().boundingBox()
+    const action = (row: typeof credited) => row.getByRole('button', { name: /^(Add|Remove)$/ }).boundingBox()
+    const [left, right, firstAction, secondAction] = await Promise.all([preview(credited), preview(uncredited), action(credited), action(uncredited)])
+    return [left!.x, right!.x, firstAction!.x, secondAction!.x]
+  }
+  for (const width of [768, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    const [previewX, otherPreviewX, actionX, otherActionX] = await positions()
+    expect(previewX).toBe(otherPreviewX)
+    expect(actionX).toBe(otherActionX)
+    expect(await gallery.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+  }
   await info.click()
   const credit = gallery.getByRole('region', { name: 'Brush credits and license' })
   await expect(credit).toContainText('GDQuest')
   await expect(credit.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
   await expect(credit).toContainText('Converted from the original brush for Grafetto.')
+  await expect(credit.getByRole('link', { name: 'Original brush set' })).toHaveAttribute('href', 'https://github.com/GDQuest/krita-free-brushes')
   if (process.env.QA_GALLERY_SCREENSHOT) await page.screenshot({ path: process.env.QA_GALLERY_SCREENSHOT })
-  await credit.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('Tab')
+  await expect(credit.getByRole('link', { name: 'Original brush set' })).toBeFocused()
+  await page.keyboard.press('Escape')
   await expect(credit).toHaveCount(0)
+  await expect(info).toBeFocused()
+
+  const action = uncredited.getByRole('button', { name: /^(Add|Remove)$/ })
+  const nextLabel = (await action.textContent()) === 'Add' ? 'Remove' : 'Add'
+  await action.click()
+  await expect(uncredited.getByRole('button', { name: nextLabel, exact: true })).toBeVisible()
+  await expect(uncredited.getByRole('button', { name: 'Delete upload' })).toBeVisible()
 })

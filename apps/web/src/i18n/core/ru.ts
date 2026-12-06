@@ -7,6 +7,7 @@ export const ru: Dictionary = {
   "gallery.lastDrawing": "В комнате должна остаться хотя бы одна рисующая кисть.",
   "gallery.inRoom": "В этой комнате: {n}",
   "gallery.title": "Галерея кистей",
+  'gallery.deleteUpload': 'Удалить загрузку',
   'gallery.credit': 'Автор и лицензия кисти',
   'gallery.adapted': 'Кисть преобразована из оригинала для Grafetto.',
   'gallery.source': 'Оригинальный набор кистей',

@@ -9,6 +9,7 @@ import { TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
 import { OptionSelect } from '../OptionPicker/OptionSelect'
 import { OptionGroup } from '../OptionGroup'
 import { useT } from '../../i18n'
+import { Tooltip } from '../Tooltip'
 import { TextInput } from '../TextInput'
 import styles from './BrushGallery.module.css'
 
@@ -27,7 +28,6 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
   const [favoriteOverrides, setFavoriteOverrides] = useState<Record<string, boolean>>({})
   const [offset, setOffset] = useState(0), [revision, setRevision] = useState(0)
   const [page, setPage] = useState<BrushGalleryPage | null>(null)
-  const [creditSource, setCreditSource] = useState<string | null>(null)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [uploadPhase, setUploadPhase] = useState<'idle' | 'uploading' | 'converting'>('idle'), [uploadProgress, setUploadProgress] = useState(0)
   const [importResult, setImportResult] = useState<{ count: number; skipped: { name: string; reasons: string[] }[] } | null>(null)
@@ -101,20 +101,30 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     </div>
     {uploadPhase !== 'idle' && <div role="status"><p>{uploadPhase === 'uploading' ? `${t('brushLibrary.uploading')} ${Math.round(uploadProgress * 100)}%` : t('brushLibrary.converting')}</p>{uploadPhase === 'uploading' && <><progress value={uploadProgress} max={1} /><Button size="md" variant="ghost" onClick={() => uploadAbort.current?.abort()}>{t('common.cancel')}</Button></>}</div>}
     {importResult && <div role="status"><p>{t('brushLibrary.imported', { n: importResult.count })}</p>{importResult.skipped.length > 0 && <details><summary>{t('brushLibrary.skipped', { n: importResult.skipped.length })}</summary><ul>{importResult.skipped.map((b, i) => <li key={i}>{b.name}: {b.reasons.join('; ')}</li>)}</ul></details>}</div>}
-    {creditSource && BRUSH_CREDITS[creditSource] && <div className={styles.credit} role="region" aria-label={t('gallery.credit')}><div><strong>{BRUSH_CREDITS[creditSource].author}</strong><p>{t('gallery.adapted')}</p><a href={BRUSH_CREDITS[creditSource].source} target="_blank" rel="noopener noreferrer">{t('gallery.source')}</a>{' · '}<a href={BRUSH_CREDITS[creditSource].licenseUrl} target="_blank" rel="noopener noreferrer">{BRUSH_CREDITS[creditSource].license}</a></div><IconButton icon="close" size="md" variant="ghost" aria-label={t('common.close')} onClick={() => setCreditSource(null)} /></div>}
     {error && <p role="alert">{error}</p>}
     {tab !== 'room' && !page && !error && <p role="status">{t('gallery.loading')}</p>}
     {(tab === 'room' || page) && <>
       {!(tab === 'room' ? selectedItems : page?.items ?? []).length && <p>{t('gallery.empty')}</p>}
-      <div className={styles.list}>{(tab === 'room' ? selectedItems.filter(item => (!search || brushName(item.reference, item.name).toLowerCase().includes(search.toLowerCase())) && (!role || item.role === role) && (!category || item.category === category)) : page?.items ?? []).map(item => <div key={item.reference} className={styles.row}>
-        <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await api('PATCH /api/brush-gallery/favorites', { body: { reference: item.reference, favorite } }); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />
-        {(item.preview || TOOL_PHOTOS[item.reference.slice(7)]) ? <img className={`${styles.artwork} ${item.reference.startsWith('native:') ? styles.nativeArtwork : ''}`} src={item.preview || TOOL_PHOTOS[item.reference.slice(7)]} alt="" loading="lazy" /> : <span className={styles.artwork} />}
-        <div className={styles.name}><strong title={brushName(item.reference, item.name)}>{brushName(item.reference, item.name)}</strong></div>
-        {BRUSH_CREDITS[item.source] && <IconButton icon="info" size="md" variant="ghost" aria-label={t('gallery.credit')} title={t('gallery.credit')} aria-expanded={creditSource === item.source} onClick={() => setCreditSource(creditSource === item.source ? null : item.source)} />}
-        {item.strokePreview ? <img className={styles.stroke} src={item.strokePreview} alt="" loading="lazy" /> : <span className={styles.stroke} />}
-        <Button size="md" variant="secondary" disabled={disabled || busy || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => void run(async () => { if (selected.includes(item.reference) && onRemove) await onRemove(item.reference); else await onAdd(item.reference) })}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
-        {tab === 'uploads' && <Button size="md" variant="ghost" disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))}>{t('gallery.remove')}</Button>}
-      </div>)}</div>
+      <div className={tab === 'uploads' ? `${styles.list} ${styles.uploadsList}` : styles.list}>{(tab === 'room' ? selectedItems.filter(item => (!search || brushName(item.reference, item.name).toLowerCase().includes(search.toLowerCase())) && (!role || item.role === role) && (!category || item.category === category)) : page?.items ?? []).map(item => {
+        const credit = BRUSH_CREDITS[item.source]
+        return <div key={item.reference} className={styles.row}>
+          <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await api('PATCH /api/brush-gallery/favorites', { body: { reference: item.reference, favorite } }); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />
+          {(item.preview || TOOL_PHOTOS[item.reference.slice(7)]) ? <img className={`${styles.artwork} ${item.reference.startsWith('native:') ? styles.nativeArtwork : ''}`} src={item.preview || TOOL_PHOTOS[item.reference.slice(7)]} alt="" loading="lazy" /> : <span className={styles.artwork} />}
+          <div className={styles.name}>
+            <strong title={brushName(item.reference, item.name)}>{brushName(item.reference, item.name)}</strong>
+            {credit && <Tooltip placement="below" interactiveLabel={t('gallery.credit')} content={<span className={styles.credit}>
+              <strong>{credit.author}</strong>
+              <span>{t('gallery.adapted')}</span>
+              <span><a href={credit.source} target="_blank" rel="noopener noreferrer">{t('gallery.source')}</a>{' · '}<a href={credit.licenseUrl} target="_blank" rel="noopener noreferrer">{credit.license}</a></span>
+            </span>}>
+              <IconButton icon="info" size="md" variant="ghost" aria-label={t('gallery.credit')} />
+            </Tooltip>}
+          </div>
+          {item.strokePreview ? <img className={styles.stroke} src={item.strokePreview} alt="" loading="lazy" /> : <span className={styles.stroke} />}
+          <Button size="md" variant="secondary" disabled={disabled || busy || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => void run(async () => { if (selected.includes(item.reference) && onRemove) await onRemove(item.reference); else await onAdd(item.reference) })}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
+          {tab === 'uploads' && <IconButton icon="delete" size="md" variant="ghost" aria-label={t('gallery.deleteUpload')} title={t('gallery.deleteUpload')} disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))} />}
+        </div>
+      })}</div>
       {tab !== 'room' && page && <div className={styles.pagination}><Button size="md" variant="ghost" disabled={offset === 0} onClick={() => setOffset(v => Math.max(0, v - 24))}>{t('gallery.previous')}</Button><Button size="md" variant="ghost" disabled={offset + page.limit >= page.total} onClick={() => setOffset(v => v + 24)}>{t('gallery.next')}</Button></div>}
     </>}
   </div></Modal>

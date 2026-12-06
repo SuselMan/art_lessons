@@ -6,18 +6,36 @@ import styles from './Tooltip.module.css'
 
 interface TooltipProps {
   content: ReactNode
-  children: ReactElement<{ 'aria-describedby'?: string }>
+  children: ReactElement<{ 'aria-describedby'?: string; 'aria-expanded'?: boolean; 'aria-controls'?: string; onClick?: () => void }>
+  interactiveLabel?: string
   placement?: 'above' | 'below' | 'left' | 'right' | 'auto'
 }
 
 /** Shared hover/focus/tap help, portaled above dialogs and clamped to the viewport. */
-export function Tooltip({ content, children, placement = 'auto' }: TooltipProps) {
+export function Tooltip({ content, children, interactiveLabel, placement = 'auto' }: TooltipProps) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const dismiss = useCallback(() => setOpen(false), [])
-  const { triggerRef, popupRef, style } = usePopupAnchor<HTMLSpanElement, HTMLDivElement>(open, dismiss, {
+  const { triggerRef, popupRef, style } = usePopupAnchor<HTMLSpanElement, HTMLSpanElement>(open, dismiss, {
     placement, align: 'center', remeasureKey: content,
   })
+  if (interactiveLabel) {
+    return (
+      <span ref={triggerRef} className={styles.trigger}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) dismiss() }}
+        onKeyDownCapture={event => {
+          if (!open || event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          triggerRef.current?.querySelector('button')?.focus()
+          dismiss()
+        }}
+      >
+        {cloneElement(children, { 'aria-expanded': open, 'aria-controls': open ? id : undefined, onClick: () => setOpen(!open) })}
+        {open && <span ref={popupRef} id={id} role="region" aria-label={interactiveLabel} className={`${styles.tip} ${styles.interactive}`} style={style}>{content}</span>}
+      </span>
+    )
+  }
   return (
     <span ref={triggerRef} className={styles.trigger}
       onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true) }}
@@ -29,7 +47,7 @@ export function Tooltip({ content, children, placement = 'auto' }: TooltipProps)
       }}
     >
       {cloneElement(children, { 'aria-describedby': open ? [children.props['aria-describedby'], id].filter(Boolean).join(' ') : children.props['aria-describedby'] })}
-      {open && createPortal(<div ref={popupRef} id={id} role="tooltip" className={styles.tip} style={style}>{content}</div>, document.body)}
+      {open && createPortal(<span ref={popupRef} id={id} role="tooltip" className={styles.tip} style={style}>{content}</span>, document.body)}
     </span>
   )
 }
