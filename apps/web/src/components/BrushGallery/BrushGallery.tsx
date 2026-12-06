@@ -57,7 +57,14 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     setError('')
     const timer = setTimeout(() => {
       void apiResponse('GET /api/brush-gallery', { query: { tab, q: search, role: role || undefined, category: category || undefined, offset, limit: 24 } }, { signal: controller.signal })
-        .then(r => r.json()).then((data: BrushGalleryPage) => { if (!controller.signal.aborted) setPage(data) })
+        .then(r => r.json()).then((data: BrushGalleryPage) => {
+          if (controller.signal.aborted) return
+          if (offset > 0 && offset >= data.total) {
+            setOffset(Math.floor(Math.max(0, data.total - 1) / data.limit) * data.limit)
+            return
+          }
+          setPage(data)
+        })
         .catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
     }, 150)
     return () => { clearTimeout(timer); controller.abort() }
@@ -151,7 +158,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
           {tab === 'uploads' && <IconButton icon="delete" size="md" variant="ghost" aria-label={t('gallery.deleteUpload')} title={t('gallery.deleteUpload')} disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))} />}
         </div>
       })}</div>
-      {tab !== 'room' && page && <div className={styles.pagination}><Button size="md" variant="ghost" disabled={offset === 0} onClick={() => setOffset(v => Math.max(0, v - 24))}>{t('gallery.previous')}</Button><Button size="md" variant="ghost" disabled={offset + page.limit >= page.total} onClick={() => setOffset(v => v + 24)}>{t('gallery.next')}</Button></div>}
+      {tab !== 'room' && page && page.total > page.limit && <div className={styles.pagination}><Button size="md" variant="ghost" disabled={offset === 0} onClick={() => setOffset(v => Math.max(0, v - 24))}>{t('gallery.previous')}</Button><Button size="md" variant="ghost" disabled={offset + page.limit >= page.total} onClick={() => setOffset(v => v + 24)}>{t('gallery.next')}</Button></div>}
     </>}
   </div></Modal>
 }
