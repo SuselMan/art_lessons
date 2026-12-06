@@ -31,6 +31,7 @@ test('room survives quota errors and moves legacy brush data out of localStorage
   await drawStroke(page, [[canvas.width / 2, canvas.height / 2], [canvas.width / 2 + 40, canvas.height / 2]])
   await expect.poll(async () => (await operations(page)).some(op => op.type === 'stroke' && (op.seq ?? 0) > 0)).toBe(true)
   await page.reload()
+  await page.locator('form button[type="submit"]').click()
   await waitForRoomReady(page)
   await expect.poll(() => hasLayerContent(page, layer)).toBe(true)
 })
