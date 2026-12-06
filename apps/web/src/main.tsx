@@ -22,7 +22,7 @@ import { exposeAppVersion } from './lib/browser/appVersion'
 import { registerServiceWorker } from './lib/browser/registerServiceWorker'
 import { translate } from './i18n/core/translate'
 import { syncDebugToolsFromUrl } from './lib/observability/debugTools'
-import { pushNotice } from './stores/noticeStore'
+import { pushNotice, updateNotice } from './stores/noticeStore'
 import {
   syncDeviceTypeAttribute,
   syncDocumentLanguage,
@@ -121,7 +121,8 @@ registerServiceWorker(apply => {
   // at registration: the worker can find an update long after boot, by which
   // point the user may have changed language.
   const locale = useSettingsStore.getState().locale
-  pushNotice({
+  const action = { label: translate(locale, 'update.reload'), onClick: runUpdate }
+  const id = pushNotice({
     variant: 'neutral',
     message: translate(locale, 'update.available'),
     icon: 'cloud_sync',
@@ -132,8 +133,15 @@ registerServiceWorker(apply => {
     // Collapses repeats — an installed app left open across two deploys
     // would otherwise stack two identical offers.
     key: 'sw-update',
-    action: { label: translate(locale, 'update.reload'), onClick: apply },
+    action,
   })
+
+  async function runUpdate() {
+    updateNotice(id, { message: translate(locale, 'update.applying'), action: undefined })
+    if (!await apply()) {
+      updateNotice(id, { variant: 'error', message: translate(locale, 'update.failed'), action })
+    }
+  }
 })
 
 queryClient.prefetchQuery({ queryKey: ME_QUERY_KEY, queryFn: fetchMe })

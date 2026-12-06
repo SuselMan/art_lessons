@@ -164,7 +164,7 @@ export function Settings() {
  *  something and being told an answer is not. */
 function VersionSection() {
   const t = useT()
-  const [state, setState] = useState<'idle' | 'checking' | 'current'>('idle')
+  const [state, setState] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle')
 
   async function check() {
     setState('checking')
@@ -178,7 +178,7 @@ function VersionSection() {
     // Nothing was asked of any server in that case, and "this is the latest
     // version" from a build that cannot know is precisely the false
     // reassurance this whole row exists to remove.
-    setState(result === 'current' ? 'current' : 'idle')
+    setState(result === 'unavailable' ? 'idle' : result)
   }
 
   return (
@@ -204,7 +204,7 @@ function VersionSection() {
         )}
       </div>
       <p className={styles.hint}>
-        {state === 'current' ? t('settingsPage.versionCurrent') : t('settingsPage.versionHint')}
+        {state === 'current' ? t('settingsPage.versionCurrent') : t(state === 'failed' ? 'update.failed' : 'settingsPage.versionHint')}
       </p>
     </section>
   )

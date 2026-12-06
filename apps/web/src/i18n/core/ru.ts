@@ -89,6 +89,8 @@ export const ru: Dictionary = {
   'brushLibrary.error': 'Не удалось загрузить ресурсы кисти. Проверьте соединение и повторите попытку.',
   'common.retry': 'Повторить',
   'update.available': 'Доступна новая версия',
+  'update.applying': 'Устанавливаем обновление…',
+  'update.failed': 'Не удалось установить обновление. Попробуйте ещё раз.',
   'update.reload': 'Обновить',
   'common.dismiss': 'Скрыть',
   'common.loading': 'Загрузка…',
