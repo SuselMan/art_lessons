@@ -63,7 +63,8 @@ def native_transfer(text, sample_count=256):
             raise _MalformedCurvePoint('Unreadable Krita curve coordinate') from error
         if not math.isfinite(x) or not math.isfinite(y) or not 0<=x<=1 or not 0<=y<=1 or (points and x<=points[-1][0]):
             raise ValueError('Invalid or unordered Krita curve point')
-        if points and x-points[-1][0]<1e-12:
+        # Two knots form one linear segment, so Krita step curves need no spline solve.
+        if points and len(records)>2 and x-points[-1][0]<1e-12:
             raise ValueError('Krita curve knots are too close for bounded spline compilation')
         points.append((x,y));corners.append('is_corner' in record[2:])
     # Identity sensors bypass the vendor lookup and retain raw input semantics.

@@ -40,3 +40,10 @@ class NativeTransferTests(unittest.TestCase):
         self.assertTrue(all(0<=v<=1 for v in curve['samples']))
         for text in ['','0,0;0,1;','0,nan;1,1;','1,1;0,0;','0,0;1e-320,1;1,1;']:
             with self.assertRaises(ValueError):native_transfer(text)
+
+    def test_two_knot_step_curve_keeps_subnormal_gap(self):
+        # Krita 3/4 stock smudge presets store opacity as 0,0;8.07527e-31,1;.
+        for text in ["0,0;8.07527e-31,1;","0,0;3.69583e-276,1;"]:
+            samples=native_transfer(text)["samples"]
+            self.assertEqual(samples[0],0)
+            self.assertEqual(samples[1:],[1]*255)
