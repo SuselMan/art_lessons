@@ -85,7 +85,7 @@ export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): v
     if (ls.items[id]?.kind === 'layer') engine.initLayer(id)
   }
   engine.setActiveLayer(ls.activeId)
-  engine.setCompositeOrder(computeCompositeOrder(ls))
+  engine.setCompositeOrder(computeCompositeOrder(ls), ls.backgroundColor)
 }
 
 /** (#536, §17.73) A room left by a full page load - another room's link, a

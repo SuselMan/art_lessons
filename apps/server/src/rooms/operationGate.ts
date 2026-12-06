@@ -71,6 +71,7 @@ export function operationRejectReason(
   const participant = lesson.participants.get(userId)
   const isOwner = participant?.role === 'owner'
 
+  if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
   if (op.type === 'operation_revoke' && !isOwner) return 'not_owner'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
 

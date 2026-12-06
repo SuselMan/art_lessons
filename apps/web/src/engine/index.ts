@@ -64,6 +64,7 @@ import { RibbonPasses } from './src/raster/RibbonPasses'
 import { RibbonStrokePainter, type RibbonLiveComposite, type RibbonStrokePainterContext } from './src/dabs/RibbonStrokePainter'
 import { rectOnTile, ribbonWaterDelivery } from './src/dabs/ribbonStrokeMath'
 import { nanoid } from 'nanoid'
+import { hexToRgb } from '../lib/browser/color'
 import type { PaperType, Dab, ToolType, Operation, StrokeOperation, ImageImportOperation, LayerTransformMatrix, SelectionShape, ShapeGeometry, ShapeFrame, ShapeStroke, ShapeFill, LayerFilter } from '@grafetto/shared'
 import { DISPLAY_VERT, PAPER_COMPOSE_FRAG, WASH_REVEAL_FRAG, SCREEN_BLIT_FRAG } from './src/raster/shaders'
 import { washRevealHold, washRevealStep, washRevealRemaining } from './src/raster/washReveal'
@@ -656,7 +657,7 @@ export interface PencilEngineAPI {
   // to be settled before any of it ships as a constant.
   setSmudgeGrain(patch: Partial<SmudgeGrainConfig>): void
   getSmudgeGrain(): SmudgeGrainConfig
-  setCompositeOrder(items: CompositeItem[]): void
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: string): void
   // (#557) Narrows what *this screen* composites to the given ids, without
   // changing what the picture is. `setCompositeOrder` stays the one truth
   // about the picture — the shared visibility every participant agrees on —
@@ -3475,7 +3476,10 @@ export class PencilEngine implements PencilEngineAPI {
     return { ...SMUDGE_GRAIN }
   }
 
-  setCompositeOrder(items: CompositeItem[]): void {
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: string): void {
+    this._paper.backgroundColor = backgroundColor && /^#[0-9a-f]{6}$/i.test(backgroundColor)
+      ? hexToRgb(backgroundColor)
+      : undefined
     this._compositeOrder = items
     // #122: order/opacity/visibility/add/delete/merge/reorder all funnel
     // through here (the caller always pushes a freshly computed array — see

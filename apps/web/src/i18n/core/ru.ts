@@ -856,6 +856,8 @@ export const ru: Dictionary = {
   'layers.lockedByFolder': 'Заблокирован папкой, в которой лежит',
   'layers.expand': 'Развернуть',
   'layers.collapse': 'Свернуть',
+  'layers.backgroundColor': 'Выбрать цвет фона',
+  'layers.backgroundActions': 'Действия с фоном',
   'layers.more': 'Ещё',
   'layers.backgroundName': 'Фон',
   'layers.defaultLayerName': 'Слой {n}',

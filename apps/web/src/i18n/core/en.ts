@@ -1012,6 +1012,8 @@ export const en = {
   'layers.lockedByFolder': 'Locked by the folder it is in',
   'layers.expand': 'Expand',
   'layers.collapse': 'Collapse',
+  'layers.backgroundColor': 'Choose background color',
+  'layers.backgroundActions': 'Background actions',
   'layers.more': 'More',
   // Layer names travel through the operation log to every participant, so
   // these are named in whatever language the person who created the layer

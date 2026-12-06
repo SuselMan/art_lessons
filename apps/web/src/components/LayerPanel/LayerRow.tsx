@@ -26,6 +26,7 @@ export interface LayerRowProps {
   // layer's own state, visible to everyone once true).
   isOwner: boolean
   onActivate: (id: string, e: React.MouseEvent) => void
+  onChooseBackgroundColor: () => void
   onToggleVisible: (id: string) => void
   onToggleLock: (id: string) => void
   onToggleOwnerLock?: (id: string) => void
@@ -102,7 +103,7 @@ function drawerRings(colors: readonly string[]): string {
 function LayerRowImpl({
   item, depth, isActive, isSelected, isDragOverFolder, isTravelling = false, isOwner,
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
-  onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
+  onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
   onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete,
   onPointerDown, onPointerUp, onPointerMove,
@@ -170,7 +171,7 @@ function LayerRowImpl({
         isBackground && styles.rowBackground,
         isDragOverFolder && styles.rowDragTarget,
       )}
-      {...attributes}
+      {...(!isBackground && attributes)}
       {...listeners}
       onClick={e => onActivate(item.id, e)}
       onPointerDown={e => { listeners?.onPointerDown?.(e); onPointerDown?.(item.id, e) }}
@@ -229,7 +230,7 @@ function LayerRowImpl({
           means solo now, so the pointerdown stops at the button — which also
           keeps a hold on the eye from arming the row drag. A plain tap still
           toggles visibility exactly as before. */}
-      <button
+      {isBackground ? <span className={styles.rowIconSpacer} /> : <button
         className={clsx(
           styles.rowIconBtn,
           soloTarget && styles.rowIconBtnSolo,
@@ -245,7 +246,7 @@ function LayerRowImpl({
         aria-label={t(item.visible ? 'layers.hide' : 'layers.show')}
       >
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
-      </button>
+      </button>}
 
       {/* The background shows the same lock, permanently on and not clickable:
           it is the paper, and painting on it was never meant to be possible. */}
@@ -338,6 +339,21 @@ function LayerRowImpl({
         </span>
       )}
 
+      {isBackground && !selectionMode && (
+        <Menu
+          triggerClassName={styles.rowIconBtn}
+          triggerLabel={t('layers.backgroundActions')}
+          trigger={<Icon name="more_vert" />}
+          actions={[
+            { label: t('layers.backgroundColor'), icon: 'palette', onClick: onChooseBackgroundColor },
+            {
+              label: t(item.visible ? 'layers.hide' : 'layers.show'),
+              icon: item.visible ? 'visibility_off' : 'visibility',
+              onClick: () => onToggleVisible(item.id),
+            },
+          ]}
+        />
+      )}
       {!isBackground && !selectionMode && (
         <Menu
           triggerClassName={styles.rowIconBtn}

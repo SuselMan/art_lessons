@@ -224,7 +224,7 @@ export function useRemoteOperations({
     const folded = head.replayStructure
       ? replayLayerState(makeInitialLayerState(), engine.getOperations()) : head.layerState
     engine.setActiveLayer(folded.activeId)
-    engine.setCompositeOrder(computeCompositeOrder(folded))
+    engine.setCompositeOrder(computeCompositeOrder(folded), folded.backgroundColor)
     restoredLayerStateRef.current = head.replayStructure ? null : head.layerState
     return 'restored'
   }, [restoredLayerStateRef, engineRef])

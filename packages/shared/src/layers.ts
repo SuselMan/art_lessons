@@ -35,6 +35,7 @@ export interface LayerFolder {
 export type LayerItem = RasterLayer | LayerFolder
 
 export interface LayerState {
+  backgroundColor?: string
   items: Record<string, LayerItem>
   rootOrder: string[]    // top→bottom; index 0 = topmost layer
   activeId: string
