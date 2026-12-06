@@ -122,14 +122,11 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   // Every selectable tool having an entry at all is checked from the store's
   // side, in toolSlice.test.ts: the tool lists are the store's (#650).
 
-  // The ruler and the grid have nothing but these toggles, so an empty quick
-  // column beside a selected one would read as a tool that failed to load.
-  it('puts the ruler and grid controls, which are all they have, in the quick column', () => {
-    for (const toolId of ['ruler', 'grid'] as const) {
-      const quick = Object.entries(TOOL_SCHEMAS[toolId]).filter(([, d]) => d.quickAccess)
-      expect(quick.length, toolId).toBe(Object.keys(TOOL_SCHEMAS[toolId]).length)
-      expect(quick.length).toBeGreaterThan(0)
-    }
+  it('keeps ruler toggles and grid visibility and color within quick access', () => {
+    const quickFields = (toolId: 'ruler' | 'grid') =>
+      Object.entries(TOOL_SCHEMAS[toolId]).filter(([, field]) => field.quickAccess).map(([name]) => name)
+    expect(quickFields('ruler')).toEqual(['lock', 'snap'])
+    expect(quickFields('grid')).toEqual(['show', 'color'])
   })
 
   // (#445) `lock` is off by default, which is the whole behaviour change: the
@@ -145,7 +142,7 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   it('defaults the ruler to unlocked and snapping, and the grid to hidden', () => {
     const defaults = defaultToolSettings()
     expect(defaults.ruler).toEqual({ lock: false, snap: true })
-    expect(defaults.grid).toEqual({ show: false })
+    expect(defaults.grid).toEqual({ show: false, cellWidth: 0, cellHeight: 0, color: [105 / 255, 112 / 255, 127 / 255] })
   })
 
   // (#443) The hand is the one selectable tool with nothing to configure, and

@@ -1447,7 +1447,7 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       valueType: { kind: 'color' },
       uiControls: ['swatch'],
       quickAccess: true,
-      default: [105, 112, 127],
+      default: [105 / 255, 112 / 255, 127 / 255],
     },
   },
   // Hand (#443). The only empty schema in the registry, and it stays empty:
