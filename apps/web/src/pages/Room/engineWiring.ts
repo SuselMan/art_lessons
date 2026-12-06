@@ -1,3 +1,4 @@
+import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { hexToRgb } from '../../lib/browser/color'
 import { isBoardObserver } from './observerMode'
 import type { RefObject } from 'react'
@@ -87,7 +88,8 @@ export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): v
   }
   engine.setActiveLayer(ls.activeId)
   engine.setCompositeOrder(computeCompositeOrder(ls),
-    ls.backgroundColor ? hexToRgb(ls.backgroundColor) : undefined)
+    ls.backgroundColor ? hexToRgb(ls.backgroundColor) : undefined,
+    ls.items[BACKGROUND_LAYER_ID]?.visible ?? true)
 }
 
 /** (#536, §17.73) A room left by a full page load - another room's link, a
