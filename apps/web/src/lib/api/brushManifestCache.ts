@@ -3,6 +3,7 @@ import type { BrushLibrary } from '@grafetto/shared'
 const CACHE_NAME = 'grafetto-brush-manifests-v1'
 const LEGACY_PREFIX = 'grafetto:brush-library:v1:'
 const MAX_MANIFESTS = 32
+const MAX_BYTES = 32 * 1024 * 1024
 const cacheKey = (scope: string) => new URL('/__brush_manifest_cache/' + encodeURIComponent(scope), location.origin)
 
 let migration: Promise<void> | undefined
@@ -14,9 +15,24 @@ function updateCache(update: (cache: Cache) => Promise<void>): Promise<void> {
     const cache = await caches.open(CACHE_NAME)
     await update(cache)
     const keys = await cache.keys()
-    await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_MANIFESTS)).map(key => cache.delete(key)))
+    const sizes = await Promise.all(keys.map(async key => {
+      const entry = await cache.match(key)
+      return Number(entry?.headers.get('Content-Length') ?? 0)
+    }))
+    let total = sizes.reduce((sum, size) => sum + size, 0)
+    for (const [index, key] of keys.entries()) {
+      if (keys.length - index <= MAX_MANIFESTS && total <= MAX_BYTES) break
+      await cache.delete(key)
+      total -= sizes[index]
+    }
   }).catch(() => { /* An offline cache is optional. */ })
   return writes
+}
+
+function manifestResponse(raw: string): Response | null {
+  const blob = new Blob([raw], { type: 'application/json' })
+  if (blob.size > MAX_BYTES) return null
+  return new Response(blob, { headers: { 'Content-Length': String(blob.size) } })
 }
 
 export function migrateBrushManifests(): Promise<void> {
@@ -30,7 +46,11 @@ export function migrateBrushManifests(): Promise<void> {
       const raw = localStorage.getItem(key)
       if (raw === null) continue
       const url = cacheKey(key.slice(LEGACY_PREFIX.length))
-      if (!await cache.match(url)) await cache.put(url, new Response(raw))
+      if (!await cache.match(url)) {
+        const response = manifestResponse(raw)
+        if (!response) continue
+        await cache.put(url, response)
+      }
       if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
     }
   })
@@ -51,8 +71,10 @@ export async function cachedBrushManifest(scope: string): Promise<unknown> {
 
 export function cacheBrushManifest(scope: string, manifest: BrushLibrary): Promise<void> {
   return updateCache(async cache => {
+    const response = manifestResponse(JSON.stringify(manifest))
+    if (!response) return
     const url = cacheKey(scope)
     await cache.delete(url)
-    await cache.put(url, Response.json(manifest))
+    await cache.put(url, response)
   })
 }
