@@ -7,8 +7,8 @@ it("admits closed root Pixel uniform random color source",()=>{
  const wash=make();wash.brushes[0].descriptor.behavior!.rendering!.accumulation="alphaDarken";expect(isBrushLibrary(wash)).toBe(true)
 })
 it("admits every retained Krita source kind and a bounded gradient Mix",()=>{
- for(const source of [{version:1,kind:"totalRandom"},{version:1,kind:"pattern"},{version:1,kind:"lockedPattern"},{version:1,kind:"gradient"},{version:1,kind:"gradient",mix:{value:.5,pressure:[[0,0],[1,1]]}}]){const l=make();(l.brushes[0].descriptor.behavior as any).colorSource=source;expect(isBrushLibrary(l)).toBe(true)}
- for(const source of [{version:1,kind:"pattern",mix:{value:1,pressure:[[0,0],[1,1]]}},{version:1,kind:"gradient",mix:{value:2,pressure:[[0,0],[1,1]]}},{version:1,kind:"gradient",mix:{value:1}}]){const l=make();(l.brushes[0].descriptor.behavior as any).colorSource=source;expect(isBrushLibrary(l)).toBe(false)}
+ for(const source of [{version:1,kind:"totalRandom"},{version:1,kind:"pattern"},{version:1,kind:"lockedPattern"},{version:1,kind:"gradient"},{version:1,kind:"gradient",mix:{value:.5,pressure:[[0,0],[1,1]]}},{version:1,kind:"gradient",mix:{value:1}}]){const l=make();(l.brushes[0].descriptor.behavior as any).colorSource=source;expect(isBrushLibrary(l)).toBe(true)}
+ for(const source of [{version:1,kind:"pattern",mix:{value:1,pressure:[[0,0],[1,1]]}},{version:1,kind:"gradient",mix:{value:2,pressure:[[0,0],[1,1]]}},{version:1,kind:"gradient",mix:{pressure:[[0,0],[1,1]]}}]){const l=make();(l.brushes[0].descriptor.behavior as any).colorSource=source;expect(isBrushLibrary(l)).toBe(false)}
 })
 const hsvDarken=()=>({colorAdjustment:{hue:{control:"pressure",minimum:0,jitter:0}},dynamics:{brightness:{control:"off",minimum:0,jitter:0,combine:{mode:"product",scaling:[],additive:[],policy:"native-darken-v1",constant:.5}}},colorOrder:"darkenBeforeHsv"})
 it("admits Darken then HSV on uniform sources",()=>{
