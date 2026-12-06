@@ -287,3 +287,45 @@ test('gallery keeps brush credits and upload actions aligned', async ({ page }) 
   await expect(uncredited.getByRole('button', { name: nextLabel, exact: true })).toBeVisible()
   await expect(uncredited.getByRole('button', { name: 'Delete upload' })).toBeVisible()
 })
+
+test('gallery updates brush actions while a previous selection save is pending', async ({ page }) => {
+  await createRoom(page); await waitForRoomReady(page)
+  const firstRef = 'brush:imported-aaaaaaaaaaaaaaaa@1'
+  const secondRef = 'brush:imported-bbbbbbbbbbbbbbbb@1'
+  const saves: string[][] = []
+  let resumeFirstSave = () => {}
+  const firstSave = new Promise<void>(resolve => { resumeFirstSave = resolve })
+
+  await page.route('**/api/rooms/*/brush-selection', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { canEdit: true, references: ['native:pencil'] } })
+    saves.push(route.request().postDataJSON().references)
+    if (saves.length === 1) await firstSave
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.route('**/api/brush-gallery?*', route => route.fulfill({ json: {
+    items: [
+      { reference: firstRef, name: 'First test brush', source: 'Test', role: 'drawing', category: 'paint', favorite: false },
+      { reference: secondRef, name: 'Second test brush', source: 'Test', role: 'drawing', category: 'paint', favorite: false },
+    ],
+    total: 2, offset: 0, limit: 24,
+  } }))
+
+  const dialog = await settings(page)
+  await dialog.getByRole('tab', { name: 'Tools', exact: true }).click()
+  await dialog.getByRole('button', { name: /More brushes/ }).click()
+  const gallery = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Purpose', exact: true }) })
+  const first = gallery.getByText('First test brush', { exact: true }).locator('../..')
+  const second = gallery.getByText('Second test brush', { exact: true }).locator('../..')
+  try {
+    await first.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(first.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled()
+    await expect.poll(() => saves.length).toBe(1)
+    await expect(gallery.getByRole('button', { name: 'Upload brushes', exact: true })).toBeEnabled()
+    await second.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(second.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled()
+    expect(saves).toEqual([['native:pencil', firstRef]])
+  } finally {
+    resumeFirstSave()
+  }
+  await expect.poll(() => saves).toEqual([['native:pencil', firstRef], ['native:pencil', firstRef, secondRef]])
+})

@@ -2,7 +2,7 @@ import { NATIVE_GALLERY_BRUSHES, galleryBrushRole, galleryBrushCategory, type Br
 import { importedBrushes } from '../../engine/brushLibrary'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../../lib/api/api'
-import { currentNativeBrushPreviews, currentBrushSelection, refreshBrushLibrary } from '../../lib/api/brushLibrary'
+import { currentNativeBrushPreviews, currentBrushRoom, currentBrushSelection, refreshBrushLibrary } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
 import { useT } from '../../i18n'
 import { BrushGallery } from './BrushGallery'
@@ -53,7 +53,7 @@ export function RoomBrushGallery({ open, onClose }: { open: boolean; onClose: ()
       setSelectionError(t(error instanceof ApiError && error.code === 'last_drawing_brush' ? 'gallery.lastDrawing' : 'gallery.actionFailed'))
     } finally {
       saving.current = false
-      if (changed) void refreshBrushLibrary().catch(() => {
+      if (changed && currentBrushRoom() === id) void refreshBrushLibrary().catch(() => {
         setSelectionError(t('gallery.loadFailed'))
       })
     }
