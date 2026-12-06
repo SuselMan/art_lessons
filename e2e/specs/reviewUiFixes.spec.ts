@@ -236,11 +236,17 @@ test('gallery filters reuse the shared option menu and apply role/category filte
 test('gallery keeps brush credits and upload actions aligned', async ({ page }) => {
   await createRoom(page); await waitForRoomReady(page)
   const dialog = await settings(page)
+  let releasePreview: () => void = () => {}
+  const previewReady = new Promise<void>(resolve => { releasePreview = resolve })
+  await page.route('**/qa-delayed-brush-preview.svg', async route => {
+    await previewReady
+    await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="50"/>' })
+  })
   await dialog.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.route('**/api/brush-gallery?*', async route => {
     const url = new URL(route.request().url())
     if (url.searchParams.get('tab') !== 'uploads') return route.continue()
-    const preview = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="160" height="50"/%3E'
+    const preview = '/qa-delayed-brush-preview.svg'
     return route.fulfill({ json: {
       items: [
         { reference: 'brush:imported-aaaaaaaaaaaaaaaa@1', name: 'GDquest_Airbrush', source: 'gdquest-v7.bundle', role: 'drawing', category: 'paint', favorite: false, strokePreview: preview },
@@ -268,6 +274,13 @@ test('gallery keeps brush credits and upload actions aligned', async ({ page }) 
     expect(actionX).toBe(otherActionX)
     expect(await gallery.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
   }
+  const preview = credited.locator('img').last()
+  const placeholder = preview.locator('..').locator(':scope > span')
+  await expect(placeholder).toBeVisible()
+  const before = await preview.boundingBox()
+  releasePreview()
+  await expect(placeholder).toHaveCount(0)
+  expect(await preview.boundingBox()).toEqual(before)
   await info.click()
   const credit = gallery.getByRole('region', { name: 'Brush credits and license' })
   await expect(credit).toContainText('GDQuest')
