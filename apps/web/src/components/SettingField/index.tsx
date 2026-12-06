@@ -1,3 +1,4 @@
+import { Spinner } from '../Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
@@ -66,7 +67,14 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
   // Schemas may compute imported metadata in getters. Snapshot once per
   // render, rather than rebuilding the whole catalog for every option.
   const optionLabels = valueType.kind === 'enumOptions' ? descriptor.optionLabels : undefined
-  const label = loading ? t('common.loading') : t(descriptor.nameKey)
+  const label = t(descriptor.nameKey)
+  if (loading) {
+    return (
+      <div className={layout === 'toolbar' ? styles.toolbarBlock : styles.panelRow} role="status" aria-label={t('common.loading')}>
+        <Spinner size={24} animation="rotate" />
+      </div>
+    )
+  }
 
   /** An enum option's display text: its own translation where the schema
    *  provides one (nib, charcoal type), a literal name where the schema

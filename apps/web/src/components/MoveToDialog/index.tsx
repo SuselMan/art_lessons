@@ -1,3 +1,4 @@
+import { Spinner } from '../Spinner'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listRoomsAt } from '../../lib/api/api'
@@ -73,7 +74,7 @@ export function MoveToDialog({
 
       <div className={styles.folderList}>
         {folders === undefined ? (
-          <div className={styles.loading}>{t('common.loading')}</div>
+          <div className={styles.loading} role="status" aria-label={t('common.loading')}><Spinner size={32} animation="rotate" /></div>
         ) : folders.length === 0 ? (
           <div className={styles.noFolders}>{t('moveTo.noSubfolders')}</div>
         ) : (
