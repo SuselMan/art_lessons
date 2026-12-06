@@ -1,3 +1,4 @@
+import { hexToRgb } from '../../lib/browser/color'
 import { useCallback, useRef, type RefObject } from 'react'
 
 import type { LayerState, Operation } from '@grafetto/shared'
@@ -224,7 +225,8 @@ export function useRemoteOperations({
     const folded = head.replayStructure
       ? replayLayerState(makeInitialLayerState(), engine.getOperations()) : head.layerState
     engine.setActiveLayer(folded.activeId)
-    engine.setCompositeOrder(computeCompositeOrder(folded), folded.backgroundColor)
+    engine.setCompositeOrder(computeCompositeOrder(folded),
+      folded.backgroundColor ? hexToRgb(folded.backgroundColor) : undefined)
     restoredLayerStateRef.current = head.replayStructure ? null : head.layerState
     return 'restored'
   }, [restoredLayerStateRef, engineRef])

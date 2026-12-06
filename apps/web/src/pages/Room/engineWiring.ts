@@ -1,3 +1,4 @@
+import { hexToRgb } from '../../lib/browser/color'
 import { isBoardObserver } from './observerMode'
 import type { RefObject } from 'react'
 
@@ -85,7 +86,8 @@ export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): v
     if (ls.items[id]?.kind === 'layer') engine.initLayer(id)
   }
   engine.setActiveLayer(ls.activeId)
-  engine.setCompositeOrder(computeCompositeOrder(ls), ls.backgroundColor)
+  engine.setCompositeOrder(computeCompositeOrder(ls),
+    ls.backgroundColor ? hexToRgb(ls.backgroundColor) : undefined)
 }
 
 /** (#536, §17.73) A room left by a full page load - another room's link, a
