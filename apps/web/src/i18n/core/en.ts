@@ -18,6 +18,7 @@ export const en = {
   "gallery.lastDrawing": "Keep at least one drawing brush in the room.",
   "gallery.inRoom": "In this room: {n}",
   "gallery.title": "Brush gallery",
+  'gallery.deleteUpload': 'Delete upload',
   'gallery.credit': 'Brush credits and license',
   'gallery.adapted': 'Converted from the original brush for Grafetto.',
   'gallery.source': 'Original brush set',
