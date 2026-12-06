@@ -6,6 +6,11 @@
   padding: 0;
 }
 
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
 input[type='number'] {
   appearance: textfield;
 }
