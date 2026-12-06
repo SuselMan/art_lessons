@@ -814,6 +814,11 @@ export const LayerPanel = memo(function LayerPanel({
     [dragId, dragMoved, movingIdsFor, blockFor],
   )
 
+  const dragPreview = draggingIds.size === 0
+    ? []
+    : flatList.filter(entry => entry.kind !== 'sentinel' && draggingIds.has(entry.id))
+  const grabbedRowIndex = dragPreview.findIndex(entry => entry.id === dragId)
+
   // Where would `activeId`'s block land if dropped on `overId` right now?
   // Mirrors dnd-kit's own arrayMove: overId's position is read from the
   // ORIGINAL (pre-removal) list, so dragging down past a target lands after
@@ -1206,19 +1211,21 @@ export const LayerPanel = memo(function LayerPanel({
             })}
           </SortableContext>
 
-          <DragOverlay>
-            {dragId && dragMoved && items[dragId]
-              ? (
-                <div className={styles.dragOverlay}>
-                  {/* (#413) A group says how big it is rather than naming one
-                      of its members — with the rows dimmed underneath, a single
-                      name would read as "only this one is moving". */}
-                  {movingIdsFor(dragId).length > 1
-                    ? t('layers.selectedCount', { n: movingIdsFor(dragId).length })
-                    : items[dragId].name}
-                </div>
-              )
-              : null}
+          <DragOverlay dropAnimation={null}>
+            {grabbedRowIndex >= 0 && (
+              <div
+                aria-hidden="true"
+                className={styles.dragOverlay}
+                style={{ translate: `0 calc(var(--layer-row-height) * ${-grabbedRowIndex})` }}
+              >
+                {dragPreview.map(entry => (
+                  <div className={styles.dragPreviewRow} key={entry.id}>
+                    <span className={styles.typeIcon}><Icon name={entry.kind === 'folder' ? 'folder' : 'brush'} /></span>
+                    <span className={styles.dragPreviewName}>{items[entry.id].name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </DragOverlay>
         </DndContext>
       </div>

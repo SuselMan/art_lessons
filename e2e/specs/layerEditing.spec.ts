@@ -21,6 +21,43 @@ test('rename selects the whole name and typing replaces it', async ({ page }) =>
   await expect.poll(() => page.evaluate(id => window.__roomStore!.getState().layerState.items[id].name, id)).toBe('Replacement')
 })
 
+test('dragging a selected layer previews all moving layers in stacking order', async ({ page }) => {
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const lower = await activeLayerId(page)
+  const addLayer = page.getByRole('button', { name: 'Add layer', exact: true })
+  await addLayer.click()
+  await waitForOperations(page, 'layer_add', 1)
+  await addLayer.click()
+  await waitForOperations(page, 'layer_add', 2)
+  const upper = await activeLayerId(page)
+
+  const [upperName, lowerName] = await page.evaluate(({ upper, lower }) => {
+    const store = window.__roomStore!
+    const { layerState } = store.getState()
+    store.setState({ layerState: { ...layerState, selectedIds: [lower, upper] } })
+    return [layerState.items[upper].name, layerState.items[lower].name]
+  }, { upper, lower })
+  const lowerRow = await page.getByText(lowerName, { exact: true }).boundingBox()
+  expect(lowerRow).not.toBeNull()
+  const { x, y, width, height } = lowerRow!
+  const startX = x + width / 2
+  const startY = y + height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, startY - 18, { steps: 4 })
+  const rows = page.locator('[class*="dragPreviewName"]')
+  await expect(rows).toHaveText([upperName, lowerName])
+
+  const upperY = (await rows.first().boundingBox())!.y
+  const lowerY = (await rows.last().boundingBox())!.y
+  await page.mouse.move(startX, startY - 43, { steps: 5 })
+  await expect.poll(async () => (await rows.first().boundingBox())!.y).toBeCloseTo(upperY - 25)
+  await expect.poll(async () => (await rows.last().boundingBox())!.y).toBeCloseTo(lowerY - 25)
+  await page.mouse.up()
+  await expect(rows).toHaveCount(0)
+})
+
 test('new folders group selections in stacking order and preserve selected subtrees', async ({ page }) => {
   const roomId = await createRoom(page)
   await waitForRoomReady(page)
