@@ -187,10 +187,10 @@ function prepareBrushPresetsKnown(presets: readonly (string | undefined)[],sourc
     // per mask. The ordered room gate still waits for all verified resources.
     const ids = [...needed]
     if (selected?.signal.aborted) return
-    const sizes = new Map(selected ? library?.assets.filter(asset => needed.has(asset.id)).map(asset => [asset.id, asset.size * asset.size]) : [])
+    const sizes = new Map<string, number>(selected ? library?.assets.filter(asset => needed.has(asset.id)).map(asset => [asset.id, asset.size * asset.size]) : [])
     const total = [...sizes.values()].reduce((sum, size) => sum + size, 0)
     const received = new Map<string, number>()
-    let percent = -1
+    let percent = 0
     const updateProgress = (id: string, bytes: number) => {
       if (!selected || selected.signal.aborted || !total) return
       received.set(id, bytes)
