@@ -1834,7 +1834,7 @@ function RoomEditor() {
         strokeStats={strokeStats} hapticStats={hapticStats} tapDebug={tapDebug}
         engineRef={engineRef} pencilSoundRef={pencilSoundRef} tool={tool} drawingTool={drawingTool}
       />
-      {galleryOpen && <RoomBrushGallery onClose={closeGallery} />}
+      <RoomBrushGallery key={boardId} open={galleryOpen} onClose={closeGallery} />
     </div>
   )
 }
