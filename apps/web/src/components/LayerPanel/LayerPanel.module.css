@@ -250,19 +250,14 @@
 /* Background row: no drag cursor */
 .rowBackground { cursor: default; }
 
-/* Drag hint icon — the row is what drags, this only advertises it. Kept
-   deliberately narrow: it is not an aim target, so spending the row's scarce
-   horizontal budget on it would only shorten the layer name. */
 .grip {
   display: flex;
   align-items: center;
+  align-self: stretch;
   color: var(--color-text-faint);
   flex-shrink: 0;
   cursor: grab;
-  /* Matches the row. A stricter value here would carve a 15px dead stripe out
-     of the scrollable area for no gain — the grip is not a separate handle,
-     the whole row drags. */
-  touch-action: pan-y pinch-zoom;
+  touch-action: none;
 }
 .rowMain:hover .grip { color: var(--color-text-dim); }
 .grip :global(.material-symbols-outlined) { font-size: 15px; }

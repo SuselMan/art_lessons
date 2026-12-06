@@ -96,6 +96,16 @@ const LONG_PRESS_TOLERANCE_PX = 8
  *  becomes committed, not where anything is decided. */
 const TOUCH_DRAG_DELAY_MS = 400
 
+// Preserve hold-to-drag on the row, where a swipe must remain free to scroll.
+// A touch starting on the grip can claim the drag as soon as the finger moves.
+class LayerTouchSensor extends TouchSensor {
+  constructor(props: ConstructorParameters<typeof TouchSensor>[0]) {
+    const target = props.event.target
+    const onGrip = target instanceof Element && target.closest('[data-layer-drag-grip]')
+    super(onGrip ? { ...props, options: { ...props.options, activationConstraint: { distance: 5 } } } : props)
+  }
+}
+
 // Wrapped in memo (#127): Room re-renders far more often than layerState/
 // onChange/onOp actually change (e.g. every pointermove while panning, #126)
 // — without this, the whole DndContext + N LayerRow tree below re-renders
@@ -194,38 +204,12 @@ export const LayerPanel = memo(function LayerPanel({
   // and *then* reaching for the transform tool is the whole point.
   const [selectionMode, setSelectionMode] = useState(false)
 
-  // Three gestures share one finger on one row: scroll the list, reorder the
-  // row, open selection mode. Two of them are a vertical drag, so something has
-  // to separate them, and there are only two candidates — *where* the finger
-  // lands, or *how long* it waits.
-  //
-  // Both have been tried. By place put the drag on the grip and made
-  // reordering unreachable with a finger (#411's regression). So: by time.
-  //
-  //   swipe                    → the browser scrolls; the delay never elapses
-  //   hold, then move          → reorder
-  //   hold, then lift in place → selection mode (see onDragEnd)
-  //
-  // `delay` rather than `distance` is what buys the first line: the row can
-  // hand vertical panning back to the browser (`touch-action: pan-y`) because
-  // dnd-kit only claims the gesture once the finger has proved it is staying.
-  // Under `distance` the row had to keep `touch-action: none` and the list
-  // could not be scrolled from a row at all.
-  //
-  // `MouseSensor`, deliberately not `PointerSensor` — the same split #331 had
-  // to make on MyLessons, and for the identical reason. Pointer events cover
-  // mouse and finger alike, so one PointerSensor was racing the delayed
-  // TouchSensor on every tablet gesture and winning it after 5px, which on a
-  // list is a scroll, not a drag. Measured here before the split: a quick
-  // swipe reordered rows instead of scrolling. Split by event family and the
-  // two can never contend.
-  //
-  // The mouse then keeps its own rule: a still hold never arms a drag there,
-  // so for a mouse it is the long-press timer below that opens selection mode,
-  // and for a finger it is the drag-end path.
+  // The mouse uses its own sensor so it cannot claim touch swipes. Touches
+  // on the rest of the row keep the delay: a swipe scrolls, a hold and move
+  // reorders, and a hold without moving opens selection mode.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: TOUCH_DRAG_DELAY_MS, tolerance: 5 } }),
+    useSensor(LayerTouchSensor, { activationConstraint: { delay: TOUCH_DRAG_DELAY_MS, tolerance: 5 } }),
   )
 
   // ── item mutations ───────────────────────────────────────────────────────────
