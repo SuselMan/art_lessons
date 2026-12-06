@@ -322,7 +322,7 @@ export function clientToRoomPoint(
   if (config.infinite) return screenToWorld(clientX - rect.left, clientY - rect.top, vp)
   return clientToCanvas(
     clientX, clientY,
-    { cx: rect.left + vp.cx, cy: rect.top + vp.cy, zoom: vp.zoom, angle: vp.angle },
+    { ...vp, cx: rect.left + vp.cx, cy: rect.top + vp.cy },
     config,
   )
 }
