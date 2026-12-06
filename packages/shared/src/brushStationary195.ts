@@ -1,13 +1,15 @@
+import {hasImageStampErase262Scope,isTimedImageStampErase} from './brushImageStampErase262.js'
 import type { BrushDescriptor } from './brushes.js'
 import { isBrushBehavior } from './brushBehavior.js'
 import { STATIONARY195_STRUCTURE, type BrushStructurePolicy } from './brushStructurePolicy.js'
+import { hasRoundMarker258Scope } from './brushRoundMarker258.js'
 import { nativeMaskComponentStructure, INDEPENDENT_MASK190_MODES } from './independentMask190.js'
 import { nativeTexture191Structure, texture191SmudgeCore } from './brushTextureCombinations191.js'
 import { colorSmudge193Structure } from './brushColorSmudge193.js'
 import { isFilterDescriptor } from './brushFilter.js'
 import { sketch194Structure, spray194Structure } from './brushSketchSpray194.js'
 import { isParticleDescriptor } from './brushParticle.js'
-import { isDeformDescriptor } from './brushDeform.js'
+import { hasWideStationaryDeformSpacing, isDeformDescriptor } from './brushDeform.js'
 import { isCurveTraceDescriptor } from './brushCurveTrace.js'
 import { isBristleDescriptor, hasBristleInitializationScope, hasBristleSoak139Scope } from './brushBristle.js'
 import { isGridDescriptor } from './brushGrid.js'
@@ -58,9 +60,10 @@ const callbacks: Record<Stationary195Family, Stationary195Role['callback']> = {
  * native1x1 shortcut at allocation time; a descriptor cannot know that size. */
 export function resolveStationary195Role(value: unknown): Stationary195Role | null {
   if (!obj(value) || value.version !== 195 || !obj(value.tip) || !obj(value.behavior)
-    || !isBrushBehavior(value.behavior)) return null
+    || !isBrushBehavior(value.behavior,hasWideStationaryDeformSpacing(value),obj(value.tip.profile)&&value.tip.profile.kind==='circleBand')) return null
   const b = value.behavior, tip = value.tip
   if (b.clockRead !== undefined || !obj(b.timing) || b.timing.version !== 2) return null
+  if (value.markerComposite !== undefined && !hasRoundMarker258Scope(value,true)) return null
   const present = payloads.filter(key => value[key] !== undefined)
   if (present.length > 1) return null
 
@@ -74,6 +77,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
     } else {
       family = 'pixel'
       valid = nativeMaskComponentStructure(value, true, 195, policy)
+      if (isTimedImageStampErase(value) && !hasImageStampErase262Scope(value)) valid = false
       if (obj(tip.profile) && tip.profile.kind === 'circleBand') variant = 'roundMarker'
       if (obj(value.texture) && value.texture.material !== undefined
         && !nativeTexture191Structure(value.texture)) valid = false
@@ -97,6 +101,7 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
       case 'curveTrace': valid = isCurveTraceDescriptor(value, policy); break
       case 'bristle':
         valid = isBristleDescriptor(value, policy)
+          && obj(value.bristle) && Array.isArray(value.bristle.hairs) && value.bristle.hairs.length > 0
           && (!obj(value.bristle) || value.bristle.initialization === undefined
             || hasBristleInitializationScope(value, policy))
           && (!obj(value.bristle) || value.bristle.soak === undefined
@@ -109,11 +114,12 @@ export function resolveStationary195Role(value: unknown): Stationary195Role | nu
       case 'mypaint': valid = isMyPaintDescriptor(value, policy); break
       case 'tangentNormal': valid = isTangentNormalDescriptor(value, policy); break
     }
-    if (b.dual !== undefined) valid = false
+    if (b.dual !== undefined && family !== 'sketch' && family !== 'spray') valid = false
   }
   if (!valid) return null
   if ((family === 'mypaint' || variant === 'roundMarker') && b.timing.rateDynamics !== undefined) return null
-  const callback = variant === 'roundMarker' ? 'refreshOnly' : callbacks[family]
+  if (b.timing.hostOnly === true && family !== 'deform') return null
+  const callback = variant === 'roundMarker' || b.timing.hostOnly === true ? 'refreshOnly' : callbacks[family]
   return { family, callback, ...(variant ? { variant } : {}) }
 }
 
@@ -122,10 +128,10 @@ export function hasStationary195Scope(value: unknown): boolean {
 }
 
 /** A child keeps its own literal190/191. Only real identity under this195
- * Pixel root grants a mask role; arbitrary clones and nested195 are rejected. */
+ * Pixel, Sketch or Spray root grants a mask role; arbitrary clones and nested195 are rejected. */
 export function isStationary195Component(root: unknown, node: unknown): boolean {
   const role = resolveStationary195Role(root)
-  return role?.family === 'pixel' && obj(root) && obj(root.behavior) && obj(root.behavior.dual)
+  return (role?.family === 'pixel' || role?.family === 'sketch' || role?.family === 'spray') && obj(root) && obj(root.behavior) && obj(root.behavior.dual)
     && node === root.behavior.dual.brush && obj(node) && (node.version === 190 || node.version === 191)
 }
 

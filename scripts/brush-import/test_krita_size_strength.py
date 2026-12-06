@@ -12,7 +12,7 @@ def authored(params):
     definition=params.pop('brush_definition','<Brush type="auto_brush" spacing=".1"><MaskGenerator type="circle" ratio="1" diameter="100"/></Brush>')
     text='<Preset name="Authored" paintopid="paintbrush"><param name="brush_definition"><![CDATA['+definition+']]></param>'
     text+=''.join('<param name="'+k+'"><![CDATA['+v+']]></param>'for k,v in params.items())+'</Preset>'
-    meta=PngImagePlugin.PngInfo();meta.add_text('preset',text);out=io.BytesIO();Image.new('L',(2,2)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
+    meta=PngImagePlugin.PngInfo();meta.add_text('version','5.0');meta.add_text('preset',text);out=io.BytesIO();Image.new('L',(2,2)).save(out,format='PNG',pnginfo=meta);return out.getvalue()
 
 class SizeStrengthTests(unittest.TestCase):
     def brush(self,params,skipped=False):
@@ -41,7 +41,7 @@ class SizeStrengthTests(unittest.TestCase):
         for value in ['nan','inf','-.1','1.1','bad']:self.brush({'PressureSize':'true','SizeValue':value},skipped=True)
     def test_master_ratio_after_child_constant_exactly_once(self):
         child='<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>'
-        d=self.brush({'MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.3','MaskingBrush/Preset/brush_definition':child,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeValue':'.52','MaskingBrush/Preset/SizeUseCurve':'false'})
+        d=self.brush({'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/UseMasterSize':'true','MaskingBrush/MasterSizeCoeff':'.3','MaskingBrush/Preset/brush_definition':child,'MaskingBrush/Preset/PressureSize':'true','MaskingBrush/Preset/SizeValue':'.52','MaskingBrush/Preset/SizeUseCurve':'false'})
         c=d['behavior']['dual']['brush'];self.assertAlmostEqual(c['sizeByPressure'][0][1],.156);self.assertAlmostEqual(48*c['sizeByPressure'][1][1],7.488)
         self.assertEqual(d['sizeByPressure'],[[0,1],[1,1]])
     def test_multiinput_pressure_and_fuzzy_keep_one_strength(self):

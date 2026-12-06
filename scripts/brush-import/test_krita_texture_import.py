@@ -1,5 +1,5 @@
 """Authored native-grid textures, independently known expected asset bytes."""
-import io
+import base64,io,json
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,7 +10,7 @@ from test_krita import kpp
 
 
 class TextureImportTests(unittest.TestCase):
-    def imported(self, tmp, extra=None, size=(3,2),engine='paintbrush',rejected=False):
+    def imported(self, tmp, extra=None, size=(3,2),engine='paintbrush',rejected=False,without_texture=False):
         image=Image.new('L',size);image.putdata(([0,64,128,192,255,32]*((image.width*image.height+5)//6))[:image.width*image.height])
         data=io.BytesIO();image.save(data,format='PNG')
         params={'Texture/Pattern/Enabled':'true','Texture/Pattern/PatternFileName':'authored.png','Texture/Strength/UseCurve':'false',**(extra or {})}
@@ -22,7 +22,11 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(c.skipped,[{'name':'Texture','reasons':['Modern texture103 requires root static MASK previousCanvas normal Color Smudge']}])
             return None
         self.assertEqual(c.skipped,[])
-        brush=c.brushes[0];texture=brush['descriptor']['texture']
+        brush, = c.brushes
+        if without_texture:
+            self.assertNotIn('texture', brush['descriptor'])
+            return brush
+        texture=brush['descriptor']['texture']
         asset=c.assets[texture['id']];raw=(c.output/asset['file']).read_bytes()
         return brush,texture,asset,raw
 
@@ -41,11 +45,15 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['application'],{'mode':'subtract','soft':True})
             self.assertEqual(t['offset'],{'x':-7,'y':9,'randomX':True,'randomY':False})
 
-    def test_rounded_scale_preserves_grid_ratio_and_reports_filter_approximation(self):
+    def test_rounded_scale_keeps_aspect_ratio_through_qt(self):
         with tempfile.TemporaryDirectory() as tmp:
             b,t,a,raw=self.imported(tmp,{'Texture/Pattern/Scale':'1.5'})
-            self.assertEqual(t['patternSize'],{'width':5,'height':3});self.assertEqual(t['periodPx'],5)
-            self.assertTrue(any(n['feature']=='textureResampling' for n in b['compatibility']))
+            self.assertEqual(t['patternSize'],{'width':4,'height':3});self.assertEqual(t['periodPx'],4)
+
+    def test_noninteger_mode_uses_native_multiply_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, texture, _, _ = self.imported(tmp, {'Texture/Pattern/TexturingMode':'1.0'})
+            self.assertEqual(texture['application']['mode'],'multiply')
 
     def test_strength_sensor_native_slash_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,6 +62,28 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(controls[0]['control'],'pressure');self.assertEqual(len(controls[0]['curve']['samples']),256)
             self.assertLess(controls[0]['curve']['samples'][128],.3)
             self.assertFalse(any(n['feature']=='activeDynamics' and 'PressureTexture/Strength/' in n['detail'] for n in b['compatibility']))
+
+    def test_perspective_strength_retains_no_assistant_curve(self):
+        for mode in ('0','1'):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+                b,t,_,_=self.imported(tmp,{'Texture/Pattern/TexturingMode':mode,'PressureTexture/Strength/':'true','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="perspective"><curve>0,0;1,.4;</curve></params>'})
+                control=b['descriptor']['behavior']['modulations']['grainDepth'][0]
+                self.assertEqual(control['control'],'perspective');self.assertAlmostEqual(control['curve']['samples'][-1],.4)
+                self.assertAlmostEqual(t['strength'],.5)
+                self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
+                convert.validate_portable_profile(b['descriptor'])
+
+    def test_pressure_in_strength_keeps_gesture_maximum_control(self):
+        # KisTextureOption strength is mode-independent; only the blend op changes.
+        modes={'0':'multiply','1':'subtract','4':'darken','5':'overlay','6':'colorDodge','7':'colorBurn','8':'linearDodge','9':'linearBurn','10':'hardMixPhotoshop','11':'hardMixSofterPhotoshop'}
+        for mode in modes:
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as tmp:
+                b,t,_,_=self.imported(tmp,{'Texture/Pattern/TexturingMode':mode,'PressureTexture/Strength/':'true','Texture/Strength/Value':'.5','Texture/Strength/UseCurve':'true','Texture/Strength/Sensor':'<params id="pressurein"><curve>0,0;1,1;</curve></params>'})
+                d=b['descriptor'];self.assertEqual(d['version'],231)
+                self.assertEqual(d['behavior']['modulations']['grainDepth'][0]['control'],'pressureIn')
+                self.assertEqual(t['application']['mode'],modes[mode])
+                convert.validate_portable_profile(d)
+                self.assertFalse(any(n['status']=='unsupported' and 'Texture/Strength/' in n['feature'] for n in b['compatibility']))
 
     def test_unchecked_strength_ignores_stale_curve_and_constant(self):
         # Rock/Spread-Pattern/Water-Pattern keep an identity pressure curve in
@@ -75,16 +105,19 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['strength'],.2)
             self.assertNotIn('grainDepth',b['descriptor']['behavior'].get('modulations',{}))
 
-    def test_unknown_application_keeps_explicit_legacy_fallback(self):
+    def test_unknown_application_leaves_dab_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'12'})
-            self.assertNotIn('application',t);self.assertNotIn('patternSize',t)
-            self.assertTrue(any(n['feature']=='textureApplication' and n['status']=='unsupported' for n in b['compatibility']))
+            # Pinned Krita enum 12 is HEIGHT; 16 is the first unknown mode.
+            brush = self.imported(tmp, {'Texture/Pattern/TexturingMode': '16'}, without_texture=True)
+            self.assertTrue(any(note['feature'] == 'textureApplication' and note['status'] == 'supported'
+                                for note in brush['compatibility']))
 
     def test_unhandled_texture_strength_remains_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            b,t,a,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':'12','PressureTexture/Strength/':'true'})
-            self.assertTrue(any(n['feature']=='activeDynamics' and 'PressureTexture/Strength/' in n['detail'] for n in b['compatibility']))
+            brush = self.imported(tmp, {'Texture/Pattern/TexturingMode': '16', 'PressureTexture/Strength/': 'true'},
+                                  without_texture=True)
+            self.assertTrue(any(note['feature'] == 'activeDynamics' and 'PressureTexture/Strength/' in note['detail']
+                                for note in brush['compatibility']))
 
     def test_resolution_cap_keeps_world_period(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,7 +125,7 @@ class TextureImportTests(unittest.TestCase):
             self.assertEqual(t['periodPx'],3000);self.assertEqual(t['patternSize'],{'width':2048,'height':3})
             self.assertTrue(any(n['feature']=='textureResolution' and n['status']=='unsupported' for n in b['compatibility']))
 
-    def test_extended_modes_are_versioned_and_legacy_smudge_is_rejected(self):
+    def test_extended_modes_are_versioned_for_pixel_and_legacy_smudge(self):
         for code,mode in [(4,'darken'),(5,'overlay'),(8,'linearDodge'),(9,'linearBurn')]:
             for soft in ['false','true']:
                 with tempfile.TemporaryDirectory() as tmp:
@@ -101,7 +134,9 @@ class TextureImportTests(unittest.TestCase):
                     self.assertGreaterEqual(b['descriptor']['version'],75)
                     self.assertFalse(any(n['feature']=='textureApplication'and n['status']=='unsupported'for n in b['compatibility']))
             with tempfile.TemporaryDirectory() as tmp:
-                self.imported(tmp,{'Texture/Pattern/TexturingMode':str(code)},engine='colorsmudge',rejected=True)
+                root=Path(tmp);b,t,asset,raw=self.imported(tmp,{'Texture/Pattern/TexturingMode':str(code)},engine='colorsmudge');d=b['descriptor']
+                self.assertEqual(d['version'],191);self.assertEqual(t['application'],{'mode':mode,'soft':False});self.assertEqual(d['mixer']['source'],'previousCanvas');self.assertNotIn('algorithm',d['mixer'])
+                lib={'schemaVersion':1,'brushes':[b],'assets':[asset],'skipped':[]};env={'library':lib,'assets':{asset['id']:base64.b64encode(raw).decode()}};path=root/'brush.json';path.write_text(json.dumps(env));out=convert.Catalog(root/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,[b]);self.assertEqual(list(out.assets.values()),[asset])
 
     def test_erase_invert_is_baked_before_neutral_remap(self):
         with tempfile.TemporaryDirectory() as tmp:

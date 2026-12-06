@@ -15,6 +15,10 @@ export interface OutboxEntry {
   roomId: string
   attempts: number
   nextRetryAt: number
+  // Experimental generator input must remain recoverable after a final reject.
+  generatorTerminalReject?: string
+  /** Persisted before local history is reconstructed; never send until released. */
+  generatorHistoryPending?: true
 }
 
 // Storage seam Outbox (outbox.ts) is built against, so its retry/backoff
@@ -27,6 +31,7 @@ export interface OutboxStorage {
    *  durably, for that room to be opened again. */
   getAll(roomId: string): Promise<OutboxEntry[]>
   put(entry: OutboxEntry): Promise<void>
+  putMany(entries: readonly OutboxEntry[]): Promise<void>
   delete(operationId: string): Promise<void>
 }
 
@@ -134,6 +139,16 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         tx.onerror = () => reject(tx.error as unknown)
       })
     },
+    async putMany(entries) {
+      const db = await getDb()
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite')
+        const store = tx.objectStore(STORE_NAME)
+        for (const entry of entries) store.put(entry)
+        tx.oncomplete = () => resolve()
+        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: batch transaction aborted'))
+      })
+    },
     async delete(operationId) {
       const db = await getDb()
       return new Promise((resolve, reject) => {
@@ -166,6 +181,7 @@ export function createInMemoryOutboxStorage(): InMemoryOutboxStorage {
       return roomId === undefined ? all : all.filter(e => e.roomId === roomId)
     },
     async put(entry) { entries.set(entry.op.id, entry) },
+    async putMany(batch) { for (const entry of batch) entries.set(entry.op.id, entry) },
     async delete(operationId) { entries.delete(operationId) },
   }
 }

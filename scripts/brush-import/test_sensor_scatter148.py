@@ -38,7 +38,10 @@ class Scatter148Tests(unittest.TestCase):
     with self.assertRaises(ValueError):portable_bundle(p,c)
     self.assertEqual(c.brushes,[]);self.assertEqual(list((Path(folder)/'output').rglob('*.bin')),[])
  def test_native_outside_strength_bound_preserves_truthful_old_fallback(self):
-  d=self.native('4.5');self.assertNotEqual(d['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in d['compatibility']))
+  d=self.native('5.1');self.assertNotEqual(d['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in d['compatibility']))
+ def test_native_compound_maximum_five(self):
+  d=self.native('5')['descriptor'];self.assertGreaterEqual(d['version'],148);self.assertEqual(d['scatter']['radius'],5)
+  self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
  def test_private_adapter_origin_does_not_gain_new_policy(self):
   from pathlib import Path
   from tempfile import TemporaryDirectory
@@ -48,3 +51,18 @@ class Scatter148Tests(unittest.TestCase):
   params='<param name="PressureScatter">true</param><param name="ScatterValue">4</param><param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
   with TemporaryDirectory()as folder:r=preset(kpp(resources=params),'private.kpp',Catalog(Path(folder)),{},_allow_texture_material=False)
   self.assertNotEqual(r['descriptor']['version'],148);self.assertTrue(any(n['status']=='unsupported'and n['feature']=='ScatterSensorCombination'for n in r['compatibility']))
+ def test_missing_scatter_strength_uses_krita_maximum(self):
+  from pathlib import Path
+  from tempfile import TemporaryDirectory
+  from test_krita import kpp
+  from brush_contract import Catalog
+  from krita_import import preset
+  base='<param name="PressureScatter">true</param>'
+  sensors='<param name="ScattercurveMode">1</param><param name="ScatterSensor"><![CDATA[<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>]]></param>'
+  with TemporaryDirectory() as folder:
+   for extra in ('',sensors):
+    d=preset(kpp(resources=base+extra),'default.kpp',Catalog(Path(folder)),{})['descriptor']
+    self.assertEqual(d['scatter']['radius'],5)
+    if extra:self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],5)
+   d=preset(kpp(resources=base+sensors+'<param name="Scattering/Amount">2</param>'),'alias.kpp',Catalog(Path(folder)),{})['descriptor']
+   self.assertEqual(d['scatter']['radius'],2);self.assertEqual(d['behavior']['modulations']['scatter'][0]['combine']['constant'],2)

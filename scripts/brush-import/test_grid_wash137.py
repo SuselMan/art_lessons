@@ -11,7 +11,7 @@ FIXTURE=json.loads((Path(__file__).parent/'fixtures/grid_wash137_controls.json')
 def authored(action='2',extra=None):
  tree=ET.Element('Preset',{'name':'Own Grid137 derivative','paintopid':'gridbrush'})
  for k,v in{**FIXTURE['params'],'PaintOpAction':action,**(extra or{})}.items():ET.SubElement(tree,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(tree,encoding='unicode'));buf=io.BytesIO();Image.new('RGB',(2,2),'red').save(buf,format='PNG',pnginfo=info);return buf.getvalue()
 class GridWash137(unittest.TestCase):
  def native(self,tmp,action='2',extra=None):
   raw=authored(action,extra);file=Path(tmp)/'Own.kpp';file.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(file,c);self.assertFalse(c.skipped);self.assertEqual(len(c.brushes),1);return c,raw
@@ -20,7 +20,8 @@ class GridWash137(unittest.TestCase):
    c,_=self.native(tmp,extra={'GridShape/shape':'0','ColorOption/sampleInputColor':'false'});d=c.brushes[0]['descriptor']
    self.assertEqual(d['version'],208);self.assertTrue(grid_wash137_scope(d));self.assertEqual(d['grid']['shape'],0);self.assertFalse(d['grid']['sampleInput']);self.assertEqual(d['mixer']['load'],1);self.assertNotIn('source',d['mixer'])
    env={'library':c.write(),'assets':{}};file=Path(tmp)/'grid.grafetto-brushes.json';file.write_text(json.dumps(env));good=Catalog(Path(tmp)/'good');portable_bundle(file,good);self.assertEqual(good.brushes,c.brushes)
-   d=env['library']['brushes'][0]['descriptor'];d['version']=137;file.write_text(json.dumps(env));bad=Catalog(Path(tmp)/'bad')
+   # Foreground now follows sampleInput, not the version; a non-ellipse v208 stays invalid.
+   d=env['library']['brushes'][0]['descriptor'];d['grid']['shape']=1;file.write_text(json.dumps(env));bad=Catalog(Path(tmp)/'bad')
    with self.assertRaises(ValueError):portable_bundle(file,bad)
  def test_action2_newcanonical_policy_unitresponse_vs_archived48_action1(self):
   rows=[]
@@ -37,26 +38,47 @@ class GridWash137(unittest.TestCase):
  def test_native_grid_has_no_flow_or_opacity_controls_and_fixed_borders_are_general(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp,extra={'FlowSensor':'not used XML','FlowUseCurve':'true','OpacitySensor':'not used XML','OpacityUseCurve':'true','Grid/gridWidth':'37','Grid/gridHeight':'12','Grid/verticalBorder':'2','Grid/horizontalBorder':'3'});d=c.brushes[0]['descriptor'];self.assertTrue(grid_wash137_scope(d));self.assertEqual(d['grid']['border'],[2,3]);self.assertEqual(d['flowByPressure'],[[0,1],[1,1]]);self.assertEqual(d['opacityByPressure'],[[0,1],[1,1]])
+ def test_action2_preserves_dynamic_grid_options(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   extra={'Grid/pressureDivision':'true','Grid/randomBorder':'true','ColorOption/colorPerParticle':'true','ColorOption/useRandomOpacity':'true','GridShape/shape':'4','ColorOption/useRandomHSV':'true','ColorOption/fillBackground':'true','ColorOption/mixBgColor':'true','CompositeOp':'multiply'}
+   catalog,_=self.native(tmp,extra=extra)
+   d=catalog.brushes[0]['descriptor']
+   self.assertTrue(grid_wash137_scope(d))
+   for key in ('pressureDivision','randomBorder','colorPerCell','randomOpacity','fillBackground','mixBackground'):
+    self.assertIs(d['grid'][key],True)
+   self.assertEqual(d['grid']['shape'],4)
+   self.assertIn('hsv',d['grid'])
+   self.assertEqual(d['behavior']['rendering']['blendMode'],'multiply')
  def test_action2_outside_scope_is_rejected_before_outputs_not_fallback(self):
-  for extra in [{'GridShape/shape':'0'},{'ColorOption/sampleInputColor':'false'},{'ColorOption/colorPerParticle':'true'},{'ColorOption/useRandomHSV':'true'},{'ColorOption/fillBackground':'true'},{'ColorOption/mixBgColor':'true'},{'Grid/randomBorder':'true'},{'ColorOption/useRandomOpacity':'true'},{'Grid/pressureDivision':'true'},{'PaintOpSettings/isAirbrushing':'true'},{'AirbrushOption/isAirbrushing':'true'},{'EraserMode':'true'},{'Krita/erase':'true'}]:
+  for extra in [{'GridShape/shape':'5'},{'ColorOption/useRandomHSV':'true','ColorOption/hue':'181'},{'AirbrushOption/isAirbrushing':'true'},{'Krita/erase':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Own.kpp';p.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'bad');convert_krita(p,c);self.assertTrue(c.skipped);self.assertFalse(c.brushes);self.assertFalse(c.assets);self.assertEqual(list(c.output.iterdir()),[])
+ def test_native_eraser_keeps_sampled_and_foreground_wash(self):
+  for foreground in (False,True):
+   with self.subTest(foreground=foreground),tempfile.TemporaryDirectory() as tmp:
+    extra={'EraserMode':'true'}
+    if foreground:extra.update({'GridShape/shape':'0','ColorOption/sampleInputColor':'false'})
+    c,_=self.native(tmp,extra=extra);d=c.brushes[0]['descriptor']
+    self.assertEqual(d['version'],291)
+    self.assertIs(d['behavior']['erase'],True)
+    self.assertTrue(grid_wash137_scope(d))
+    self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken')
+ def test_stationary_host_timer_uses_expanded195_scope(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   c,_=self.native(tmp,extra={'PaintOpSettings/isAirbrushing':'true'});d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],195);self.assertEqual(d['behavior']['rendering']['accumulation'],'alphaDarken');self.assertEqual(d['behavior']['timing'],{'version':2,'rate':20,'hostRate':1,'ignoreDistanceSpacing':False,'updateSpacingBetweenDabs':False})
+   file=Path(tmp)/'stationary.json';file.write_text(json.dumps({'library':c.write(),'assets':{}}));out=Catalog(Path(tmp)/'portable');portable_bundle(file,out);self.assertEqual(out.brushes,c.brushes)
  def test_portable_closed_scope_parent_policy_and_unit_curves_beforeoutputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp);env={'library':c.write(),'assets':{}};file=Path(tmp)/'Own.grafetto-brushes.json';file.write_text(json.dumps(env));good=Catalog(Path(tmp)/'good');portable_bundle(file,good);self.assertEqual(good.brushes,c.brushes)
-   for case in ('revision','missingPolicy','badPolicy','nullGrid','shape','sample','color','HSV','fill','mix','randomBorder','randomOpacity','pressureDivision','timer','erase','dual','child','material','foreign','source','algorithm','opacity','flow','flowCurve','opacityCurve','sizeCurve','dynamics','width','division','border'):
+   for case in ('revision','missingPolicy','badPolicy','nullGrid','sample','color','randomBorder','randomOpacity','pressureDivision','timer','erase','dual','child','material','foreign','source','algorithm','opacity','flow','flowCurve','opacityCurve','sizeCurve','dynamics','width','division','border'):
     e=copy.deepcopy(env);d=e['library']['brushes'][0]['descriptor'];g=d['grid'];b=d['behavior']
     if case=='revision':d['version']=136
     elif case=='missingPolicy':g.pop('sourcePolicy')
     elif case=='badPolicy':g['sourcePolicy']=['canonical-begin-v1']
     elif case=='nullGrid':d['grid']=None
-    elif case=='shape':g['shape']=0
     elif case=='sample':g['sampleInput']=False
-    elif case=='color':g['colorPerCell']=True
-    elif case=='HSV':g['hsv']={'hue':.1,'saturation':0,'value':0}
-    elif case=='fill':g['fillBackground']=True
-    elif case=='mix':g['mixBackground']=True
-    elif case in ('randomBorder','randomOpacity','pressureDivision'):g[case]=True
+    elif case=='color':g['colorPerCell']=1
+    elif case in ('randomBorder','randomOpacity','pressureDivision'):g[case]=1
     elif case=='timer':b['timing']={'version':1,'rate':20,'ignoreDistanceSpacing':False}
     elif case=='erase':b['erase']=True
     elif case=='dual':b['dual']={}
@@ -70,7 +92,7 @@ class GridWash137(unittest.TestCase):
     elif case in ('flowCurve','opacityCurve','sizeCurve'):d[{'flowCurve':'flowByPressure','opacityCurve':'opacityByPressure','sizeCurve':'sizeByPressure'}[case]]=[[0,0],[1,1]]
     elif case=='dynamics':b['dynamics']={'opacity':{}}
     elif case=='width':g['width']=1025
-    elif case=='division':g['division']=17
+    elif case=='division':g['division']=26
     else:g['border']=[-1,0]
     file.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(file,bad)

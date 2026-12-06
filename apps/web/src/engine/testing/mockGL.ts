@@ -723,6 +723,10 @@ export class MockGL {
   blendFuncSeparate(src: number, dst: number, _srcA: number, _dstA: number): void { this._blendSrc = src; this._blendDst = dst }
   blendEquation(_mode: number): void { /* FUNC_ADD is the only equation modelled */ }
   blendEquationSeparate(_rgb: number, _alpha: number): void { /* see blendEquation */ }
+  // (#872) The Hatching program sets a constant blend colour before it draws
+  // its hatch lines; recorded, not modelled — the mock rasterises a single
+  // channel and has no second colour to blend against.
+  blendColor(_r: number, _g: number, _b: number, _a: number): void { /* not rasterized */ }
 
   /** (#573) Every digital brush stamp and composite draw, in order, with the
    *  uniforms it was made with. A list rather than _dabDraws' per-mode map:

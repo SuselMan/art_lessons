@@ -55,6 +55,26 @@ class RadialTests(unittest.TestCase):
                 c=self.imported(tmp,patch);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],199);self.assertTrue(d['tip']['profile']['antialias']);self.assertNotIn('autoShape',d['tip']);self.assertFalse(any(n['status']=='unsupported' for n in c.brushes[0]['compatibility']));convert.validate_portable_profile(d)
                 bad=copy.deepcopy(d);bad['version']=196
                 with self.assertRaises(ValueError):convert.validate_portable_profile(bad)
+    def test_antialias_combines_with_dynamic_softness_and_spiked_noise(self):
+        tip=definition(25,curve='0,1;.5,.5;1,0').replace('antialiasEdges="0"','antialiasEdges="1"')
+        spiked=tip.replace('spikes="2"','spikes="5"').replace('randomness="0" density="1"','randomness=".25" density=".75"')
+        softness={'PressureSoftness':'true','SoftnessUseCurve':'true','SoftnessValue':'.8',
+                  'SoftnessSensor':'<params id="pressure"/>'}
+        for source,controls in ((tip,softness),(spiked,{}),(spiked,softness)):
+            with self.subTest(source=source,dynamic=bool(controls)),tempfile.TemporaryDirectory() as tmp:
+                c=self.imported(tmp,{'brush_definition':source,'PaintOpAction':'1',**controls})
+                brush=c.brushes[0];descriptor=brush['descriptor'];result=descriptor['tip']
+                self.assertEqual(descriptor['version'],297)
+                self.assertTrue(result['profile']['antialias'])
+                self.assertEqual(result['profile']['kind'],'radialCurveSoftness' if controls else 'radialCurve')
+                if controls:self.assertIn('softness',descriptor['behavior']['modulations'])
+                if source==spiked:
+                    self.assertEqual(result['autoShape']['spikes'],5)
+                    self.assertEqual(result['autoNoise'],{'version':1,'density':.75,'randomness':.25})
+                self.assertFalse(any(n['status']=='unsupported' for n in brush['compatibility']))
+                convert.validate_portable_profile(descriptor)
+                old=copy.deepcopy(descriptor);old['version']=74
+                with self.assertRaises(ValueError):convert.validate_portable_profile(old)
     def test_authored_resolution_identity_and_native_endpoints(self):
         for diameter,r in [(.125,1),(1,4),(1.125,5),(55,220),(60,240),(75,300),(110,440),(600,2400)]:
             resolution,table=radial_curve_samples('0,0;1,1',diameter)
@@ -99,21 +119,28 @@ class RadialTests(unittest.TestCase):
         self.assertEqual(c.skipped,[]);return c
     def test_static_gate_child_resolution_and_recursive_version(self):
         with tempfile.TemporaryDirectory() as tmp:
-            params={'brush_definition':definition(600),'MaskingBrush/Enabled':'true','MaskingBrush/MasterSizeCoeff':'.1','MaskingBrush/Preset/brush_definition':definition(110)}
+            params={'brush_definition':definition(600),'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/MasterSizeCoeff':'.1','MaskingBrush/Preset/brush_definition':definition(110)}
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor'];child=d['behavior']['dual']['brush']
-            self.assertEqual((d['version'],child['version']),(31,31))
+            self.assertEqual((d['version'],child['version']),(190,190))
             self.assertEqual(d['tip']['profile']['resolution'],2400);self.assertEqual(child['tip']['profile']['resolution'],440)
-            self.assertAlmostEqual(child['sizeByPressure'][0][1],.1)
+            # a92e8681a: the coefficient moves to the capped master policy instead of the child curve.
+            self.assertEqual(d['behavior']['dual']['sizePolicy'],{'kind':'master260','coefficient':.1,'maxDiameter':3000})
+            self.assertAlmostEqual(child['sizeByPressure'][0][1],1)
             params['brush_definition']='<Brush type="auto_brush"><MaskGenerator id="default" type="circle" diameter="60" ratio="1"/></Brush>'
             c=self.imported(tmp,params);d=c.brushes[0]['descriptor']
-            self.assertEqual(d['version'],31);self.assertEqual(d['behavior']['dual']['brush']['version'],31)
+            child=d['behavior']['dual']['brush'];self.assertEqual((d['version'],child['version']),(190,190))
+            self.assertEqual(d['tip']['profile']['kind'],'standard');self.assertEqual(child['tip']['profile']['resolution'],440)
     def test_dynamic_or_threshold_fallback_and_invalid_source(self):
         for params in [{'PressureSharpness':'true','SharpnessUseCurve':'false'}]:
             with tempfile.TemporaryDirectory() as tmp:
                 c=self.imported(tmp,{'brush_definition':definition(),**params});d=c.brushes[0]['descriptor']
                 self.assertNotEqual(d['version'],31);self.assertNotIn('profile',d['tip']);self.assertEqual(d['tip']['kind'],'bitmap')
-        for curve,diameter in [('0,0;0,1',1),('0,nan;1,0',1),('0,0;1,1',.001),('0,0;1,1',10001)]:
+        for curve,diameter in [('0,0;0,1',1),('0,nan;1,0',1),('0,0;1,1',-.001),('0,0;1,1',10001)]:
             with self.assertRaises(ValueError):radial_curve_samples(curve,diameter)
+    def test_zero_resolution_uses_first_sample_for_both_shapes(self):
+        for diameter in (0, .001):
+            for rectangle in (False, True):
+                self.assertEqual(radial_curve_samples('0,.25;1,1',diameter,rectangle),(1,[.25]*3))
     def test_dynamic_softness_preserves_basis_and_controls(self):
         for extra in [{'SoftnessUseCurve':'false','SoftnessValue':'.2'},{'SoftnessUseCurve':'true','SoftnessValue':'.5'}]:
             with tempfile.TemporaryDirectory()as tmp:

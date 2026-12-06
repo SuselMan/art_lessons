@@ -1,3 +1,4 @@
+import type { GeneratorLiveInput264 } from './generatorInputOperations.wip.js'
 import type { BrushSourceContext } from './brushSource.js'
 import type { BrushRandomSeeds } from './brushRandom.js'
 import type { Operation } from './operations.js'
@@ -114,6 +115,8 @@ export type CursorMoveData = {
  *  belongs — the sender coalesces dabs into one packet per interval instead of
  *  emitting per frame. */
 export type StrokeLiveData = {
+  /** WIP: transient input range for generator replay; ordinary dabs remain unchanged. */
+  generatorLive264?: GeneratorLiveInput264
   /** Same recorded context as the authoritative operation, repeated per packet. */
   brushRandom?: BrushRandomSeeds
   brushSource?: BrushSourceContext
@@ -241,6 +244,10 @@ export type RejectReason =
   // but a log line. See socketHandlers.ts's 'operation' handler.
   | 'server_error'
   | 'invalid_operation'
+  /** A preceding generator-input chunk has not reached this room yet. */
+  | 'generator_waiting'
+  /** The server finalized the durable prefix; the saved late input needs recovery. */
+  | 'generator_closed'
 
 /** (#495) The reasons that are not verdicts on the operation.
  *
@@ -255,7 +262,7 @@ export type RejectReason =
  *  contract: whether a rejection is final is a property of the reason, and
  *  the alternative — a client-side list of special cases — is how the next
  *  transient reason gets silently treated as final. See Outbox.runAttempt. */
-export const TRANSIENT_REJECT_REASONS = ['not_joined', 'server_error'] as const
+export const TRANSIENT_REJECT_REASONS = ['not_joined', 'server_error', 'generator_waiting'] as const
 
 export function isTransientReject(reason: RejectReason): boolean {
   return (TRANSIENT_REJECT_REASONS as readonly RejectReason[]).includes(reason)
@@ -491,6 +498,11 @@ export type ClientToServerEvents = {
   // confirmed buffer; that's `operation_confirmed` alone, which now reaches
   // the author too (reliable history spec v0.2, §7/§9).
   operation: (op: Operation, ack?: (result: SendResult) => void) => void
+  /** Resolve a bounded page of this author's durable generator operation IDs. */
+  reconcile_generator264: (ids: string[], ack: (result:
+    | { ok: true; found: Array<{ id: string; seq: number; layerId: string; coveredSeq: number }>; unfinished: import('./stroke.js').StrokeOperation[] }
+    | { ok: false }) => void) => void
+  finalize_generator264: (data: { layerId: string; strokeId: string; expectedLastId: string }, ack: (result: { ok: boolean }) => void) => void
   // (#429) One packet of the stroke currently under the pen — see
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation

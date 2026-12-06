@@ -150,6 +150,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.7)
+      clipper2-ts:
+        specifier: 3.0.0
+        version: 3.0.0
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -2554,6 +2557,10 @@ packages:
 
   cjs-module-lexer@2.2.0:
     resolution: {integrity: sha512-4bHTS2YuzUvtoLjdy+98ykbNB5jS0+07EvFNXerqZQJ89F7DI6ET7OQo/HJuW6K0aVsKA9hj9/RVb2kQVOrPDQ==}
+
+  clipper2-ts@3.0.0:
+    resolution: {integrity: sha512-fpWBZ+rP3Hv7B1IfqoNZ2XI1Nc3yxbpAsd+mp+mlo7MQoj1hN83YInLSgy7JxHmUZNtn+QGehvPP9HZEZ+doKA==}
+    engines: {node: '>=14.0.0'}
 
   clone@2.1.2:
     resolution: {integrity: sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w==}
@@ -6596,6 +6603,8 @@ snapshots:
   citty@0.2.2: {}
 
   cjs-module-lexer@2.2.0: {}
+
+  clipper2-ts@3.0.0: {}
 
   clone@2.1.2: {}
 

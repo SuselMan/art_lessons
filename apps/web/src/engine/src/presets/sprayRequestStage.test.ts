@@ -6,6 +6,7 @@ import type{BrushDescriptor,Dab}from'@grafetto/shared'
 import{beginBrushBehavior,behaviorStampsForDab}from'./brushBehavior'
 import{brushExecutionContext}from'./brushExecutionContext'
 import{stageSpraySourceRequest,type SprayRequestState}from'./sprayRequestStage'
+import{realSpray194}from'../../../../../../packages/shared/src/brushSketchSpray194.testFixture'
 const lut=Array.from({length:257},(_,i)=>Math.round(i/256*65535).toString(16).padStart(4,'0')).join('')
 const brush:BrushDescriptor={id:'own-spray-source-unit',version:71,model:'stamp',category:'scatter',tip:{kind:'round',hardness:1,aspect:1,angle:0,rotation:'fixed'},paperInteraction:0,spacing:.1,flow:1,flowPer:'stamp',sizeByPressure:[[0,1],[1,1]],flowByPressure:[[0,1],[1,1]],opacityByPressure:[[0,1],[1,1]],pressureSmoothingPx:0,opacity:1,behavior:{version:2},spray:{version:1,diameter:20,scale:1,aspect:1,angle:0,count:3,jitter:0,radial:{maximum:1,samples:lut},angular:lut,particle:{shape:'ellipse',width:2,height:2,proportional:false},dynamics:{randomSize:false,fixedAngle:0,randomAngle:0,radialAngle:0,pathAngle:0},color:{perParticle:true,hue:0,saturation:0,value:0,randomOpacity:true,sampleInput:true,fillBackground:true}}}
 const dab:Dab={x:10,y:20,size:20,pressure:.5,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0}
@@ -31,6 +32,16 @@ it('does not broaden historical requests or unrelated family state',()=>{
  const old={...brush,spray:{...brush.spray!,color:{perParticle:true,hue:0,saturation:0,value:0,randomOpacity:false}}}
  expect(()=>stageSpraySourceRequest(old,state(),expand(old,dab))).toThrow('isolated')
  const original=state(),stage=stageSpraySourceRequest(brush,original,expand(brush,dab));expect(stage.working).not.toBe(original);stage.working.strokeRandomCache={seed:9,values:[]};expect(original.strokeRandomCache).toBeUndefined()
+})
+
+it('admits only the validated Spray194 Wash masking pair to request staging',()=>{
+ const empty=()=>({stamps:[],geometry:{x:0,y:0,radius:0}})
+ const stage=stageSpraySourceRequest(realSpray194,state(),empty)
+ stage.cancel()
+ const direct={...realSpray194,behavior:{...realSpray194.behavior!,rendering:{...realSpray194.behavior!.rendering!,accumulation:'directOver' as const}}}
+ expect(()=>stageSpraySourceRequest(direct,state(),empty)).toThrow('isolated')
+ const old={...realSpray194,version:133}
+ expect(()=>stageSpraySourceRequest(old,state(),empty)).toThrow('isolated')
 })
 
 it('rolls back an actual staged request after source collection throws undefined and retries identical placements',()=>{

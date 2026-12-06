@@ -17,6 +17,18 @@ it('matches Python basis coverage/U8 for midpoint, corner and overshoot at s0/.5
   expect(Array.from(bytes.subarray(0,f.bytes.length))).toEqual(f.bytes)
  }
 })
+it('derives the antialias fade from the current softness before stencil averaging',()=>{
+ const f=fixtures[1],basis=prepareRadialSoftnessBasis(new Uint8Array(f.bytes),f)
+ const radii=[4,8] as const
+ const edge=((.75+.875)/2)**2
+ const q=(1+edge)/2
+ expect(radialSoftnessAlpha(q,basis,0,radii)).toBe(0)
+ const baseTransparency=255-radialSoftnessAlpha(edge,basis,1)
+ expect(radialSoftnessAlpha(q,basis,1,radii)).toBe(255-Math.floor((baseTransparency+255)/2))
+ expect(radialSoftnessAlpha(1,basis,1,radii)).toBe(0)
+ const shader=createBrushStampFragment(true,true,true)
+ expect(shader).toContain('brushRadialSoftnessMaskAA(lookup,q,basis,softness,radii)')
+})
 it('owns immutable preparation data and never accepts a forged frozen receipt',()=>{
  const f=fixtures[0],payload=new Uint8Array(f.bytes)
  const basis=prepareRadialSoftnessBasis(payload,f),before=radialSoftnessAlpha(.5,basis,.5)

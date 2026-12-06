@@ -9,6 +9,7 @@ export type BrushSourceContext = {
   /** Author brush background, independent of paper/layer background. RGBA8. */
   readonly background?:readonly[number,number,number,number]
   /** Author viewport rotation in radians, captured once for normal-vector brushes. */
+  readonly dynaCanvas?:{readonly width:number;readonly height:number}
   readonly normalRotation?:number
   /** Bottom to top, already flattened for visibility and folder opacity. */
   readonly projection?:readonly {readonly id:string;readonly opacity:number}[]
@@ -24,8 +25,12 @@ const object=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==n
 export function isBrushSourceContext(value:unknown):value is BrushSourceContext {
   if(!object(value))return false
   if(ownedSources.has(value))return true
-  if(value.version!==1||Object.keys(value).some(k=>!['version','projection','gradient','clone','normalRotation','background','pattern'].includes(k)))return false
-  if(value.projection===undefined&&value.gradient===undefined&&value.clone===undefined&&value.normalRotation===undefined&&value.background===undefined&&value.pattern===undefined)return false
+  if(value.version!==1||Object.keys(value).some(k=>!['version','projection','gradient','clone','normalRotation','dynaCanvas','background','pattern'].includes(k)))return false
+  if(value.dynaCanvas===undefined&&value.projection===undefined&&value.gradient===undefined&&value.clone===undefined&&value.normalRotation===undefined&&value.background===undefined&&value.pattern===undefined)return false
+  if(value.dynaCanvas!==undefined){
+    const size=value.dynaCanvas
+    if(!object(size)||Object.keys(size).length!==2||!['width','height'].every(k=>typeof size[k]==='number'&&Number.isSafeInteger(size[k])&&(size[k] as number)>0))return false
+  }
   if(value.pattern!==undefined&&!isBrushPattern(value.pattern))return false
   if(value.background!==undefined&&(!Array.isArray(value.background)||value.background.length!==4||!value.background.every(v=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=255)))return false
   if(value.normalRotation!==undefined&&(typeof value.normalRotation!=='number'||!Number.isFinite(value.normalRotation)||Math.abs(value.normalRotation)>Math.PI*2))return false
@@ -48,7 +53,7 @@ export function isBrushSourceContext(value:unknown):value is BrushSourceContext 
 export function copyBrushSourceContext(source:BrushSourceContext):BrushSourceContext {
   if(ownedSources.has(source))return source
   if(!isBrushSourceContext(source))throw Error('Invalid brush source context')
-  const copy:BrushSourceContext=Object.freeze({version:1,...(source.pattern===undefined?{}:{pattern:copyBrushPattern(source.pattern)}),...(source.background===undefined?{}:{background:Object.freeze([...source.background])as readonly[number,number,number,number]}),...(source.normalRotation===undefined?{}:{normalRotation:source.normalRotation}),...(source.projection ? {projection:Object.freeze(source.projection.map(layer=>Object.freeze({id:layer.id,opacity:layer.opacity})))} : {}),...(source.gradient===undefined ? {} : {gradient:source.gradient}),...(source.clone ? {clone:Object.freeze({x:source.clone.x,y:source.clone.y,offsetX:source.clone.offsetX,offsetY:source.clone.offsetY})} : {})})
+  const copy:BrushSourceContext=Object.freeze({version:1,...(source.dynaCanvas?{dynaCanvas:Object.freeze({width:source.dynaCanvas.width,height:source.dynaCanvas.height})}:{}),...(source.pattern===undefined?{}:{pattern:copyBrushPattern(source.pattern)}),...(source.background===undefined?{}:{background:Object.freeze([...source.background])as readonly[number,number,number,number]}),...(source.normalRotation===undefined?{}:{normalRotation:source.normalRotation}),...(source.projection ? {projection:Object.freeze(source.projection.map(layer=>Object.freeze({id:layer.id,opacity:layer.opacity})))} : {}),...(source.gradient===undefined ? {} : {gradient:source.gradient}),...(source.clone ? {clone:Object.freeze({x:source.clone.x,y:source.clone.y,offsetX:source.clone.offsetX,offsetY:source.clone.offsetY})} : {})})
   ownedSources.add(copy);return copy
 }
 
@@ -96,6 +101,10 @@ export function hasValidBrushSourceContext(value:unknown):boolean {
   const id=typeof value.strokeId==='string'?value.strokeId:''
   const nonce=/^br1\.([A-Za-z0-9_-]{10,64})\./.exec(id)?.[1] ?? id
   const marker=/^bs1_([a-f0-9]{16})_[A-Za-z0-9_-]{10,32}$/.exec(nonce)
+  if(typeof value.preset==='string'){
+    const version=/^brush:[A-Za-z0-9-]+@(\d+)(?::[A-Za-z0-9-]+)*$/.exec(value.preset)?.[1]
+    if((version==='278')!==(object(value.brushSource)&&value.brushSource.dynaCanvas!==undefined))return false
+  }
   if(value.brushSource===undefined)return !/^bs[0-9]+_/.test(nonce)
   return !!marker&&(value.type===undefined||value.type==='stroke')&&value.tool==='digitalBrush'
     &&isBrushSourceContext(value.brushSource)&&matchesSourceKey(value.brushSource,marker[1])

@@ -6,7 +6,7 @@ from krita_import import preset
 from convert import portable_bundle
 class FilterPosterize117Tests(unittest.TestCase):
  def convert(self,cfg='',extra='',filter_id='posterize',mode='copy'):
-  params='<param name="Filter/id">'+filter_id+'</param><param name="Filter/configuration"><![CDATA[<params>'+cfg+'</params>]]></param>'+extra;data=kpp(engine='filter',mode=mode,resources=params)
+  params='<param name="Filter/id">'+filter_id+'</param><filterconfig>'+cfg+'</filterconfig>'+extra;data=kpp(engine='filter',mode=mode,resources=params)
   with tempfile.TemporaryDirectory()as folder:
    result=preset(data,'OwnPosterize.kpp',Catalog(Path(folder)),{});self.assertEqual(finalize_identity(copy.deepcopy(result['descriptor']),data)['id'],result['descriptor']['id']);return result
  def test_genuine_native_steps_default_and_original_source_identity_unused_blur(self):
@@ -17,7 +17,9 @@ class FilterPosterize117Tests(unittest.TestCase):
  def test_native_invalid_steps_duplicate_smudge_erase_timer_noncopy_do_not_default(self):
   for v in['0','1','129','2.5','NaN','Infinity','bad','']:
    with self.subTest(v=v),self.assertRaises(ValueError):self.convert('<param name="steps">'+v+'</param>')
-  with self.assertRaises(ValueError):self.convert('<param name="steps">2</param><param name="steps">16</param>')
+  # eed2316af: Qt keeps the last duplicate param.
+  self.assertEqual(self.convert('<param name="steps">2</param><param name="steps">16</param>')['descriptor']['filter']['steps'],16)
+  with self.assertRaises(ValueError):self.convert('<param name="steps">16</param><param name="steps">1</param>')
   self.assertEqual(self.convert(mode='normal')['descriptor']['filter']['composite'],'normal')
   for key in['PaintOpSettings/isAirbrushing']:
    with self.assertRaises(ValueError):self.convert(extra='<param name="'+key+'">true</param>')
@@ -53,4 +55,4 @@ class FilterPosterize117Tests(unittest.TestCase):
   plane=bytes([255,0,128,255,0,255,0,128,128,0,255,0,255,128,0,255]);raw=struct.pack('>7I',29,2,4,4,1,0x47494d50,25)+b'\0'+plane
   params='<param name="Filter/id">posterize</param><param name="Filter/configuration"><![CDATA[<params><param name="steps">7</param></params>]]></param>';data=kpp('<Brush type="gbr_brush" filename="own-mask.gbr" ColorAsMask="1"/>',engine='filter',mode='copy',resources=params)
   with tempfile.TemporaryDirectory()as folder:
-   c=Catalog(Path(folder));b=preset(data,'OwnMaskPosterize.kpp',c,{'own-mask.gbr':raw});d=b['descriptor'];aid='asset:'+hashlib.sha256(plane).hexdigest();self.assertEqual(d['tip']['mask'],aid);self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),plane);self.assertEqual(finalize_identity(copy.deepcopy(d),data)['id'],d['id'])
+   c=Catalog(Path(folder));b=preset(data,'OwnMaskPosterize.kpp',c,{'own-mask.gbr':raw});d=b['descriptor'];aid='asset:'+hashlib.sha256(plane).hexdigest();self.assertEqual(d['tip']['mask'],aid);self.assertEqual((c.output/c.assets[aid]['file']).read_bytes(),plane);self.assertEqual(finalize_identity(copy.deepcopy(d),data,identity_revision='predefined-effective-scale-v2')['id'],d['id'])  # BrushVersion-less predefined tip revision

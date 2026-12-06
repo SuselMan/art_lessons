@@ -1,5 +1,14 @@
 # Claude Rules for Grafetto
 
+## Krita brush integration cadence (Ilya, 2026-11-25)
+
+Merge completed Krita brush branches into local `main` immediately, without
+running tests or other test passes first. Run the test suites once per day after
+integrating the ready branches, then fix the failures. Clearly report which
+changes have not yet been tested. This instruction overrides older rules below
+that require a branch QA pass before merging; push and deployment remain subject
+to Ilya's instructions.
+
 ## Decision-making
 
 - Discuss architecture before implementing non-trivial features.

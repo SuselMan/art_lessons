@@ -1,10 +1,31 @@
 """Disabled-by-default source input capability; never guesses native angle/history."""
+from brush_numeric import numeric, qt_text_int
+from sensor_curves import effective_curves, sensor_nodes, sensor_flag
 import math
 import re
+import struct
 
 
-def _enabled(value):
-    return str(value).lower() in ('true', '1')
+def drawing_angle_flag(node, key):
+    return qt_text_int(node.get(key, '0'), narrow=False) != 0
+
+
+def drawing_angle_offset(node):
+    """KisDrawingAngleSensorData stores the result of QString::toFloat."""
+    offset = numeric(node.get('angleOffset'))
+    try:
+        return struct.unpack('f', struct.pack('f', offset))[0]
+    except OverflowError:
+        return 0.0
+
+
+def drawing_angle_fan(node):
+    if not drawing_angle_flag(node, 'fanCornersEnabled') or drawing_angle_flag(node, 'lockedAngleMode'):
+        return None
+    step = qt_text_int(node.get('fanCornersStep', '30'), narrow=False)
+    if not 5 <= step <= 90:
+        raise ValueError('Active fan step outside supported integer 5..90 degrees; not clamped')
+    return {'stepDegrees': step}
 
 
 def source_policy(params, parse_xml, transfer):
@@ -13,32 +34,26 @@ def source_policy(params, parse_xml, transfer):
     None means this class is outside the capability. Malformed active fan data
     raises so the caller can retain legacy behavior with an explicit warning.
     """
-    if not _enabled(params.get('PressureRotation')) or not _enabled(params.get('RotationUseCurve', 'true')):
+    if not sensor_flag(params.get('PressureRotation')) or not sensor_flag(params.get('RotationUseCurve', 'true')):
         return None
-    root = parse_xml(params.get('RotationSensor', '<params id="pressure"/>'))
-    nodes = list(root.findall('ChildSensor')) if root.get('id') == 'sensorslist' else [root]
+    definition = params.get('RotationSensor') or ''
+    nodes = sensor_nodes(params, 'Rotation', parse_xml)
     if len(nodes) != 1 or nodes[0].get('id') != 'drawingangle':
         return None
     node = nodes[0]
-    try:
-        locked = int(node.get('lockedAngleMode', '0')) != 0
-        fan = int(node.get('fanCornersEnabled', '0')) != 0
-        offset = float(node.get('angleOffset', '0'))
-        strength = float(params.get('RotationValue', '1'))
-        mode = int(params.get('RotationcurveMode', '0'))
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError('Invalid active DrawingAngle input settings') from error
-    if locked or mode != 0 or strength != 1 or not math.isfinite(offset) or not -360 <= offset <= 360:
+    locked = drawing_angle_flag(node, 'lockedAngleMode')
+    offset = drawing_angle_offset(node)
+    # Strength applies only to additive and scaling contributions. With an
+    # absolute-only sensor there is no scaling group for curveMode to combine.
+    if locked or not math.isfinite(offset) or not -360 <= offset <= 360:
         return None
-    curve = (params.get('RotationcommonCurve') if _enabled(params.get('RotationUseSameCurve', 'true')) else None) or node.findtext('curve') or '0,0;1,1;'
+    curve = effective_curves(params, 'Rotation', definition, nodes)[0]
     if transfer(curve) != [[0, 0], [1, 1]]:
         return None
     policy = {'version': 1, 'initialDirection': 'cursorHistory'}
-    if fan:
-        raw = node.get('fanCornersStep', '30').strip()
-        if not re.fullmatch(r'[+-]?\d+', raw) or not 5 <= int(raw) <= 90:
-            raise ValueError('Active fan step outside supported integer 5..90 degrees; not clamped')
-        policy['fanCorners'] = {'stepDegrees': int(raw)}
+    fan = drawing_angle_fan(node)
+    if fan is not None:
+        policy['fanCorners'] = fan
     return policy
 
 
@@ -56,7 +71,7 @@ def independent_drawing_angle_pair(value):
     child=value.get('behavior',{}).get('dual',{}).get('brush',{})if isinstance(value,dict)and isinstance(value.get('behavior'),dict)and isinstance(value['behavior'].get('dual'),dict)else{}
     rt=value.get('tip',{})if isinstance(value,dict)else{};ct=child.get('tip',{})if isinstance(child,dict)else{}
     ra=rt.get('animation',{})if isinstance(rt,dict)else{};ca=ct.get('animation',{})if isinstance(ct,dict)else{};mat=rt.get('material',{})if isinstance(rt,dict)else{}
-    animated130=(isinstance(value,dict)and isinstance(child,dict)and type(value.get('version'))is int and value['version']>=130 and type(child.get('version'))is int and child['version']>=130 and isinstance(ra,dict)and isinstance(ca,dict)and set(ra)=={'mode','frames'}and set(ca)=={'mode','frames'}and ra['mode']==ca['mode']=='random'and isinstance(ra['frames'],list)and 2<=len(ra['frames'])<=256 and isinstance(ca['frames'],list)and 2<=len(ca['frames'])<=256 and rt.get('mask')==ra['frames'][0]and ct.get('mask')==ca['frames'][0]and isinstance(mat,dict)and isinstance(mat.get('grayFrames'),list)and len(mat['grayFrames'])==len(ra['frames']) and mat.get('gray')==mat['grayFrames'][0])
+    animated130=(isinstance(value,dict)and isinstance(child,dict)and type(value.get('version'))is int and value['version']>=130 and type(child.get('version'))is int and child['version']>=130 and isinstance(ra,dict)and isinstance(ca,dict)and set(ra)=={'mode','frames'}and set(ca)=={'mode','frames'}and ra['mode']==ca['mode']=='random'and isinstance(ra['frames'],list)and 2<=len(ra['frames'])<=1024 and isinstance(ca['frames'],list)and 2<=len(ca['frames'])<=1024 and rt.get('mask')==ra['frames'][0]and ct.get('mask')==ca['frames'][0]and isinstance(mat,dict)and isinstance(mat.get('grayFrames'),list)and len(mat['grayFrames'])==len(ra['frames']) and mat.get('gray')==mat['grayFrames'][0])
     def component(d,root):
         if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']<120 or d.get('model')!='stamp':return False
         tip=d.get('tip');b=d.get('behavior')
@@ -64,7 +79,7 @@ def independent_drawing_angle_pair(value):
         if tip.get('kind')not in('round','bitmap','procedural')or any(k in tip and(k!='material'or not material or not root)and(k!='animation'or not animated130)for k in('animation','color','material','autoNoise','autoShape'))or 'profile'in tip and(not isinstance(tip['profile'],dict)or tip['profile'].get('kind')!='standard'):return False
         if 'imageSampling'in tip:
             sampling=tip['imageSampling']
-            if d['version']<122 or tip['kind']!='bitmap'or 'profile'in tip or not isinstance(sampling,dict)or set(sampling)!={'kind','signal','sourceRect'}or sampling['kind']!='integer-pyramid'or sampling['signal']!='inverse-gray'or not isinstance(sampling['sourceRect'],dict):return False
+            if d['version']<122 or tip['kind']!='bitmap'or 'profile'in tip or not isinstance(sampling,dict)or set(sampling)!={'kind','signal','sourceRect'}or sampling['kind']!='integer-pyramid'or sampling['signal'] not in ('inverse-gray','inverse-gray-qt')or not isinstance(sampling['sourceRect'],dict):return False
             rect=sampling['sourceRect']
             if set(rect)!={'x','y','width','height'}or any(type(rect[k])is not int for k in rect)or rect['x']<0 or rect['y']<0 or rect['width']<1 or rect['height']<1 or rect['x']+rect['width']>2048 or rect['y']+rect['height']>2048:return False
         if material and(tip['kind']!='bitmap'or'profile'in tip or'alphaThreshold'in tip):return False
@@ -111,7 +126,11 @@ def validate_policy(brush, depth=0, parent=None):
     behavior = brush.get('behavior', {})
     if not isinstance(behavior, dict) or 'strokeInput' not in behavior:
         return
-    if depth > 0 and not(depth==1 and independent_drawing_angle_pair(parent) and parent['behavior']['dual']['brush']is brush):
+    from hatching_wash223 import hatching_mask_wash265_candidate
+    h=parent.get('hatching') if isinstance(parent,dict) else None
+    projected={**parent,'hatching':{**h,'opaqueBackground':True}} if isinstance(h,dict) else parent
+    hatching_child=depth==1 and isinstance(projected,dict) and hatching_mask_wash265_candidate(projected) and parent.get('behavior',{}).get('dual',{}).get('brush') is brush
+    if depth > 0 and not(hatching_child or depth==1 and independent_drawing_angle_pair(parent) and parent['behavior']['dual']['brush']is brush):
         raise ValueError('Independent child stroke input policy is unsupported')
     policy = behavior['strokeInput']
     if (type(behavior.get('version')) is not int or behavior['version'] != 2

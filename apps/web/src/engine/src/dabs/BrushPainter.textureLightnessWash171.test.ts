@@ -49,3 +49,27 @@ it('independent rational varying-colour Wash witness differs from frozen-pigment
  // Patternalpha1/4 and mask3/4 clamp to1/4 BEFORE opacity/flow, even atstrength0.
  expect(Math.min(3/4,1/4)).toBe(1/4);expect(1/4*.5).toBe(1/8)
 })
+
+it('keeps the Total Random texture bound while Wash copies previous dab coverage', () => {
+  const {gl, painter, paint, coverage} = setup()
+  const descriptor = textureWash171()
+  descriptor.version = 290
+  delete descriptor.texture
+  delete descriptor.behavior!.modulations
+  descriptor.tip = {
+    kind: 'procedural', hardness: 1, aspect: 1, angle: 0, rotation: 'fixed',
+    profile: {kind: 'standard', shape: 'ellipse', horizontalFade: 1, verticalFade: 1, antialias: false},
+  }
+  descriptor.behavior!.colorSource = {version: 1, kind: 'totalRandom'}
+  const copyUnits: number[] = []
+  vi.mocked(coverage.copyRegionInto).mockImplementation(() => {
+    copyUnits.push(gl.getParameter(gl.ACTIVE_TEXTURE))
+  })
+  try {
+    painter.prepareRecordedStampResources(descriptor)
+    paint(descriptor, [dab171(1), dab171(.5, 10)])
+    expect(copyUnits).toEqual([gl.TEXTURE0 + 5, gl.TEXTURE0 + 5])
+  } finally {
+    painter.destroy()
+  }
+})

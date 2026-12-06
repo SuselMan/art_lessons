@@ -1,5 +1,5 @@
 import { currentBrushSelection } from '../browser/brushSelection'
-import type { BrushDescriptor, ImportedBrush } from '@grafetto/shared'
+import { descriptorBrushRole, type BrushDescriptor, type ImportedBrush } from '@grafetto/shared'
 import { importedBrushes } from '../../engine/brushLibrary'
 
 export type BrushRole = 'drawing' | 'eraser' | 'smudge'
@@ -18,7 +18,7 @@ export function importedBrushPhotoLookup(photos:Readonly<Record<string,string>>)
 
 /** Preset semantics, never filename heuristics. Erase takes precedence over mixing. */
 export function brushRole(brush: BrushDescriptor): BrushRole {
-  return brush.behavior?.erase ? 'eraser' : brush.model === 'mixer' ? 'smudge' : 'drawing'
+  return descriptorBrushRole(brush)
 }
 
 // Historical versions remain resolvable for replay; the picker offers the latest import.

@@ -24,6 +24,26 @@ class GaussianTests(unittest.TestCase):
    self.assertEqual(d['profile']['shape'],'ellipse')
    convert.validate_portable_profile(self.convert(**kwargs)['descriptor'])
 
+ def test_unknown_generator_id_and_shape_follow_native_fallback(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   def profile(generator, shape):
+    definition=(f'<Brush type="auto_brush"><MaskGenerator id="{generator}" type="{shape}" '
+                'ratio=".8" hfade=".5" vfade=".7" diameter="40" spikes="2"/></Brush>')
+    path=root/'Authored.kpp'
+    path.write_bytes(kpp(definition))
+    catalog=convert.Catalog(root/'out')
+    convert_krita(path,catalog)
+    brush=catalog.brushes[0]
+    convert.validate_portable_profile(brush['descriptor'])
+    return brush['descriptor']['tip']['profile']
+
+   self.assertEqual(profile('unregistered', 'circle'),profile('gauss', 'circle'))
+   rectangle=profile('gauss', 'rct')
+   self.assertEqual((rectangle['kind'],rectangle['shape']),('gaussian2D','rectangle'))
+   self.assertEqual(profile('unregistered', 'unregistered'),rectangle)
+   self.assertEqual(profile('default', 'unregistered'),profile('default', 'rct'))
+
  def test_hard_non_antialiased_profile_is_not_a_resampled_bitmap(self):
   a=self.convert(1,aa=0);b=self.convert(80,aa=0)
   self.assertEqual(a['descriptor']['tip'],b['descriptor']['tip'])

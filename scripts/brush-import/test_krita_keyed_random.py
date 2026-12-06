@@ -11,7 +11,7 @@ class KeyedRandomTests(unittest.TestCase):
     def test_exact_key_is_common_to_same_option_and_distinct_for_different_options(self):
         def control(option):return sensor_controls({option+'Sensor':'<params id="fuzzystroke"/>'},option,[])[0]
         a=control('Rotation');b=control('Rotation');c=control('Size')
-        self.assertEqual(a['randomSource'],{'kind':'qt5Taus88','key':'RotationFuzzyStroke'})
+        self.assertEqual(a['randomSource'],{'kind':'qt6Taus88','key':'RotationFuzzyStroke'})
         self.assertEqual(a['randomSource'],b['randomSource']);self.assertNotEqual(a['randomSource'],c['randomSource'])
         self.assertNotIn('randomStream',a)
         self.assertEqual(control('水彩🎨')['randomSource']['key'],'水彩🎨FuzzyStroke')
@@ -26,7 +26,7 @@ class KeyedRandomTests(unittest.TestCase):
             self.assertEqual(catalog.skipped,[]);return catalog.brushes[0]['descriptor']
     def test_recursive_versions_keys_and_disabled_stale_child(self):
         params={'PressureRotation':'true','RotationSensor':'<params id="fuzzystroke"/>',
-                'MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>',
+                'PaintOpAction':'2','MaskingBrush/Enabled':'true','MaskingBrush/Preset/brush_definition':'<Brush type="auto_brush"><MaskGenerator type="circle" diameter="30" ratio="1"/></Brush>',
                 'MaskingBrush/Preset/PressureRotation':'true','MaskingBrush/Preset/RotationSensor':'<params id="fuzzystroke"/>',
                 'MaskingBrush/Preset/PressureSize':'false','MaskingBrush/Preset/SizeSensor':'<params id="fuzzystroke"/>'}
         d=self.imported(params);child=d['behavior']['dual']['brush']

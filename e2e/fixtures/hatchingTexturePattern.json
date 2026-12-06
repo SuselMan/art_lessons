@@ -1,0 +1,15 @@
+{
+  "size": 8,
+  "periodPx": 8,
+  "comment": "Synthetic Hatching texture tile (#872). Diagonal stripes of period 8 canvas pixels: the value at (x,y) is 235 when (x+y)%8 < 4 and 45 otherwise, so the tile repeats exactly every 8 pixels in both axes and is not constant along a column. 235 is the open cell (the grain lets the hatch through), 45 the closed cell (the hatch is clipped away). Chosen so a GPU run can measure (a) the coverage clip against an untextured control, (b) the strength ramp, and (c) the phase: a stroke and the same stroke shifted by exactly one tile period must be pixel-identical, while a half-period shift must differ.",
+  "pixels": [
+    235, 235, 235, 235, 45, 45, 45, 45,
+    235, 235, 235, 45, 45, 45, 45, 235,
+    235, 235, 45, 45, 45, 45, 235, 235,
+    235, 45, 45, 45, 45, 235, 235, 235,
+    45, 45, 45, 45, 235, 235, 235, 235,
+    45, 45, 45, 235, 235, 235, 235, 45,
+    45, 45, 235, 235, 235, 235, 45, 45,
+    45, 235, 235, 235, 235, 45, 45, 45
+  ]
+}

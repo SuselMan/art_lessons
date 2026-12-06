@@ -1,7 +1,7 @@
 import {isBrushGradient} from '@grafetto/shared'
 /** Independent gray and alpha: gray is deliberately NOT premultiplied. */
-export function pixelGradientSourcePixels(alpha:Uint8Array,gray:Uint8Array):Uint8Array{
- if(alpha.length!==gray.length||alpha.length>512*512)throw Error('Invalid filtered-gray source planes')
+export function pixelGradientSourcePixels(alpha:Uint8Array,gray:Uint8Array, packed = false):Uint8Array{
+ if(alpha.length!==gray.length||(!packed && alpha.length>2048*2048))throw Error('Invalid filtered-gray source planes')
  const pixels=new Uint8Array(alpha.length*4)
  for(let i=0;i<alpha.length;i++){pixels[i*4]=gray[i];pixels[i*4+1]=gray[i];pixels[i*4+2]=gray[i];pixels[i*4+3]=alpha[i]}
  return pixels

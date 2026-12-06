@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "assets": [],
+  "brushes": [
+    {
+      "name": "Authored",
+      "source": "test.kpp",
+      "warnings": [
+        "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+        "standardMaskProfile: Independent axial fade and physical-size U8 scalar1/3/6 antialias sampling retained; scalar/SIMD rounding and undefined hard-circle boundary require comparison.",
+        "OpacityCurve: Native natural-cubic response compiled to256-sample float transfer with linear lookup; sensor normalization still requires vendor calibration.",
+        "FlowCurve: Native natural-cubic response compiled to256-sample float transfer with linear lookup; sensor normalization still requires vendor calibration."
+      ],
+      "descriptor": {
+        "id": "imported-d0d4716f1cc487de83b2251e",
+        "version": 260,
+        "model": "stamp",
+        "category": "paint",
+        "tip": {
+          "kind": "procedural",
+          "hardness": 1,
+          "aspect": 1.0,
+          "angle": 0.0,
+          "rotation": "fixed",
+          "profile": {
+            "kind": "standard",
+            "shape": "ellipse",
+            "horizontalFade": 0,
+            "verticalFade": 0,
+            "antialias": false
+          }
+        },
+        "paperInteraction": 0,
+        "spacing": 0.1,
+        "flow": 1,
+        "flowPer": "stamp",
+        "sizeByPressure": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "flowByPressure": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "opacityByPressure": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "pressureSmoothingPx": 0,
+        "opacity": 1,
+        "behavior": {
+          "version": 2,
+          "speedInput": {
+            "version": 1,
+            "space": "view",
+            "maximum": 30,
+            "estimator": "grafettoEMA30ms"
+          },
+          "rendering": {
+            "opacityCeiling": "uniform",
+            "mode": "buildUp",
+            "blendMode": "normal",
+            "wetEdges": 0,
+            "burntEdges": 0,
+            "burntEdgesMode": "multiply",
+            "accumulation": "alphaDarken"
+          },
+          "spacing": {
+            "mode": "diameter",
+            "coefficient": 0.1
+          },
+          "dual": {
+            "brush": {
+              "id": "imported-c8422a0eb0c0da1ad96a0100",
+              "version": 260,
+              "model": "stamp",
+              "category": "paint",
+              "tip": {
+                "kind": "procedural",
+                "hardness": 1,
+                "aspect": 1.0,
+                "angle": 0.0,
+                "rotation": "fixed",
+                "profile": {
+                  "kind": "standard",
+                  "shape": "ellipse",
+                  "horizontalFade": 0,
+                  "verticalFade": 0,
+                  "antialias": false
+                }
+              },
+              "paperInteraction": 0,
+              "spacing": 0.1,
+              "flow": 1,
+              "flowPer": "stamp",
+              "sizeByPressure": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "flowByPressure": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "opacityByPressure": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "pressureSmoothingPx": 0,
+              "opacity": 1,
+              "behavior": {
+                "version": 2,
+                "speedInput": {
+                  "version": 1,
+                  "space": "view",
+                  "maximum": 30,
+                  "estimator": "grafettoEMA30ms"
+                },
+                "rendering": {
+                  "opacityCeiling": "uniform",
+                  "mode": "buildUp",
+                  "blendMode": "normal",
+                  "wetEdges": 0,
+                  "burntEdges": 0,
+                  "burntEdgesMode": "multiply",
+                  "accumulation": "alphaDarken"
+                },
+                "spacing": {
+                  "mode": "diameter",
+                  "coefficient": 0.1
+                }
+              }
+            },
+            "blendMode": "multiply",
+            "sampling": "independent",
+            "sizePolicy": {
+              "kind": "master260",
+              "coefficient": 0.001,
+              "maxDiameter": 3000
+            }
+          }
+        }
+      }
+    }
+  ],
+  "skipped": []
+}

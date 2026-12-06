@@ -24,20 +24,24 @@ function alignedExtent(extent: number): number {
   const rounded = Math.floor(extent + .5)
   return Math.max(1, Math.ceil(Math.abs(extent - rounded) < 1e-6 ? rounded : extent))
 }
-/** Zero-subpixel maskSize queried before Scatter. The source square's rotated
+/** Zero-subpixel maskSize queried before Scatter. The source rectangle's rotated
  * allocation differs from both the continuous circle and its visible pixels.
  * `angle` already includes the static tip angle; never add it a second time.
  */
-export function brushRequestGeometry(sourceSize: number, scale: number, angle: number, physicalF32 = false): BrushRequestGeometry {
+export function brushRequestGeometry(sourceSize: number, scale: number, angle: number, physicalF32 = false, ratio = 1): BrushRequestGeometry {
   if (physicalF32 ? (!Number.isFinite(sourceSize) || sourceSize <= 0 || sourceSize > 100000 || Math.fround(sourceSize) !== sourceSize) : (!Number.isInteger(sourceSize) || sourceSize < 1 || sourceSize > 100000))
     throw new RangeError(physicalF32 ? 'Independent mask requires a canonical positive F32 sourceSize' : 'Sequential brush requires a canonical integer sourceSize')
   if (!Number.isFinite(scale) || scale < 0 || !Number.isFinite(angle))
     throw new RangeError('Invalid source brush geometry')
   const diameter = sourceSize * scale
-  const span = diameter * (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle)))
-  const extent = alignedExtent(span)
+  const height = diameter * ratio
+  const cosine = Math.abs(Math.cos(angle))
+  const sine = Math.abs(Math.sin(angle))
+  const squareExtent = ratio === 1 ? alignedExtent(diameter * (cosine + sine)) : undefined
   return { admitted: diameter >= .01, sourceWidth: sourceSize, sourceHeight: sourceSize,
-    width: diameter, height: diameter, maskWidth: extent, maskHeight: extent }
+    width: diameter, height,
+    maskWidth: squareExtent ?? alignedExtent(diameter * cosine + height * sine),
+    maskHeight: squareExtent ?? alignedExtent(diameter * sine + height * cosine) }
 }
 
 export interface BrushRequestPlacement {

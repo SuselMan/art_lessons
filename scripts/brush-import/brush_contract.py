@@ -25,7 +25,7 @@ def descriptor(seed, mask):
             'opacityByPressure':[[0,1],[1,1]],'pressureSmoothingPx':0,'opacity':1}
 
 
-def finalize_identity(d, seed):
+def finalize_identity(d, seed, *, identity_revision=None):
     """Freeze identity only after every rendering field and asset hash is known."""
     rendering = {k: v for k, v in d.items() if k != 'id'}
     identity = {
@@ -34,6 +34,8 @@ def finalize_identity(d, seed):
         'sourceSettingsSha256': hashlib.sha256(seed).hexdigest(),
         'rendering': rendering,
     }
+    if identity_revision is not None:
+        identity['identityRevision'] = identity_revision
     canonical = json.dumps(identity, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
     d['id'] = 'imported-' + hashlib.sha256(canonical).hexdigest()[:24]
     return d
@@ -63,10 +65,27 @@ class Catalog:
             resized = gray.resize((max(1,round(gray.width*ratio)),max(1,round(gray.height*ratio))),Image.Resampling.LANCZOS)
             if resized.size != (size,size): warnings.append('Tip padded to square power-of-two; footprint includes transparent margin')
             gray = Image.new('L',(size,size)); gray.paste(resized,((size-resized.width)//2,(size-resized.height)//2))
-        raw = gray.tobytes(); sha = hashlib.sha256(raw).hexdigest(); aid='asset:'+sha
-        (self.output/(sha+'.bin')).write_bytes(raw)
-        self.assets[aid]={'id':aid,'size':size,'file':sha+'.bin'}
+        return self._write_plane(gray.tobytes(), size)
+
+    def packed_tip_plane(self, image):
+        """Store a native rectangular L8 plane in a square CAS byte buffer."""
+        if image.mode != 'L':
+            raise ValueError('Packed tip plane must contain 8-bit grayscale pixels')
+        area = image.width * image.height
+        if not 2048 <= max(image.size) <= 10000 or area > 2048**2:
+            raise ValueError(f'Native tip {image.width}×{image.height} exceeds packed plane limits')
+        # The square is only transport padding. The renderer interprets each
+        # row using the dimensions recorded in the brush descriptor.
+        size = 1 << (math.isqrt(area - 1).bit_length())
+        return self._write_plane(image.tobytes().ljust(size * size, b'\0'), size)
+
+    def _write_plane(self, raw, size):
+        sha = hashlib.sha256(raw).hexdigest()
+        aid = 'asset:' + sha
+        (self.output / (sha + '.bin')).write_bytes(raw)
+        self.assets[aid] = {'id': aid, 'size': size, 'file': sha + '.bin'}
         return aid
+
     def write(self):
         if sum(a['size']**2 for a in self.assets.values()) > 256*1024*1024:
             raise ValueError('Catalog raw assets exceed 256 MiB; convert a smaller selection')

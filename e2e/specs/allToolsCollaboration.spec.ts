@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 import type { DrawingTool } from '../../apps/web/src/stores/slices/toolSlice'
+import type { BrushImportJob } from '../../packages/shared/src/brushBehavior'
 import {
   activeLayerId, contentBounds, createRoom, drawStroke, joinRoom, maxDarknessOverRect, operations,
   waitForOperations, waitForRoomReady,
@@ -8,13 +11,28 @@ import {
 
 // QA-003 (#689): every drawing tool through the actual input pipeline, the
 // live channel, undo/redo, and a newly joined browser's history replay.
-const tools: DrawingTool[] = ['pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush', 'eraser', 'smudge', 'watercolor']
+// Watercolor is intentionally not offered until its experimental model is integrated.
+const tools: DrawingTool[] = ['pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush', 'eraser', 'smudge']
 
 for (const tool of tools) {
   test(`${tool}: live peer, undo/redo and history replay retain the mark`, { tag: '@two-browsers' }, async ({ page, browser }) => {
     test.setTimeout(90_000)
+    await page.addInitScript(() => localStorage.setItem('al_locale', 'en'))
     const roomId = await createRoom(page, `QA ${tool}`)
     await waitForRoomReady(page)
+    if (tool === 'digitalBrush') {
+      // This synthetic KPP is installed only for this owner and room, leaving
+      // the default catalog and every other room unchanged.
+      const raw = await readFile(resolve('e2e/fixtures/collaboration-brush.kpp'))
+      const imported = await page.request.post('/api/brush-library/imports', { headers: { 'content-type': 'application/octet-stream', 'x-brush-filename': 'Collaboration-QA.kpp' }, data: raw })
+      expect(imported.status(), 'E2E brush storage and Python/Pillow must be configured').toBe(202)
+      let job = await imported.json() as BrushImportJob
+      await expect.poll(async () => { job = await (await page.request.get(`/api/brush-library/imports/${job.id}`)).json() as BrushImportJob; return job.status }).toBe('complete')
+      const brush = job.library!.brushes[0].descriptor, ref = `brush:${brush.id}@${brush.version}`
+      expect((await page.request.post(`/api/rooms/${roomId}/brush-library`, { data: { presets: [brush.id] } })).ok()).toBe(true)
+      expect((await page.request.patch(`/api/rooms/${roomId}/brush-selection`, { data: { references: ['native:pencil', 'native:eraser', 'native:smudge', ref] } })).ok()).toBe(true)
+      await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().brushLibraryRevision)).toBeGreaterThan(0)
+    }
     const peerContext = await browser.newContext({ ignoreHTTPSErrors: true })
     const lateContext = await browser.newContext({ ignoreHTTPSErrors: true })
     try {
@@ -28,15 +46,22 @@ for (const tool of tools) {
         return { x: room!.width / 2 + (500 - v.cx) / v.zoom, y: room!.height / 2 + (450 - v.cy) / v.zoom - 5, width: 100 / v.zoom, height: 10 }
       })
       const blank = await maxDarknessOverRect(page, markRect, 32)
-      await page.evaluate(async selected => {
-        window.__roomStore!.getState().setTool(selected)
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-      }, tool)
+      if (tool === 'digitalBrush') {
+        await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
+        await page.getByRole('option', { name: /QA Krita/ }).click()
+        await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().tool)).toBe('digitalBrush')
+      } else {
+        await page.evaluate(async selected => {
+          window.__roomStore!.getState().setTool(selected)
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        }, tool)
+      }
       const modifies = tool === 'eraser' || tool === 'smudge'
       await drawStroke(page, modifies ? [[530, 280], [560, 340]] : [[450, 450], [650, 450]], { size: 60 })
       await waitForOperations(peer, 'stroke', 2)
       const stroke = (await operations(page)).filter(op => op.type === 'stroke').at(-1)
       expect(stroke).toMatchObject({ type: 'stroke', tool, layerId: layer })
+      if (tool === 'digitalBrush') expect(stroke).toMatchObject({ preset: expect.stringContaining('imported-') })
       if (!modifies) {
         await expect.poll(() => maxDarknessOverRect(page, markRect, 32)).toBeGreaterThan(blank + 0.01)
       }

@@ -1,5 +1,5 @@
-import {BRUSH_BLEND_MODES} from '@grafetto/shared'
-import {BRUSH_BLEND_GLSL,createBrushBlendGLSL,createBrushStampFragment} from './brushBehaviorShaders'
+import {BRUSH_BLEND_MODES,PIXEL_MODULO_MODES,isPixelModuloMode,isColorSmudgeForeground872,rgbBlendCode} from '@grafetto/shared'
+import {BRUSH_BLEND_GLSL,DISSOLVE_BYTE_GLSL,createBrushBlendGLSL,createBrushStampFragment} from './brushBehaviorShaders'
 import {BRUSH_AUTO_RECTANGLE_GLSL} from './autoRectangle'
 import {BRUSH_AUTO_SPIKES_GLSL} from './autoSpikes'
 import {BRUSH_AUTO_MASK_NOISE_GLSL} from './autoMaskNoise'
@@ -7,14 +7,18 @@ import {GIH_FRAME_SAMPLING_GLSL} from './gihFrameGeometry'
 import {BRUSH_RADIAL_SOFTNESS_GLSL} from './radialSoftness'
 import {wetTransferFragment,withColorSmudgeTextureAlpha} from './wetMixShaders'
 
+/** #872 extended foreground ops: brushBlend code + offset, clear of the bank's own 28..34. */
+export const COLOR_SMUDGE872_OFFSET=200
 /** Foreground operation only. Final legacy/modern transfer is independent. */
 export function colorSmudge193CompositeCode(value:unknown):number {
  if(value===undefined)return 0
  if(value==='dodge')value='colorDodge'
  if(value==='burn')value='colorBurn'
+ if(value==='dissolve')return 400
+ if(isPixelModuloMode(value))return 401+PIXEL_MODULO_MODES.indexOf(value)
  const index=BRUSH_BLEND_MODES.indexOf(value as typeof BRUSH_BLEND_MODES[number])
  if(index>=0)return index
- switch(value){case'grainMerge':return 28;case'grainExtract':return 29;case'negation':return 30;case'erase':return 31;case'parallel':return 32;case'behind':return 33;default:throw Error('Unknown Color Smudge193 foreground composite')}
+ switch(value){case'grainMerge':return 28;case'grainExtract':return 29;case'negation':return 30;case'erase':return 31;case'parallel':return 32;case'behind':return 33;case'alphaDarken':return 34;default:if(isColorSmudgeForeground872(value))return COLOR_SMUDGE872_OFFSET+rgbBlendCode(value);throw Error('Unknown Color Smudge193 foreground composite')}
 }
 function replace(source:string,before:string,after:string):string {
  if(source.split(before).length!==2)throw Error('Color Smudge193 shader anchor changed')
@@ -42,23 +46,85 @@ function procedural193GLSL():string {
  uniform vec4 u_rectangleGeometry;
  `+['brushProceduralMaskWithSoftness','brushAutoSpikeAlpha','brushProceduralMaskWithSpikes','brushEffectsTransparency','brushEffectsMask'].map(name=>canonicalFunction(stamp,name)).join('\n')
 }
-export const COLOR_SMUDGE193_UNIFORMS=['u_colorSmudgeComposite','u_colorSmudgePhotoshop','u_projectionCanvas','u_colorSmudgeHeight','u_tipProcedural','u_dualProcedural','u_tipProceduralGeometry','u_dualProceduralGeometry','u_dualProceduralAngle','u_wickPx','u_wickCap','u_tipImageEnabled','u_dualImageEnabled','u_tipImageUVShift','u_dualImageUVShift','u_tipImageDomain','u_dualImageDomain','u_tipSoftnessBasis','u_generatorAngle193','u_generatorCenter193','u_autoSpikes193','u_rectangleCoefficients','u_rectangleGeometry','u_gihFrame','u_gihSampleX','u_gihSampleY','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
-/** One new compiler input per native strategy, with scalar texture optional.
- * Both forms compose foreground before final mask transfer, never after it. */
-export function colorSmudge193Fragment(modern:boolean):string {
+export const COLOR_SMUDGE193_UNIFORMS=['u_colorSmudgeComposite','u_smudgeDissolve','u_colorSmudgePhotoshop','u_projectionCanvas','u_colorSmudgeHeight','u_tipProcedural','u_dualProcedural','u_tipProceduralGeometry','u_dualProceduralGeometry','u_dualProceduralAngle','u_wickPx','u_wickCap','u_tipImageEnabled','u_dualImageEnabled','u_tipImageUVShift','u_dualImageUVShift','u_tipImageDomain','u_dualImageDomain','u_tipSoftnessBasis','u_generatorAngle193','u_generatorCenter193','u_autoSpikes193','u_rectangleCoefficients','u_rectangleGeometry','u_gihFrame','u_gihSampleX','u_gihSampleY','u_autoNoiseConfig','u_autoNoiseKey','u_autoNoiseGridX','u_autoNoiseGridY']
+export function colorSmudge193FixedComposite(value: unknown): 0 | 32 | undefined {
+ return value === 'normal' ? 0 : value === 'parallel' ? 32 : undefined
+}
+
+/** Fixing the foreground mode lets the compiler prune unused blend code before linking. */
+export function colorSmudge193Fragment(modern:boolean,fixedComposite?:0|32):string {
  let source=wetTransferFragment(true,true,true,modern)
  source=replace(source,BRUSH_BLEND_GLSL,createBrushBlendGLSL())
  const bank=`
- uniform float u_colorSmudgeComposite;
+ ${fixedComposite === undefined ? 'uniform float u_colorSmudgeComposite;' : `const float u_colorSmudgeComposite = ${fixedComposite}.0;`}
+ uniform vec3 u_smudgeDissolve;
+ ${DISSOLVE_BYTE_GLSL}
+ // Krita's precise RGBA16 overlay applies Modulo to straight U16 channels.
+ float smudgeModulo(float dst,float src,float mode){
+  float d=floor(clamp(dst,0.0,1.0)*65535.0+0.5);
+  float s=floor(clamp(src,0.0,1.0)*65535.0+0.5);
+  if(mode==401.0)return mod(d,s+1.0)/65535.0;
+  if(mode>=405.0){
+   float sum=d+s;
+   float shifted=mod(sum,65535.0)/65535.0;
+   if(d==0.0&&s==65535.0)return mode==406.0?1.0:0.0;
+   return mode==405.0||d==0.0||sum<=65535.0?shifted:1.0-shifted;
+  }
+  if(s==0.0||d==0.0)return 0.0;
+  float fraction=mod(d,s)/s;
+  if(mode!=403.0&&mod(ceil(d/s),2.0)==0.0)fraction=1.0-fraction;
+  return mode==402.0?fraction*(s/65535.0):fraction;
+ }
  vec4 colorSmudge193Paint(vec4 d,vec4 s){
-  if(u_colorSmudgeComposite>32.5)return d+s*(1.0-d.a);
+  if(u_colorSmudgeComposite>32.5&&u_colorSmudgeComposite<33.5)return d+s*(1.0-d.a);
   if(u_colorSmudgeComposite>30.5 && u_colorSmudgeComposite<31.5)return d*(1.0-s.a);
   if(u_colorSmudgeComposite<0.5)return s+d*(1.0-s.a);
   vec3 dst=d.rgb/max(d.a,0.000001),src=s.rgb/max(s.a,0.000001);
   vec3 b;
   // Krita v6.0.4.1 KoCompositeOpFunctions.h, CFParallel: harmonic mean.
   // Float math approximates Krita's channel-type-specific rounding.
-  if(u_colorSmudgeComposite>31.5){
+  // #872: other GenericSC/HSL/binary ops reuse the Pixel brushBlend kernels.
+  float rgbMode=u_colorSmudgeComposite-200.0;
+  float opacity=u_previousCanvasForeground.a;
+  if(opacity<=0.0)return d;
+  float rawAlpha=s.a/opacity;
+  if(u_colorSmudgeComposite==34.0||rgbMode==119.0||rgbMode==120.0){
+   float alpha=opacity>d.a?mix(d.a,opacity,rawAlpha):d.a;
+   float weight=rgbMode==120.0?min(1.0,s.a/max(d.a,0.000001)):s.a;
+   return vec4((d.a>0.0?mix(dst,src,weight):src)*alpha,alpha);
+  }
+  if(u_colorSmudgeComposite==400.0){
+   vec2 world=floor(vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y))+u_smudgeDissolve.xy;
+   return s.a>0.0&&dissolveByte(world,u_smudgeDissolve.z)<=floor(s.a*255.0+0.5)?vec4(src,1.0):d;
+  }
+  if(rgbMode==116.0){
+   if(s.a<=0.0||d.a>=1.0)return d;
+   float weight=1.0/(1.0+exp(-40.0*(d.a-s.a)));
+   float alpha=max(d.a,mix(s.a,d.a,weight));
+   return vec4(mix(d.rgb,src,(alpha-d.a)/max(1.0-d.a,0.000001)),alpha);
+  }
+  if(rgbMode==100.0){
+   float alpha=s.a+d.a*(1.0-s.a);
+   return vec4(clamp(dst+s.rgb,0.0,1.0)*alpha,alpha);
+  }
+  if(rgbMode==117.0)return d*s.a;
+  if(rgbMode==118.0)return vec4((src*(1.0-d.a)+d.rgb)*s.a,s.a);
+  if(rgbMode==126.0)return d*(1.0-opacity)+s;
+  if(rgbMode==127.0)return rawAlpha>=1.0?d:d*(d.a*rawAlpha);
+  if(rgbMode==128.0)return rawAlpha>=1.0?vec4(0.0):d*(1.0-d.a*rawAlpha);
+  if(rgbMode==129.0){
+   float intensity=dot(src,vec3(306.0,601.0,117.0))/1024.0;
+   return vec4(mix(d.rgb,d.rgb*intensity,min(rawAlpha,d.a)*opacity),d.a);
+  }
+  if(rgbMode>=121.0&&rgbMode<=123.0){
+   vec3 channel=rgbMode==121.0?vec3(1.0,0.0,0.0):rgbMode==122.0?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0);
+   return vec4(d.rgb+channel*(src*d.a-d.rgb)*s.a,d.a);
+  }
+  if(u_colorSmudgeComposite>=401.0){
+   b=vec3(smudgeModulo(dst.r,src.r,u_colorSmudgeComposite),smudgeModulo(dst.g,src.g,u_colorSmudgeComposite),smudgeModulo(dst.b,src.b,u_colorSmudgeComposite));
+  }
+  else if(u_colorSmudgeComposite>199.5)b=brushBlend(dst,src,u_colorSmudgeComposite-200.0);
+  else if(u_colorSmudgeComposite>31.5){
    b=2.0*dst*src/max(dst+src,vec3(0.000001));
   }else if(u_colorSmudgeComposite>27.5){
    vec3 du=floor(clamp(dst,0.0,1.0)*255.0+0.5),su=floor(clamp(src,0.0,1.0)*255.0+0.5);

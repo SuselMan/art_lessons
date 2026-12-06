@@ -1,12 +1,53 @@
 """Native-only194 lowering, preserving actual KPP identity and mask primitives."""
-from native_timing195 import clock_enabled
-import copy,io,xml.etree.ElementTree as ET
+from native_timing195 import clock_enabled,SKETCH_BOOL_FIELDS,_native_bool
+import base64,copy,io,math,re,xml.etree.ElementTree as ET
 from collections import ChainMap
 from PIL import Image
 from native_mask190 import png_preset,text_resource
 from sketch_spray194 import COMPONENT194,NATIVE_MODES,validate194
 
-def lower194(data,root,params,name,catalog,external,resource):
+def lower_masking_child194(root,params,name,catalog,resources):
+ """Lower the native Pixel masking component of a Sketch/Spray Wash pair.
+
+ The child reuses the ordinary Pixel component parser under the190 context,
+ exactly like the native190 pair. The child has no independent airbrush clock."""
+ from krita_import import enabled,xml,_preset_impl
+ from independent_mask190 import COMPONENT190
+ prefix='MaskingBrush/Preset/'
+ child_params={k[len(prefix):]:v for k,v in params.items()if k.startswith(prefix)}
+ if not child_params:raise ValueError('Missing native masking component')
+ if _native_bool(child_params,'MaskingBrush/Enabled'):raise ValueError('Nested native masks unsupported')
+ child_options={'Opacity','Flow','Size','Ratio','Rotation','Mirror','Scatter','Texture/Strength/'}
+ for key,value in child_params.items():
+  if key.startswith('Pressure')and enabled(value)and key[8:]not in child_options:raise ValueError('Active option outside supported native masking options: '+key)
+ if any(_native_bool(child_params,k)for k in('PaintOpSettings/isAirbrushing','AirbrushOption/isAirbrushing')):raise ValueError('Masking UI has no independent child airbrush clock')
+ node=ET.Element('Preset',{'paintopid':'paintbrush','name':(root.get('name')or name)+' masking component'})
+ for key,value in child_params.items():
+  original=next((p for p in root.findall('param')if p.get('name')==prefix+key),None)
+  attrs=dict(original.attrib)if original is not None else{}
+  attrs['name']=key
+  # Outer parsing already decoded QByteArray values; the child parser reads
+  # them again from its synthetic KPP, so preserve the encoded representation.
+  if attrs.get('type')=='bytearray':value=base64.b64encode(value.encode('utf-8')).decode('ascii')
+  ET.SubElement(node,'param',attrs).text=value
+ for record in root:
+  if record.tag!='param':node.append(copy.deepcopy(record))
+ warning=None;definition=xml(child_params.get('brush_definition')or'<Brush/>')
+ if definition.get('type')=='kis_text_brush':
+  definition,warning=text_resource(definition,resources)
+  brush_node=next(p for p in node.findall('param')if p.get('name')=='brush_definition')
+  text=ET.tostring(definition,encoding='unicode')
+  brush_node.text=base64.b64encode(text.encode('utf-8')).decode('ascii') if brush_node.get('type')=='bytearray' else text
+ token=COMPONENT190.set(True)
+ try:
+  result=_preset_impl(png_preset(node),name,catalog,resources,0,stroke_input=False,timed_input=True,_allow_texture_material=True,_native_sampling_candidate=None,_primary_clock_read=False,_default_input_policy=None)
+ finally:COMPONENT190.reset(token)
+ bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
+ if bad:raise ValueError('Unlowered native194 masking component options: '+', '.join(bad))
+ child=result['descriptor'];child['version']=190
+ return child,result,warning
+
+def lower194(data,root,params,name,catalog,external,resource,*,source_clock=False):
  from krita_import import enabled,xml,preset_preview
  from independent_mask190 import COMPONENT190
  from texture_combinations191 import COMPONENT191
@@ -18,9 +59,27 @@ def lower194(data,root,params,name,catalog,external,resource):
  if composite is None:raise ValueError('Unknown native194 composite: '+raw)
  erase=composite=='erase'or any(clock_enabled(params, k)for k in('EraserMode','Krita/erase'))
  if erase:composite='normal'
- action=params.get('PaintOpAction','1')
+ action=params.get('PaintOpAction','2')
  if action not in('1','2'):raise ValueError('Unknown native194 PaintingMode')
+ # Krita freehand creates the masking renderer only for indirect Wash; BuildUp
+ # never paints the child, so a canonical mask is lowered only for Wash.
+ masking=_native_bool(params,'MaskingBrush/Enabled')and action=='2'
  values={**params,'CompositeOp':'normal','EraserMode':'false','Krita/erase':'false','PaintOpAction':'1','FlowValue':'1','PressureFlow':'false','SoftnessValue':'1','PressureSoftness':'false','PressureSharpness':'false','Texture/Pattern/Enabled':'false','MaskingBrush/Enabled':'false','PressureScatter':'false','PressureRatio':'false','PressureMirror':'false'}
+ if engine=='sketchbrush':
+  for key in SKETCH_BOOL_FIELDS.intersection(values):
+   values[key]='false' if str(values[key]).lower() in ('','0','false') else 'true'
+ # KisColorOptionData reads the same properties in both painting modes.
+ spray_flags={'ColorOption/'+key for key in ('colorPerParticle','sampleInputColor','useRandomOpacity','fillBackground','mixBgColor','useRandomHSV')}
+ spray_integers=set()
+ if engine=='spraybrush':
+  for key in spray_flags.intersection(values):
+   values[key]='true' if _native_bool(params,key) else 'false'
+  if values.get('ColorOption/useRandomHSV')=='true':
+   from brush_numeric import qt_text_int
+   spray_integers={'ColorOption/hue','ColorOption/saturation','ColorOption/value'}
+   for key in spray_integers.intersection(values):
+    original=next((p for p in reversed(root.findall('param')) if p.get('name')==key),None)
+    values[key]=str(qt_text_int(values[key],bytearray=original is not None and original.get('type')=='bytearray'))
  kept={'Size','Opacity','Rotation'}|({'Line width','Offset scale','Density'}if engine=='sketchbrush'else set())
  ignored=[]
  unused={'Flow','Softness','Sharpness','Scatter','Ratio','Mirror','Texture/Strength/','LightnessStrength','PaintThickness','Gradient','Hue','Saturation','Value','h','s','v','SmudgeRate','ColorRate','SmudgeRadius'}|({'Line width','Offset scale','Density'}if engine=='spraybrush'else set())
@@ -29,15 +88,35 @@ def lower194(data,root,params,name,catalog,external,resource):
    if enabled(v):ignored.append(k)
    values[k]='false'
  for k in('Texture/Pattern/Enabled','MaskingBrush/Enabled'):
-  if clock_enabled(params, k):ignored.append(k)
+  if _native_bool(params,k) and not(k=='MaskingBrush/Enabled'and masking):ignored.append(k)
  node=copy.deepcopy(root);resources=ChainMap({},external);definition=xml(values.get('brush_definition')or'<Brush/>');text_warning=None
- if definition.get('type')=='kis_text_brush':
+ if definition.get('type')=='kis_text_brush' and (engine=='sketchbrush' or not enabled(values.get('SprayShape/enabled','true'))):
   definition,text_warning=text_resource(definition,resources);values['brush_definition']=ET.tostring(definition,encoding='unicode')
  for p in list(node):
   if p.tag=='param':node.remove(p)
  for k,v in values.items():
-  original=next((p for p in root.findall('param') if p.get('name')==k),None)
+  if k.startswith('MaskingBrush/') and k!='MaskingBrush/Enabled':continue
+  original=next((p for p in reversed(root.findall('param')) if p.get('name')==k),None)
   attrs=dict(original.attrib) if original is not None else {'name':k}
+  if k=='brush_definition' and text_warning:attrs.pop('type',None)
+  if k in ('MaskingBrush/Enabled','PaintOpAction','PaintOpSettings/isAirbrushing'):
+   attrs.pop('type',None)
+  if (engine=='sketchbrush' and attrs.get('type')=='bytearray'
+      and any(k.startswith(option) for option in ('Density','Offset scale','Line width'))):
+   # Boolean and QString curve properties are canonicalized at XML load.
+   # Preserve original bytes for the remaining numeric QVariant properties.
+   v=original.text or ''
+  if engine=='spraybrush' and (k in spray_flags or k in spray_integers):
+   attrs.pop('type',None)
+  if k=='SizeUseCurve' and attrs.get('type')=='bytearray' and v in ('true','false','1','0'):
+   attrs.pop('type')
+  # This value was decoded by the public reader. Preserve its QByteArray type
+  # and restore its encoding for the private Pixel reader's own decode.
+  if engine=='sketchbrush':
+   if k in SKETCH_BOOL_FIELDS or k in ('Sketch/lineWidth','EraserMode','Krita/erase'):
+    attrs.pop('type',None)
+   elif attrs.get('type')=='bytearray' and not any(k.startswith(option) for option in ('Density','Offset scale','Line width')):
+    v=base64.b64encode(v.encode('utf-8')).decode('ascii')
   ET.SubElement(node,'param',attrs).text=v
  private=png_preset(node)
  def resolve(key):
@@ -47,7 +126,7 @@ def lower194(data,root,params,name,catalog,external,resource):
  try:
   if engine=='sketchbrush':
    from krita_sketch import sketch_preset
-   result=sketch_preset(private,node,values,name,catalog,resources,resolve)
+   result=sketch_preset(private,node,values,name,catalog,resources,resolve,source_clock=source_clock)
   else:
    from krita_spray import spray_preset
    result=spray_preset(private,node,values,name,catalog,resources,resolve)
@@ -68,10 +147,41 @@ def lower194(data,root,params,name,catalog,external,resource):
   if family['mode']=='mask':family['maskSignal']='native-dab-v1'
   else:family.pop('maskSignal',None);family.pop('maskSize',None)
  else:
-  # Only a genuinely consumed mask colour source needs the BEGIN snapshot.
   if family['particle'].get('image'):d['tip'].pop('sourceGeometry',None)
   if family['color'].get('sampleInput'):family['color']['sourcePolicy']='canonical-begin-v1'
+ if masking:
+  from curve_transfer import scaled_curve
+  from independent_mask190 import MODES
+  child,child_result,text_warning_child=lower_masking_child194(root,params,name,catalog,resources)
+  dual={'brush':child,'blendMode':MODES.get(params.get('MaskingBrush/MaskingCompositeOp','multiply')),'sampling':'independent'}
+  if dual['blendMode']is None:raise ValueError('Unknown native masking composite')
+  if 'MaskingBrush/UseMasterSize' not in params or _native_bool(params,'MaskingBrush/UseMasterSize'):
+   from native_mask190 import native_master_coefficient
+   ratio=native_master_coefficient(root)
+   if not math.isfinite(ratio)or not .01<=ratio<=8:raise ValueError('Native master size coefficient outside existing.01..8 bound')
+   if not child['tip'].get('generatorSize'):
+    dual['sizePolicy']={'kind':'master260','coefficient':ratio,'maxDiameter':3000}
+    child_result['compatibility'].append(compatibility('masterSize','Uses the default Krita masking size limit of 3000px before the child size sensor.','approximate'))
+   else:
+    child['sizeByPressure']=scaled_curve(child['sizeByPressure'],ratio)
+    if child['tip']['generatorSize']=={'version':1,'authoredDiameter':0}:
+     child['tip']['generatorSize'].update(masterCoefficient=ratio,maxDiameter=3000)
+     child_result['compatibility'].append(compatibility('zeroGeneratorMaster','Assumes the default Krita maximum masking size of 3000; native setting and replay need verification.'))
+  else:
+   size=child_result.get('sourceDefaults',{}).get('sizePx')
+   if size==0 and child.get('tip',{}).get('generatorSize')=={'version':1,'authoredDiameter':0}:size=.01
+   if type(size)not in(int,float)or not math.isfinite(size)or not .01<=size<=10000:raise ValueError('Missing native configured child diameter')
+   dual['sizePolicy']={'kind':'resource','diameter':size}
+  b['dual']=dual
+  finalize_identity(child,data+b'\0MaskingBrush/Preset/')
+  result['compatibility'].extend({**note,'feature':'masking.'+note['feature']}for note in child_result['compatibility'])
+  if text_warning_child:result['compatibility'].append(compatibility('masking.nativeText194',text_warning_child))
+  result['compatibility'].append(compatibility('maskingBrush194','Native Sketch/Spray Wash masking child retained as an independent GrayA mask component with accumulated creamy composite, separate cursor/state and ten factory mask operations; no Qt/ICC/U8/native RNG or pixel identity claim.','supported'))
  validate194(d)
+ from krita_tilt215 import upgrade_sketch194
+ if upgrade_sketch194(d):
+  validate194(d)
+  result['compatibility'].append(compatibility('sketchSprayTilt194','Krita tilt normalization is retained in the native Sketch/Spray194 renderer; input-device and raster differences require comparison.'))
  bad=[n['feature']for n in result['compatibility']if n['status']=='unsupported']
  if bad:raise ValueError('Unlowered active native194 options: '+', '.join(bad))
  if ignored:result['compatibility'].append(compatibility('ignoredNative194','Native consumer does not instantiate these copied Pixel options: '+', '.join(sorted(set(ignored))), 'supported'))

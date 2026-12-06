@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createBrushRandomStrokeId, type Operation } from '@grafetto/shared'
+import { createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
 
+import { generatorOrder264 } from './generatorOrder264.wip.js'
 import { operationRejectReason, type GateBoard, type GateLesson } from './operationGate.js'
 
 /** (#612) The operation gate on plain objects. The rules are covered through
@@ -31,7 +32,7 @@ function lesson(patch: Partial<GateLesson> = {}): GateLesson {
 }
 
 const base = (userId: string) => ({ id: 'x', userId, timestamp: 0 })
-const stroke = (userId: string, layerId = 'layer-1'): Operation => ({
+const stroke = (userId: string, layerId = 'layer-1'): StrokeOperation => ({
   ...base(userId), type: 'stroke', layerId, tool: 'pencil', preset: 'HB', color: [0, 0, 0], dabs: [],
 })
 const del = (userId: string, layerId: string): Operation => ({ ...base(userId), type: 'layer_delete', layerIds: [layerId] })
@@ -40,6 +41,16 @@ const opacity = (userId: string): Operation => ({ ...base(userId), type: 'layer_
 const revoke = (userId: string): Operation => ({ ...base(userId), type: 'operation_revoke', targetOpId: 'y' })
 
 const reason = (b: GateBoard, l: GateLesson, op: Operation) => operationRejectReason(b, l, op.userId, op)
+
+it('rejects incomplete marker258 geometry before owner permission bypass',()=>{
+ const dab={x:1,y:2,size:.01,pressure:1,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:0}
+ const complete={...dab,markerSourceSize:.01,markerSourceScale:1}
+ const operation=(dabs:typeof dab[])=>({...stroke(OWNER),tool:'digitalBrush',preset:'brush:imported-aaaaaaaaaaaaaaaaaaaaaaaa@258',dabs} as Operation)
+ expect(reason(board(),lesson(),operation([complete]))).toBeNull()
+ expect(reason(board(),lesson(),operation([dab]))).toBe('invalid_operation')
+ const packed={...operation([dab]),dabs:undefined,dabsPacked:packDabs([dab])} as Operation
+ expect(reason(board(),lesson(),packed)).toBe('invalid_operation')
+})
 
 describe('owner-only operations', () => {
   it('a revoke from anyone but the owner is refused', () => {
@@ -135,4 +146,9 @@ describe('recorded brush random metadata', () => {
       expect(reason(board(), lesson({ targetFrozen: true }), operation(extra))).toBe('invalid_operation')
     }
   })
+})
+
+it('rejects malformed generator input at the generator ordering boundary',()=>{
+ const op={...stroke(OWNER),generatorInput264:{version:1 as const,operations:[]}}
+ expect(generatorOrder264([],op)).toBe('invalid')
 })

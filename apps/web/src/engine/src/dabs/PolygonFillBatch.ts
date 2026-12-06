@@ -1,6 +1,7 @@
 import type{PolygonGeometry}from'../presets/brushExperiment'
 import type{AccumulationBuffer}from'../buffers/AccumulationBuffer'
 import{createProgram}from'../raster/utils'
+import{polygonWindingSpans}from'./polygonWindingSpans'
 const VERT=`attribute vec2 a_position;uniform vec2 u_resolution;uniform vec2 u_shift;void main(){vec2 p=(a_position+u_shift)/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
 const FRAG=`precision mediump float;uniform float u_weight;void main(){gl_FragColor=vec4(u_weight);}`
 /** One shared depth/stencil renderbuffer, detached from pooled FBOs in finally.
@@ -23,6 +24,13 @@ export class PolygonFillBatch{
   gl.disable(gl.CULL_FACE);gl.disable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);target.clear();target.beginDraw()
   let position=-1
   try{
+   // A fan of at most 255 triangles fits in the 8-bit stencil. Use signed
+   // scanline spans if a wrap could turn nonzero winding into zero.
+   if (geometry.winding && points.length >= 258) {
+    position=gl.getAttribLocation(p,'a_position')
+    this.paintWindingSpans(target,geometry,originX,originY,position)
+    return
+   }
    this.stencil??=gl.createRenderbuffer()!;gl.bindRenderbuffer(gl.RENDERBUFFER,this.stencil)
    if(this.width!==target.width||this.height!==target.height){gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_STENCIL,target.width,target.height);this.width=target.width;this.height=target.height}
    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,this.stencil)
@@ -49,4 +57,39 @@ export class PolygonFillBatch{
    if(position>=0)gl.disableVertexAttribArray(position);gl.colorMask(true,true,true,true);gl.stencilMask(255);gl.disable(gl.STENCIL_TEST);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(cull)gl.enable(gl.CULL_FACE);if(depth)gl.enable(gl.DEPTH_TEST);gl.scissor(oldScissor[0],oldScissor[1],oldScissor[2],oldScissor[3]);if(scissor)gl.enable(gl.SCISSOR_TEST);else gl.disable(gl.SCISSOR_TEST);target.endDraw()
   }
  }
+ private paintWindingSpans(target: AccumulationBuffer, geometry: PolygonGeometry,
+   originX: number, originY: number, position: number): void {
+  const gl=this.gl, p=this.program!
+  gl.disable(gl.STENCIL_TEST)
+  gl.colorMask(true,true,true,true)
+  gl.enable(gl.BLEND)
+  gl.blendEquation(gl.FUNC_ADD)
+  gl.blendFunc(gl.ONE,gl.ONE)
+  gl.useProgram(p)
+  gl.uniform2f(gl.getUniformLocation(p,'u_resolution'),target.width,target.height)
+  gl.uniform2f(gl.getUniformLocation(p,'u_shift'),0,0)
+  gl.enableVertexAttribArray(position)
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.vertices!)
+  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0)
+
+  const samples=geometry.hardEdge?[[.5,.5]]:[[.25,.25],[.75,.25],[.25,.75],[.75,.75]]
+  gl.uniform1f(gl.getUniformLocation(p,'u_weight'),1/samples.length)
+  let used=0
+  const flush=()=>{
+   if (!used) return
+   gl.bufferData(gl.ARRAY_BUFFER,this.data.subarray(0,used),gl.STREAM_DRAW)
+   gl.drawArrays(gl.TRIANGLES,0,used/2)
+   used=0
+  }
+  for (const [x,y] of samples) {
+   polygonWindingSpans(geometry.points,target.width,target.height,originX,originY,x,y,(left,right,row)=>{
+    if (used===this.data.length) flush()
+    const bottom=row+1
+    this.data.set([left,row,right,row,left,bottom,left,bottom,right,row,right,bottom],used)
+    used+=12
+   })
+  }
+  flush()
+ }
+
 }

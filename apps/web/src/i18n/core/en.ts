@@ -53,6 +53,12 @@ export const en = {
   "gallery.category.texture": "Textures",
   "gallery.category.charcoal": "Charcoal",
 
+  "canvasGradient.title": "Brush gradient",
+  "canvasGradient.default": "Foreground to transparent",
+  "canvasGradient.choose": "Choose GGR or SVG",
+  "canvasGradient.reset": "Use default gradient",
+  "canvasGradient.background": "Background color",
+  "canvasGradient.error": "Could not load the brush gradient.",
   "canvasPattern.title": "Fill pattern",
   "canvasPattern.none": "No pattern selected — this brush will not paint",
   "canvasPattern.choose": "Choose PNG",
@@ -463,6 +469,8 @@ export const en = {
   // (#458) The lock beside the rotation readout, and what that readout says
   // for itself once it is no longer a control.
   'room.rotationLock': 'Lock canvas rotation',
+  'room.mirrorHorizontal': 'Mirror canvas horizontally',
+  'room.mirrorVertical': 'Mirror canvas vertically',
   'room.rotationUnlock': 'Unlock canvas rotation',
   'room.rotationLockedHint': 'Rotation locked at {angle}°',
   'room.fitCanvas': 'Fit canvas',

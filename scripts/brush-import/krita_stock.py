@@ -9,7 +9,7 @@ import zipfile
 import subprocess
 from contextlib import ExitStack
 from brush_contract import Catalog
-from krita_import import convert_krita
+from krita_import import _BundleResources, convert_krita, register_krita_bundle
 
 LOCK = Path(__file__).with_name('krita-stock-sources.json')
 
@@ -56,7 +56,7 @@ def build(lock, cache, output, include_legacy=False, *, sequential_xy=False, str
     # Loose installed presets resolve resources from installed default bundles.
     # Keep those bundles open while lazy readers serve the per-preset converter.
     with ExitStack() as stack:
-        external = {}
+        external = _BundleResources({})
         selected = [entry for entry in lock['files'] if entry['group']!='legacy' or include_legacy]
         paths = {entry['path']:verified_source(entry,lock['sourceCommit'],cache) for entry in selected}
         for entry in selected:
@@ -64,13 +64,10 @@ def build(lock, cache, output, include_legacy=False, *, sequential_xy=False, str
             if path.suffix!='.bundle':
                 continue
             archive=stack.enter_context(zipfile.ZipFile(path))
-            for name in archive.namelist():
-                if entry['group']=='default' and path.name=='Krita_4_Default_Resources.bundle' and name=='brushes/leaves-scattered.svg':
-                    # The bundle was integrity-checked; helper independently
-                    # verifies the one SVG hash before invoking any renderer.
-                    external[path.name+'/'+name]=stock_svg(archive.read(name))
-                if name.lower().endswith(('.gbr','.gih','.png','.pat','.jpg','.jpeg','.webp')):
-                    external[path.name+'/'+name]=lambda z=archive,n=name:z.read(n)
+            register_krita_bundle(external, archive, path.name)
+            name = path.name + '/brushes/leaves-scattered.svg'
+            if entry['group']=='default' and path.name=='Krita_4_Default_Resources.bundle' and name in external:
+                external[name]=stock_svg(external[name]())
         return _convert_selected(lock,output,include_legacy,catalog,sources,duplicates,seen,selected,paths,external,convert_options)
 
 

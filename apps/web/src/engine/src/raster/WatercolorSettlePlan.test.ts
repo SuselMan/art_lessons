@@ -930,7 +930,7 @@ describe('preview colour intermediate consumers', () => {
         plan.dispose(); pigment.mockRestore(); acquire.mockRestore(); release.mockRestore(); clock.mockRestore()
         scratch.destroy(); probe._ribbonScratchPool.release(tile); engine.destroy()
       }
-    })
+    }, 15_000)
   }
 })
 

@@ -27,18 +27,201 @@ class SequentialXYTests(unittest.TestCase):
         normalized=copy.deepcopy(new);normalized['descriptor'].pop('id');normalized['descriptor'].pop('version');normalized['descriptor']['behavior'].pop('sequentialRandom')
         original=copy.deepcopy(old);original['descriptor'].pop('id');original['descriptor'].pop('version')
         self.assertEqual(normalized,original)
+    def test_root_pixel_fuzzy_opacity_and_flow_share_the_request_stream(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PressureFlow': 'true', 'FlowUseCurve': 'true', 'FlowSensor': '<params id="fuzzy"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        with_scatter = self.brush({**params, **PARAMS})['descriptor']
+        self.assertEqual(with_scatter['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(with_scatter)
+        for axis in ('X', 'Y'):
+            single_axis = self.brush({**params, **PARAMS, 'Scattering/Axis' + axis: 'false'})['descriptor']
+            self.assertEqual(single_axis['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+            self.assertEqual(single_axis['behavior']['strokeInput'], {'version':1, 'initialDirection':'cursorHistory'})
+            validate_policy(single_axis)
+
+    def test_root_pixel_fuzzy_retains_spacing_refresh_policy(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PaintOpSettings/updateSpacingBetweenDabs': 'true',
+        })['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {
+            **POLICY, 'policy': 'opacityFlow', 'updateSpacingBetweenDabs': True,
+        })
+        validate_policy(descriptor)
+
+    def test_root_pixel_fuzzy_combines_with_pressure_and_fuzzy_stroke(self):
+        descriptor = self.brush({
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true',
+            'OpacitySensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/><ChildSensor id="fuzzystroke"/></params>',
+            'PressureFlow': 'true', 'FlowUseCurve': 'true', 'FlowSensor': '<params id="pressure"/>',
+        })['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        expression = behavior['modulations']['opacity'][0]['combine']
+        self.assertEqual([leaf['control'] for leaf in expression['scaling']], ['pressure'])
+        self.assertEqual([leaf['control'] for leaf in expression['additive']], ['random', 'strokeRandom'])
+
+    def test_fuzzy_opacity_can_follow_deterministic_or_fuzzy_size(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PaintOpAction': '1',
+            'PressureOpacity': 'true', 'OpacityUseCurve': 'true', 'OpacitySensor': '<params id="fuzzy"/>',
+            'PressureSize': 'true', 'SizeUseCurve': 'true', 'SizeSensor': '<params id="perspective"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['modulations']['size'][0]['control'], 'perspective')
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        fuzzy_size = self.brush({**params, 'SizeSensor': '<params id="fuzzy"/>'})['descriptor']
+        self.assertEqual(fuzzy_size['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(fuzzy_size)
+
+    def test_single_fuzzy_rotation_uses_the_ordered_request_stream(self):
+        params = dict(PARAMS, PressureScatter='false', PressureRotation='true',
+                      RotationUseCurve='true', RotationValue='0.5',
+                      RotationSensor='<params id="fuzzy"><curve>0,0;.5,.2;1,1;</curve></params>')
+        behavior = self.brush(params)['descriptor']['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        self.assertNotIn('dynamics', behavior)
+        rotation = behavior['rotation']['composition']
+        self.assertEqual(rotation['strength'], .5)
+        self.assertEqual(rotation['additive'][0]['control'], 'random')
+        self.assertLess(rotation['additive'][0]['curve']['samples'][128], .3)
+
+    def test_fuzzy_rotation_preserves_pressure_in_with_ordered_requests(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PressureRotation': 'true', 'RotationUseCurve': 'true',
+            'RotationSensor': '<params id="sensorslist"><ChildSensor id="fuzzy"/><ChildSensor id="pressurein"/></params>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        self.assertEqual(behavior['rotation']['composition']['scaling'][0]['control'], 'pressureIn')
+        validate_policy(descriptor)
+
+    def test_fuzzy_rotation_and_compound_ratio_use_request_stream_before_scatter(self):
+        descriptor = self.brush({
+            **PARAMS,
+            'PressureRotation': 'true', 'RotationUseCurve': 'true',
+            'RotationSensor': '<params id="fuzzy"/>',
+            'PressureRatio': 'true', 'RatioUseCurve': 'true',
+            'RatioSensor': '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="fuzzy"/></params>',
+        })['descriptor']
+        behavior = descriptor['behavior']
+        self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        self.assertEqual(behavior['rotation']['composition']['additive'][0]['control'], 'random')
+        roundness = behavior['modulations']['roundness']
+        self.assertEqual([control['control'] for control in roundness], ['pressure', 'random', 'off'])
+        self.assertEqual(roundness[2]['curve'], [[0, 1], [1, 1]])
+        validate_policy(descriptor)
+
+    def test_standard_fuzzy_softness_uses_request_stream(self):
+        for shape, antialias in [('circle', '0'), ('circle', '1'), ('rect', '1')]:
+            with self.subTest(shape=shape, antialias=antialias):
+                definition = (PARAMS['brush_definition'].replace('id="gauss"', 'id="default"')
+                              .replace('type="circle"', f'type="{shape}"')
+                              .replace('antialiasEdges="0"', f'antialiasEdges="{antialias}"'))
+                descriptor = self.brush({
+                    'brush_definition': definition,
+                    'PressureSoftness': 'true', 'SoftnessUseCurve': 'true', 'SoftnessValue': '.8',
+                    'SoftnessSensor': '<params id="fuzzy"/>',
+                })['descriptor']
+                behavior = descriptor['behavior']
+                profile = descriptor['tip']['profile']
+                self.assertEqual(profile['kind'], 'standard')
+                self.assertEqual(profile['shape'], 'ellipse' if shape == 'circle' else 'rectangle')
+                self.assertEqual(profile['antialias'], antialias == '1')
+                self.assertEqual(behavior['softness'], .8)
+                self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+                validate_policy(descriptor)
+
+    def test_curve_generator_fuzzy_softness_uses_request_stream(self):
+        for shape, profile in [('circle', 'radialCurveSoftness'), ('rect', 'curveRectangleSoftness')]:
+            with self.subTest(shape=shape):
+                definition = (PARAMS['brush_definition'].replace('id="gauss"', 'id="soft"')
+                              .replace('type="circle"', f'type="{shape}"')
+                              .replace('diameter="60"', 'diameter="60" softness_curve="0,1;0.4,0.8;1,0"'))
+                descriptor = self.brush({
+                    'brush_definition': definition,
+                    'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
+                    'SoftnessSensor': '<params id="fuzzy"/>',
+                })['descriptor']
+                self.assertEqual(descriptor['tip']['profile']['kind'], profile)
+                self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+                validate_policy(descriptor)
+
+    def test_gaussian_fuzzy_softness_advances_stream_without_mask_response(self):
+        for shape, antialias, profile in (
+                ('circle', '0', 'gaussian'), ('circle', '1', 'gaussian'),
+                ('rect', '0', 'gaussian2D'), ('rect', '1', 'gaussian2D')):
+            with self.subTest(shape=shape, antialias=antialias):
+                definition = (PARAMS['brush_definition'].replace('type="circle"', f'type="{shape}"')
+                              .replace('antialiasEdges="0"', f'antialiasEdges="{antialias}"'))
+                descriptor = self.brush({
+                    'brush_definition': definition,
+                    'PressureSoftness': 'true', 'SoftnessUseCurve': 'true',
+                    'SoftnessSensor': '<params id="fuzzy"/>',
+                    'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
+                    'SpacingSensor': '<params id="fuzzy"/>',
+                })['descriptor']
+                behavior = descriptor['behavior']
+                self.assertEqual(descriptor['tip']['profile']['kind'], profile)
+                self.assertEqual(descriptor['tip']['profile']['antialias'], antialias == '1')
+                self.assertNotIn('softness', behavior)
+                self.assertEqual(behavior['modulations']['softness'][0]['control'], 'random')
+                self.assertEqual(behavior['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+                validate_policy(descriptor)
+
+    def test_fuzzy_spacing_uses_request_stream_with_and_without_updates(self):
+        params = {
+            'brush_definition': PARAMS['brush_definition'],
+            'PressureSpacing': 'true', 'SpacingUseCurve': 'true',
+            'SpacingSensor': '<params id="fuzzy"/>',
+        }
+        descriptor = self.brush(params)['descriptor']
+        self.assertEqual(descriptor['behavior']['sequentialRandom'], {**POLICY, 'policy': 'opacityFlow'})
+        validate_policy(descriptor)
+        updates = self.brush({**params, 'PaintOpSettings/updateSpacingBetweenDabs': 'true'})
+        self.assertEqual(updates['descriptor']['behavior']['sequentialRandom'],
+                         {**POLICY, 'policy': 'opacityFlow', 'updateSpacingBetweenDabs': True})
+        validate_policy(updates['descriptor'])
+
     def test_ineligible_presets_stay_unchanged_even_with_explicit_opt_in(self):
         for patch in [{'Scattering/AxisY':'false'}, {'Scattering/AxisX':'false'}, {'PressureScatter':'false'},
                       {'brush_definition':PARAMS['brush_definition'].replace('antialiasEdges="0"','antialiasEdges="1"')},
                       {'brush_definition':PARAMS['brush_definition'].replace('ratio="1"','ratio=".5"')},
                       {'PressureRotation':'true','RotationSensor':'<params id="fuzzy"/>'}]:
             params={**PARAMS,**patch};self.assertEqual(self.brush(params),self.brush(params,opt_in=True))
-    def test_child_never_gets_a_sequential_policy_and_dual_parent_is_ineligible(self):
-        p={**PARAMS,'MaskingBrush/Enabled':'true'}
+    def test_native_dual_components_retain_opt_in_axis_policies(self):
+        p={**PARAMS,'PaintOpAction':'2','MaskingBrush/Enabled':'true'}
         p.update({'MaskingBrush/Preset/'+key:value for key,value in PARAMS.items()})
         old=self.brush(p);new=self.brush(p,opt_in=True)
-        self.assertEqual(old,new);self.assertFalse(compatible(new['descriptor']))
-        self.assertNotIn('sequentialRandom',new['descriptor']['behavior']['dual']['brush']['behavior'])
+        before=old['descriptor'];after=new['descriptor'];self.assertEqual(after['version'],190)
+        for d in (before,before['behavior']['dual']['brush']):self.assertNotIn('sequentialRandom',d['behavior'])
+        for d in (after,after['behavior']['dual']['brush']):self.assertEqual(d['behavior']['sequentialRandom'],{'version':1,'kind':'qt5Taus88','policy':'scatterAxes'})
+        original=copy.deepcopy(old);current=copy.deepcopy(new)
+        for record in (original,current):
+            root=record['descriptor'];child=root['behavior']['dual']['brush']
+            for d in (root,child):d.pop('id');d['behavior'].pop('sequentialRandom',None)
+        self.assertEqual(original,current)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);path=root/'bundle.grafetto-brushes.json'
+            path.write_text(json.dumps({'library':{'schemaVersion':1,'brushes':[new],'assets':[],'skipped':[]},'assets':{}}))
+            out=convert.Catalog(root/'out');convert.portable_bundle(path,out);self.assertEqual(out.brushes,[new])
     def test_consumer_family_gates_reject_each_other_random_or_effect_path(self):
         source=self.brush()['descriptor']
         mutations=[lambda d:d.update(model='mixer'),lambda d:d.update(texture={}),lambda d:d.update(wet={}),lambda d:d.update(paperInteraction=.1),

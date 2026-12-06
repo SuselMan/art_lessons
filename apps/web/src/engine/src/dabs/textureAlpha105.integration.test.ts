@@ -13,7 +13,7 @@ it('admits root Pixel and modern MASK105, closes104/child/family, preserves old7
   expect(isBrushLibrary(lib(d))).toBe(true);expect(usesColorSmudgeTexture(d)).toBe(true);expect(brushPreparationPlan(d).capabilities).toContain('colorSmudgeTexture')
   d.version=104;expect(isBrushLibrary(lib(d))).toBe(false);expect(()=>usesColorSmudgeTexture(d)).toThrow();d.version=105
   d.model='stamp';delete d.mixer;expect(isBrushLibrary(lib(d))).toBe(true);expect(brushPreparationPlan(d).capabilities).toContain('stampEffects')
-  const child=structuredClone(d);d.texture=undefined;d.behavior!.dual={brush:child,blendMode:'multiply'};expect(isBrushLibrary(lib(d))).toBe(false);expect(()=>brushPreparationPlan(d)).toThrow('root')
+  const child=structuredClone(d);d.texture=undefined;d.behavior!.dual={brush:child,blendMode:'multiply'};expect(isBrushLibrary(lib(d))).toBe(false);expect(()=>brushPreparationPlan(d)).toThrow('Texture105 requires a prepared Pixel brush')
  }
  const old=brush();expect(isBrushLibrary(lib(old))).toBe(true);old.model='stamp';delete old.mixer;old.version=75;expect(isBrushLibrary(lib(old))).toBe(true)
 })

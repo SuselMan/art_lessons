@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { SmudgePainter } from './SmudgePainter'
+import { SmudgeImprintOwner, SmudgePainter } from './SmudgePainter'
 
 /** Lifecycle-only fixtures: no GL context or vendor pixels. */
 function fixture(strokeId: string | null = 'open') {
@@ -10,11 +10,16 @@ function fixture(strokeId: string | null = 'open') {
   const wetGestures = new Map([['owner', { charge: .7, secondary }]])
   const previous = { x: 1, y: 2 }
   const replayChunks = new Map([['owner', { strokeId: 'open', lastDab: previous }]])
+  // The transient maps now live on a SmudgeImprintOwner that the painter
+  // reads through activeImprintOwner, so the fixture owns one as well.
+  const owner = new SmudgeImprintOwner()
+  Reflect.set(owner, 'entries', imprints)
+  Reflect.set(owner, 'wetGestures', wetGestures)
+  Reflect.set(owner, 'replayChunks', replayChunks)
   Reflect.set(painter, 'carried', new Map())
   Reflect.set(painter, 'gl', { isContextLost: () => false })
-  Reflect.set(painter, 'imprints', imprints)
-  Reflect.set(painter, 'wetGestures', wetGestures)
-  Reflect.set(painter, 'replayChunks', replayChunks)
+  Reflect.set(painter, 'imprintOwner', owner)
+  Reflect.set(painter, 'activeImprintOwner', owner)
   Reflect.set(painter, 'scratchPool', { release })
   return { painter, buf, destroy, release, imprints, wetGestures, replayChunks, previous }
 }

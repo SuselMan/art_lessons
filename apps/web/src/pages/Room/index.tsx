@@ -93,6 +93,7 @@ import { QuickSettingsBar } from './panels/QuickSettingsBar'
 import { resolveDisplayName } from './participants/displayName'
 import { cameraTransformCss } from './viewport/cameraMath'
 import { connectRoomSocket } from './net/roomSocket'
+import { useGeneratorRecovery264 } from './net/generatorRecovery264'
 import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
@@ -955,12 +956,11 @@ function RoomEditor() {
   // bare state setter it replaces.
   }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork])
 
-  // (#493) restoreRoomState with what its two callers — the mount effect and
-  // the socket's catch-up — share bound once. See useRoomRestore.
+  const recoverStagedGenerator = useGeneratorRecovery264(outboxRef, socketRef, appliedOpIdsRef)
   const restoreRoom = useRoomRestore({
     restoreFromSnapshot, backfillHistory, applyRemoteOp, syncFromLogNow, markJoinRestoreDone, dispatchParticipants,
     setRestoreFailure, setRoomContentReady, latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
-    replayGate: replayGateRef.current,
+    replayGate: replayGateRef.current, recoverGenerator264: recoverStagedGenerator,
   })
 
   // ── mount engine ──────────────────────────────────────────────────────────────
@@ -1568,7 +1568,7 @@ function RoomEditor() {
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}
           pasteClipboard={() => { void pasteClipboard() }} deleteSelectionContents={deleteSelectionContents}
-          onCloneSourcePick={() => engineRef.current?.requestCloneSourcePick()}
+          onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
         />
         </div>

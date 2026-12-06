@@ -38,7 +38,7 @@ ENV NODE_ENV=production
 # prlimit comes from util-linux; SVG uses the same Node and runtime Sharp.
 # Text brush masks resolve an installed face offline; DejaVu is the declared
 # fallback, and the resulting pixels are captured in CAS for every client.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl python3 python3-venv util-linux fontconfig fonts-dejavu-core chromium && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl python3 python3-venv util-linux fontconfig fonts-dejavu-core liblcms2-2 chromium && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/server ./apps/server

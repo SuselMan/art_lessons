@@ -4,6 +4,7 @@ import type{BrushDynamic}from'@grafetto/shared'
 const dab={x:0,y:0,size:10,pressure:1,opacity:1,angle:0,aspectRatio:1,tiltX:0,tiltY:0,t:0}
 const leaf=(value:number):BrushDynamic=>({control:'pressure',minimum:0,jitter:0,curve:[[0,value],[1,value]]})
 it('native range5 applies constant before clamp and external radius once',()=>{const state=beginBrushBehavior(dab),control:BrushDynamic={control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:4,scaling:[leaf(.75),leaf(.75)],additive:[]}};expect(4*brushDynamicValue(control,dab,state,0)).toBe(5);delete control.combine!.policy;control.combine!.constant=.5;expect(.5*brushDynamicValue(control,dab,state,0)).toBe(.75);control.combine!.policy='native-scatter-v1';control.combine!.constant=2;expect(2*brushDynamicValue(control,dab,state,0)).toBe(3);control.combine!.constant=0;expect(brushDynamicValue(control,dab,state,0)).toBe(0)})
+it('uses a compound strength five with the native final range clamp',()=>{const state=beginBrushBehavior(dab),control:BrushDynamic={control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:5,scaling:[leaf(.75),leaf(.75)],additive:[]}};expect(5*brushDynamicValue(control,dab,state,0)).toBe(5);control.combine!.scaling=[leaf(.2),leaf(.2)];expect(5*brushDynamicValue(control,dab,state,0)).toBeCloseTo(2)})
 import{behaviorStampsForDab}from'./brushBehavior'
 import{scatter148}from'../../../../../../packages/shared/src/sensorScatter148.testFixture'
 import{brushDabRandom,brushDabSeed}from'./digitalBrushPresets'

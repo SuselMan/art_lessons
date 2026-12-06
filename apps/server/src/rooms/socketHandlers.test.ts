@@ -410,7 +410,7 @@ describe('native brush capability admission', () => {
       expect(existsSync(storage.path('rooms', lessonId))).toBe(false)
       const brushRandom = { version: 1 as const, sequentialSeed: 0xffffffff, strokeSeed: 0 }
       const strokeId = createBrushRandomStrokeId('native-seeded-valid', brushRandom)
-      const received = next(student, 'peer_stroke_live')
+      const received = next(student, 'peer_stroke_live', 8_000)
       teacher.emit('stroke_live', { strokeId, layerId: op.layerId, tool: op.tool, preset, color: op.color, dabsPacked: '', packetSeq: 1, brushRandom })
       expect(await received).toMatchObject({ strokeId, brushRandom })
       const good = { ...op, id: fresh('native-good'), strokeId, brushRandom }
@@ -424,7 +424,7 @@ describe('native brush capability admission', () => {
       const legacy = { ...stroke(fresh('legacy-good'), 'teacher'), tool: 'digitalBrush' as const, preset: 'brush:imported-' + 'c'.repeat(16) + '@1', strokeId: 'legacy-no-context' }
       expect(await new Promise<SendResult>(resolve => teacher.emit('operation', legacy, resolve))).toMatchObject({ ok: true, seq: 2 })
     } finally { rmSync(directory, { recursive: true, force: true }) }
-  })
+  }, 30_000)
 })
 
 

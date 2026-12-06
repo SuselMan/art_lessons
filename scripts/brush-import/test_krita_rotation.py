@@ -98,6 +98,24 @@ class RotationImportTests(unittest.TestCase):
                 self.assertAlmostEqual(math.cos(d['tip']['angle']+direction),math.cos(direction+math.radians(91)))
             self.assertTrue(any(x['feature']=='RotationDrawingAngle' for x in b['compatibility']))
 
+    def test_absolute_drawing_angle_does_not_use_strength_or_scaling_mode(self):
+        from curve_transfer import native_sensor_transfer
+        from krita_import import xml
+        from stroke_input import source_policy
+
+        sensor = '<params id="drawingangle" angleOffset="15" fanCornersEnabled="1" fanCornersStep="20"/>'
+        for mode, strength in [('1', '0'), ('4', '.3')]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                params = {'PressureRotation': 'true', 'RotationSensor': sensor,
+                          'RotationcurveMode': mode, 'RotationValue': strength}
+                policy = source_policy(params, xml, native_sensor_transfer)
+                self.assertEqual(policy['fanCorners'], {'stepDegrees': 20})
+                brush = self.brush(tmp, strength, '<params id="drawingangle" angleOffset="15"/>',
+                                   {'RotationcurveMode': mode})
+                descriptor = brush['descriptor']
+                self.assertEqual(descriptor['behavior']['rotation'], {'follow': 1, 'random': 'none'})
+                self.assertAlmostEqual(descriptor['tip']['angle'], math.radians(15))
+
     def test_combined_additive_and_scaling_and_keyed_stroke_random(self):
         with tempfile.TemporaryDirectory() as tmp:
             sensor='<params id="sensorslist"><ChildSensor id="fuzzy"><curve>0,0;1,1;</curve></ChildSensor><ChildSensor id="pressure"><curve>0,0;.5,.2;1,1;</curve></ChildSensor></params>'
@@ -106,7 +124,7 @@ class RotationImportTests(unittest.TestCase):
             self.assertEqual(c['strength'],.31);self.assertEqual(c['additive'][0]['control'],'random');self.assertEqual(c['scaling'][0]['control'],'pressure')
         with tempfile.TemporaryDirectory() as tmp:
             b=self.brush(tmp,'1','<params id="fuzzystroke"/>')
-            c=b['descriptor']['behavior']['rotation']['composition'];self.assertEqual(c['additive'][0]['control'],'strokeRandom');self.assertEqual(c['additive'][0]['randomSource'],{'kind':'qt5Taus88','key':'RotationFuzzyStroke'});self.assertNotIn('randomStream',c['additive'][0])
+            c=b['descriptor']['behavior']['rotation']['composition'];self.assertEqual(c['additive'][0]['control'],'strokeRandom');self.assertEqual(c['additive'][0]['randomSource'],{'kind':'qt6Taus88','key':'RotationFuzzyStroke'});self.assertNotIn('randomStream',c['additive'][0])
 
     def test_other_sensors_combinations_disabled_curve_and_outside_strength_stay_unsupported(self):
         cases=[
@@ -140,15 +158,32 @@ class RotationImportTests(unittest.TestCase):
                 self.assertEqual([d['control']for d in c['scaling']],['pressure','speed'])
                 self.assertFalse(any(x['feature']=='activeDynamics'and'PressureRotation'in x['detail']for x in b['compatibility']))
 
+    def test_bytearray_curve_mode_uses_qt_padding_and_integer_conversion(self):
+        sensor = '<params id="sensorslist"><ChildSensor id="pressure"/><ChildSensor id="speed"/></params>'
+        for encoded, expected in [('M!Q', 'sum'), ('+A', None)]:
+            with self.subTest(encoded=encoded), tempfile.TemporaryDirectory() as tmp:
+                resources = (
+                    '<param name="PressureRotation">true</param>'
+                    '<param name="RotationSensor"><![CDATA[' + sensor + ']]></param>'
+                    '<param name="RotationcurveMode" type="bytearray">' + encoded + '</param>'
+                )
+                path = Path(tmp)/'Rotation.kpp'
+                path.write_bytes(kpp(resources=resources))
+                catalog = convert.Catalog(Path(tmp)/'out')
+                convert_krita(path, catalog)
+                self.assertEqual(catalog.skipped, [])
+                composition = catalog.brushes[0]['descriptor']['behavior']['rotation']['composition']
+                self.assertEqual(composition.get('scalingMode'), expected)
+
     def test_locked_and_curved_absolute_direction_records_author_input(self):
-        for locked in ['true','false']:
-            sensor='<params id="drawingangle" lockedAngleMode="'+locked+'" angleOffset="45" fanCornersEnabled="true" fanCornersStep="30"><curve>0,0;.5,.2;1,1;</curve></params>'
+        for locked, fan, expect_locked, expect_fan in [('1','1',True,False),('0','1',False,True),('true','true',False,False)]:
+            sensor='<params id="drawingangle" lockedAngleMode="'+locked+'" angleOffset="45" fanCornersEnabled="'+fan+'" fanCornersStep="30"><curve>0,0;.5,.2;1,1;</curve></params>'
             with tempfile.TemporaryDirectory()as tmp:
                 b=self.brush(tmp,'.5',sensor)
                 d=b['descriptor'];p=d['behavior']['rotation']['composition']
-                self.assertEqual(d['version'],61);self.assertEqual(p['absolute']['locked'],locked=='true');self.assertEqual(p['absolute']['angleOffset'],45)
+                self.assertEqual(d['version'],61);self.assertEqual(p['absolute']['locked'],expect_locked);self.assertEqual(p['absolute']['angleOffset'],45)
                 self.assertLess(p['absolute']['curve']['samples'][128],.3)
-                self.assertEqual('fanCorners'in d['behavior']['strokeInput'],locked=='false')
+                self.assertEqual('fanCorners'in d['behavior']['strokeInput'],expect_fan)
                 self.assertFalse(any(x['feature']=='activeDynamics'and'PressureRotation'in x['detail']for x in b['compatibility']))
 
 

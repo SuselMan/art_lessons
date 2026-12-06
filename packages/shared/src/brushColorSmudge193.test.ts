@@ -1,5 +1,6 @@
 import {describe,it,expect}from'vitest'
-import{hasColorSmudge193Scope,COLOR_SMUDGE193_COMPOSITES,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
+import{hasColorSmudge193Scope,isColorSmudge193Wash,COLOR_SMUDGE193_COMPOSITES,COLOR_SMUDGE193_WASH_COMPOSITES,resolveStationary195Role,isBrushLibrary,hasBrushSourceInputs,type BrushDescriptor}from'./brushes.js'
+import{BRUSH_BLEND_MODES,type BrushBlendMode}from'./brushBehavior.js'
 import{filter147}from'./filterSmudge147.testFixture.js'
 import{library192,FILTER192_MASK,FILTER192_FRAME}from'./filterMask192.testFixture.js'
 function smudge(modern=false):BrushDescriptor{
@@ -40,5 +41,49 @@ describe('whole Color Smudge193 combinations',()=>{
  it('requires captured source geometry for the new whole role and preserves old admission',()=>{
   const d=smudge(),dab={x:0,y:0,size:16,pressure:1,tiltX:0,tiltY:0,aspectRatio:1,angle:0,opacity:1,t:0,sourceSize:16,sourceScale:1,sourceAngle:Math.PI/7};expect(hasBrushSourceInputs(d,[dab])).toBe(true);expect(hasBrushSourceInputs(d,[{...dab,sourceSize:undefined}])).toBe(false)
   d.version=176;d.mixer!.colorRateComposite='softLight';expect(isBrushLibrary(library192(d))).toBe(false)
+ })
+})
+it('admits compound native Scatter only at the matching root target',()=>{
+ const d=smudge(),leaf={control:'pressure' as const,minimum:0,jitter:0,curve:[[0,1],[1,1]] as [number,number][]}
+ d.scatter={count:1,radius:5,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0}
+ d.behavior!.scatter={countJitter:0,bothAxes:true,placement:'xyUniform'}
+ d.behavior!.modulations={scatter:[{control:'off',minimum:0,jitter:0,combine:{policy:'native-scatter-v1',mode:'sum',constant:5,scaling:[leaf,leaf],additive:[]}}]}
+ expect(isBrushLibrary(library192(d))).toBe(true)
+ d.scatter.radius=4;expect(isBrushLibrary(library192(d))).toBe(false)
+})
+describe('#872 saved Color Smudge Wash',()=>{
+ const wash=(blendMode:BrushBlendMode='normal')=>{const d=smudge(true);d.mixer!.colorRateComposite='alphaDarken';d.behavior!.rendering={...d.behavior!.rendering!,mode:'buildUp',accumulation:'alphaDarken',blendMode};return d}
+ it('admits the indirect stroke with every Grafetto merge composite',()=>{
+  for(const mode of BRUSH_BLEND_MODES){const d=wash(mode);expect(isColorSmudge193Wash(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
+  const legacy=wash();delete legacy.mixer!.algorithm;expect(isBrushLibrary(library192(legacy))).toBe(true)
+  const plain=smudge(true);expect(isColorSmudge193Wash(plain)).toBe(false)
+ })
+ it('admits overlay source, stamp colour and preset merge ops outside BrushBlendMode',()=>{
+  const overlay=wash('multiply');overlay.mixer!.source='projectionCanvas';expect(isBrushLibrary(library192(overlay))).toBe(true);expect(isColorSmudge193Wash(overlay)).toBe(true)
+  const stamp=wash();stamp.mixer!.algorithm='krita-stamp';stamp.tip={kind:'bitmap',hardness:1,aspect:1,angle:0,rotation:'fixed',mask:FILTER192_MASK,maskBounds:{x:0,y:0,width:1,height:1},color:{planes:[FILTER192_MASK,FILTER192_MASK,FILTER192_MASK]}};expect(isBrushLibrary(library192(stamp))).toBe(true)
+  for(const op of COLOR_SMUDGE193_WASH_COMPOSITES){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true);expect(isColorSmudge193Wash(d),op).toBe(true)}
+ })
+ it('#872 admits other RGBA8 GenericSC foreground ops and marker merge ops, not Copy',()=>{
+  for(const mode of['hsyTint','xor','hardOverlay','pNormA','allanon','modulo','luminositySAI','pixelGreater','dissolve','pixelCopy']as const){const d=smudge(true);d.mixer!.colorRateComposite=mode;expect(hasColorSmudge193Scope(d),mode).toBe(true);expect(isBrushLibrary(library192(d)),mode).toBe(true)}
+  const foregroundCopy=smudge(true);Object.assign(foregroundCopy.mixer!,{colorRateComposite:'copy'});expect(hasColorSmudge193Scope(foregroundCopy)).toBe(false)
+  for(const op of['hsyTint','xor','modulo','luminositySAI','greater','dissolve']as const){const d=wash();d.mixer!.washComposite=op;expect(isBrushLibrary(library192(d)),op).toBe(true)}
+  const copy=wash();Object.assign(copy.mixer!,{washComposite:'copy'});expect(isBrushLibrary(library192(copy))).toBe(false)
+ })
+ it('admits airbrushed Wash as the stationary195 Smudge role',()=>{
+  const d=wash('screen');d.version=195;d.behavior!.timing={version:2,rate:20,hostRate:20,updateSpacingBetweenDabs:false,ignoreDistanceSpacing:false}
+  expect(resolveStationary195Role(d)).toMatchObject({family:'smudge'});expect(isBrushLibrary(library192(d))).toBe(true);expect(isColorSmudge193Wash(d)).toBe(true)
+ })
+ it('rejects Lightness, erase flag, misplaced merge ops and mismatched colour-rate ops',()=>{
+  const edits:Array<(d:BrushDescriptor)=>void>=[
+   d=>{d.mixer!.algorithm='krita-stamp'},
+   d=>{d.mixer!.paintThickness={value:.5,mode:'overlay'}},
+   d=>{d.behavior!.erase=true},
+   d=>{d.mixer!.colorRateComposite='normal'},
+   d=>{d.behavior!.rendering!.accumulation='directOver'},
+   d=>{d.mixer!.washComposite='grainMerge';d.behavior!.rendering!.blendMode='multiply'},
+   d=>{d.mixer!.washComposite='dodge' as never},
+   d=>{d.mixer!.washComposite='erase';d.mixer!.colorRateComposite='normal';d.behavior!.rendering!.accumulation='directOver'},
+  ]
+  for(const[i,edit]of edits.entries()){const d=wash();edit(d);expect(isBrushLibrary(library192(d)),String(i)).toBe(false)}
  })
 })

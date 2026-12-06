@@ -18,7 +18,7 @@ for (const kind of ['shape', 'area_fill', 'area_paste'] as const) {
       await joinRoom(peer, roomId)
       await student.setOffline(true)
       await transport.cut()
-      await expect(peer.getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
+      await expect(peer.getByRole('banner').getByRole('status').filter({ hasText: 'No connection' })).toBeVisible()
 
       await peer.getByRole('button', { name: 'Shape', exact: true }).click()
       const box = await peer.locator('canvas').first().boundingBox()

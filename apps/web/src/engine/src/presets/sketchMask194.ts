@@ -60,9 +60,11 @@ export function prepareSketchMask194(brush:BrushDescriptor,execution?:BrushExecu
    return proceduralMaskAlpha(x,y,w,h,profile,angle,lookup,1,radial,tip.autoShape?.spikes??2,rectangle)
   }
   return{left,top,width,height,radius:Math.max(width,height)/2,generated:true,contains(px,py){
-   if(px<left||py<top||px>=left+width||py>=top+height)return false
-   const mx=qRound(px-dab.x+width/2),my=qRound(py-dab.y+height/2)
-   if(mx<0||my<0||mx>=width||my>=height)return false
+   if(px<left||py<top||px>left+width||py>top+height)return false
+   // Krita checks QRectF containment, then bounds-checks the linear dab index.
+   const index=qRound(py-dab.y+height/2)*width+qRound(px-dab.x+width/2)
+   if(index<0||index>=width*height)return false
+   const mx=index%width,my=Math.floor(index/width)
    const alpha=sample(mx,my)
    return(noise?autoMaskNoiseAlpha(alpha,noise,noiseKey,mx,my):alpha)!==0
   }}

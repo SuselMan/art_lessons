@@ -28,9 +28,13 @@ class FilterHostInitial186Tests(unittest.TestCase):
   for flags in changes:
    with self.subTest(flags=flags),tempfile.TemporaryDirectory()as tmp:
     with self.assertRaisesRegex(ValueError,'186'):preset(self.raw(flags=flags),'Own186.kpp',Catalog(Path(tmp)),{})
- def test_alias_literals_not_normalized_for_identity_and_old_whole_records(self):
+ def test_alias_literals_not_normalized_for_identity(self):
   with tempfile.TemporaryDirectory()as tmp:
    root=Path(tmp);a=self.raw();b=self.raw(flags={'PaintOpSettings/isAirbrushing':None,'AirbrushOption/isAirbrushing':'true'});first=preset(a,'Own186.kpp',Catalog(root/'a'),{});second=preset(b,'Own186.kpp',Catalog(root/'b'),{});self.assertEqual(first['descriptor']['version'],186);self.assertEqual(second['descriptor']['version'],186);self.assertNotEqual(first['descriptor']['id'],second['descriptor']['id']);self.assertNotEqual(hashlib.sha256(a).digest(),hashlib.sha256(b).digest())
+ @unittest.skipUnless(os.environ.get('FILTER186_BASE_FILE'), 'Historical importer requires FILTER186_BASE_FILE')
+ def test_old_whole_records(self):
+  with tempfile.TemporaryDirectory()as tmp:
+   root=Path(tmp)
    source=os.environ['FILTER186_BASE_FILE'];spec=importlib.util.spec_from_file_location('filter186_old',source);old=importlib.util.module_from_spec(spec);spec.loader.exec_module(old)
    for kind,bitmap in [('invert',False),('gaussian blur',False),('unsharp',False),('invert',True),('desaturate',True)]:
     raw=self.raw(kind,bitmap,{'PaintOpSettings/isAirbrushing':'false'});im=Image.open(io.BytesIO(raw));im.load();r=xml(im.info['preset']);params={n.get('name'):n.text or''for n in r.findall('param')};before=old.filter_preset(raw,r,params,'Old.kpp',Catalog(root/('old'+kind+str(bitmap))),{});after=preset(raw,'Old.kpp',Catalog(root/('new'+kind+str(bitmap))),{});self.assertEqual(after,before)

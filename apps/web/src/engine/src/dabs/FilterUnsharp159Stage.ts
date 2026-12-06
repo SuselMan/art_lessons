@@ -25,7 +25,7 @@ export class FilterUnsharp159Stage{
  forget():void{this.program=undefined}
  destroy():void{if(this.program)this.gl.deleteProgram(this.program);this.forget()}
  paint(original:AccumulationBuffer,blur:AccumulationBuffer,output:AccumulationBuffer,rect:WorldRect,filter:StageSettings159):void{
-  if(!this.program||filter.kind!=='unsharp'||!Number.isFinite(filter.amount)||filter.amount<0||filter.amount>5||!Number.isInteger(filter.threshold)||filter.threshold<0||filter.threshold>255)throw Error('Unsharp159 program/scope')
+  if(!this.program||filter.kind!=='unsharp'||!Number.isFinite(filter.amount)||filter.amount<0||filter.amount>99.99||!Number.isInteger(filter.threshold)||filter.threshold<0||filter.threshold>255)throw Error('Unsharp159 program/scope')
   if(original.width!==blur.width||original.height!==blur.height||output.width!==original.width||output.height!==original.height||new Set([original.texture,blur.texture,output.texture]).size!==3)throw Error('Unsharp159 stage dimensions/alias')
   const gl=this.gl,p=this.program;output.beginReplaceDraw();try{gl.useProgram(p);for(const[unit,buffer,name]of[[0,original,'u_original'],[1,blur,'u_blur']]as const){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,buffer.texture);gl.uniform1i(gl.getUniformLocation(p,name),unit)}gl.uniform3f(gl.getUniformLocation(p,'u_unsharp'),filter.amount,filter.threshold,filter.lightnessOnly?1:0);this.draw(p,output,rect)}finally{output.endDraw()}
  }

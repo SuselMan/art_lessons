@@ -4,7 +4,7 @@ import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
-import { hasExperimentCurrentPattern158Scope, makeBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
+import { hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
 
 import { isFloatingPanelTool, TOOL_DISPLAY } from '../../components/FloatingToolPanel/tools'
 import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/slots'
@@ -175,7 +175,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       const color = getToolColor(state.toolSettings, 'digitalBrush')
       const result = await engine.prepareBrush(preset, {
         signal: controller.signal, pattern,
-        ...(value.startsWith('digital:') ? { gradient: makeBrushGradient([...color, 1], [1, 1, 1, 1]) } : {}),
+        ...(value.startsWith('digital:') && state.canvasGradientSelection?.room !== board ? { gradient: makeDefaultBrushGradient(color) } : {}),
       })
       if (controller.signal.aborted || result.status === 'cancelled' || useRoomStore.getState().boardId !== board) return
       if (result.status === 'skipped') throw new Error('Brush texture budget exceeded')

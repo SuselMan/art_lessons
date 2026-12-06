@@ -10,3 +10,14 @@ it('equal121 rejects root tuple, RGB/alpha side/count, malformed refs, policy, c
  const parent=brush121();delete parent.tip.animation;delete parent.tip.color;parent.tip={kind:'round',angle:0,aspect:1,hardness:1,rotation:'fixed'};parent.behavior!.dual={brush:brush121(),blendMode:'normal'};expect(isBrushLibrary(library(parent))).toBe(false)
 })
 it('equal121 uses captured ordinary channels with safe canonical overshoot, no palette/source fallback',()=>{const d=brush121();expect(hasBrushSourceInputs(d,[{...dab121,tiltX:101.52}])).toBe(true);for(const tiltX of[NaN,Infinity,1e30])expect(hasBrushSourceInputs(d,[{...dab121,tiltX}])).toBe(false);const missing={...dab121};Reflect.deleteProperty(missing,'tiltX');expect(hasBrushSourceInputs(d,[missing])).toBe(false);expect(hasBrushSourceInputs(d,[],missing)).toBe(false)})
+it('bounds rank-one RGBA inventories by actual EOF frames independently of tensor size',()=>{
+ const brush=brush121('dimensions')
+ const animation=brush.tip.animation!
+ animation.dimensions=[{mode:'pressure',rank:32},{mode:'constant',rank:1},{mode:'xtilt',rank:32}]
+ expect(isBrushLibrary(library(brush))).toBe(true)
+ animation.dimensions=[{mode:'pressure',rank:2},{mode:'xtilt',rank:1}]
+ expect(isBrushLibrary(library(brush))).toBe(true) // 3 cells: native integer strides are both 1
+ animation.dimensions.reverse()
+ expect(isBrushLibrary(library(brush))).toBe(false)
+})
+it('admits121 angular with the stroke-origin cursor and rejects unknown cursors',()=>{for(const [policy,ok] of [['first-request-v1',true],['stroke-origin-v1',true],['other-v1',false]]as const){const b=brush121('angular');(b.tip.animation as {cursorPolicy?:string}).cursorPolicy=policy;expect(isEqualOriginalRgbaGih121(b)).toBe(ok);expect(isBrushLibrary(library(b))).toBe(ok)}})

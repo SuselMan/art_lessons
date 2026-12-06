@@ -2,7 +2,7 @@
 import math
 
 def mypaint_timer177_header(d):
-    if not isinstance(d,dict)or type(d.get('version'))is not int or d['version']!=177 or d.get('model')!='stamp'or d.get('paperInteraction')!=0:return False
+    if not isinstance(d,dict)or type(d.get('version'))is not int or d['version'] not in (177,256) or d.get('model')!='stamp'or d.get('paperInteraction')!=0:return False
     m=d.get('mypaint');b=d.get('behavior');tip=d.get('tip')
     if not isinstance(m,dict)or m.get('surfacePolicy')!='krita-legacy-v1'or not isinstance(b,dict)or b.get('version')!=2 or set(b)-{'version','rendering','timing','spacing'}or not isinstance(tip,dict):return False
     t=b.get('timing');s=b.get('spacing');render=b.get('rendering')

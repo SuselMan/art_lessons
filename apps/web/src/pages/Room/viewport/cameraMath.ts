@@ -215,6 +215,8 @@ export function fitZoom(
 }
 
 export function worldToScreen(worldX: number, worldY: number, vp: Viewport): { x: number; y: number } {
+  if ((vp.mirror ?? 0) & 1) worldX = -worldX
+  if ((vp.mirror ?? 0) & 2) worldY = -worldY
   const cos = Math.cos(vp.angle)
   const sin = Math.sin(vp.angle)
   return {
@@ -229,8 +231,8 @@ export function screenToWorld(screenX: number, screenY: number, vp: Viewport): {
   const cos = Math.cos(vp.angle)
   const sin = Math.sin(vp.angle)
   return {
-    x: (dx * cos + dy * sin) / vp.zoom,
-    y: (-dx * sin + dy * cos) / vp.zoom,
+    x: (dx * cos + dy * sin) / vp.zoom * ((vp.mirror ?? 0) & 1 ? -1 : 1),
+    y: (-dx * sin + dy * cos) / vp.zoom * ((vp.mirror ?? 0) & 2 ? -1 : 1),
   }
 }
 
@@ -278,7 +280,7 @@ export function viewCentreWorld(
  *  in Room.module.css), matching `.canvasWrap`'s own transform-origin for
  *  the same reason. */
 export function cameraTransformCss(vp: Viewport): string {
-  return `translate(${vp.cx}px,${vp.cy}px) rotate(${vp.angle}rad) scale(${vp.zoom})`
+  return `translate(${vp.cx}px,${vp.cy}px) rotate(${vp.angle}rad) scale(${vp.zoom})${vp.mirror ? ` scale(${vp.mirror & 1 ? -1 : 1},${vp.mirror & 2 ? -1 : 1})` : ''}`
 }
 
 /** The world-space rect currently visible in the viewport — used by the
@@ -390,8 +392,8 @@ export function pinchViewport(
   const applied = zoom / vp.zoom
   return rotateViewportAround(
     {
+      ...vp,
       zoom,
-      angle: vp.angle,
       cx: prevMid.x + (vp.cx - prevMid.x) * applied + (currMid.x - prevMid.x),
       cy: prevMid.y + (vp.cy - prevMid.y) * applied + (currMid.y - prevMid.y),
     },

@@ -1,7 +1,27 @@
-import {isStationary195Structure,type BrushStructurePolicy} from './brushStructurePolicy.js'
+import {isStationary195Structure,STATIONARY195_STRUCTURE,type BrushStructurePolicy} from './brushStructurePolicy.js'
 import {BRUSH_BLEND_MODES,isBrushBehavior,type BrushBlendMode} from './brushBehavior.js'
-export type ColorSmudgeComposite193 = BrushBlendMode | 'dodge' | 'burn' | 'grainMerge' | 'grainExtract' | 'negation' | 'erase' | 'parallel' | 'behind'
+import {isMarkerComposite,type MarkerComposite} from './brushRgbComposite.js'
+/** These native smudge composites select dedicated RGB paths at Wash merge. */
+const rgbTransferModes = [
+  'pixelCopyRed', 'pixelCopyGreen', 'pixelCopyBlue', 'pixelCombineNormal', 'pixelTangentNormalMap',
+  'pixelDestinationIn', 'pixelDestinationAtop', 'pixelCopy', 'pixelIn', 'pixelOut', 'pixelBumpmap',
+  'softLightPhotoshop', 'pixelAlphaDarken', 'pixelMarker', 'pixelGreater',
+] as const
+type ColorSmudgeRgbTransfer = typeof rgbTransferModes[number]
+export function isColorSmudgeRgbTransfer(value: unknown): value is ColorSmudgeRgbTransfer {
+  return (rgbTransferModes as readonly unknown[]).includes(value)
+}
+export type ColorSmudgeForeground872 = ColorSmudgeRgbTransfer | Exclude<MarkerComposite, 'copy' | 'behind'>
+export function isColorSmudgeForeground872(v:unknown):v is ColorSmudgeForeground872 {
+  return isColorSmudgeRgbTransfer(v)||isMarkerComposite(v)&&v!=='copy'&&v!=='behind'
+}
+/** alphaDarken is also the fixed foreground op on the temporary Wash device. */
+export type ColorSmudgeComposite193 = BrushBlendMode | 'dodge' | 'burn' | 'grainMerge' | 'grainExtract' | 'negation' | 'erase' | 'parallel' | 'behind' | 'alphaDarken' | ColorSmudgeForeground872
 export const COLOR_SMUDGE193_COMPOSITES:readonly ColorSmudgeComposite193[]=[...BRUSH_BLEND_MODES,'dodge','burn','grainMerge','grainExtract','negation','erase','parallel','behind']
+/** Wash merge ops outside BrushBlendMode; rendering.blendMode stays 'normal'. */
+export type ColorSmudgeWashComposite193=ColorSmudgeRgbTransfer|'grainMerge'|'grainExtract'|'negation'|'parallel'|'behind'|'erase'|Exclude<MarkerComposite,'copy'|'softLightPhotoshop'>
+export function isColorSmudgeWashComposite193(v:unknown):v is ColorSmudgeWashComposite193 { return isColorSmudgeRgbTransfer(v)||(COLOR_SMUDGE193_WASH_COMPOSITES as readonly unknown[]).includes(v)||isMarkerComposite(v)&&v!=='copy'&&v!=='softLightPhotoshop' }
+export const COLOR_SMUDGE193_WASH_COMPOSITES:readonly ColorSmudgeWashComposite193[]=['grainMerge','grainExtract','negation','parallel','behind','erase']
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k))
 const unit=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1
@@ -9,14 +29,20 @@ const unit=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1
  * isBrushLibrary. No foreign engine, independent mask or carried reservoir can
  * acquire this capability merely by choosing a version or composite alias. */
 export function hasColorSmudge193Scope(v:unknown):boolean { return colorSmudge193Structure(v) }
+/** Krita saved Wash (airbrushed 195 included): dabs smudge an empty stroke scratch, merged once with the preset composite. */
+export function isColorSmudge193Wash(v:unknown):boolean { return (hasColorSmudge193Scope(v)||colorSmudge193Structure(v,STATIONARY195_STRUCTURE))&&obj(v)&&obj(v.behavior)&&obj(v.behavior.rendering)&&v.behavior.rendering.accumulation==='alphaDarken' }
 export function colorSmudge193Structure(v:unknown,policy?:BrushStructurePolicy):boolean {
  const stationary=isStationary195Structure(v,policy)
  if(!obj(v)||v.version!==(stationary?195:193)||v.model!=='mixer'||v.paperInteraction!==0||!obj(v.mixer)||!obj(v.tip)||!obj(v.behavior)||!isBrushBehavior(v.behavior))return false
  if(['wet','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>v[k]!==undefined))return false
  const m=v.mixer,t=v.tip,b=v.behavior,r=b.rendering
- if(!keys(m,['load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness'])||m.load!==0||m.initialLoad!==0||m.strength!==1||!unit(m.pickup)||typeof m.smearAlpha!=='boolean'||!['previousCanvas','projectionCanvas'].includes(String(m.source)))return false
- if(typeof m.colorRateComposite!=='string'||!(COLOR_SMUDGE193_COMPOSITES as readonly string[]).includes(m.colorRateComposite))return false
- if(!keys(b,['version',...(stationary?['timing']:[]),'rendering','colorAdjustment','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','erase','falloff'])||!obj(r)||r.mode!=='buildUp'||r.accumulation!=='directOver'||r.blendMode!=='normal'||r.wetEdges!==0||r.burntEdges!==0||r.gammaCorrect===true||r.luminance===true)return false
+ if(!keys(m,['load','pickup','strength','initialLoad','smearAlpha','source','pickupDynamics','sampling','foreground','colorRateComposite','algorithm','paintThickness','washComposite'])||m.load!==0||m.initialLoad!==0||m.strength!==1||!unit(m.pickup)||typeof m.smearAlpha!=='boolean'||!['previousCanvas','projectionCanvas'].includes(String(m.source)))return false
+ const wash=obj(r)&&r.accumulation==='alphaDarken'
+ if(typeof m.colorRateComposite!=='string'||!(wash?m.colorRateComposite==='alphaDarken':(COLOR_SMUDGE193_COMPOSITES as readonly string[]).includes(m.colorRateComposite)||isColorSmudgeForeground872(m.colorRateComposite)))return false
+ // Lightness stays out: Krita drops interstroke data for indirect strokes.
+ if(wash&&(t.material!==undefined||m.paintThickness!==undefined||b.erase===true))return false
+ if(m.washComposite!==undefined&&(!wash||!isColorSmudgeWashComposite193(m.washComposite)||!obj(r)||r.blendMode!=='normal'))return false
+ if(!keys(b,['version',...(stationary?['timing']:[]),'rendering','colorAdjustment','spacing','rotation','strokeInput','speedInput','sequentialRandom','clockRead','dynamics','modulations','mirror','scatter','erase','falloff','precision'])||!obj(r)||r.mode!=='buildUp'||(wash?!(BRUSH_BLEND_MODES as readonly string[]).includes(String(r.blendMode)):r.accumulation!=='directOver'||r.blendMode!=='normal')||r.wetEdges!==0||r.burntEdges!==0||r.gammaCorrect===true||r.luminance===true)return false
  if(v.flow!==1||v.flowPer!=='stamp'||!Array.isArray(v.flowByPressure)||v.flowByPressure.length<2||!v.flowByPressure.every(p=>Array.isArray(p)&&p.length===2&&unit(p[0])&&p[1]===1))return false
  if(!['round','procedural','bitmap'].includes(String(t.kind))||t.alphaThreshold!==undefined)return false
  if(t.sourceGeometry!==undefined){const g=t.sourceGeometry;if(t.kind!=='bitmap'||t.animation!==undefined||t.imageSampling!==undefined||!obj(g)||!keys(g,['version','width','height'])||g.version!==1||!['width','height'].every(k=>typeof g[k]==='number'&&Number.isInteger(g[k])&&Number(g[k])>=1&&Number(g[k])<=2048))return false}
@@ -28,7 +54,13 @@ export function colorSmudge193Structure(v:unknown,policy?:BrushStructurePolicy):
  if(modern&&(m.algorithm==='krita-stamp')!==(t.color!==undefined))return false
  if(t.material!==undefined&&(m.algorithm!=='krita-mask'||m.source!=='previousCanvas'||!obj(m.paintThickness)))return false
  if(m.paintThickness!==undefined&&t.material===undefined)return false
- if(m.sampling!==undefined&&(!obj(m.sampling)||m.sampling.mode!==(modern?'maskMean':'adaptiveMean')||typeof m.sampling.radius!=='number'||!Number.isFinite(m.sampling.radius)||m.sampling.radius<0||m.sampling.radius>(modern?1:3)))return false
+ if(m.sampling!==undefined){
+  const sampling=m.sampling
+  if(!obj(sampling)||sampling.mode!==(modern?'maskMean':'adaptiveMean'))return false
+  const hasDynamics=Array.isArray(sampling.radiusDynamics)&&sampling.radiusDynamics.length>0
+  const maximum=modern&&!hasDynamics?1:3
+  if(typeof sampling.radius!=='number'||!Number.isFinite(sampling.radius)||sampling.radius<0||sampling.radius>maximum)return false
+ }
  if(v.texture!==undefined&&(!obj(v.texture)||v.texture.material!==undefined||!obj(v.texture.application)))return false
  return true
 }

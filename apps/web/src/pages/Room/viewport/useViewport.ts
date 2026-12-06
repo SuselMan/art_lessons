@@ -164,7 +164,7 @@ export function useViewport(
   // separate effect in Room off this same `vp` state. So there's nothing to
   // write into canvasWrap's style here for that mode.
   const transformFor = useCallback((v: Viewport, c: CanvasSize | null) => (
-    infinite || !c ? '' : `translate(${v.cx}px,${v.cy}px) rotate(${v.angle}rad) scale(${v.zoom}) translate(${-c.width / 2}px,${-c.height / 2}px)`
+    infinite || !c ? '' : `translate(${v.cx}px,${v.cy}px) rotate(${v.angle}rad) scale(${v.zoom})${v.mirror ? ` scale(${v.mirror & 1 ? -1 : 1},${v.mirror & 2 ? -1 : 1})` : ''} translate(${-c.width / 2}px,${-c.height / 2}px)`
   ), [infinite])
 
   // #126: pan/pinch/rotate/wheel fire on every native pointermove/wheel event
@@ -500,10 +500,10 @@ export function useViewport(
     // fitZoom, which is why the fit is computed from a bounding box now.
     const angle = useRoomStore.getState().rotationLocked ? vpState.current.angle : 0
     const v = infinite
-      ? { cx: el.clientWidth / 2, cy: el.clientHeight / 2, zoom: deviceNativeZoom(), angle }
+      ? { cx: el.clientWidth / 2, cy: el.clientHeight / 2, zoom: deviceNativeZoom(), angle, mirror: vpState.current.mirror }
       : {
           cx: el.clientWidth / 2, cy: el.clientHeight / 2, angle,
-          zoom: fitZoom(el.clientWidth, el.clientHeight, c, angle),
+          zoom: fitZoom(el.clientWidth, el.clientHeight, c, angle), mirror: vpState.current.mirror,
         }
     vpState.current = v
     useRoomStore.getState().setViewport(v)

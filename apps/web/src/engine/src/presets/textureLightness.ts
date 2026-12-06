@@ -10,9 +10,10 @@ export function textureMaterialVariant(brush:BrushDescriptor,validated191=false)
 }
 export function usesTextureLightness(brush:BrushDescriptor):boolean{return textureMaterialKind(brush)==='lightness'}
 export function usesTextureGradient(brush:BrushDescriptor):boolean{return textureMaterialKind(brush)==='gradient'}
-export function textureMaterialKind(brush:BrushDescriptor,validated191=false):'lightness'|'gradient'|undefined{
+export function textureMaterialKind(brush:BrushDescriptor,validated191=false,validatedMaskChild=false):'lightness'|'gradient'|undefined{
  const m=brush.texture?.material
  if(!m)return undefined
+ if(validatedMaskChild)return m.kind
  if(brush.version===191){if(!validated191&&!isTextureCombinations191Scope(brush))throw Error('Invalid whole Texture191 scope');return m.kind}
  const t=brush.tip,b=brush.behavior
  if((m.kind!=='lightness'&&m.kind!=='gradient')||brush.version<(m.kind==='gradient'?111:108)||brush.texture?.application||brush.texture?.eraseId||!brush.texture?.patternSize||brush.model!=='stamp'||t.kind!=='bitmap'||t.color||t.material||t.animation||t.imageSampling||t.profile||t.autoNoise||t.autoShape||brush.wet||brush.paperInteraction!==0||['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','deform','filter','clone','mypaint','tangentNormal'].some(k=>brush[k as keyof BrushDescriptor]!==undefined)||b?.dual||b?.erase||b?.edgeBleed!==undefined||b?.grain||b?.wetMix||b?.rendering?.blendMode!=='normal'||(b.rendering.accumulation!=='directOver'&&!assertTextureLightnessWash171Scope(brush)&&!assertTextureGradientWash180Scope(brush)))throw Error('Texture Lightness108 requires root static MASK Pixel with opaque RGB source')

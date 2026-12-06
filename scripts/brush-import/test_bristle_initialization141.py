@@ -1,13 +1,18 @@
 from pathlib import Path
-import unittest,tempfile,copy,json,base64
+import unittest,tempfile,copy,json,base64,io,xml.etree.ElementTree as ET
+from PIL import Image
+from native_mask190 import png_preset
 import test_bristle_wash135 as fixture
 from brush_contract import Catalog
 from krita_import import convert_krita,preset
 from convert import portable_bundle
 from bristle_soak139 import bristle_resize141_scope,bristle_source143_scope
 class Initialization141(unittest.TestCase):
- def native(self,tmp,extra=None):
-  raw=fixture.authored('1',{'HairyBristle/density':'100','HairyBristle/scale':'-1','RotationUseCurve':'false',**(extra or{})});p=Path(tmp)/'own.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(p,c,{'own.gbr':fixture.GBR});self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);return c,raw
+ def native(self,tmp,extra=None,brush_version=None):
+  raw=fixture.authored('1',{'HairyBristle/density':'100','HairyBristle/scale':'-1','RotationUseCurve':'false',**(extra or{})})
+  if brush_version is not None:
+   root=ET.fromstring(Image.open(io.BytesIO(raw)).info['preset']);node=next(p for p in root.findall('param') if p.get('name')=='brush_definition');definition=ET.fromstring(node.text);definition.set('BrushVersion',brush_version);node.text=ET.tostring(definition,encoding='unicode');raw=png_preset(root)
+  p=Path(tmp)/'own.kpp';p.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(p,c,{'own.gbr':fixture.GBR});self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);return c,raw
  def test_native141_negativescale_flags_and_nonfull_oldbranch(self):
   for density,version in[('100',143),('99',45)]:
    with tempfile.TemporaryDirectory()as tmp:
@@ -50,12 +55,15 @@ class Initialization141(unittest.TestCase):
     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{});self.assertEqual(list(bad.output.iterdir()),[])
 
  def test_legacy141_portable_grid_duplicate_and_non_u8_remain_rejected(self):
-  with tempfile.TemporaryDirectory()as tmp:
-   c,_=self.native(tmp);env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};d=env['library']['brushes'][0]['descriptor'];d['version']=141;d['bristle']['initialization']={'sourceSide':4,'resizePolicy':'mask-population-v1'};p=Path(tmp)/'legacy.grafetto-brushes.json';p.write_text(json.dumps(env));good=Catalog(Path(tmp)/'legacy-good');portable_bundle(p,good);self.assertEqual(good.brushes,env['library']['brushes'])
-   for case in('duplicate','nonU8'):
-    e=copy.deepcopy(env);h=e['library']['brushes'][0]['descriptor']['bristle']
-    if case=='duplicate':h['hairs'].append(h['hairs'][0][:])
-    else:h['hairs'][0][2]=.5
-    p.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
-    with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(p,bad)
-    self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{})
+  # A reconstructed side-4 descriptor tests the old 141 contract; it is not
+  # presented as bytes captured from an actual historical saved document.
+  for version,side in (('2',4),(None,16)):
+   with self.subTest(version=version),tempfile.TemporaryDirectory()as tmp:
+    c,_=self.native(tmp,brush_version=version);env={'library':c.write(),'assets':{k:base64.b64encode((c.output/v['file']).read_bytes()).decode()for k,v in c.assets.items()}};d=env['library']['brushes'][0]['descriptor'];self.assertEqual(c.brushes[0]['sourceDefaults']['sizePx'],side);d['version']=141;d['bristle']['initialization']={'sourceSide':side,'resizePolicy':'mask-population-v1'};self.assertTrue(bristle_resize141_scope(d));p=Path(tmp)/'legacy.grafetto-brushes.json';p.write_text(json.dumps(env));good=Catalog(Path(tmp)/'legacy-good');portable_bundle(p,good);self.assertEqual(good.brushes,env['library']['brushes'])
+    for case in('duplicate','nonU8'):
+     e=copy.deepcopy(env);h=e['library']['brushes'][0]['descriptor']['bristle']
+     if case=='duplicate':h['hairs'].append(h['hairs'][0][:])
+     else:h['hairs'][0][2]=.5
+     p.write_text(json.dumps(e));bad=Catalog(Path(tmp)/case)
+     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(p,bad)
+     self.assertEqual(bad.brushes,[]);self.assertEqual(bad.assets,{})

@@ -1,0 +1,2546 @@
+{
+  "paintbrush-6-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-4048dbc4b24445600fc90513",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorDodge",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-6-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-837dd734a427edb0ffba099b",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorDodge",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-7-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-a33b5f13d995e6bbe545698e",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorBurn",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-7-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-3ab609644febcfafbe0a9e88",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorBurn",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-10-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-465ff18473386095c7119959",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixPhotoshop",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-10-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-b98aed54d357c922f5c13d36",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixPhotoshop",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-11-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-879787b308013d9c2731537b",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixSofterPhotoshop",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "paintbrush-11-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-fb1474ecdbc4761c056b70f4",
+            "version": 105,
+            "model": "stamp",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixSofterPhotoshop",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply",
+                "accumulation": "directOver"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita paintbrush settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-6-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-128e05edb399c50b13a93732",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorDodge",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-6-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-02e092ac423dd0a982292eef",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorDodge",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-7-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-88798beab9972b5f769b7e7f",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorBurn",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-7-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-330690004219a4680bbafa86",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "colorBurn",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-10-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-99a784189ca357b497e2f6cd",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixPhotoshop",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-10-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-93263e4faef0a44494cd7929",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixPhotoshop",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-11-false": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-dbc7c00c41e3847b0686c4e0",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixSofterPhotoshop",
+                "soft": false
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  },
+  "colorsmudge-11-true": {
+    "library": {
+      "schemaVersion": 1,
+      "brushes": [
+        {
+          "descriptor": {
+            "id": "imported-7f23d898e3aa7a33c9b2584a",
+            "version": 105,
+            "model": "mixer",
+            "category": "paint",
+            "tip": {
+              "kind": "bitmap",
+              "mask": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+              "hardness": 0.7,
+              "aspect": 1.0,
+              "rotation": "fixed",
+              "angle": 0.0,
+              "maskBounds": {
+                "x": 0.0,
+                "y": 0.0,
+                "width": 1.0,
+                "height": 1.0
+              }
+            },
+            "paperInteraction": 0,
+            "spacing": 0.1,
+            "flow": 1,
+            "flowPer": "stamp",
+            "sizeByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "flowByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "opacityByPressure": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "pressureSmoothingPx": 0,
+            "opacity": 1,
+            "texture": {
+              "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+              "strength": 1,
+              "periodPx": 3,
+              "patternSize": {
+                "width": 3,
+                "height": 2
+              },
+              "application": {
+                "mode": "hardMixSofterPhotoshop",
+                "soft": true
+              },
+              "offset": {
+                "x": 0.0,
+                "y": 0.0,
+                "randomX": false,
+                "randomY": false
+              }
+            },
+            "mixer": {
+              "load": 0,
+              "pickup": 1,
+              "strength": 1,
+              "initialLoad": 0,
+              "smearAlpha": true,
+              "source": "previousCanvas",
+              "algorithm": "krita-mask"
+            },
+            "behavior": {
+              "version": 2,
+              "speedInput": {
+                "version": 1,
+                "space": "view",
+                "maximum": 30,
+                "estimator": "grafettoEMA30ms"
+              },
+              "rendering": {
+                "opacityCeiling": "uniform",
+                "mode": "buildUp",
+                "blendMode": "normal",
+                "wetEdges": 0,
+                "burntEdges": 0,
+                "burntEdgesMode": "multiply"
+              },
+              "spacing": {
+                "mode": "diameter",
+                "coefficient": 0.1
+              }
+            }
+          },
+          "name": "QA Krita",
+          "source": "original.kpp",
+          "warnings": [
+            "kritaEngine: Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed.",
+            "texture: Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison.",
+            "colorSmudge: New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+          ],
+          "compatibility": [
+            {
+              "feature": "kritaEngine",
+              "status": "approximate",
+              "detail": "Krita colorsmudge settings translated to Grafetto; vendor pixel equivalence is not claimed."
+            },
+            {
+              "feature": "texture",
+              "status": "approximate",
+              "detail": "Native alpha-operation parameters and grid retained; GPU filtering/byte quantization require native comparison."
+            },
+            {
+              "feature": "colorSmudge",
+              "status": "approximate",
+              "detail": "New ALPHAMASK feedback composition, squared dynamic Color Rate, Smearing/Dulling and mask-weighted mean. Adaptive mask-weighted Halton sampling with64/2% initial batch,16-tap convergence and radius retries;1024 taps/attempt and512px gather cap plus RGBA8 colour-space differences remain."
+            },
+            {
+              "feature": "textureAlpha105",
+              "status": "approximate",
+              "detail": "Native alpha-role Dodge/Burn/Photoshop Hard Mix/Softer strength laws retained, including no-resurrection and soft union factors; normalized functional math differs from staged native U8 rounding."
+            }
+          ],
+          "preview": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAMAAABFaP0WAAABgFBMVEX/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtoaNRAAAAgHRSTlP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPePFPEAAAALSURBVHjaY2AAAQAABgABbSgQLwAAAABJRU5ErkJggg==",
+          "sourceDefaults": {
+            "sizePx": 4.0,
+            "opacity": 1,
+            "flow": 1
+          }
+        }
+      ],
+      "assets": [
+        {
+          "id": "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916",
+          "size": 4,
+          "file": "4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916.bin"
+        },
+        {
+          "id": "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc",
+          "size": 4,
+          "file": "f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc.bin"
+        }
+      ],
+      "skipped": []
+    },
+    "assets": {
+      "asset:4e972baaee2ad54f78153134ef6484cd1a8e383d21582a21a481d4d214161916": "gICAgICAgICAgICAgICAgA==",
+      "asset:f822ba975f9a08cff80aedc17c39f687cf4015a9e4b56625ccee1e42888153dc": "AECAAMD/IAAAAAAAAAAAAA=="
+    }
+  }
+}

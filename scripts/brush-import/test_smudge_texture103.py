@@ -30,10 +30,16 @@ class ModernTexture103Tests(unittest.TestCase):
   for raw,name in [(0,'multiply'),(1,'subtract'),(4,'darken'),(5,'overlay'),(8,'linearDodge'),(9,'linearBurn')]:
    with self.subTest(raw=raw),tempfile.TemporaryDirectory()as tmp:
     root=Path(tmp);c=self.fixture(root,raw);self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['texture']['application'],{'mode':name,'soft':True});self.assertEqual(d['mixer']['algorithm'],'krita-mask');self.assertEqual(d['version'],193);self.assertEqual(d['tip']['sourceGeometry'],{'version':1,'width':4,'height':4});out=self.portable(root,c);self.assertEqual(out.brushes[0]['descriptor'],d)
- def test_native_combinations_reject_instead_of_old_subtract_fallback(self):
+ def test_native193_legacy_and_projection_keep_darken_texture(self):
   for extra in [{'SmudgeRateUseNewEngine':'false'},{'MergedPaint':'true'}]:
    with self.subTest(extra=extra),tempfile.TemporaryDirectory()as tmp:
-    c=self.fixture(Path(tmp),4,extra);self.assertEqual(c.brushes,[]);self.assertEqual(len(c.skipped),1);self.assertIn('texture103',str(c.skipped))
+    root=Path(tmp);c=self.fixture(root,4,extra);self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],193);self.assertEqual(d['texture']['application'],{'mode':'darken','soft':True})
+    if 'MergedPaint' in extra:self.assertEqual(d['mixer']['source'],'projectionCanvas');self.assertEqual(d['mixer']['algorithm'],'krita-mask')
+    else:self.assertEqual(d['mixer']['source'],'previousCanvas');self.assertNotIn('algorithm',d['mixer'])
+    self.assertTrue(any(n['feature']=='colorSmudge193' and n['status']=='supported' for n in c.brushes[0]['compatibility']))
+    out=self.portable(root,c);self.assertEqual(out.brushes,c.brushes);self.assertEqual(out.assets,c.assets)
+    bad=copy.deepcopy(d);bad['texture']['application']['mode']='not-a-mode'
+    with self.assertRaises(ValueError):self.portable(root,c,bad)
  def test_portable_downgrade_projection_animation_and_foreground_rejected(self):
   for mutation in [lambda d:d.update(version=102),lambda d:d['mixer'].update(source='projectionCanvas'),lambda d:d['mixer'].update(colorRateComposite='hardMixPhotoshop'),lambda d:d['tip'].update(animation={'mode':'incremental','frames':[d['tip']['mask']]})]:
    with tempfile.TemporaryDirectory()as tmp:

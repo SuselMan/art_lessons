@@ -13,7 +13,7 @@ export function legacySmudgeTimingCore(value:unknown,requireTiming=true,texture1
  const texture=d.texture
  if(!texture191&&texture!==undefined&&(!obj(texture)||'material'in texture||'eraseId'in texture||!obj(texture.application)||texture.application.mode!=='multiply'||texture.application.soft!==false))return false
  const a=t.animation
- if(a!==undefined&&(!obj(a)||!['random','incremental'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>256||Object.keys(a).some(k=>!['mode','frames'].includes(k))))return false
+ if(a!==undefined&&(!obj(a)||!['random','incremental'].includes(String(a.mode))||!Array.isArray(a.frames)||a.frames.length<2||a.frames.length>(a.mode==='random'?1024:256)||Object.keys(a).some(k=>!['mode','frames'].includes(k))))return false
  const pickup=m.pickupDynamics
  if(pickup!==undefined&&(!Array.isArray(pickup)||pickup.length>4||pickup.some(c=>!obj(c)||!['pressure','off'].includes(String(c.control))||'combine'in c||'randomSource'in c)))return false
  if(requireTiming){const timing=b.timing;if(typeof d.version!=='number'||!Number.isInteger(d.version)||d.version<129||!obj(timing)||timing.version!==1||typeof timing.rate!=='number'||!Number.isFinite(timing.rate)||timing.rate<0||timing.rate>1000||timing.ignoreDistanceSpacing!==false||Object.keys(timing).some(k=>!['version','rate','ignoreDistanceSpacing'].includes(k)))return false}

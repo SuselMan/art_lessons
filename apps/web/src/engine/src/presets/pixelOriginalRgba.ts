@@ -1,5 +1,6 @@
+import { packedTipBounds, packedTipTextureSize, type PackedTipImage } from '../dabs/PackedTipImage'
 import{captureGihFrameMetadata}from'../raster/gihFrameGeometry'
-import {hasIndependentMask190Scope,isTextureCombinations191Scope,hasPixelOriginalDual151Scope,hasPixelOriginalHsv150Scope,hasPixelGradientWash138Scope,isEqualOriginalRgbaGih121,isEqualGradientGih125,isUnequalGradientGih126,brushTipColorPlanes,type BrushDescriptor,type TipMaskId} from '@grafetto/shared'
+import {hasIndependentMask190Scope,isTextureCombinations191Scope,hasPixelOriginalDual151Scope,hasPixelOriginalHsv150Scope,hasPixelGradientWash138Scope,hasTangentNormalWash136Scope,isEqualOriginalRgbaGih121,isEqualGradientGih125,isUnequalGradientGih126,brushTipColorPlanes,type BrushDescriptor,type TipMaskId} from '@grafetto/shared'
 import {importedAssetPixels} from './importedBrushes'
 import type {PreparedBrushImageView} from '../dabs/PreparedBrushImageView'
 /** Pixel IMAGESTAMP shares Spray's prepared RGBA plane/cache/epoch lease.
@@ -16,9 +17,11 @@ export function assertPixelOriginalRgba(brush:BrushDescriptor,mask190=false):voi
  if(!color)throw Error('Expected original RGB planes')
  if('gradient' in color){
   if(color.gradient.sampling!==undefined&&(brush.version<100||color.gradient.sampling!=='filteredGray-v1'))throw Error('Unsupported Pixel gradient sampling policy')
-  if(!hasPixelGradientWash138Scope(brush)){
-  if(!mask190&&(brush.version<97||brush.tip.animation&&!isEqualGradientGih125(brush)&&!isUnequalGradientGih126(brush)||brush.spray||brush.behavior?.rendering?.accumulation!=='directOver'||brush.behavior.rendering.blendMode!=='normal'))throw Error('Unsupported Pixel gradient map combination')
-  }
+  const wash=hasPixelGradientWash138Scope(brush)||hasTangentNormalWash136Scope(brush)
+  if(!mask190&&(brush.version<97
+    ||brush.tip.animation&&!isEqualGradientGih125(brush)&&!isUnequalGradientGih126(brush)
+    ||brush.spray||!wash&&brush.behavior?.rendering?.accumulation!=='directOver'
+    ||brush.behavior?.rendering?.blendMode!=='normal'))throw Error('Unsupported Pixel gradient map combination')
  }else if(brush.tip.animation?color.frames?.length!==brush.tip.animation.frames.length:color.frames!==undefined)throw Error('Pixel original RGBA frame planes differ')
  const b=brush.behavior
  if(!mask190&&(brush.version<84||brush.tip.kind!=='bitmap'||brush.tip.profile||brush.tip.autoNoise||brush.tip.autoShape||brush.tip.imageSampling||brush.tip.material||b?.dual&&!hasPixelOriginalDual151Scope(brush)||brush.mixer))throw Error('Unsupported Pixel original RGBA combination')
@@ -48,13 +51,14 @@ export function pixelOriginalRgbaFrames(brush:BrushDescriptor,mask190=false):rea
  if(equalGradient&&!mask190&&!isEqualGradientGih125(brush))throw Error('Equal Gradient sensor requires125 closed scope')
  let equalSide:number|undefined
  const frames=brush.tip.animation?.frames??(brush.tip.mask?[brush.tip.mask]:[])
- if(!frames.length||frames.length>(animation?.mode==='dimensions'?1024:256))throw new RangeError('Invalid Pixel original RGBA frame inventory')
+ if(!frames.length||frames.length>(animation?.mode==='dimensions'||animation?.mode==='random'?1024:256))throw new RangeError('Invalid Pixel original RGBA frame inventory')
  return Object.freeze(frames.map((id,index)=>{
   const planes=brushTipColorPlanes(brush.tip,index)
   if(!planes||planes.length!==3||planes.some(p=>typeof p!=='string'||!p))throw new RangeError('Missing Pixel original RGB planes')
   if(equalSensor||sensorGradient||gradientWash||originalDual){
    const length=importedAssetPixels(id).length,side=Math.sqrt(length)
-   if(!Number.isInteger(side)||side<2||side>(sensorGradient||gradientWash||originalDual?512:2048)||(side&(side-1))!==0||!unequalGradient&&equalSide!==undefined&&side!==equalSide||planes.some(plane=>importedAssetPixels(plane).length!==length))throw new RangeError('Equal121 physical RGBA plane dimensions differ')
+   const maxSide = sensorGradient || originalDual ? 512 : 2048
+   if(!Number.isInteger(side)||side<2||side>maxSide||(side&(side-1))!==0||!unequalGradient&&equalSide!==undefined&&side!==equalSide||planes.some(plane=>importedAssetPixels(plane).length!==length))throw new RangeError('Equal121 physical RGBA plane dimensions differ')
    equalSide=side
   }
   return Object.freeze({id,planes:Object.freeze([...planes]as [string,string,string])})
@@ -69,7 +73,7 @@ export interface PixelOriginalRgbaView {
 /** Caller already holds the common real texture lease. No authority is inferred
  * from a frozen object: the original epoch callback is called before capture,
  * before every use, and after reading potentially owner-controlled metadata. */
-export function capturePixelOriginalRgbaView(view:PreparedBrushImageView):PixelOriginalRgbaView {
+export function capturePixelOriginalRgbaView(view:PreparedBrushImageView, packedImage?: PackedTipImage):PixelOriginalRgbaView {
  const check=view.assertCurrent
  if(typeof check!=='function')throw new TypeError('Expected prepared image owner')
  const assertCurrent=()=>check.call(view)
@@ -80,7 +84,12 @@ export function capturePixelOriginalRgbaView(view:PreparedBrushImageView):PixelO
  const x=c.x,y=c.y,w=c.width,h=c.height
  if(!texture||![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(width*height)||![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<1||h<1||x+w>width||y+h>height)throw new RangeError('Invalid Pixel original RGBA crop')
  assertCurrent()
- const bounds=Object.freeze([x/width,y/height,w/width,h/height]as const)
+ const packedSize = packedImage && packedTipTextureSize(packedImage)
+ if (packedSize && (width !== packedSize.width || height !== packedSize.height)) throw Error('Packed RGBA image dimensions differ')
+ const packedBounds = packedImage && packedTipBounds(packedImage)
+ const bounds = Object.freeze(packedBounds
+  ? [packedBounds.x, packedBounds.y, packedBounds.width, packedBounds.height] as const
+  : [x / width, y / height, w / width, h / height] as const)
  return Object.freeze({texture,bounds,...(palette?{palette}:{}),assertCurrent:()=>{assertCurrent();palette?.assertCurrent()}})
 }
 /** Reference for one filtered PREMULTIPLIED sampler value. Foreground colour is

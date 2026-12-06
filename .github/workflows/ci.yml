@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build brush import helper
+        run: node scripts/brush-import/build_bristle_saturation.mjs
+
       # (#322) Without this the 13 paperAssets tests skip silently — the bake
       # output is gitignored, so a fresh checkout has nothing for them to
       # check. See .github/actions/paper-bake.
@@ -119,12 +122,24 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      # Both review brush readiness and Krita collaboration import a synthetic
+      # KPP into an isolated owner library.
+      - name: Set up Python for brush importer
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare brush importer
+        run: |
+          python3 -m pip install -r scripts/brush-import/requirements.txt
+          node scripts/brush-import/build_bristle_saturation.mjs
+
       # No GPU on the runner: the software rasteriser, asked for by name — see
       # the launchOptions comment in playwright.config.ts. Postgres is the
       # harness's own throwaway container (docker is on the runner).
       - name: End-to-end tests
         env:
           E2E_GL: swiftshader
+          GRAFETTO_BRUSH_STORAGE_DIR: ${{ runner.temp }}/grafetto-brush-e2e
         run: |
           if [ "${{ matrix.part }}" = single ]; then
             pnpm exec playwright test --project=chromium --grep-invert @two-browsers --shard=${{ matrix.shard }}/3

@@ -11,7 +11,7 @@ PARAMS=json.loads((Path(__file__).parent/'fixtures/particle_wash134_controls.jso
 def authored(action='2',extra=None):
  params={**PARAMS,'PaintOpAction':action,**(extra or{})};root=ET.Element('Preset',{'paintopid':'particlebrush','name':'Own Particle Wash134 derivative'})
  for k,v in params.items():ET.SubElement(root,'param',{'name':k}).text=v
- info=PngImagePlugin.PngInfo();info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
+ info=PngImagePlugin.PngInfo();info.add_text('version','5.0');info.add_text('preset',ET.tostring(root,encoding='unicode'));out=io.BytesIO();Image.new('RGBA',(2,2),'red').save(out,format='PNG',pnginfo=info);return out.getvalue()
 class ParticleWash134(unittest.TestCase):
  def native(self,tmp,action='2',extra=None):
   raw=authored(action,extra);path=Path(tmp)/'Own.kpp';path.write_bytes(raw);c=Catalog(Path(tmp)/'native');convert_krita(path,c);self.assertEqual(c.skipped,[]);self.assertEqual(len(c.brushes),1);return c,raw
@@ -19,6 +19,21 @@ class ParticleWash134(unittest.TestCase):
   for action,version,law in[('2',134,'alphaDarken'),('1',49,'directOver')]:
    with tempfile.TemporaryDirectory()as tmp:
     c,raw=self.native(tmp,action);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],version);self.assertEqual(d['behavior']['rendering']['accumulation'],law);self.assertEqual(d['particle'],{'version':1,'count':65,'iterations':15,'gravity':.906,'weight':.06,'scaleX':1,'scaleY':1});self.assertEqual(d['id'],finalize_identity(copy.deepcopy(d),raw)['id']);self.assertEqual(c.assets,{});self.assertEqual(particle_wash134_scope(d),action=='2')
+ def test_native_erase_keeps_full_request_wash(self):
+  for count,iterations,version in [('65','15',293),('500','200',271)]:
+   with tempfile.TemporaryDirectory() as tmp:
+    extra={'EraserMode':'TRUE','CompositeOp':'multiply',
+           'Particle/count':count,'Particle/iterations':iterations}
+    catalog,_=self.native(tmp,extra=extra)
+    brush=catalog.brushes[0]['descriptor']
+    self.assertEqual(brush['version'],version)
+    self.assertIs(brush['behavior']['erase'],True)
+    self.assertEqual(brush['behavior']['rendering']['accumulation'],'alphaDarken')
+    path=Path(tmp)/'erase.grafetto-brushes.json'
+    path.write_text(json.dumps({'library':catalog.write(),'assets':{}}))
+    restored=Catalog(Path(tmp)/'restored')
+    portable_bundle(path,restored)
+    self.assertEqual(restored.brushes,catalog.brushes)
  def test_portable134_closed_parent_and_population_reject_before_outputs(self):
   with tempfile.TemporaryDirectory()as tmp:
    c,_=self.native(tmp);env={'library':c.write(),'assets':{}};path=Path(tmp)/'Own.grafetto-brushes.json';path.write_text(json.dumps(env));good=Catalog(Path(tmp)/'positive');portable_bundle(path,good);self.assertEqual(good.brushes,c.brushes)
@@ -40,11 +55,11 @@ class ParticleWash134(unittest.TestCase):
     elif case=='product':d['particle'].update(count=500,iterations=200)
     elif case=='versionBool':d['particle']['version']=True
     elif case=='mirror':b['mirror']={'horizontal':True,'vertical':False,'value':1}
-    else:b['rendering']['blendMode']='multiply'
+    else:b['rendering']['blendMode']='hardMixPhotoshop'
     path.write_text(json.dumps(bad));out=Catalog(Path(tmp)/case)
     with self.subTest(case=case),self.assertRaises(ValueError):portable_bundle(path,out)
     self.assertEqual(out.brushes,[]);self.assertEqual(out.assets,{});self.assertEqual(list(out.output.iterdir()),[])
  def test_new_native_Wash_rejects_explicit_eraser_and_foreign_composite_without_published_outputs(self):
-  for extra in[{'Krita/erase':'true'},{'CompositeOp':'multiply'}]:
+  for extra in[{'Krita/erase':'true'},{'CompositeOp':'unsupported-particle-composite'}]:
    with tempfile.TemporaryDirectory()as tmp:
     path=Path(tmp)/'Own.kpp';path.write_bytes(authored(extra=extra));c=Catalog(Path(tmp)/'negative');convert_krita(path,c);self.assertTrue(c.skipped);self.assertEqual(c.brushes,[]);self.assertEqual(c.assets,{});self.assertEqual(list(c.output.iterdir()),[])

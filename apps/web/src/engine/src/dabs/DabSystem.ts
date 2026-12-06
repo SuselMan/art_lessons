@@ -1,5 +1,6 @@
 import{tangentConstructorIsPoint195}from'../presets/tangentConstructor195'
 import { mask190SourceSize } from '../presets/independentMask190'
+import { roundMarker258Admitted } from '../presets/roundMarker258'
 import{assertRecordedPen188Inputs,assertRecordedPen188Values}from '../presets/recordedPen188'
 import{EMPTY_RECORDED_PEN_INPUT,hasRecordedPenInput,canonicalPenInput,interpolatePenInput,type RecordedPenInput}from '@grafetto/shared'
 import{hasMyPaintTimer177Scope}from'@grafetto/shared'
@@ -172,13 +173,20 @@ export class DabSystem {
   autoSpacing: { mode?: 'kritaAuto' | 'diameter'; coefficient: number; dynamics?: BrushDynamic[]; isotropic?: boolean; axisScale?: { x:number; y:number }; angleOffset?:number; brush: BrushDescriptor; sizeMultiplier: number } | null = null
   /** New source-request policies capture constructor size before F32/sensors. */
   captureSourceSize = false
+  captureThinPixelSize = false
+  captureMarker258 = false
+  /** WIP: exact user-effective auto-generator diameter, including zero. */
+  captureGeneratorSize = false
   captureSourceTime = false
   captureSourceAngle = false
   recordedPen188?:BrushDescriptor
   mypaintTiming177?:BrushDescriptor
+  mypaintNativeSpacing = false
   deformTiming160?:BrushDescriptor
   sketchTiming161?:BrushDescriptor
+  curvePenWidth?:number
   curveHostTiming167?:BrushDescriptor
+  dynaHostTiming=false
   particleTiming157?:BrushDescriptor
   stationary195?:StationaryAuthorPolicy195
   timing?: NonNullable<BrushDescriptor['behavior']>['timing']
@@ -186,12 +194,20 @@ export class DabSystem {
   private _timingPoint?: SourcePaintInformation
   private _timingInterval?: number
   private _timingStreamActive=false
-  private _mypaintDiameter177?:number
+  private _mypaintStrokeDiameter?:number
   strokeInput?: NonNullable<BrushDescriptor['behavior']>['strokeInput']
   initialDirection = 0
   private _sourcePrevious?: SourcePaintInformation
   brushExecution?: BrushExecutionContext
   private _spacingBehavior?: BrushBehaviorState
+  private _spacingRandomDraws = 0
+
+  private get _orderedSpacingRefresh(): boolean {
+    return this.autoSpacing?.brush.behavior?.sequentialRandom?.updateSpacingBetweenDabs === true
+  }
+  private get _usesSourceScheduling(): boolean {
+    return !!this.timing || this._orderedSpacingRefresh || this.mypaintNativeSpacing
+  }
   private _spacingAxes?: { x: number; y: number; angle: number }
   private _pathAngle = 0
   /**
@@ -299,6 +315,7 @@ export class DabSystem {
    * there — the conversion cannot alter a mark that was not already wrong.
    */
   cameraAngle = 0
+  cameraMirror = 0
   private _buf: ControlPoint[]
   private _remainder: number
   /**
@@ -412,6 +429,7 @@ export class DabSystem {
     // a stroke lands at arc length 0 regardless.
     this._pendingSpacing = 0
     this._spacingBehavior = undefined
+    this._spacingRandomDraws = 0
     this._spacingAxes = undefined
     this._pathAngle = 0
     this._sourcePrevious = undefined
@@ -584,29 +602,37 @@ export class DabSystem {
     fork.footprint = this.footprint
     fork.inputKnots=this.inputKnots
     fork.captureSourceSize = this.captureSourceSize
+    fork.captureThinPixelSize = this.captureThinPixelSize
+    fork.captureMarker258 = this.captureMarker258
+    fork.captureGeneratorSize = this.captureGeneratorSize
     fork.captureSourceTime=this.captureSourceTime
     fork.captureSourceAngle=this.captureSourceAngle
     fork.recordedPen188=this.recordedPen188
     fork.mypaintTiming177=this.mypaintTiming177
+    fork.mypaintNativeSpacing=this.mypaintNativeSpacing
     fork.deformTiming160=this.deformTiming160
     fork.sketchTiming161=this.sketchTiming161
+    fork.curvePenWidth=this.curvePenWidth
     fork.curveHostTiming167=this.curveHostTiming167
+    fork.dynaHostTiming=this.dynaHostTiming
     fork.particleTiming157=this.particleTiming157
     fork.stationary195=this.stationary195
     fork.timing=this.timing?structuredClone(this.timing):undefined
     fork._timingState=this._timingState.clone()
     fork._timingPoint=this._timingPoint?{...this._timingPoint}:undefined
     fork._timingInterval=this._timingInterval
-    fork._mypaintDiameter177=this._mypaintDiameter177
+    fork._mypaintStrokeDiameter=this._mypaintStrokeDiameter
     fork.strokeInput = this.strokeInput ? structuredClone(this.strokeInput) : undefined
     fork.initialDirection = this.initialDirection
     fork._sourcePrevious = this._sourcePrevious ? { ...this._sourcePrevious } : undefined
     fork.brushExecution = brushExecutionContext(this.brushExecution?.brushRandom,this.brushExecution?.brushSource,this.brushExecution?.maskRole190)
     fork.autoSpacing = this.autoSpacing ? { ...this.autoSpacing, ...(this.autoSpacing.dynamics ? {dynamics:structuredClone(this.autoSpacing.dynamics)} : {}), ...(this.autoSpacing.axisScale ? {axisScale:{...this.autoSpacing.axisScale}} : {}) } : null
     fork._spacingBehavior = this._spacingBehavior ? structuredClone(this._spacingBehavior) : undefined
+    fork._spacingRandomDraws = this._spacingRandomDraws
     fork._spacingAxes = this._spacingAxes ? { ...this._spacingAxes } : undefined
     fork._pathAngle = this._pathAngle
     fork.cameraAngle = this.cameraAngle
+    fork.cameraMirror = this.cameraMirror
     fork._buf = this._buf.map(p => ({ ...p }))
     fork._remainder = this._remainder
     // #478: and the step owed from the last real dab, for the same reason the
@@ -638,13 +664,15 @@ export class DabSystem {
     if(this.recordedPen188)assertRecordedPen188Inputs(this.recordedPen188,[pen])
     canonicalPenInput(pen) // Validate optional ABI before author state changes.
     if(this._timingStreamActive)throw Error('Cannot start before source input completes')
-    if(!this.stationary195&&this.mypaintTiming177&&(!Number.isFinite(baseSize)||baseSize<=0||!hasMyPaintTimer177Scope(this.mypaintTiming177)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.mypaintTiming177.behavior!.timing)))throw Error('Invalid author MyPaint timer177')
+    const usesMyPaintSpacing = this.mypaintNativeSpacing || !!this.mypaintTiming177
+    if(usesMyPaintSpacing&&(!Number.isFinite(baseSize)||baseSize<=0))throw Error('Invalid MyPaint constructor diameter')
+    if(!this.stationary195&&this.mypaintTiming177&&(!hasMyPaintTimer177Scope(this.mypaintTiming177)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.mypaintTiming177.behavior!.timing)))throw Error('Invalid author MyPaint timer177')
     if(this.deformTiming160&&(!hasDeformTimer160Scope(this.deformTiming160)||!this.captureSourceTime||this.inputKnots||JSON.stringify(this.timing)!==JSON.stringify(this.deformTiming160.behavior!.timing)))throw Error('Invalid author Deform timer160')
     if(this.sketchTiming161&&(!hasSketchTimer161Scope(this.sketchTiming161)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.sketchTiming161.behavior!.timing)))throw Error('Invalid author Sketch timer161')
     if(this.particleTiming157&&(!hasParticleTimer157Scope(this.particleTiming157)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.particleTiming157.behavior!.timing)))throw Error('Invalid author Particle timer157')
     if(this.curveHostTiming167&&(!hasCurveHostTimer167Scope(this.curveHostTiming167)||!this.inputKnots||!this.captureSourceTime||JSON.stringify(this.timing)!==JSON.stringify(this.curveHostTiming167.behavior!.timing)))throw Error('Invalid author Curve host timer167')
     this._reset()
-    this._mypaintDiameter177=this.mypaintTiming177?baseSize:undefined
+    this._mypaintStrokeDiameter=usesMyPaintSpacing?baseSize:undefined
     this._speed = speed
     // Seeds the filter (a no-op for every profile without one) — the first
     // sample of a stroke is taken at face value, exactly as the tilt filter
@@ -653,10 +681,10 @@ export class DabSystem {
     this._buf = [{ ...canonicalPenInput(pen),x, y, pressure: p, tiltX, tiltY,...(this.strokeInput || this.captureSourceTime ? {time} : {}),...(normalizedSpeed===undefined?{}:{normalizedSpeed}) }]
     // ds = 0: nothing has been dragged yet, so a bent-nib profile leaves this
     // dab round rather than pointing it along the placeholder angle below.
-    const initialAngle = this.strokeInput||this.brushExecution?.maskRole190 ? this.initialDirection : 0
-    const first = this._makeDab(x, y, p, tiltX, tiltY, baseSize, initialAngle, 0, normalizedSpeed,pen)
+    const initialAngle = this.strokeInput||this.brushExecution?.maskRole190||this.brushExecution?.brushSource?.normalRotation!==undefined ? this.initialDirection : 0
+    const first = this._makeDab(x, y, p, tiltX, tiltY, baseSize, initialAngle, 0, normalizedSpeed,pen,time)
     if(this.captureSourceTime){first.sourceTime=time;first.t=time}
-    if (this.strokeInput || this.inputKnots) {
+    if (this.strokeInput || this.inputKnots || this._orderedSpacingRefresh) {
       first.t = time
       this._sourcePrevious = {...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,angle:initialAngle,t:time,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
     }
@@ -669,12 +697,13 @@ export class DabSystem {
     // a segment's curvature limit, because there is no segment yet; the first
     // _splineDabs call re-caps it against its own.
     this._pendingSpacing = this._spacingAfter(first, baseSize, nominalDabSpacing(baseSize, this.spacingFactor))
-    if(this.timing){
-      first.t=time;first.sourceTime=time
-      this._acceptStationaryRequest195(first)
+    if(this._usesSourceScheduling){
+      first.t=time
+      if(this.timing||this.captureSourceTime)first.sourceTime=time
       this._timingPoint={...canonicalPenInput(pen),x,y,pressure:p,tiltX,tiltY,t:time,angle:initialAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
       this._sourcePrevious={...this._timingPoint}
       this._timingInterval=this._timingAfter(first)
+      this._acceptStationaryRequest195(first)
     }
     return [first]
   }
@@ -685,7 +714,7 @@ export class DabSystem {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen) // Validate optional ABI before author state changes.
     this._speed = speed
-    if(this.timing)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
+    if(this._usesSourceScheduling)return [...this.continueTimedStroke(x,y,pressure,tiltX,tiltY,baseSize,speed,normalizedSpeed,time,'real',pen)]
     // #454: every admitted sample's pressure passes the low-pass first,
     // including the one that only refreshes the last control point below —
     // see _filterPressure on why that case is the whole reason this sits here.
@@ -695,7 +724,8 @@ export class DabSystem {
     const travel = prev ? Math.hypot(x - prev.x, y - prev.y) : 0
     pressure = this._filterPressure(pressure, travel)
     if(this.inputKnots){
-      if(prev && travel===0)return []
+      // Dyna still advances its inertial filter at repeated input positions.
+      if(prev && travel===0 && !this.brushExecution?.brushSource?.dynaCanvas)return []
       this._buf=[{...canonicalPenInput(pen),x,y,pressure,tiltX,tiltY,time,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}]
       return this._sourceRequests({...canonicalPenInput(pen),x,y,pressure,tiltX,tiltY,t:time,angle:this._pathAngle,...(normalizedSpeed===undefined?{}:{normalizedSpeed})},baseSize)
     }
@@ -738,8 +768,8 @@ export class DabSystem {
     const fork=this.forkForPreview()
     fork._speed=speed
     const before=this._buf.at(-2)
-    const angle=this.strokeInput && this._sourcePrevious ? sourceDrawingDirection(this._sourcePrevious,last,this._sourcePrevious.angle) : before ? Math.atan2(last.y-before.y,last.x-before.x) : this._pathAngle
-    const dab=fork._makeDab(last.x,last.y,last.pressure,last.tiltX,last.tiltY,baseSize,angle,0,last.normalizedSpeed,last)
+    const angle=this.strokeInput && this._sourcePrevious ? sourceDrawingDirection(this._sourcePrevious,last,this._sourcePrevious.angle) : before ? (this.brushExecution?.brushSource?.normalRotation!==undefined ? sourceDrawingDirection(before,last,this._pathAngle) : Math.atan2(last.y-before.y,last.x-before.x)) : this._pathAngle
+    const dab=fork._makeDab(last.x,last.y,last.pressure,last.tiltX,last.tiltY,baseSize,angle,0,last.normalizedSpeed,last,last.time)
     if(this.strokeInput || this.captureSourceTime)dab.t=last.time ?? 0
     if(this.captureSourceTime)dab.sourceTime=last.time??0
     return dab
@@ -748,7 +778,7 @@ export class DabSystem {
   endStroke(baseSize: number, speed = 0): Dab[] {
     if(this._timingStreamActive)throw Error('Cannot end before source input completes')
     this._speed = speed
-    if(this.timing||this.inputKnots)return []
+    if(this._usesSourceScheduling||this.inputKnots)return []
     const n = this._buf.length
     if (n < 2) return []
 
@@ -941,7 +971,7 @@ export class DabSystem {
       const pen=(hasRecordedPenInput(p1)||hasRecordedPenInput(p2)?interpolatePenInput(p1,p2,Math.max(0,Math.min(1,t))):EMPTY_RECORDED_PEN_INPUT)
       const requests = this.strokeInput
         ? this._sourceRequests({...pen,x:pos.x,y:pos.y,pressure,tiltX,tiltY,t:(p1.time??0)+((p2.time??0)-(p1.time??0))*t,angle:0,...(normalizedSpeed===undefined?{}:{normalizedSpeed})},baseSize)
-        : [this._makeDab(pos.x, pos.y, pressure, tiltX, tiltY, baseSize, Math.atan2(tan.y, tan.x), gap,normalizedSpeed,pen)]
+        : [this._makeDab(pos.x, pos.y, pressure, tiltX, tiltY, baseSize, Math.atan2(tan.y, tan.x), gap,normalizedSpeed,pen,(p1.time??0)+((p2.time??0)-(p1.time??0))*t)]
       if(this.captureSourceTime)for(const request of requests){request.sourceTime??=(p1.time??0)+((p2.time??0)-(p1.time??0))*t;request.t=request.sourceTime}
       dabs.push(...requests)
       const dab=requests[requests.length-1]
@@ -978,10 +1008,35 @@ export class DabSystem {
     return brushSpacingStep(this._spacingAxes!,pathAngle)
   }
 
-  private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number): number {
-    if(this.mypaintTiming177){
-      const diameter=this._mypaintDiameter177
-      if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint177 constructor diameter')
+  private _spacingAfter(dab: Dab, baseSize: number, maxSpacing: number, refresh = false): number {
+    const marker=this.autoSpacing?.brush.tip.profile
+    const historyMarker=this.captureMarker258 && marker?.kind==='circleBand' &&
+      [marker.sizeDynamics,this.autoSpacing?.dynamics].some(controls=>controls?.some(c=>!!c.combine?.absolute||[c,...(c.combine?.scaling??[])].some(leaf=>leaf.control==='dabProgress'||leaf.control==='distance'||leaf.control==='pressureIn')))
+    const step=this._requestSpacing(dab,baseSize,maxSpacing,refresh)
+    if(historyMarker && !refresh){
+      // KisPaintInformation snapshots distance and sequence before paintAt.
+      // registerPaintedDab runs afterwards, including for a too-small request.
+      const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
+      const previous=state.previous
+      state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
+      state.worldDistance=(state.worldDistance??0)+(previous?Math.hypot(dab.x-previous.x,dab.y-previous.y):0)
+      state.dabSequence=(state.dabSequence??0)+1
+      state.previous={...dab}
+    }
+    return step
+  }
+
+  private _requestSpacing(dab:Dab,baseSize:number,maxSpacing:number,refresh:boolean):number {
+    // Krita's rejected Round Marker paintAt returns the default zero spacing;
+    // KisDistanceInformation applies its 0.5px floor to the next request.
+    if(this.captureMarker258&&!refresh&&!roundMarker258Admitted(dab.markerSourceSize!,dab.markerSourceScale!)){
+      this._spacingAxes={x:.5,y:.5,angle:0}
+      return .5
+    }
+    if(this.mypaintTiming177||this.mypaintNativeSpacing){
+      // Krita uses the diameter captured when the paint operation is constructed.
+      const diameter=this._mypaintStrokeDiameter
+      if(diameter===undefined||!Number.isFinite(diameter)||diameter<=0)throw Error('Invalid MyPaint constructor diameter')
       const spacing=Math.max(.5,diameter<1?diameter:Math.sqrt(diameter))
       this._spacingAxes={x:spacing,y:spacing,angle:0}
       return spacing
@@ -997,13 +1052,17 @@ export class DabSystem {
       const { brush, sizeMultiplier } = this.autoSpacing
       assertBrushExecutionContext(brush,this.brushExecution)
       const state = this._spacingBehavior ??= beginBrushBehavior(dab,this.brushExecution)
+      if(this.captureMarker258)state.markerRandom=true
       const previous = state.previous
       // Input speed is canvas px/ms, already latched for this pointer batch.
       // Historical sensors used a synthetic local clock. New captured-speed
       // dabs keep their actual pacing time and never consult that clock.
-      const t = this.strokeInput || this.captureSourceTime || dab.normalizedSpeed!==undefined ? dab.t : previous ? previous.t + Math.hypot(dab.x - previous.x, dab.y - previous.y) / Math.max(.001, this._speed) : 0
+      const t = this.strokeInput || this.captureSourceTime || this._orderedSpacingRefresh || dab.normalizedSpeed!==undefined ? dab.t : previous ? previous.t + Math.hypot(dab.x - previous.x, dab.y - previous.y) / Math.max(.001, this._speed) : 0
       const input=codecDab({ ...dab, t })
-      this._spacingAxes=brushSourceSpacingAxes(brush,input,this.stationary195?structuredClone(state):state,{mode:this.autoSpacing.mode ?? 'kritaAuto',coefficient:this.autoSpacing.coefficient,dynamics:this.autoSpacing.dynamics,isotropic:this.autoSpacing.isotropic,axisScale:this.autoSpacing.axisScale,angleOffset:this.autoSpacing.angleOffset},sizeMultiplier,this._pathAngle,baseSize)
+      const drawsBefore = state.sequentialRandom?.draws ?? 0
+      this._spacingAxes=brushSourceSpacingAxes(brush,input,this.stationary195&&!this.captureMarker258?structuredClone(state):state,{mode:this.autoSpacing.mode ?? 'kritaAuto',coefficient:this.autoSpacing.coefficient,dynamics:this.autoSpacing.dynamics,isotropic:this.autoSpacing.isotropic,axisScale:this.autoSpacing.axisScale,angleOffset:this.autoSpacing.angleOffset},sizeMultiplier,this._pathAngle,baseSize,
+        !refresh && brush.behavior?.sequentialRandom?.policy === 'opacityFlow',refresh)
+      if (refresh && this._orderedSpacingRefresh) this._spacingRandomDraws += (state.sequentialRandom?.draws ?? 0) - drawsBefore
       return this._autoSpacingStep(this._pathAngle)
     }
     const fp = this.footprint
@@ -1093,29 +1152,68 @@ export class DabSystem {
     for(const request of [...fans,next]) {
       const prior=this._sourcePrevious
       const distance=prior ? Math.hypot(request.x-prior.x,request.y-prior.y) : 0
-      const dab=this._makeDab(request.x,request.y,request.pressure,request.tiltX,request.tiltY,baseSize,request.angle,distance,request.normalizedSpeed,request)
+      const dab=this._makeDab(request.x,request.y,request.pressure,request.tiltX,request.tiltY,baseSize,request.angle,distance,request.normalizedSpeed,request,request.t)
       dab.t=request.t
       if(this.captureSourceTime)dab.sourceTime=request.t
       this._sourcePrevious={...request}
-      this._acceptStationaryRequest195(dab,requestKind)
       yield dab
+      this._acceptStationaryRequest195(dab,requestKind)
     }
   }
 
   private _acceptStationaryRequest195(dab:Dab,kind:'point'|'line'='point'):void {
-    if(!this.stationary195)return
+    if(!this.stationary195 || this.captureMarker258)return
     const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution),previous=state.previous
     if(previous)state.distance+=Math.hypot(dab.x-previous.x,dab.y-previous.y)
     const registered=kind==='point'||this.stationary195.family==='bristle'
-    if(registered){state.maxPressure=Math.max(state.maxPressure??0,dab.pressure);state.dabSequence=(state.dabSequence??0)+1}
+    if(registered){
+      // KisPaintInformation evaluates timing on the history before registration.
+      const lastPainted=state.worldDistancePoint
+      state.worldDistance=(state.worldDistance??0)+(lastPainted?Math.hypot(dab.x-lastPainted.x,dab.y-lastPainted.y):0)
+      state.worldDistancePoint={x:dab.x,y:dab.y}
+      state.maxPressure=Math.max(state.maxPressure??0,dab.pressure)
+      state.dabSequence=(state.dabSequence??0)+1
+    }
     state.previous={...dab}
   }
 
   private _timingAfter(dab:Dab):number|undefined {
+    if (!this.timing) return undefined
     if(this.stationary195&&(this.stationary195.callback==='refreshOnly'||this.stationary195.callback==='lineCallback'))return undefined
     const state=this._spacingBehavior ?? beginBrushBehavior(dab,this.brushExecution)
-    const factor=this.stationary195?.ignoreRate?1:this.timing?.rateDynamics?.reduce((value,control)=>value*brushDynamicValue(control,dab,state,0),1)??1
+    const native=this.timing?.version===2
+    // Distance reads the registered stroke length, excluding this request or refresh.
+    const history=native&&state.worldDistancePoint?{...state,worldDistancePoint:undefined}:state
+    const factor=this.stationary195?.ignoreRate?1:this.timing?.rateDynamics?.reduce((value,control)=>{
+      const strength=native?(control.combine?.constant??1):1
+      return value*strength*brushDynamicValue(control,dab,history,0)
+    },1)??1
     return sourceTimingInterval(this.timing!.rate,this.stationary195&&this.timing!.rate===0?0:factor)
+  }
+
+  /** Experimental 264 child input: one unresampled point per input event.
+   * Use a dedicated instance; this state must not share the root sampler. */
+  generatorRawPoint264(kind:'start'|'move'|'end',x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Dab[] {
+    if(this.recordedPen188)assertRecordedPen188Values(pen)
+    const canonical=canonicalPenInput(pen)
+    if(kind==='end'){
+      if(!this._sourcePrevious)throw Error('Generator child input missing start')
+      this._sourcePrevious=undefined
+      return []
+    }
+    if(kind==='start')this._reset()
+    else if(!this._sourcePrevious)throw Error('Generator child input missing start')
+    this._speed=speed
+    const previous=this._sourcePrevious
+    const distance=previous?Math.hypot(x-previous.x,y-previous.y):0
+    const filtered=this._filterPressure(pressure,distance)
+    const sample={...canonical,x,y,pressure:filtered,tiltX,tiltY,t:time,angle:0,...(normalizedSpeed===undefined?{}:{normalizedSpeed})}
+    const angle=previous?sourceDrawingDirection(previous,sample,previous.angle):this.initialDirection
+    const dab=this._makeDab(x,y,filtered,tiltX,tiltY,baseSize,angle,distance,normalizedSpeed,canonical,time)
+    dab.t=time
+    if(this.captureSourceTime)dab.sourceTime=time
+    this._sourcePrevious={...sample,angle}
+    return [dab]
   }
 
   /** One serial author input. Pump in bounded batches; do not interleave inputs
@@ -1124,7 +1222,7 @@ export class DabSystem {
   *continueTimedStroke(x:number,y:number,pressure:number,tiltX:number,tiltY:number,baseSize:number,speed=0,normalizedSpeed?:number,time=0,role:'real'|'hold'='hold',pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT):Generator<Dab,void> {
     if(this.recordedPen188)assertRecordedPen188Values(pen)
     canonicalPenInput(pen)
-    if(!this.timing)throw Error('Timed source policy required')
+    if(!this.timing && !(this._usesSourceScheduling && role==='real'))throw Error('Timed source policy required')
     if(this._timingStreamActive)throw Error('Cannot interleave source inputs')
     this._timingStreamActive=true
     this._speed=speed
@@ -1138,6 +1236,13 @@ export class DabSystem {
     if(this.stationary195?.callback==='lineCallback'||this.stationary195?.family==='tangentNormal'&&this.recordedPen188&&tangentConstructorIsPoint195(this.recordedPen188,baseSize)){
       yield* this._sourceRequestStream(next,baseSize,'line')
       this._timingPoint={...next};this._buf=[{...next,time:next.t}]
+      return
+    }
+    // The Dyna host schedules callbacks itself. A late timer delivers one
+    // paintAt for the latest pointer position, with no synthetic catch-up.
+    if(this.dynaHostTiming){
+      yield* this._sourceRequestStream(next,baseSize)
+      this._timingPoint={...next}
       return
     }
     // Curve consumes the host callback itself, not an effectiveTiming dab.
@@ -1158,7 +1263,7 @@ export class DabSystem {
     let current={...previous}
     while(true){
       const axes=this._spacingAxes??{x:this._pendingSpacing,y:this._pendingSpacing,angle:0}
-      const factor=this._timingState.next(current,next,{...axes,enabled:this.stationary195?.callback==='refreshOnly'||!this.timing!.ignoreDistanceSpacing,isotropic:this.autoSpacing?.isotropic??true},this._timingInterval)
+      const factor=this._timingState.next(current,next,{...axes,enabled:this.stationary195?.callback==='refreshOnly'||!this.timing?.ignoreDistanceSpacing,isotropic:this.autoSpacing?.isotropic??true},this._timingInterval)
       if(factor<0)break
       const mix=(a:number,b:number)=>(1-factor)*a+factor*b
       const point:SourcePaintInformation={...(hasRecordedPenInput(current)||hasRecordedPenInput(next)?interpolatePenInput(current,next,factor):EMPTY_RECORDED_PEN_INPUT),x:mix(current.x,next.x),y:mix(current.y,next.y),pressure:mix(current.pressure,next.pressure),tiltX:mix(current.tiltX,next.tiltX),tiltY:mix(current.tiltY,next.tiltY),t:mix(current.t,next.t),angle:0,
@@ -1167,14 +1272,24 @@ export class DabSystem {
         this._pathAngle=request.angle
         this._pendingSpacing=this._spacingAfter(request,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor))
         this._timingInterval=this._timingAfter(request)
+        if (this._spacingRandomDraws) {
+          request.spacingRandomDraws = this._spacingRandomDraws
+          this._spacingRandomDraws = 0
+        }
         yield request
       }
       current=point
     }
-    if(this._timingState.spacingElapsed>=50 || this._timingState.timingElapsed>=50){
-      const refresh: Dab={...this._forkPreview()._makeDab(next.x,next.y,next.pressure,next.tiltX,next.tiltY,baseSize,sourceDrawingDirection(previous,next,this._sourcePrevious?.angle??previous.angle),0,next.normalizedSpeed,next),t:next.t,sourceTime:next.t}
-      if((!this.stationary195||this.stationary195.updateSpacingBetweenDabs)&&this._timingState.spacingElapsed>=50){this._pendingSpacing=this._spacingAfter(refresh,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor));this._timingState.updateSpacing()}
-      if(this._timingState.timingElapsed>=50){this._timingInterval=this._timingAfter(refresh);this._timingState.updateTiming()}
+    if(this._timingState.spacingElapsed>=50 || this.timing && this._timingState.timingElapsed>=50){
+      const probe=this._forkPreview()
+      const directionOrigin = this._orderedSpacingRefresh ? this._sourcePrevious ?? previous : previous
+      const refreshAngle = sourceDrawingDirection(directionOrigin,next,this._sourcePrevious?.angle??previous.angle)
+      const refresh: Dab={...probe._makeDab(next.x,next.y,next.pressure,next.tiltX,next.tiltY,baseSize,refreshAngle,0,next.normalizedSpeed,next,next.t),t:next.t,sourceTime:next.t}
+      if (this._orderedSpacingRefresh) refresh.angle = refreshAngle
+      if((!this.stationary195||this.stationary195.updateSpacingBetweenDabs)&&this._timingState.spacingElapsed>=50){
+        if(this.captureMarker258 && probe._spacingBehavior?.sequentialRandom && this._spacingBehavior)this._spacingBehavior.sequentialRandom=probe._spacingBehavior.sequentialRandom
+        this._pendingSpacing=this._spacingAfter(refresh,baseSize,this.autoSpacing?Infinity:nominalDabSpacing(baseSize,this.spacingFactor),true);this._timingState.updateSpacing()}
+      if(this.timing && this._timingState.timingElapsed>=50){this._timingInterval=this._timingAfter(refresh);this._timingState.updateTiming()}
     }
     this._timingPoint={...next}
     this._buf=[{...canonicalPenInput(next),x:next.x,y:next.y,pressure:next.pressure,tiltX:next.tiltX,tiltY:next.tiltY,time:next.t,...(next.normalizedSpeed===undefined?{}:{normalizedSpeed:next.normalizedSpeed})}]
@@ -1182,7 +1297,7 @@ export class DabSystem {
 
   private _makeDab(
     x: number, y: number, pressure: number, rawTiltX: number, rawTiltY: number,
-    baseSize: number, pathAngle: number, ds: number,normalizedSpeed?:number,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT,
+    baseSize: number, pathAngle: number, ds: number,normalizedSpeed?:number,pen:RecordedPenInput=EMPTY_RECORDED_PEN_INPUT,sourceTime?:number,
   ): Dab {
     // #305: the *filtered* tilt is what gets stored on the Dab, not just what
     // feeds the shaping below. Everything downstream that reads Dab.tiltX/Y —
@@ -1209,13 +1324,25 @@ export class DabSystem {
     // (preset × user opacity × speed) before rendering and recording. `t` is
     // likewise stamped by the engine (PencilEngine._paintStrokeDabs), which
     // is the only place that knows elapsed wall-clock time.
-    return {
+    const dab:Dab={
       ...canonicalPenInput(pen),x: fp.x, y: fp.y, pressure, tiltX, tiltY,
-      size: fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
-      ...(this.strokeInput||this.captureSourceAngle ? {sourceAngle:pathAngle} : {}),
-      ...(this.captureSourceSize ? {sourceSize:this.brushExecution?.maskRole190&&(!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
+      size: this.curvePenWidth===0 ? 0.5 : this.curvePenWidth ?? fp.size, aspectRatio: fp.aspectRatio, angle: this.strokeInput ? pathAngle : fp.angle, opacity: 1, t: 0,
+      ...(this.brushExecution?.brushSource?.normalRotation===undefined?{}:{normalRotation:Math.atan2(Math.sin(this.cameraAngle),Math.cos(this.cameraAngle)),...(this.cameraMirror?{normalMirror:this.cameraMirror}:{})}),
+      ...(this.strokeInput||this.captureSourceAngle||this.brushExecution?.brushSource?.normalRotation!==undefined ? {sourceAngle:pathAngle} : {}),
+      ...(this.captureMarker258 || this.captureThinPixelSize ? {markerSourceSize:baseSize,markerSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
+      ...(this.captureGeneratorSize ? {generatorDiameter:baseSize,generatorSourceScale:this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY))} : {}),
+      ...(this.captureSourceSize ? {sourceSize:this.captureGeneratorSize&&baseSize===0?1:this.brushExecution?.maskRole190&&(this.brushExecution.maskRole190.version===265||!this.stationary195||['pixel','smudge','filter','sketch','spray'].includes(this.stationary195.family))?mask190SourceSize(baseSize):captureBrushSourceSize(baseSize),sourceScale:Math.fround(this._shaping.size(pressure,tiltNormFrom(tiltX,tiltY)))} : {}),
       ...(normalizedSpeed===undefined?{}:{normalizedSpeed:Math.fround(normalizedSpeed)}),
     }
+    if(this.captureSourceTime && sourceTime!==undefined){dab.t=sourceTime;dab.sourceTime=sourceTime}
+    const marker=this.captureMarker258&&this.autoSpacing?.brush.tip.profile
+    if(marker&&marker.kind==='circleBand'&&marker.sizeDynamics){
+      const state=this._spacingBehavior??=beginBrushBehavior(dab,this.brushExecution)
+      state.markerRandom=true
+      const scale=marker.sizeDynamics.reduce((value,c)=>value*brushDynamicValue(c,dab,state,0),dab.markerSourceScale!)
+      dab.markerSourceScale=Math.min(1,Math.max(0,scale))
+    }
+    return dab
   }
 }
 

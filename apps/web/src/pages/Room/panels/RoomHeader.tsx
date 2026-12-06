@@ -111,6 +111,7 @@ export function RoomHeader({
   // angle, whoever asks. Here it only decides what the header offers: a locked
   // readout stops being a control and goes back to being a number, so the drag
   // and the quarter-turn click aren't handed a gesture that would do nothing.
+  const mirror = useRoomStore(s => s.viewport.mirror ?? 0)
   const rotationLocked = useRoomStore(s => s.rotationLocked)
   const setRotationLocked = useRoomStore(s => s.setRotationLocked)
 
@@ -340,6 +341,23 @@ export function RoomHeader({
               <Icon name={rotationLocked ? 'lock' : 'lock_open'} />
             </button>
 
+            {([1, 2] as const).map(axis => {
+              const label = t(axis === 1 ? 'room.mirrorHorizontal' : 'room.mirrorVertical')
+              const enabled = Boolean(mirror & axis)
+              return (
+                <button
+                  key={axis}
+                  type="button"
+                  className={clsx(styles.rotationLockBtn, enabled && styles.rotationLockBtnOn)}
+                  onClick={() => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis }))}
+                  aria-pressed={enabled}
+                  title={label}
+                  aria-label={label}
+                >
+                  {axis === 1 ? '↔' : '↕'}
+                </button>
+              )
+            })}
             <div className={styles.headerDivider} />
           </>
         )}

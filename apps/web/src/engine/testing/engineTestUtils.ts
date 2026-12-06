@@ -7,6 +7,8 @@
 // `appendOperation` in engine/index.ts: it is deliberately origin-agnostic).
 
 import { nanoid } from 'nanoid'
+import { isBrushLibrary, type BrushDescriptor } from '@grafetto/shared'
+import hatchingCandidate from './hatching265.fixture.json'
 import type {
   AreaClearOperation, AreaFillOperation, AreaPasteOperation, AreaTransformOperation, Dab, ImageImportOperation, LayerAddOperation,
   LayerDeleteOperation, LayerDuplicateOperation, LayerMergeOperation, LayerTransformOperation, SelectionShape,
@@ -899,4 +901,15 @@ export function installFakeImageDecoder(
  *  by (x, y) within a `width`-wide buffer. */
 export function alphaAt(pixels: Uint8Array, x: number, y: number, width: number): number {
   return pixels[(y * width + x) * 4 + 3]
+}
+
+export function hatchingFixture(): BrushDescriptor {
+  const library = {
+    schemaVersion: 1,
+    assets: [],
+    skipped: [],
+    brushes: [{ descriptor: structuredClone(hatchingCandidate), name: 'Hatching', source: 'test', warnings: [] }],
+  }
+  if (!isBrushLibrary(library)) throw new Error('Invalid Hatching test fixture')
+  return library.brushes[0].descriptor
 }

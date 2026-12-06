@@ -10,9 +10,9 @@ from PIL import Image
 
 def standard_circle(definition, side):
     generator = definition.find('MaskGenerator')
-    if generator is None or generator.get('id', 'default') != 'default' or generator.get('type', 'circle') not in ('circle','rect','rct'):
+    if generator is None or generator.get('id', 'default') != 'default':
         raise ValueError('Bristle procedural source requires a standard circular or rectangular generator')
-    rectangle = generator.get('type', 'circle') in ('rect','rct')
+    rectangle = generator.get('type', 'circle') != 'circle'
     def number(node, key, default):
         value = float(node.get(key, default))
         if not math.isfinite(value):
@@ -23,7 +23,7 @@ def standard_circle(definition, side):
     density, randomness = (number(definition, key, default) for key, default in (('density', 1), ('randomness', 0)))
     spikes = number(generator, 'spikes', 2)
     angle = number(definition, 'angle', 0)
-    if not (0.0625 <= ratio <= 1 and 0 <= hf <= 1 and 0 <= vf <= 1 and 0 <= density <= 1 and 0 <= randomness <= 1 and spikes == int(spikes) and 2 <= spikes <= 20):
+    if not (0.01 <= ratio <= 1 and 0 <= hf <= 1 and 0 <= vf <= 1 and 0 <= density <= 1 and 0 <= randomness <= 1 and spikes == int(spikes) and 2 <= spikes <= 20):
         raise ValueError('Bristle procedural source settings outside supported bounds')
     angle=math.remainder(angle,2*math.pi)
     cosine,sine=math.cos(angle),math.sin(angle)

@@ -36,3 +36,23 @@ aliased maximum-alpha и timer отклоняются явно.
 проверок импортера, shared catalogue validation, TypeScript web/server.
 Реальный Linux AMD GPU: live второго участника, final, Undo/Redo и холодное
 восстановление проверяются перед публикацией каждого изменённого рендера.
+
+### Hair geometry and source pigment
+
+New imports with jitter record the unrounded brush diameter and Size response in
+each dab. `native-jitter-v1` shears the initialized hair coordinates, adds two
+signed source-pixel offsets, applies Size, signed Bristle Scale and mouse
+response, then rotates. It advances the seeded Taus88 stream before the pressure
+contact test. A saved random cursor and previous transformed endpoints carry
+across requests. Historical descriptors keep their previous jitter calculation.
+
+Krita's Hairy ink option reads four integers with `getInt`. Fractional text
+therefore gives zero. Within the authored 0–100 range the first three weights
+are truncated after division by 100, while the depletion weight stays integral.
+Each trajectory starts with its hair pigment. A foreground mask supplies hair
+alpha, an ImageStamp supplies RGB and hair alpha, and soaking replaces RGBA
+from the captured layer. With opacity depletion disabled the GPU keeps that
+alpha through saturation. Fixed RGB populations retain the selected initial
+frame and stretch when resized. The saturation lookup approximates cumulative
+HSL adjustment. Qt filtering, native colour-space byte feedback and rendered
+stroke equivalence remain unverified.

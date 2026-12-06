@@ -12,14 +12,19 @@ class Dimensions115(unittest.TestCase):
   from test_gih_dimensions113 import pipe
   for dims in ([('angular',18),('incremental',22)],[('angular',18),('incremental',41)]):
    parsed=gih(pipe(dims,actual=3));self.assertEqual(parsed['dimensions'],[{'mode':mode,'rank':rank} for mode,rank in dims]);self.assertEqual(len(parsed['frames']),3)
-  with self.assertRaises(ValueError):gih(pipe([('angular',33),('incremental',32)],actual=1))
+  # 6c95c208f: an explicit ncells bounds the tensor, so the logical product may exceed 1024.
+  wide=gih(pipe([('angular',33),('incremental',32)],actual=1))
+  self.assertEqual(wide['dimensions'],[{'mode':'angular','rank':33},{'mode':'incremental','rank':32}])
+  self.assertEqual((wide['nativePipeCells'],len(wide['frames'])),(1056,1))
+  # A random axis with a zero rank selects from an empty range and stays rejected.
+  with self.assertRaises(ValueError):gih(pipe([('angular',33),('incremental',32)],actual=1).replace(b'rank0:33',b'rank0:0').replace(b'sel0:angular',b'sel0:random'))
  def test_surplus_frame_preserves_krita_strides(self):
   from krita_import import gih
   from test_gih_dimensions113 import pipe
   dims=[('angular',18),('random',7)]
   data=pipe(dims,actual=127).replace(b'126 ncells:126',b'127 ncells:127',1)
   self.assertEqual(len(gih(data)['frames']),127)
-  with self.assertRaises(ValueError):gih(data.replace(b'127 ncells:127',b'144 ncells:144',1))
+  self.assertEqual(gih(data.replace(b'127 ncells:127',b'144 ncells:144',1))['nativePipeCells'],144)
  def test_genuine_default_API_two_three_four_dimensions_and_policies(self):
   for dims in[[('random',4),('random',4)],[('incremental',2),('incremental',3)],[('pressure',2),('random',2),('angular',2)],[('incremental',2),('xtilt',2),('random',2),('ytilt',2)]]:
    with self.subTest(dims=dims),tempfile.TemporaryDirectory()as tmp:
@@ -38,4 +43,12 @@ class Dimensions115(unittest.TestCase):
   for engine in['hatchingbrush','hairybrush','sketchbrush','curvebrush']:
    with self.subTest(engine=engine),tempfile.TemporaryDirectory()as tmp:
     p=Path(tmp)/'Foreign.kpp';p.write_bytes(kpp('<Brush type="gbr_brush" filename="own.gih"/>',engine=engine));c=convert.Catalog(Path(tmp)/'out');convert_krita(p,c,{'own.gih':pipe([('random',2),('incremental',2)],3)})
-    for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'dimensions')
+    if engine=='sketchbrush':
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];self.assertEqual(d['version'],194);a=d['tip']['animation'];self.assertEqual(a['mode'],'dimensions');self.assertEqual(a['dimensions'],[{'mode':'random','rank':2},{'mode':'incremental','rank':2}]);self.assertEqual(len(a['frames']),3);self.assertEqual(a['randomPolicy'],'grafetto-dim-stream-v1')
+     env={'library':c.write(),'assets':{aid:base64.b64encode((c.output/asset['file']).read_bytes()).decode()for aid,asset in c.assets.items()}};path=Path(tmp)/'sketch.json';path.write_text(json.dumps(env));out=convert.Catalog(Path(tmp)/'portable');convert.portable_bundle(path,out);self.assertEqual(out.brushes,c.brushes)
+    elif engine=='hatchingbrush':
+     # 46a1b1e22: Hatching owns the GIH sensor dimensions.
+     self.assertEqual(c.skipped,[]);d=c.brushes[0]['descriptor'];a=d['tip']['animation'];self.assertIn('hatching',d)
+     self.assertEqual((a['mode'],a['dimensions'],len(a['frames'])),('dimensions',[{'mode':'random','rank':2},{'mode':'incremental','rank':2}],3))
+    else:
+     for b in c.brushes:self.assertNotEqual(b['descriptor']['tip'].get('animation',{}).get('mode'),'dimensions')

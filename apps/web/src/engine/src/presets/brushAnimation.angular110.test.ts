@@ -6,6 +6,14 @@ const frames:NonNullable<BrushDescriptor['tip']['animation']>['frames']=Array.fr
 function brush():BrushDescriptor{return{...digitalBrushFromPreset('hard-round'),version:110,tip:{kind:'bitmap',mask:frames[0],animation:{mode:'angular',rank:8,cursorPolicy:'first-request-v1',frames},hardness:1,aspect:1,angle:0,rotation:'fixed'},scatter:{count:2,radius:.1,scale:1,sizeJitter:0,angleJitter:0,flowJitter:0},behavior:{version:2,strokeInput:{version:1,initialDirection:'cursorHistory'},rendering:{mode:'buildUp',blendMode:'normal',accumulation:'directOver',wetEdges:0,burntEdges:0,burntEdgesMode:'multiply'}}}}
 const d:Dab={x:0,y:0,pressure:1,size:10,tiltX:0,tiltY:0,aspectRatio:1,angle:0,sourceAngle:0,opacity:1,t:0},color:[number,number,number]=[.3,.5,.7]
 describe('angular110 logical attempts',()=>{
+ it('gates a demoted Angular pipe from the captured stroke origin',()=>{
+  const b=brush(),s=beginBrushBehavior({...d,x:10})
+  b.version=113
+  b.tip.animation={mode:'dimensions',frames:[frames[0]],dimensions:[{mode:'angular',rank:1},{mode:'constant',rank:1}],cursorPolicy:'stroke-origin-v1'}
+  for(const x of [10,10.25])expect(behaviorStampsForDab(b,{...d,x},s,color)).toEqual([])
+  expect(behaviorStampsForDab(b,{...d,x:10.75},s,color).map(stamp=>stamp.mask)).toEqual([frames[0],frames[0]])
+  expect(behaviorStampsForDab(b,{...d,x:10.5},beginBrushBehavior({...d,x:10}),color)).toHaveLength(2)
+ })
  it('selects captured angle before geometry with wrap and actual frame modulo',()=>{
   const b=brush();for(const[a,index]of[[0,3],[Math.PI/2,5],[Math.PI,7],[-Math.PI/2,1]])expect(brushAnimationIndex(b.tip,1,99,0,1,undefined,a)).toBe(index)
   b.tip.animation!.frames=frames.slice(0,3);expect(brushAnimationIndex(b.tip,1,99,0,1,undefined,Math.PI)).toBe(1)

@@ -1,9 +1,13 @@
+import { validGihCellCount } from './gihTilt.js'
 import {BRUSH_BLEND_MODES,isBrushBehavior,isNativePressureRateTiming,type BrushDynamic} from './brushBehavior.js'
 import type{SketchSprayComposite194}from'./brushSketchSpray194.js'
 /** Connections between canonical author input points within one gesture. */
 export interface BrushSketch {
  version:1
  composite?:SketchSprayComposite194
+ precision?:'krita-v1'
+ /** Auto-generator height ratio or predefined brush's original pixel dimensions. */
+ simpleGeometry?:number|readonly[number,number]
  mode:'simple'|'mask'
  maskSize?:readonly[number,number]
  /** Native IMAGESTAMP is a point selector through raw alpha, never source RGB. */
@@ -25,7 +29,12 @@ export interface BrushSketch {
 export function isBrushSketch(value:unknown):value is BrushSketch{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>,number=(x:unknown,lo:number,hi:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi
- if(Object.keys(v).some(k=>!['version','composite','mode','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias','dynamics','maskSize','distanceOpacityPolicy','maskSignal'].includes(k)))return false
+ if(Object.keys(v).some(k=>!['version','composite','mode','precision','simpleGeometry','width','offset','probability','connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias','dynamics','maskSize','distanceOpacityPolicy','maskSignal'].includes(k)))return false
+ if(v.precision!==undefined){
+  if(v.precision!=='krita-v1'||v.composite===undefined)return false
+  const g=v.simpleGeometry
+  if(v.mode==='simple' ? !(number(g,0,1)||Array.isArray(g)&&g.length===2&&g.every(n=>number(n,1,10000)&&Number.isInteger(n))) : g!==undefined)return false
+ }else if(v.simpleGeometry!==undefined)return false
  if(v.composite!==undefined&&![...BRUSH_BLEND_MODES,'copy','grainMerge','grainExtract','negation'].includes(String(v.composite)))return false
  if(v.version!==1||(v.mode!=='simple'&&v.mode!=='mask')||!number(v.width,.01,1000)||!number(v.offset,-10,10)||!number(v.probability,0,1)||!['connect','magnetify','randomRGB','randomOpacity','distanceDensity','distanceOpacity','antialias'].every(k=>typeof v[k]==='boolean'))return false
  if(v.maskSignal==='native-dab-v1'){
@@ -74,7 +83,7 @@ export function hasSketchProcedural173Scope(value:unknown):boolean{
  const controls=(v:unknown)=>Array.isArray(v)&&v.length<=4&&v.every(c=>obj(c)&&typeof c.control==='string'&&['pressure','off'].includes(c.control)&&Object.keys(c).every(k=>['control','minimum','jitter','curve'].includes(k))&&c.jitter===0)
  if(!Number.isInteger(value.version)||Number(value.version)<173||s.mode!=='mask'||s.maskSignal!=='procedural-standard-v1'||s.maskSize!==undefined||value.model!=='stamp'||value.paperInteraction!==0)return false
  if(['mixer','spray','bristle','particle','curveTrace','hatching','grid','experiment','deform','filter','clone','mypaint','tangentNormal','scatter','texture','wet'].some(k=>value[k]!==undefined))return false
- if(t.kind!=='procedural'||t.rotation!=='fixed'||!obj(p)||p.kind!=='standard'||(typeof p.shape!=='string'||!['ellipse','rectangle'].includes(p.shape))||Object.keys(t).some(k=>!['kind','hardness','aspect','angle','rotation','profile'].includes(k))||t.hardness!==1||typeof t.aspect!=='number'||!Number.isFinite(t.aspect)||t.aspect<1||t.aspect>16)return false
+ if(t.kind!=='procedural'||t.rotation!=='fixed'||!obj(p)||p.kind!=='standard'||(typeof p.shape!=='string'||!['ellipse','rectangle'].includes(p.shape))||Object.keys(t).some(k=>!['kind','hardness','aspect','angle','rotation','profile'].includes(k))||t.hardness!==1||typeof t.aspect!=='number'||!Number.isFinite(t.aspect)||t.aspect<1||t.aspect>100)return false
  if(Object.keys(p).some(k=>!['kind','shape','horizontalFade','verticalFade','antialias'].includes(k))||typeof p.antialias!=='boolean'||![p.horizontalFade,p.verticalFade].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1))return false
  if(b.version!==2||Object.keys(b).some(k=>!['version','rendering','dynamics','modulations','speedInput','rotation'].includes(k)))return false
  for(const table of[b.dynamics,b.modulations])if(table!==undefined){if(!obj(table)||Object.entries(table).some(([key,v])=>!['size','opacity'].includes(key)||!controls(Array.isArray(v)?v:[v])))return false}
@@ -104,7 +113,7 @@ export function hasSketchPressureGih181Scope(value:unknown):boolean{
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||typeof value.version!=='number'||!Number.isInteger(value.version)||value.version<181||!obj(value.tip))return false
  const a=value.tip.animation
- if(!obj(a)||Object.keys(a).some(k=>!['mode','rank','frames'].includes(k))||a.mode!=='pressure'||typeof a.rank!=='number'||!Number.isInteger(a.rank)||!Array.isArray(a.frames)||a.rank!==a.frames.length||a.rank<2||a.rank>256)return false
+ if(!obj(a)||!validGihCellCount(a.nativePipeCells,a.mode)||Object.keys(a).some(k=>!['mode','rank','nativePipeCells','frames'].includes(k))||a.mode!=='pressure'||typeof a.rank!=='number'||!Number.isInteger(a.rank)||!Array.isArray(a.frames)||a.nativePipeCells===undefined&&a.rank!==a.frames.length||a.rank<2||a.rank>256)return false
  return hasSketchGih174Scope({...value,tip:{...value.tip,animation:{mode:'incremental',frames:a.frames}}})
 }
 
@@ -113,7 +122,7 @@ export function hasSketchAngularGih182Scope(value:unknown):boolean{
  const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
  if(!obj(value)||typeof value.version!=='number'||!Number.isInteger(value.version)||value.version<182||!obj(value.tip)||!obj(value.behavior))return false
  const a=value.tip.animation,input=value.behavior.strokeInput
- if(!obj(a)||Object.keys(a).some(k=>!['mode','rank','cursorPolicy','frames'].includes(k))||a.mode!=='angular'||a.cursorPolicy!=='first-request-v1'||typeof a.rank!=='number'||!Number.isInteger(a.rank)||!Array.isArray(a.frames)||a.rank!==a.frames.length||a.rank<2||a.rank>256)return false
+ if(!obj(a)||!validGihCellCount(a.nativePipeCells,a.mode)||Object.keys(a).some(k=>!['mode','rank','nativePipeCells','cursorPolicy','frames'].includes(k))||a.mode!=='angular'||a.cursorPolicy!=='first-request-v1'||typeof a.rank!=='number'||!Number.isInteger(a.rank)||!Array.isArray(a.frames)||a.nativePipeCells===undefined&&a.rank!==a.frames.length||a.rank<2||a.rank>2147483647)return false
  if(!obj(input)||Object.keys(input).length!==2||input.version!==1||input.initialDirection!=='cursorHistory')return false
  return hasSketchGih174Scope({...value,tip:{...value.tip,animation:{mode:'incremental',frames:a.frames}}})
 }
