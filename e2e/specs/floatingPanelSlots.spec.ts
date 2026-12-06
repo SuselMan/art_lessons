@@ -141,7 +141,15 @@ test.describe('the floating panel’s slots', () => {
     await createRoom(page)
     await waitForRoomReady(page)
 
+    const drawingSlot = slot(page, 0)
+    const drawingRailButton = page.getByRole('button', { name: 'Drawing tool', exact: true })
+      .and(page.locator('button:not([data-slot])'))
+    const pencilIcon = await drawingSlot.locator('.material-symbols-outlined').innerHTML()
+    await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     await page.evaluate(() => window.__roomStore!.getState().setTool('brushPen'))
+    await expect(drawingRailButton).toHaveAttribute('title', /Brush pen/i)
+    await expect(drawingRailButton.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
+    await expect(drawingSlot.locator('.material-symbols-outlined')).toHaveJSProperty('innerHTML', pencilIcon)
     // Tapping it is the way back to that material after erasing.
     await page.evaluate(() => window.__roomStore!.getState().setTool('eraser'))
     await slot(page, 0).click()
