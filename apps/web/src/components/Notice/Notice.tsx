@@ -81,7 +81,7 @@ export function Notice({
       role={role}
       aria-live={role === 'status' ? 'polite' : undefined}
     >
-      {loading ? <Spinner size={18} animation="rotate" /> : <Icon name={icon ?? VARIANT_ICONS[variant]} />}
+      {loading ? <Spinner size={18} /> : <Icon name={icon ?? VARIANT_ICONS[variant]} />}
       <span className={styles.message}>{message}</span>
       {[...(action ? [action] : []), ...actions].map((item, index) => (
         <button

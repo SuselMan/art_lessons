@@ -238,7 +238,9 @@ test('gallery keeps brush credits and upload actions aligned', async ({ page }) 
   const dialog = await settings(page)
   let releasePreview: () => void = () => {}
   const previewReady = new Promise<void>(resolve => { releasePreview = resolve })
+  let previewRequests = 0
   await page.route('**/qa-delayed-brush-preview.svg', async route => {
+    if (previewRequests++ === 0) return route.fulfill({ status: 503 })
     await previewReady
     await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="50"/>' })
   })
