@@ -241,7 +241,7 @@ function RoomCard({
             // student sends back a fork, a teacher sends out a copy — and who
             // may enter is decided by the room's access mode and its invite
             // list, not by who happens to know the URL.
-            { label: t('share.action'), onClick: onShareClick },
+            { label: t('share.action'), icon: 'person_add', onClick: onShareClick },
             { label: t('common.rename'), onClick: onRenameClick },
             { label: t('common.moveTo'), onClick: onMoveClick },
             { label: t('lessons.fork'), onClick: onForkClick, disabled: busy },
