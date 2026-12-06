@@ -6,6 +6,7 @@ import { BUTTON_DRAG_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 import { useDraggablePosition } from '../../lib/input/useDraggablePosition'
 import { useLongPress } from '../../lib/input/useLongPress'
 import { useT, type TranslationKey } from '../../i18n'
+import { TooltipButton } from '../Tooltip'
 import { Icon } from '../Icon'
 import { OptionPopup } from '../OptionPicker/OptionPopup'
 import { usePopupAnchor } from '../../lib/input/usePopupAnchor'
@@ -22,7 +23,7 @@ import {
   type PanelGroups, type PanelLayout, type SlotAction, type SlotChoice, type SlotGroup,
 } from './slots'
 import type { IconName } from '../../icons/iconNames'
-import type { FloatingPanelTool } from './tools'
+import { TOOL_DISPLAY, type FloatingPanelTool } from './tools'
 import styles from './FloatingToolPanel.module.css'
 
 // Palette flyout (#190 follow-up) tuning constants — kept as plain numbers
@@ -651,7 +652,10 @@ export function FloatingToolPanel({
               ? t('palette.slotGroupHold', { item: titleItem })
               : t('palette.slotHold', { item: titleItem })
           return (
-            <button
+            <TooltipButton
+              holdTooltip={false}
+              touchLabel={resolved ? t(TOOL_DISPLAY[resolved].labelKey) : label}
+              tapTooltip={resolved !== null && !withdrawn && !(active && face?.isGroup) && fannedSlot !== index}
               key={index}
               data-slot={index}
               className={clsx(
@@ -681,7 +685,7 @@ export function FloatingToolPanel({
               ) : (
                 <span className={styles.emptyDot} aria-hidden="true" />
               )}
-            </button>
+            </TooltipButton>
           )
         })}
 

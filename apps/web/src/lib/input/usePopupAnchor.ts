@@ -36,6 +36,8 @@ interface PopupAnchorOptions<T extends HTMLElement> {
    *  (e.g. the number of items) — position is measured once per open, so a
    *  content change has to ask for a re-measure explicitly. */
   remeasureKey?: unknown
+  /** Keep the popup open when a separate scroll container moves. */
+  dismissOnUnrelatedScroll?: boolean
 }
 
 interface PopupAnchor<T extends HTMLElement, P extends HTMLElement> {
@@ -65,7 +67,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
   onDismiss: () => void,
   {
     align = 'right', matchTriggerWidth = false, remeasureKey,
-    triggerRef: externalTriggerRef, placement = 'below',
+    triggerRef: externalTriggerRef, placement = 'below', dismissOnUnrelatedScroll = true,
   }: PopupAnchorOptions<T> = {},
 ): PopupAnchor<T, P> {
   const ownTriggerRef = useRef<T>(null)
@@ -120,7 +122,10 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
     // its scrollbar survived a single event).
     const onScroll = (e: Event) => {
       const target = e.target
-      if (target instanceof Node && popupRef.current?.contains(target)) return
+      if (target instanceof Node) {
+        if (popupRef.current?.contains(target)) return
+        if (!dismissOnUnrelatedScroll && !target.contains(triggerRef.current)) return
+      }
       onDismissRef.current()
     }
     const close = () => onDismissRef.current()
@@ -130,7 +135,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
     }
-  }, [open])
+  }, [open, dismissOnUnrelatedScroll, triggerRef])
 
   return {
     triggerRef,
