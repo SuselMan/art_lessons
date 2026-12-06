@@ -288,7 +288,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   const panelGroups = useMemo<PanelGroups>(() => ({
     drawing: {
       tool: drawingGroupTool,
-      icon: TOOL_DISPLAY[drawingGroupTool].icon,
+      icon: TOOL_DISPLAY.pencil.icon,
       value: drawingGroupValue,
       members: drawingGroupOptions.map(option => ({
         value: option.value,

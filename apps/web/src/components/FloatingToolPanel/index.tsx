@@ -215,8 +215,8 @@ interface Props {
  *  any of this, and keeping it as something you can put in a slot is what
  *  stops the hand-laid panel from losing the one thing the fixed panel was
  *  good at: paint in watercolor, switch to minimal UI, and the watercolor is
- *  there. A group slot wears its current member's own icon with a corner mark
- *  — see slots.ts's SlotFace for why it is not drawn with a glyph of its own. */
+ *  there. A group slot wears a corner mark to indicate its chooser. The
+ *  drawing group keeps the pencil icon as its selected brush changes. */
 export function FloatingToolPanel({
   tool, groups, onSelectGroupMember, onSetTool, onUndo, onRedo, layout, onLayoutChange,
   wellFill, wellStroke, wellHighlight, wellLabel, wellRef, pair,
