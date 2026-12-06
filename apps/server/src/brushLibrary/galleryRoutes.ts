@@ -72,7 +72,7 @@ export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: 
     if (!Array.isArray(refs) || refs.length > 512 || !refs.every(r => typeof r === 'string' && r.length < 200 && (isNativeBrushReference(r) || /^brush:imported-[a-f0-9]+@\d+$/.test(r)))) return reply.code(400).send({ error: 'Invalid brush selection' })
     const scope = await brushSelectionRoom(request.params.id)
     const available = merge(operator, storage.library('owners', request.userId), storage.library('rooms', scope), storage.library('sets', scope))
-    const hasDrawing = refs.some(ref => NATIVE_GALLERY_BRUSHES.some(b => b.reference === ref && b.role === 'drawing') || available.brushes.some(b => `brush:${b.descriptor.id}@${b.descriptor.version}` === ref && galleryBrushRole(b) === 'drawing'))
+    const hasDrawing = gallery.currentReferences(refs).some(ref => NATIVE_GALLERY_BRUSHES.some(b => b.reference === ref && b.role === 'drawing') || available.brushes.some(b => `brush:${b.descriptor.id}@${b.descriptor.version}` === ref && galleryBrushRole(b) === 'drawing'))
     if (!hasDrawing) return reply.code(400).send({ error: 'last_drawing_brush' })
     try { gallery.setSelection(scope, request.userId, refs); notify(scope) } catch { return reply.code(400).send({ error: 'Brush unavailable' }) }
     return { ok: true as const }

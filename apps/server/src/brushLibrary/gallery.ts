@@ -3,26 +3,37 @@ import { boundedRead, BrushStorage, merge } from './storage.js'
 import { sampleKey, type BrushSamples } from './samples.js'
 import { brushReference } from './contentAddressing.js'
 
+// #901: replace the legacy drawing preset in active selections, keeping its
+// immutable reference available for strokes already saved with it.
+const LEGACY_ERASER_TIP = 'brush:imported-1e41924549ea74e7703132a5@27'
+const ERASER_TIP = 'brush:imported-23d1a828eed511bef55a6eb5@27'
+
 export class BrushGallery {
   constructor(readonly storage: BrushStorage, readonly operator: BrushLibrary, readonly samples?: BrushSamples) {}
+  currentReferences(references: string[]): string[] {
+    if (!references.includes(LEGACY_ERASER_TIP)
+      || !this.operator.brushes.some(brush => !brush.archived && brushReference(brush) === ERASER_TIP)) return references
+    return [...new Set(references.map(reference => reference === LEGACY_ERASER_TIP ? ERASER_TIP : reference))]
+  }
+
   favorites(owner: string): string[] {
     try {
       const value: unknown = JSON.parse(boundedRead(this.storage.path('preferences', owner), 256 * 1024).toString())
       if (!Array.isArray(value) || value.length > 4096 || !value.every(v => typeof v === 'string')) throw Error('Invalid favorites')
-      return value
+      return this.currentReferences(value)
     } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error }
   }
   selection(room: string): string[] | null {
     const selected = this.storage.library('sets',room).selection
-    if (selected) return selected
+    if (selected) return this.currentReferences(selected)
     try {
       const value: unknown = JSON.parse(boundedRead(this.storage.path('selections', room), 256 * 1024).toString())
       if (!Array.isArray(value) || value.length > 512 || !value.every(v => typeof v === 'string' && v.length < 200)) throw Error('Invalid selection')
-      return value
+      return this.currentReferences(value)
     } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error }
   }
   setSelection(room: string, owner: string, references: string[]): void {
-    this.storage.replaceSelection(room,owner,references,this.operator)
+    this.storage.replaceSelection(room,owner,this.currentReferences(references),this.operator)
   }
   selectedLibrary(room: string): BrushLibrary {
     const set = this.storage.library('sets',room)
@@ -35,11 +46,12 @@ export class BrushGallery {
   }
 
   setFavorite(owner: string, reference: string, favorite: boolean): void {
+    const [current] = this.currentReferences([reference])
     const available = merge(this.operator, this.storage.library('owners', owner))
-    if (!isNativeBrushReference(reference) && !available.brushes.some(b => brushReference(b) === reference)) throw Error('Brush unavailable')
+    if (!isNativeBrushReference(current) && !available.brushes.some(b => brushReference(b) === current)) throw Error('Brush unavailable')
     this.storage.mutate(() => {
       const next = new Set(this.favorites(owner))
-      if (favorite) next.add(reference); else next.delete(reference)
+      if (favorite) next.add(current); else next.delete(current)
       if (next.size > 4096) throw Error('Favorites quota exceeded')
       this.storage.atomic(this.storage.path('preferences', owner), [...next])
     })

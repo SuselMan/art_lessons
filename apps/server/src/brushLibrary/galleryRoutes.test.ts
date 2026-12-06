@@ -12,9 +12,9 @@ vi.mock('../rooms/boardContentAccess.js', () => ({ mayReadBoardContent: vi.fn(as
 vi.mock('../db/prisma.js', () => ({ prisma: { room: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, lessonId: where.id === 'board' ? 'lesson' : null, ownerId: 'alice', closedAt: null })) } } }))
 const dirs: string[] = []
 afterEach(() => { vi.clearAllMocks(); vi.mocked(mayReadBoardContent).mockResolvedValue(true); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }) })
-async function fixture() {
+async function fixture(operator = empty()) {
   const dir = mkdtempSync(join(tmpdir(), 'brush-gallery-http-')); dirs.push(dir)
-  const storage = new BrushStorage(dir), personal = empty(), operator = empty()
+  const storage = new BrushStorage(dir), personal = empty()
   personal.brushes.push({ name: 'Private pen', source: 'private.kpp', warnings: [], descriptor: {
     id: 'imported-' + 'a'.repeat(16), version: 1, model: 'stamp', category: 'paint',
     tip: { kind: 'round', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0 }, paperInteraction: 0, spacing: .1, flow: 1, flowPer: 'pass', opacity: 1, pressureSmoothingPx: 0,
@@ -62,5 +62,37 @@ it('validates pagination and keeps favorites per user', async () => {
     expect((await app.inject({ method: 'PATCH', url: '/api/brush-gallery/favorites', payload: { reference: 'native:pencil', favorite: true } })).statusCode).toBe(200)
     expect((await app.inject('/api/brush-gallery?tab=favorites')).json().items).toHaveLength(1)
     expect((await app.inject({ url: '/api/brush-gallery?tab=favorites', headers: { 'x-test-user': 'bob' } })).json().items).toHaveLength(0)
+  } finally { await app.close() }
+})
+
+it('uses the corrected Eraser Tip in saved selections while keeping historical strokes resolvable', async () => {
+  const descriptor = {
+    version: 27, model: 'stamp', category: 'paint',
+    tip: { kind: 'round', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0 },
+    paperInteraction: 0, spacing: .1, flow: 1, flowPer: 'pass', opacity: 1, pressureSmoothingPx: 0,
+    sizeByPressure: [[0, 1], [1, 1]], flowByPressure: [[0, 1], [1, 1]], opacityByPressure: [[0, 1], [1, 1]],
+  } satisfies Omit<ReturnType<typeof empty>['brushes'][number]['descriptor'], 'id'>
+  const operator = empty()
+  operator.brushes.push(
+    { name: 'Eraser Tip', source: 'deevad-25.01.bundle', warnings: [], archived: true,
+      descriptor: { ...descriptor, id: 'imported-1e41924549ea74e7703132a5' } },
+    { name: 'Eraser Tip', source: 'deevad-25.01.bundle', warnings: [],
+      descriptor: { ...descriptor, id: 'imported-23d1a828eed511bef55a6eb5', behavior: { version: 2, erase: true } } },
+  )
+  const [legacy, corrected] = operator.brushes.map(brushReference)
+  const { app, storage } = await fixture(operator)
+  try {
+    storage.replaceSelection('lesson', 'alice', ['native:pencil', legacy], operator)
+    storage.pin('board', 'alice', [legacy], operator)
+    const selection = await app.inject('/api/rooms/board/brush-selection')
+    expect(selection.json().references).toEqual(['native:pencil', corrected])
+    const gallery = await app.inject('/api/brush-gallery?tab=library&q=Eraser%20Tip')
+    expect(gallery.json().items).toMatchObject([{ reference: corrected, role: 'eraser' }])
+    const invalid = await app.inject({
+      method: 'PATCH', url: '/api/rooms/board/brush-selection', payload: { references: [legacy] },
+    })
+    expect(invalid.statusCode).toBe(400)
+    expect(invalid.json().error).toBe('last_drawing_brush')
+    expect(brushReference(storage.library('rooms', 'board').brushes[0])).toBe(legacy)
   } finally { await app.close() }
 })
