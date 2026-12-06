@@ -22,8 +22,8 @@ const BRUSH_CREDITS: Record<string, { author: string; source: string; license: s
   'gdquest-v7.bundle': { author: 'GDQuest, GDQuest.com', source: 'https://github.com/GDQuest/krita-free-brushes', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' },
 }
 
-export interface BrushGalleryProps { selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean }
-export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems = [], disabled }: BrushGalleryProps) {
+export interface BrushGalleryProps { selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean; selectionError?: string }
+export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems = [], disabled, selectionError }: BrushGalleryProps) {
   const t = useT()
   const [tab, setTab] = useState<BrushGalleryTab | 'room'>('library')
   const [search, setSearch] = useState(''), [role, setRole] = useState(''), [category, setCategory] = useState('')
@@ -121,7 +121,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
       </div>
     )}
     {importResult && <div role="status"><p>{t('brushLibrary.imported', { n: importResult.count })}</p>{importResult.skipped.length > 0 && <details><summary>{t('brushLibrary.skipped', { n: importResult.skipped.length })}</summary><ul>{importResult.skipped.map((b, i) => <li key={i}>{b.name}: {b.reasons.join('; ')}</li>)}</ul></details>}</div>}
-    {error && <p role="alert">{error}</p>}
+    {(error || selectionError) && <p role="alert">{error || selectionError}</p>}
     {tab !== 'room' && !page && !error && (
       <div className={styles.loading} role="status" aria-label={t('gallery.loading')}>
         <Spinner animation="rotate" />
@@ -147,7 +147,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
             </Tooltip>}
           </div>
           {item.strokePreview ? <img className={styles.stroke} src={item.strokePreview} alt="" loading="lazy" /> : <span className={styles.stroke} />}
-          <Button className={styles.roomAction} size="md" variant="secondary" disabled={disabled || busy || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => void run(async () => { if (selected.includes(item.reference) && onRemove) await onRemove(item.reference); else await onAdd(item.reference) })}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
+          <Button className={styles.roomAction} size="md" variant="secondary" disabled={disabled || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => { if (selected.includes(item.reference) && onRemove) void onRemove(item.reference); else void onAdd(item.reference) }}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
           {tab === 'uploads' && <IconButton icon="delete" size="md" variant="ghost" aria-label={t('gallery.deleteUpload')} title={t('gallery.deleteUpload')} disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))} />}
         </div>
       })}</div>
