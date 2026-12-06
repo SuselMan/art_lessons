@@ -730,6 +730,10 @@ export const ru: Dictionary = {
   'tool.field.gapClose': 'Замыкать разрывы',
   'tool.field.fillExpand': 'Заводить под контур',
   'tool.field.showGrid': 'Показывать сетку',
+  'tool.field.gridCellWidth': 'Ширина клетки',
+  'tool.field.gridCellHeight': 'Высота клетки',
+  'tool.field.gridColor': 'Цвет сетки',
+  'tool.field.gridAutoSize': 'Авто',
   // Фигуры (#529).
   'tool.field.strokeColor': 'Обводка',
   'tool.field.strokeOn': 'Обводка',

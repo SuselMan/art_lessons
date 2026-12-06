@@ -82,6 +82,10 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
 
   if (valueType.kind === 'numberRange') {
     const numValue = value as number
+    const { zeroLabelKey } = valueType
+    const format = zeroLabelKey
+      ? (number: number) => number === 0 ? t(zeroLabelKey) : valueType.format?.(number) ?? String(number)
+      : valueType.format
     if (layout === 'toolbar') {
       return (
         <div className={styles.toolbarBlock} title={label}>
@@ -100,7 +104,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
             variant="readout"
             value={numValue}
             min={valueType.min} max={valueType.max} step={valueType.step}
-            onChange={onChange} format={valueType.format} parse={valueType.parse} label={label}
+            onChange={onChange} format={format} parse={valueType.parse} label={label}
           />
           <div className={styles.toolbarTrack}>
             <PrecisionSlider
@@ -108,7 +112,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
               min={valueType.min} max={valueType.max} step={valueType.step}
               scale={valueType.scale}
               onChange={v => onChange(v)}
-              formatValue={valueType.format}
+              formatValue={format}
               title={label}
             />
           </div>
@@ -123,7 +127,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
             value={numValue}
             min={valueType.min} max={valueType.max} step={valueType.step}
             onChange={onChange}
-            format={valueType.format}
+            format={format}
             parse={valueType.parse}
             label={label}
           />
@@ -135,7 +139,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
           min={valueType.min} max={valueType.max} step={valueType.step}
           scale={valueType.scale}
           onChange={v => onChange(v)}
-          formatValue={valueType.format}
+          formatValue={format}
           title={label}
         />
       </div>

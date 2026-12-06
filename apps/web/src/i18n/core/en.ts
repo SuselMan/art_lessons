@@ -857,6 +857,10 @@ export const en = {
   'tool.field.lockRuler': 'Lock ruler on canvas',
   'tool.field.rulerSnap': 'Snap strokes to the ruler',
   'tool.field.showGrid': 'Show grid',
+  'tool.field.gridCellWidth': 'Cell width',
+  'tool.field.gridCellHeight': 'Cell height',
+  'tool.field.gridColor': 'Grid color',
+  'tool.field.gridAutoSize': 'Auto',
   'tool.field.selectionShape': 'Shape',
   // Fill (#453). "Bleed under line" rather than "expand": what the number does
   // is push paint under the ink so no pale seam is left, and naming the effect

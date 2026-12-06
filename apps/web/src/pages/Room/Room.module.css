@@ -937,12 +937,6 @@
   pointer-events: none;
 }
 
-.gridLine {
-  stroke: var(--color-text);
-  stroke-width: 1;
-  opacity: 0.18;
-}
-
 /* Infinite-room world-space overlay layer (#143) — the counterpart of
    .canvasWrap's own CSS pan/zoom/rotate transform (see canvasTransform in
    useViewport.ts) for the four overlays (PeerCursors/GridOverlay's
