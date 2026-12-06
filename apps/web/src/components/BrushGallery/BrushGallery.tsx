@@ -107,7 +107,19 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
       <span className={styles.formats}>{t('gallery.formats')}</span>
       {(tab === 'room' || page) && <span className={styles.count}>{t('gallery.count', { n: tab === 'room' ? selectedItems.length : page?.total ?? 0 })}</span>}
     </div>
-    {uploadPhase !== 'idle' && <div role="status"><p>{uploadPhase === 'uploading' ? `${t('brushLibrary.uploading')} ${Math.round(uploadProgress * 100)}%` : t('brushLibrary.converting')}</p>{uploadPhase === 'uploading' && <><progress value={uploadProgress} max={1} /><Button size="md" variant="ghost" onClick={() => uploadAbort.current?.abort()}>{t('common.cancel')}</Button></>}</div>}
+    {uploadPhase === 'uploading' && (
+      <div role="status">
+        <p>{t('brushLibrary.uploading')} {Math.round(uploadProgress * 100)}%</p>
+        <progress value={uploadProgress} max={1} />
+        <Button size="md" variant="ghost" onClick={() => uploadAbort.current?.abort()}>{t('common.cancel')}</Button>
+      </div>
+    )}
+    {uploadPhase === 'converting' && (
+      <div className={styles.converting} role="status">
+        <Spinner animation="rotate" size={24} />
+        <span>{t('brushLibrary.converting')}</span>
+      </div>
+    )}
     {importResult && <div role="status"><p>{t('brushLibrary.imported', { n: importResult.count })}</p>{importResult.skipped.length > 0 && <details><summary>{t('brushLibrary.skipped', { n: importResult.skipped.length })}</summary><ul>{importResult.skipped.map((b, i) => <li key={i}>{b.name}: {b.reasons.join('; ')}</li>)}</ul></details>}</div>}
     {error && <p role="alert">{error}</p>}
     {tab !== 'room' && !page && !error && (

@@ -917,7 +917,7 @@ export function MyLessons() {
           {loadError && <ErrorState message={loadError} onRetry={() => refetch()} />}
 
           <section className={styles.section}>
-            {data === undefined ? (
+            {data === undefined ? !loadError && (
               <div className={styles.empty} role="status" aria-label={t('common.loading')}><Spinner animation="rotate" /></div>
             ) : isEmpty ? (
               <EmptyState
