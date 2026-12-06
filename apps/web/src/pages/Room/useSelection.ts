@@ -14,7 +14,7 @@ import {
   selectionFromPoints, POLYGON_CLOSE_RADIUS, type SelectionShapeKind,
 } from './gestures/selectionGesture'
 import { useCanvasTap } from './gestures/useCanvasTap'
-import type { DispatchedOp } from './useTransformSession'
+import type { DispatchedOp, TransformSession } from './useTransformSession'
 
 export interface SelectionDeps {
   roomId: string | undefined
@@ -33,7 +33,11 @@ export interface SelectionDeps {
   isOwnerRef: RefObject<boolean>
   /** Where a paste parks its pixels for the transform session to place. */
   pendingPasteRef: RefObject<AreaImage | null>
-  preparePaste: () => Promise<boolean>
+  transformTargetIds: readonly string[]
+  transformSessionRef: RefObject<TransformSession | null>
+  pendingTransformCommitRef: RefObject<{ finish: () => void } | null>
+  commitTransformSessionRef: RefObject<(reopen: boolean) => void>
+  resetTransformSessionRef: RefObject<() => void>
 }
 
 /** (#493) The selection on the Room side (#446): the three gestures that draw
@@ -50,12 +54,35 @@ export interface SelectionDeps {
  *  `.current` is read at call time, on purpose, and never listed. */
 export function useSelection({
   roomId, vpRef, vpEl, handActive, handActiveRef, engineRef, dispatchOp,
-  paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, preparePaste,
+  paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, transformTargetIds, transformSessionRef,
+  pendingTransformCommitRef, commitTransformSessionRef, resetTransformSessionRef,
 }: SelectionDeps) {
   const config = useRoomStore(s => s.room)
   const enginePageW = config?.width
   const enginePageH = config?.height
   const selectionActive = useRoomStore(s => s.tool) === 'selection'
+  // Keep the transform frame and the paste aimed at the same active layer.
+  const transformSelectionAvailable = !!paintTargetIdRef.current
+    && transformTargetIds.length === 1 && transformTargetIds[0] === paintTargetIdRef.current
+  const preparePaste = useCallback(async () => {
+    const pendingCommit = () => pendingTransformCommitRef.current
+    if (!transformSelectionAvailable || pendingCommit()) return false
+    commitTransformSessionRef.current(false)
+    // An acknowledged commit clears its preview. Wait before putting a new
+    // floating paste in that same preview slot.
+    const pending = pendingCommit()
+    if (pending) {
+      await new Promise<void>(resolve => {
+        const finish = pending.finish
+        pending.finish = () => {
+          finish()
+          resolve()
+        }
+      })
+    }
+    return true
+  }, [commitTransformSessionRef, pendingTransformCommitRef, transformSelectionAvailable])
+
   const setSelection = useRoomStore(s => s.setSelection)
   const setPendingSelection = useRoomStore(s => s.setPendingSelection)
   const setTool = useRoomStore(s => s.setTool)
@@ -347,9 +374,35 @@ export function useSelection({
     setTool('transform')
   }, [setSelection, setTool, roomId, vpRef, enginePageW, enginePageH, engineRef, isOwnerRef, pendingPasteRef, preparePaste])
 
+  const clearSelection = () => {
+    commitTransformSessionRef.current(false)
+    setSelection(null)
+  }
+  const deleteSelectionWithTransform = () => {
+    if (pendingTransformCommitRef.current) return
+    const session = transformSessionRef.current
+    if (session && (!transformSelectionAvailable || paintTargetLockedRef.current)) return
+    // A floating paste owns no pixels on the layer. Dropping its preview
+    // leaves the drawing under it intact.
+    if (session?.paste || (deleteSelectionContents() && session)) resetTransformSessionRef.current()
+  }
+  const cutSelectionWithTransform = async () => {
+    if (pendingTransformCommitRef.current) return
+    const session = transformSessionRef.current
+    if (session && (!transformSelectionAvailable || paintTargetLockedRef.current)) return
+    // The clipboard already contains the floating paste.
+    if (session?.paste) {
+      resetTransformSessionRef.current()
+      return
+    }
+    const cut = await cutSelection()
+    if (cut && session && transformSessionRef.current === session) resetTransformSessionRef.current()
+  }
+
   return {
     selectionShapeKind, selectionCursor, setSelectionCursor, selectionRectRef, finishSelection,
     handleSelectionDown, handleSelectionDoubleClick, handleSelectionHover,
-    copySelection, deleteSelectionContents, cutSelection, pasteClipboard,
+    copySelection, deleteSelectionContents: deleteSelectionWithTransform, cutSelection: cutSelectionWithTransform,
+    pasteClipboard, clearSelection, transformSelectionAvailable,
   }
 }

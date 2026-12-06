@@ -1242,29 +1242,6 @@ function RoomEditor() {
   // now".
   const paintTargetIdRef = useRef(paintTargetId)
   paintTargetIdRef.current = paintTargetId
-
-  // Keep the transform frame and the paste aimed at the same active layer.
-  const transformSelectionAvailable = !!paintTargetId
-    && transformTargetIds.length === 1 && transformTargetIds[0] === paintTargetId
-  const preparePaste = useCallback(async () => {
-    const pendingCommit = () => pendingTransformCommitRef.current
-    if (!transformSelectionAvailable || pendingCommit()) return false
-    commitTransformSessionRef.current(false)
-    // An acknowledged commit clears its preview. Wait before putting a new
-    // floating paste in that same preview slot.
-    const pending = pendingCommit()
-    if (pending) {
-      await new Promise<void>(resolve => {
-        const finish = pending.finish
-        pending.finish = () => {
-          finish()
-          resolve()
-        }
-      })
-    }
-    return true
-  }, [commitTransformSessionRef, transformSelectionAvailable])
-
   // ── Selection (#446) ────────────────────────────────────────────────────
   // (#493) The gestures that draw an outline and the four things that can be
   // done with one live in useSelection; what comes back is what the markup,
@@ -1272,37 +1249,12 @@ function RoomEditor() {
   const {
     selectionShapeKind, selectionCursor, setSelectionCursor, selectionRectRef, finishSelection,
     handleSelectionDown, handleSelectionDoubleClick, handleSelectionHover,
-    copySelection, deleteSelectionContents: clearArea, cutSelection: cutArea, pasteClipboard,
+    copySelection, deleteSelectionContents, cutSelection, pasteClipboard, clearSelection, transformSelectionAvailable,
   } = useSelection({
     roomId: id, vpRef, vpEl, handActive, handActiveRef, engineRef, dispatchOp,
-    paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, preparePaste,
+    paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, transformTargetIds,
+    transformSessionRef, pendingTransformCommitRef, commitTransformSessionRef, resetTransformSessionRef,
   })
-
-  const clearSelection = () => {
-    commitTransformSessionRef.current(false)
-    setSelection(null)
-  }
-  const deleteSelectionContents = () => {
-    if (pendingTransformCommitRef.current) return
-    const session = transformSessionRef.current
-    if (session && (!transformSelectionAvailable || paintTargetLockedRef.current)) return
-    // A floating paste owns no pixels on the layer. Dropping its preview
-    // leaves the drawing under it intact.
-    if (session?.paste || (clearArea() && session)) resetTransformSessionRef.current()
-  }
-  const cutSelection = async () => {
-    if (pendingTransformCommitRef.current) return
-    const session = transformSessionRef.current
-    if (session && (!transformSelectionAvailable || paintTargetLockedRef.current)) return
-    // The clipboard already contains the floating paste.
-    if (session?.paste) {
-      resetTransformSessionRef.current()
-      return
-    }
-    const cut = await cutArea()
-    if (cut && session && transformSessionRef.current === session) resetTransformSessionRef.current()
-  }
-
   // (#530) The shape tool's own session. Everything it needs is already here
   // for the tools next to it: the same paint target, the same lock ref, the
   // same dispatch. What it adds is a frame that stays editable after the pen
