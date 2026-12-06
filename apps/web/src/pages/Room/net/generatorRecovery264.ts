@@ -1,4 +1,8 @@
+import { useCallback, type RefObject } from 'react'
 import type { Operation } from '@grafetto/shared'
+import type { PencilEngineAPI } from '../../../engine'
+import type { Outbox } from './outbox'
+import type { RoomSocket } from './roomSocket'
 
 type Confirmation = { id: string; seq: number; layerId: string; coveredSeq: number }
 
@@ -32,10 +36,6 @@ export function planGeneratorRecovery264(
   }
   return { settled, replay }
 }
-
-import type { PencilEngineAPI } from '../../../engine'
-import type { Outbox } from './outbox'
-import type { RoomSocket } from './roomSocket'
 
 const failedRecoveryEngines = new WeakSet<PencilEngineAPI>()
 
@@ -133,4 +133,18 @@ export async function recoverGenerator264(
       socket.emit('finalize_generator264', { layerId: last.layerId, strokeId: last.strokeId, expectedLastId: last.id }, () => {})
     }
   })().catch(() => { /* persisted entries remain available on reconnect */ })
+}
+
+export function useGeneratorRecovery264(
+  outboxRef: RefObject<Outbox>,
+  socketRef: RefObject<RoomSocket | null>,
+  appliedOpIdsRef: RefObject<Set<string>>,
+) {
+  return useCallback((engine: PencilEngineAPI, signal: AbortSignal, historyComplete: boolean) => {
+    const outbox = outboxRef.current
+    const socket = socketRef.current
+    return recoverGenerator264(engine, outbox, socket, signal, historyComplete,
+      () => outboxRef.current === outbox && socketRef.current === socket,
+      ids => { for (const id of ids) appliedOpIdsRef.current.add(id) })
+  }, [outboxRef, socketRef, appliedOpIdsRef])
 }

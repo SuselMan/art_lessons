@@ -266,6 +266,7 @@ export async function restoreRoomState(
       deps.notifyReplayIncomplete()
     }
     if (engine && deps.recoverGenerator264) {
+      checkCurrent()
       await deps.recoverGenerator264(engine, signal, failed === 0)
       checkCurrent()
     }

@@ -93,7 +93,7 @@ import { QuickSettingsBar } from './panels/QuickSettingsBar'
 import { resolveDisplayName } from './participants/displayName'
 import { cameraTransformCss } from './viewport/cameraMath'
 import { connectRoomSocket } from './net/roomSocket'
-import { recoverGenerator264 } from './net/generatorRecovery264'
+import { useGeneratorRecovery264 } from './net/generatorRecovery264'
 import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
@@ -956,15 +956,7 @@ function RoomEditor() {
   // bare state setter it replaces.
   }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork])
 
-  // (#493) restoreRoomState with what its two callers — the mount effect and
-  // the socket's catch-up — share bound once. See useRoomRestore.
-  const recoverStagedGenerator = useCallback(async (engine: PencilEngineAPI, signal: AbortSignal, historyComplete: boolean) => {
-    const socket = socketRef.current
-    await recoverGenerator264(engine, outbox, socket, signal, historyComplete,
-      () => outboxRef.current === outbox && socketRef.current === socket,
-      ids => { for (const id of ids) appliedOpIdsRef.current.add(id) })
-  }, [outbox, outboxRef])
-
+  const recoverStagedGenerator = useGeneratorRecovery264(outboxRef, socketRef, appliedOpIdsRef)
   const restoreRoom = useRoomRestore({
     restoreFromSnapshot, backfillHistory, applyRemoteOp, syncFromLogNow, markJoinRestoreDone, dispatchParticipants,
     setRestoreFailure, setRoomContentReady, latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,

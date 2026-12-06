@@ -122,15 +122,13 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      # The two-browser Krita collaboration case imports its own synthetic
-      # KPP into an isolated owner library; no stock catalog is installed.
+      # Both review brush readiness and Krita collaboration import a synthetic
+      # KPP into an isolated owner library.
       - name: Set up Python for brush importer
-        if: matrix.part == 'two-browsers'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Prepare brush importer
-        if: matrix.part == 'two-browsers'
         run: |
           python3 -m pip install -r scripts/brush-import/requirements.txt
           node scripts/brush-import/build_bristle_saturation.mjs
