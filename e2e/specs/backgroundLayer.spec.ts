@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createRoom, joinRoom, waitForRoomReady } from '../support/room'
+import { createRoom, joinRoom } from '../support/room'
 
 test('background visibility and color update peers and survive reopening', async ({ page, browser }) => {
   await page.addInitScript(() => localStorage.setItem('al_locale', 'en'))
@@ -12,8 +12,8 @@ test('background visibility and color update peers and survive reopening', async
     const actions = page.getByRole('button', { name: 'Background actions', exact: true })
     const backgroundVisible = () => viewer.evaluate(() =>
       window.__roomStore!.getState().layerState.items.background.visible)
-    const color = () => viewer.evaluate(() =>
-      window.__roomStore!.getState().layerState.backgroundColor)
+    const color = (target: typeof page) => target.evaluate(() =>
+      window.__roomStore?.getState().layerState.backgroundColor)
 
     await actions.click()
     await page.getByRole('menuitem', { name: 'Hide', exact: true }).click()
@@ -27,10 +27,9 @@ test('background visibility and color update peers and survive reopening', async
     const picker = page.getByRole('dialog', { name: 'Choose background color' })
     await picker.getByRole('textbox', { name: 'Hex color' }).fill('#47a6c1')
     await picker.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect.poll(color).toBe('#47a6c1')
-    await viewer.reload()
-    await waitForRoomReady(viewer)
-    await expect.poll(color).toBe('#47a6c1')
+    await expect.poll(() => color(viewer)).toBe('#47a6c1')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect.poll(() => color(page)).toBe('#47a6c1')
   } finally {
     await peer.close()
   }
