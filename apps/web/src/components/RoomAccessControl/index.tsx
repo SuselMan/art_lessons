@@ -71,7 +71,7 @@ export function RoomAccessControl({ roomId, draft }: RoomAccessControlProps) {
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: fetchMe })
 
   if (source.isError) return <ErrorState message={t('access.error.load')} onRetry={source.refetch} />
-  if (source.isPending || !source.view) return <div className={styles.loading} role="status" aria-label={t('common.loading')}><Spinner size={32} animation="rotate" /></div>
+  if (source.isPending || !source.view) return <div className={styles.loading} role="status" aria-label={t('common.loading')}><Spinner size={32} /></div>
 
   const access = source.view
   const inviteOnly = access.accessMode === 'invite_only'

@@ -32,7 +32,7 @@ const Admin      = lazy(() => import('./pages/Admin').then(m => ({ default: m.Ad
 
 function RouteFallback() {
   const t = useT()
-  return <div className="app-loading" role="status" aria-label={t('common.loading')}><Spinner animation="rotate" /></div>
+  return <div className="app-loading" role="status" aria-label={t('common.loading')}><Spinner /></div>
 }
 
 /** (#345) Starts pulling the paper texture the moment the app boots, rather

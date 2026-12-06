@@ -71,7 +71,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
   if (loading) {
     return (
       <div className={layout === 'toolbar' ? styles.toolbarBlock : styles.panelRow} role="status" aria-label={t('common.loading')}>
-        <Spinner size={24} animation="rotate" />
+        <Spinner size={24} />
       </div>
     )
   }

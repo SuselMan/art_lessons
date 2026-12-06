@@ -55,19 +55,15 @@
         place-items: center;
         background: var(--color-bg, #202024);
       }
-      .app-loading > img {
-        animation: app-loading-spin 1.4s linear infinite;
-      }
-      @keyframes app-loading-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) {
-        .app-loading > img { animation: none; }
-      }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="app-loading" role="status" aria-label="Loading Grafetto">
-        <img src="/src/assets/logo.svg" width="40" height="40" alt="" />
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="/src/assets/logo.svg" />
+          <img src="/src/assets/logo-animated.svg" width="40" height="40" alt="" />
+        </picture>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

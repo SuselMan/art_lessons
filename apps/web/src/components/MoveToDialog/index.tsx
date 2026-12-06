@@ -74,7 +74,7 @@ export function MoveToDialog({
 
       <div className={styles.folderList}>
         {folders === undefined ? (
-          <div className={styles.loading} role="status" aria-label={t('common.loading')}><Spinner size={32} animation="rotate" /></div>
+          <div className={styles.loading} role="status" aria-label={t('common.loading')}><Spinner size={32} /></div>
         ) : folders.length === 0 ? (
           <div className={styles.noFolders}>{t('moveTo.noSubfolders')}</div>
         ) : (

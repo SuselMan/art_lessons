@@ -116,7 +116,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     )}
     {uploadPhase === 'converting' && (
       <div className={styles.converting} role="status">
-        <Spinner animation="rotate" size={24} />
+        <Spinner size={24} />
         <span>{t('brushLibrary.converting')}</span>
       </div>
     )}
@@ -124,7 +124,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
     {error && <p role="alert">{error}</p>}
     {tab !== 'room' && !page && !error && (
       <div className={styles.loading} role="status" aria-label={t('gallery.loading')}>
-        <Spinner animation="rotate" />
+        <Spinner />
       </div>
     )}
     {(tab === 'room' || page) && <>
