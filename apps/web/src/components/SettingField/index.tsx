@@ -237,6 +237,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
         checked={value as boolean}
         onChange={onChange}
         label={label}
+        description={descriptor.descriptionKey ? t(descriptor.descriptionKey) : undefined}
         orientation={layout === 'toolbar' ? 'vertical' : 'horizontal'}
       />
     )

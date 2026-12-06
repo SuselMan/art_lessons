@@ -11,6 +11,7 @@ interface SwitchProps {
    *  nothing about what it toggles is an unlabelled pill, so the label is part
    *  of the control rather than something the call site places beside it. */
   label: string
+  description?: string
   /** `horizontal`: a full-width row, label left / track right — the shape the
    *  "Tool settings" panel's other rows use.
    *  `vertical`: a stacked block, track above / label under, sized for the
@@ -33,6 +34,7 @@ export function Switch({
   checked,
   onChange,
   label,
+  description,
   orientation = 'horizontal',
   disabled = false,
   className,
@@ -43,11 +45,16 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       disabled={disabled}
-      title={label}
+      aria-label={description ? label : undefined}
+      aria-description={description}
+      title={description ?? label}
       className={clsx(styles.switch, styles[orientation], checked && styles.on, className)}
       onClick={() => onChange(!checked)}
     >
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label}>
+        {label}
+        {description && orientation === 'horizontal' && <span className={styles.description}>{description}</span>}
+      </span>
       <span className={styles.track}>
         <span className={styles.thumb} />
       </span>

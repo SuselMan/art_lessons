@@ -92,6 +92,7 @@ export interface SettingDescriptor {
    *  it carries the key rather than a language-specific string; SettingField
    *  resolves it at render time. */
   nameKey: TranslationKey
+  descriptionKey?: TranslationKey
   valueType: SettingValueType
   /** Translation keys for individual `enumOptions` values, where the option
    *  is a word rather than notation. Grades ('HB', '2B') and liner widths
@@ -1392,6 +1393,7 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
     // trap rather than a feature.
     lock: {
       nameKey: 'tool.field.lockRuler',
+      descriptionKey: 'tool.field.keepRulerVisibleHint',
       valueType: { kind: 'boolean' },
       uiControls: ['toggle'],
       quickAccess: true,
