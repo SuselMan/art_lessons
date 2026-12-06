@@ -2,7 +2,7 @@ import { hexToRgb } from '../../lib/browser/color'
 import { useCallback, useRef, type RefObject } from 'react'
 
 import type { LayerState, Operation } from '@grafetto/shared'
-import { hasValidBrushRandomContext, IMPLICIT_LAYER_IDS, SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
+import { BACKGROUND_LAYER_ID, hasValidBrushRandomContext, IMPLICIT_LAYER_IDS, SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 
 import type { PencilEngineAPI } from '../../engine'
 import { isRestoreCancelled } from '../../engine/restoreGeneration'
@@ -226,7 +226,8 @@ export function useRemoteOperations({
       ? replayLayerState(makeInitialLayerState(), engine.getOperations()) : head.layerState
     engine.setActiveLayer(folded.activeId)
     engine.setCompositeOrder(computeCompositeOrder(folded),
-      folded.backgroundColor ? hexToRgb(folded.backgroundColor) : undefined)
+      folded.backgroundColor ? hexToRgb(folded.backgroundColor) : undefined,
+      folded.items[BACKGROUND_LAYER_ID]?.visible ?? true)
     restoredLayerStateRef.current = head.replayStructure ? null : head.layerState
     return 'restored'
   }, [restoredLayerStateRef, engineRef])

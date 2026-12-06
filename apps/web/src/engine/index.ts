@@ -656,7 +656,7 @@ export interface PencilEngineAPI {
   // to be settled before any of it ships as a constant.
   setSmudgeGrain(patch: Partial<SmudgeGrainConfig>): void
   getSmudgeGrain(): SmudgeGrainConfig
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number]): void
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible?: boolean): void
   // (#557) Narrows what *this screen* composites to the given ids, without
   // changing what the picture is. `setCompositeOrder` stays the one truth
   // about the picture — the shared visibility every participant agrees on —
@@ -2303,6 +2303,7 @@ export class PencilEngine implements PencilEngineAPI {
   // (#494) Snapshot bake, restore, audit and history backfill over the ledger
   // above — see SnapshotIO.ts.
   private readonly _snapshotIO: SnapshotIO
+  private _backgroundVisible = true
   private _compositeOrder: CompositeItem[]
   /** (#557) See setDisplayFilter. `null` means the screen shows the whole of
    *  `_compositeOrder`. Never consulted by the export path. */
@@ -3475,7 +3476,8 @@ export class PencilEngine implements PencilEngineAPI {
     return { ...SMUDGE_GRAIN }
   }
 
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number]): void {
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible = true): void {
+    this._backgroundVisible = backgroundVisible
     this._paper.backgroundColor = backgroundColor
     this._compositeOrder = items
     // #122: order/opacity/visibility/add/delete/merge/reorder all funnel
@@ -5329,7 +5331,7 @@ export class PencilEngine implements PencilEngineAPI {
     await this._paper.ready()
     if (this._wcJoinedDeferred || this._wcJoinedDeferredError !== null || this._wcJoinedRecoveryLayers.size || this._wcJoinedTouchLease && this._strokeLayerId) return null
     if (this._wcAsyncFinish && (this._wcAsyncError !== null || !await this._wcCanonical.ready() || this._wcAsyncError !== null || this._strokeLayerId)) return null
-    return this._exporter.exportPNG(transparent)
+    return this._exporter.exportPNG(transparent || !this._backgroundVisible)
   }
 
   async exportReviewImage(): Promise<import('./src/export/Exporter').ReviewExport | null> {
@@ -7497,7 +7499,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._paperComposeUni = getUniforms(gl, this._paperComposeProg, [
       'u_accumulation', 'u_paperMap', 'u_paperColor', 'u_paperScale', 'u_paperTexSize',
       'u_dstSize', 'u_srcSize', 'u_matrixInv', 'u_screenToWorld', 'u_sharpResample',
-      'u_pageRect', 'u_deskColor', 'u_wetMap', 'u_wetRect', 'u_wetPeak',
+      'u_pageRect', 'u_deskColor', 'u_showCheckerboard', 'u_wetMap', 'u_wetRect', 'u_wetPeak',
     ])
 
     this._compositor.initAttributes()
@@ -11396,6 +11398,7 @@ export class PencilEngine implements PencilEngineAPI {
     // tap is then already lossless and 9x cheaper. See PAPER_COMPOSE_FRAG.
     const resamples = this._camera.pose.angle !== 0 || this._camera.residualScale() !== 1
     gl.uniform1f(u.u_sharpResample, resamples ? 1 : 0)
+    gl.uniform1i(u.u_showCheckerboard, this._backgroundVisible ? 0 : 1)
     gl.uniform4fv(u.u_pageRect, this._paper.pageRect())
     gl.uniform3fv(u.u_deskColor, this._opts.deskColor)
 
@@ -11666,6 +11669,7 @@ export class PencilEngine implements PencilEngineAPI {
     // room, the drawing's own bounds), so every pixel of it is paper. Saying
     // "no page" here is what keeps a stray edge fade out of the exported
     // image.
+    gl.uniform1i(u.u_showCheckerboard, 0)
     gl.uniform4f(u.u_pageRect, 0, 0, -1, -1)
     gl.uniform3fv(u.u_deskColor, this._opts.deskColor)
     // (#536) And no wetness: an export is the finished sheet. Whether the

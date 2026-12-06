@@ -15,8 +15,9 @@ test('background visibility and color update peers and survive reopening', async
     const color = () => viewer.evaluate(() =>
       window.__roomStore?.getState().layerState.backgroundColor)
 
-    await actions.click()
-    await page.getByRole('menuitem', { name: 'Hide', exact: true }).click()
+    const background = page.locator('[class*="rowBackground"]')
+    await background.getByRole('button', { name: 'Hide', exact: true }).click()
+    await expect(background.getByRole('button', { name: 'Show', exact: true })).toBeVisible()
     await expect.poll(backgroundVisible).toBe(false)
     await actions.click()
     await page.getByRole('menuitem', { name: 'Show', exact: true }).click()

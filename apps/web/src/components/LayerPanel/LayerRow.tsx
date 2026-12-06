@@ -224,23 +224,26 @@ function LayerRowImpl({
           means solo now, so the pointerdown stops at the button — which also
           keeps a hold on the eye from arming the row drag. A plain tap still
           toggles visibility exactly as before. */}
-      {isBackground ? <span className={styles.rowIconSpacer} /> : <TooltipButton tooltipPlacement="left" holdTooltip={false}
+      <TooltipButton tooltipPlacement="left" holdTooltip={isBackground}
         className={clsx(
           styles.rowIconBtn,
           soloTarget && styles.rowIconBtnSolo,
           soloHidden && styles.rowIconBtnSoloHidden,
         )}
-        onPointerDown={e => { e.stopPropagation(); soloPress.onPointerDown(e) }}
+        onPointerDown={e => {
+          e.stopPropagation()
+          if (!isBackground) soloPress.onPointerDown(e)
+        }}
         onClick={e => {
           e.stopPropagation()
-          if (e.altKey && onSolo) onSolo(item.id)
+          if (!isBackground && e.altKey && onSolo) onSolo(item.id)
           else onToggleVisible(item.id)
         }}
         title={soloHidden ? t('layers.hiddenBySolo') : t(item.visible ? 'layers.hide' : 'layers.show')}
         aria-label={t(item.visible ? 'layers.hide' : 'layers.show')}
       >
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
-      </TooltipButton>}
+      </TooltipButton>
 
       {/* The background shows the same lock, permanently on and not clickable:
           it is the paper, and painting on it was never meant to be possible. */}
