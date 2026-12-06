@@ -4,6 +4,7 @@ import { Button } from '../../../components/Button'
 import { buttonClassName } from '../../../components/Button/buttonStyles'
 import { Link } from 'react-router-dom'
 
+import { Spinner } from '../../../components/Spinner'
 import { useT } from '../../../i18n'
 import { TextInput } from '../../../components/TextInput'
 import { Logo } from '../../../components/Logo'
@@ -123,6 +124,7 @@ export function JoinGate({
           {error && <div id="join-gate-error" className={styles.gateError} role="alert">{error}</div>}
 
           <Button type="submit" className={styles.gateAction} disabled={submitting}>
+            {submitting && <Spinner size={18} />}
             {t(submitting ? 'join.submitting' : 'join.submit')}
           </Button>
         </form>
@@ -143,7 +145,8 @@ export function JoinGate({
               {/* For the person who signed in elsewhere — another tab, or
                   before this screen told them to. */}
               <Button type="button" variant="secondary" className={styles.gateAction} onClick={onRetry} disabled={submitting}>
-                {t('join.tryAgain')}
+                {submitting && <Spinner size={18} />}
+                {t(submitting ? 'join.submitting' : 'join.tryAgain')}
               </Button>
             </>
           )}
@@ -163,6 +166,7 @@ export function JoinGate({
             <>
               <p className={styles.gateNote}>{t('join.denied')}</p>
               <Button type="button" className={styles.gateAction} onClick={onRetry} disabled={submitting}>
+                {submitting && <Spinner size={18} />}
                 {t(submitting ? 'join.submitting' : 'join.askAgain')}
               </Button>
             </>

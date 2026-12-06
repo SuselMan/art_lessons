@@ -15,6 +15,42 @@ const SUBMIT = 'form button[type="submit"]'
  *  a second round trip that no unit test covers.
  */
 test.describe('the join gate', () => {
+  test('keeps the loading indicator after access is accepted', async ({ page, browser }) => {
+    const roomId = await createRoom(page)
+    await waitForRoomReady(page)
+    const student = await browser.newContext()
+    try {
+      const guest = await student.newPage()
+      let receivedAck = false
+      let releaseState!: () => void
+      const stateGate = new Promise<void>(resolve => { releaseState = resolve })
+      await guest.routeWebSocket(/socket\.io/, ws => {
+        const server = ws.connectToServer()
+        server.onMessage(message => {
+          const packet = String(message)
+          if (packet.startsWith('42["room_state",')) {
+            void stateGate.then(() => ws.send(message))
+            return
+          }
+          if (/^43\d*\[/.test(packet) && packet.includes('"ok":true')) receivedAck = true
+          ws.send(message)
+        })
+      })
+      await guest.goto(`/room/${roomId}`)
+      await guest.locator(NAME_INPUT).first().fill('Waiting guest')
+      await guest.locator(SUBMIT).click()
+      await expect.poll(() => receivedAck).toBe(true)
+      const joining = guest.getByRole('button', { name: 'Joining…', exact: true })
+      await expect(joining).toBeDisabled()
+      await expect(joining.locator('picture')).toBeVisible()
+      releaseState()
+      await waitForRoomReady(guest)
+      await expect(joining).toHaveCount(0)
+    } finally {
+      await student.close()
+    }
+  })
+
   test('never shows a password field for a room without one', { tag: '@two-browsers' }, async ({ page, browser }) => {
     const roomId = await createRoom(page)
     await waitForRoomReady(page)

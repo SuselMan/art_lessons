@@ -70,8 +70,9 @@ export function useJoinGate({
       'join_room',
       { roomId: id, name, password, lastKnownSeq: latestKnownSeqRef.current || undefined },
       result => {
-        setJoinSubmitting(false)
         const outcome = joinAttemptOutcome(result, password !== undefined)
+        // The socket acknowledges access before the room state can mount the editor.
+        if (outcome.kind !== 'joined') setJoinSubmitting(false)
         switch (outcome.kind) {
           // `joinError` was cleared at the top of this call, so what they see
           // is the field and the note explaining it, and nothing red.
