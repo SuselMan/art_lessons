@@ -137,6 +137,13 @@
   background: var(--color-text-dim);
 }
 
+:global(:root[data-theme='light']) .emptyDot {
+  background: #B9AC9D;
+}
+:global(:root[data-theme='light']) .btn:hover .emptyDot {
+  background: var(--color-border-strong);
+}
+
 /* (#544) "There is more than one tool behind this button" — the same corner
    wedge the rail's group buttons wear (see ToolGroupButton.module.css), and
    deliberately the same shape and size: it is one claim, and a user who learns

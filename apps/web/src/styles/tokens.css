@@ -274,17 +274,9 @@
   --color-surface-2: #EDE7DE;
   --color-surface-hover: #E3DBD0;
 
-  /* Quiet on purpose, and this is a correction: the first cut of this theme
-     put every edge at 3:1, which is a control's floor, and the result read as
-     loud — the borders competed for attention with the content they were only
-     supposed to be bounding. Structure separates by *fill* here (white cards
-     on a grey page, panels a step off the background); the edge is a hairline
-     confirming a boundary the eye has already found, not the thing announcing
-     it. Pitched so that a structural edge in this theme is about as quiet, in
-     ratio terms, as the dark theme's own already is — neither theme's
-     decoration should be the loudest thing in the room. */
-  --color-border:    #D9CFC2;
-  --color-border-soft: #E3DBD0;
+  /* Decorative lines; interactive outlines use the strong token below. */
+  --color-border:    #E0D7CA;
+  --color-border-soft: #E8E0D5;
 
   /* The one that keeps the floor, because it is the one WCAG is about: a
      field, a track, a groove, a selectable row. Still softer than the 4.1:1
