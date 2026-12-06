@@ -95,6 +95,7 @@ export const en = {
   'brushLibrary.skipped': 'Skipped brushes: {n}',
   'brushLibrary.tooLarge': 'Choose a file smaller than 512 MB.',
   'brushLibrary.importFailed': 'Could not import this file. Check the format, size and connection, then try again.',
+  'brushLibrary.downloadingSelected': 'Downloading brush… {percent}%',
   'brushLibrary.preparingSelected': 'Preparing brush…',
   'brushLibrary.error': 'Could not load the brush resources. Check your connection and try again.',
   'common.retry': 'Retry',

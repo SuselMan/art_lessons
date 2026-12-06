@@ -62,6 +62,7 @@ export interface Notice {
   id: string
   variant: NoticeVariant
   message: string
+  loading?: boolean
   icon?: IconName
   position: NoticePosition
   action?: NoticeAction
@@ -75,6 +76,7 @@ export interface PushNoticeInput {
    *  has `t` in scope, and interpolated values (a layer name, a count) are
    *  resolved at that moment anyway. */
   message: string
+  loading?: boolean
   icon?: IconName
   position?: NoticePosition
   /** `null` = stays until dismissed. Omitted = the variant's default. */
@@ -135,6 +137,7 @@ export function pushNotice(input: PushNoticeInput): string {
     variant: input.variant,
     message: input.message,
     icon: input.icon,
+    loading: input.loading,
     position: input.position ?? 'bottom',
     action: input.action,
     dismissible: input.dismissible ?? durationMs === null,

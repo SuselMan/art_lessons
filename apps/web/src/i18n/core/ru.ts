@@ -84,6 +84,7 @@ export const ru: Dictionary = {
   'brushLibrary.skipped': 'Пропущено кистей: {n}',
   'brushLibrary.tooLarge': 'Выбери файл меньше 512 МБ.',
   'brushLibrary.importFailed': 'Не удалось импортировать файл. Проверь формат, размер и соединение и повтори загрузку.',
+  'brushLibrary.downloadingSelected': 'Загружаем кисть… {percent}%',
   'brushLibrary.preparingSelected': 'Подготавливаем кисть…',
   'brushLibrary.error': 'Не удалось загрузить ресурсы кисти. Проверьте соединение и повторите попытку.',
   'common.retry': 'Повторить',
