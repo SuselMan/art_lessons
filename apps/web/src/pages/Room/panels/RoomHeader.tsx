@@ -181,6 +181,7 @@ export function RoomHeader({
   // the flag, so it can come back as an option inside a real export dialog if
   // it's ever actually missed.
 
+  /* #920: hidden until the editor has a way to open the downloaded log.
   // #15: serializes the operation log as-is (same shape appendOperation/
   // getOperations already deal in) so the exact same JSON could later be
   // replayed back through appendOperation('remote') to restore the session.
@@ -193,6 +194,8 @@ export function RoomHeader({
     a.href = url; a.download = `${config?.name ?? 'drawing'}-session.json`; a.click()
     URL.revokeObjectURL(url)
   }, [config, engineRef])
+
+  */
 
   if (!config) return null
 
@@ -518,7 +521,7 @@ export function RoomHeader({
               disabled: !roomContentReady || reviewShare.busy,
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
-            { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
+            // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
             { label: t('room.settings'), icon: 'settings', onClick: () => setSettingsOpen(true) },
             // The same exit as the wordmark, confirmation dialog included —
             // the logo only reads as "leave" once you already know it does.
