@@ -51,6 +51,8 @@ export type UpdateCheckResult =
   | 'current'
   /** No service worker to ask — a dev build, or a browser without one. */
   | 'unavailable'
+  /** A newer build could not be activated. */
+  | 'failed'
 
 /** Set by registerServiceWorker once the worker is registered. Module-level
  *  rather than passed around because its one consumer is a button on a page
@@ -74,7 +76,7 @@ export function checkForUpdateNow(): Promise<UpdateCheckResult> {
  *  like. A callback rather than a notice pushed from here (#650): this module
  *  sits below the stores, and the notice strip and the chosen language are
  *  both store state. */
-export type ShowUpdateOffer = (apply: () => void) => void
+export type ShowUpdateOffer = (apply: () => Promise<boolean>) => void
 
 export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
   // The dev loop has no service worker at all (devOptions.enabled: false), so
@@ -91,39 +93,46 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
      *  though: an offer that was dismissed has been answered for that build,
      *  and a later deploy is worth mentioning again. */
     let offered = false
-    /** Assigned by the registerSW call below. Held in a mutable binding rather
-     *  than closed over as a `const` so that a callback arriving before that
-     *  line returns leaves `pending` set instead of throwing on the temporal
-     *  dead zone. registerSW cannot currently call back synchronously — it
-     *  imports workbox-window first — but "cannot currently" is a property of
-     *  someone else's code. */
-    let updateSW: ((reloadPage?: boolean) => Promise<void>) | null = null
+    let registration: ServiceWorkerRegistration | undefined
+    let discoveredWorker: ServiceWorker | null = null
+    let reloadRequested = false
+    let activation: Promise<boolean> | null = null
 
-    function apply(): void {
-      if (!updateSW) return
-      pending = false
-      // `true` tells the waiting worker to take over and reloads once it has.
-      // #313's beforeunload does not stand in the way here and is not meant
-      // to: a programmatic reload without user activation does not raise that
-      // dialog at all. Which is exactly why the decision to reload has to be
-      // made correctly *here* — nothing downstream will second-guess it.
-      void updateSW(true)
+    function apply(explicitlyRequested: boolean): Promise<boolean> {
+      const worker = registration?.waiting ?? discoveredWorker
+      if (!worker) return Promise.resolve(false)
+      if (explicitlyRequested) reloadRequested = true
+      if (activation) return activation
+
+      discoveredWorker = worker
+      activation = activateUpdate(worker).then(activated => {
+        if (activated && (reloadRequested || !isReloadUnsafe())) {
+          pending = false
+          window.location.reload()
+          return true
+        }
+        return false
+      }).finally(() => {
+        activation = null
+        reloadRequested = false
+      })
+      return activation
     }
 
     function offer(): void {
       if (offered) return
       offered = true
-      showOffer(apply)
+      showOffer(() => apply(true))
     }
 
     /** Re-asks the policy. Cheap and idempotent, so it is called from every
      *  moment that could have changed the answer rather than from the one that
      *  looks most likely. */
     function settle(): void {
-      if (!pending) return
+      if (!pending || !discoveredWorker) return
       switch (decideUpdateAction({ reloadUnsafe: isReloadUnsafe(), installed: isInstalledApp() })) {
         case 'apply':
-          apply()
+          void apply(false)
           break
         case 'prompt':
           offer()
@@ -133,8 +142,12 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
       }
     }
 
-    updateSW = registerSW({
+    registerSW({
+      // Reload the tab that asked even when it has no controller yet. Leave
+      // other tabs to their own room safety policy.
+      onNeedReload() {},
       onNeedRefresh() {
+        discoveredWorker = registration?.waiting ?? discoveredWorker
         pending = true
         offered = false
         // Booting straight into a room URL races the room's own hold, so an
@@ -145,9 +158,12 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
         // after the reload there is no pending update left to find.
         settle()
       },
-      onRegisteredSW(_swScriptUrl, registration) {
-        if (!registration) return
-        scheduleChecks(registration)
+      onRegisteredSW(_swScriptUrl, registered) {
+        if (!registered) return
+        registration = registered
+        if (registered.waiting) discoveredWorker = registered.waiting
+        settle()
+        scheduleChecks(registered)
         // (#515) The manual check, wired only once there is something to ask.
         // Before this point checkForUpdateNow answers 'unavailable', which is
         // the truth: there is no registration to interrogate yet.
@@ -157,7 +173,7 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
           // find the same worker and waste a round trip to learn nothing.
           if (!pending) {
             try {
-              await registration.update()
+              await registered.update()
             } catch {
               // Offline, or the request failed. Not distinguished from "up to
               // date" on purpose: both mean "nothing new is being applied",
@@ -165,11 +181,10 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
               // press is noise the person cannot act on.
               return 'current'
             }
-            await settledWorker(registration)
+            await settledWorker(registered)
           }
-          if (!pending && !registration.waiting) return 'current'
-          apply()
-          return 'updating'
+          if (!pending && !registered.waiting) return 'current'
+          return await apply(true) ? 'updating' : 'failed'
         }
       },
     })
@@ -185,6 +200,32 @@ export function registerServiceWorker(showOffer: ShowUpdateOffer): void {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') settle()
     })
+  })
+}
+
+/** An uncontrolled tab may never get controllerchange. The waiting worker's
+ *  own activation is the milestone that makes the new shell available. */
+function activateUpdate(worker: ServiceWorker): Promise<boolean> {
+  if (worker.state === 'activated') return Promise.resolve(true)
+  if (worker.state === 'redundant') return Promise.resolve(false)
+
+  return new Promise(resolve => {
+    const timeout = window.setTimeout(() => finish(false), 10_000)
+    function finish(activated: boolean): void {
+      window.clearTimeout(timeout)
+      worker.removeEventListener('statechange', onState)
+      resolve(activated)
+    }
+    function onState(): void {
+      if (worker.state === 'activated') finish(true)
+      if (worker.state === 'redundant') finish(false)
+    }
+    worker.addEventListener('statechange', onState)
+    try {
+      if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' })
+    } catch {
+      finish(false)
+    }
   })
 }
 
