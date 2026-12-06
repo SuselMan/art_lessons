@@ -36,6 +36,12 @@
   line-height: 1.2;
 }
 
+.description {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--color-text-dim);
+}
+
 /* ── Vertical: a block in the quick-settings column beside the toolbar ──
    column-reverse rather than reordering the markup: the label comes first in
    the DOM (it names the control for a screen reader before the state is
