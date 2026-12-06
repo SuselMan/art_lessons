@@ -15,6 +15,10 @@ export async function brushSelectionRoom(id: string): Promise<string> {
 }
 export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: BrushStorage, operator: BrushLibrary, samples: BrushSamples, notify: (id: string) => void): Promise<void> {
   const gallery = new BrushGallery(storage, operator, samples)
+  const catalogPreviewKeys = new Set([
+    ...NATIVE_GALLERY_BRUSHES.map(brush => sampleKey(brush.tool)),
+    ...operator.brushes.map(sampleKey),
+  ])
   const canEdit = async (id: string, owner: string) => {
     const board = await prisma.room.findUnique({ where: { id }, select: { id: true, lessonId: true } })
     if (!board) return false
@@ -24,9 +28,11 @@ export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: 
   apiRoute(app, 'GET /api/brush-gallery/previews/:key', async (request, reply) => {
     const room = typeof request.query.roomId === 'string' ? request.query.roomId : undefined
     if (room && !await mayReadBoardContent(room, request.userId)) return reply.code(403).send({ error: 'forbidden' })
-    const visible = merge(operator, storage.library('owners', request.userId), room ? merge(storage.library('rooms', room), gallery.selectedLibrary(await brushSelectionRoom(room))) : empty())
-    const native = ['pencil', 'liner', 'marker', 'charcoal', 'brushPen', 'eraser', 'smudge'].some(v => sampleKey(v) === request.params.key)
-    if (!native && !visible.brushes.some(b => sampleKey(b) === request.params.key)) return reply.code(404).send({ error: 'Preview unavailable' })
+    if (!catalogPreviewKeys.has(request.params.key)) {
+      const roomLibrary = room ? merge(storage.library('rooms', room), gallery.selectedLibrary(await brushSelectionRoom(room))) : empty()
+      const visible = merge(operator, storage.library('owners', request.userId), roomLibrary)
+      if (!visible.brushes.some(brush => sampleKey(brush) === request.params.key)) return reply.code(404).send({ error: 'Preview unavailable' })
+    }
     try { return reply.type('image/png').header('Cache-Control', 'private, max-age=31536000, immutable').send(boundedRead(samples.path(request.params.key), 1024 * 1024)) }
     catch { return reply.code(404).send({ error: 'Preview unavailable' }) }
   })
