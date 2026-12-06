@@ -500,7 +500,7 @@ export function RoomHeader({
             // room this is.
             {
               label: t('share.action'),
-              icon: 'share',
+              icon: 'person_add',
               onClick: () => { if (config) shareRoom(config) },
               disabled: config === null,
               separatorBefore: foldedHeaderToggles.length > 0 || fullscreenSupported,

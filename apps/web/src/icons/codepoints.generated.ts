@@ -80,6 +80,7 @@ export const ICON_CODEPOINTS: Record<MaterialIconName, string> = {
   'humidity_high': '\u{f163}',
   'sunny': '\u{e81a}',
   'pan_tool': '\u{e925}',
+  'person_add': '\u{e7fe}',
   'pinch': '\u{eb38}',
   'rectangle': '\u{eb54}',
   'redo': '\u{e15a}',
