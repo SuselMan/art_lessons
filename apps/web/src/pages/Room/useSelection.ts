@@ -33,6 +33,7 @@ export interface SelectionDeps {
   isOwnerRef: RefObject<boolean>
   /** Where a paste parks its pixels for the transform session to place. */
   pendingPasteRef: RefObject<AreaImage | null>
+  preparePaste: () => Promise<boolean>
 }
 
 /** (#493) The selection on the Room side (#446): the three gestures that draw
@@ -49,7 +50,7 @@ export interface SelectionDeps {
  *  `.current` is read at call time, on purpose, and never listed. */
 export function useSelection({
   roomId, vpRef, vpEl, handActive, handActiveRef, engineRef, dispatchOp,
-  paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef,
+  paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, preparePaste,
 }: SelectionDeps) {
   const config = useRoomStore(s => s.room)
   const enginePageW = config?.width
@@ -273,7 +274,7 @@ export function useSelection({
     const current = useRoomStore.getState().selection
     const layerId = paintTargetIdRef.current
     if (!current || !layerId || paintTargetLockedRef.current) return
-    dispatchOp({ type: 'area_clear', layerId, selection: current })
+    return dispatchOp({ type: 'area_clear', layerId, selection: current })
   }, [dispatchOp, paintTargetIdRef, paintTargetLockedRef])
 
   const cutSelection = useCallback(async () => {
@@ -282,11 +283,15 @@ export function useSelection({
     // and then quietly fail to erase, i.e. behave as a copy while reporting
     // itself as a cut. Refusing the whole gesture is the honest answer.
     if (paintTargetLockedRef.current) return
+    const selection = useRoomStore.getState().selection
+    const layerId = paintTargetIdRef.current
     // Erases only if the pixels were genuinely captured: a cut that emptied
     // the region and then failed to fill the clipboard would destroy work with
     // nothing left to paste back.
-    if (await copySelection()) deleteSelectionContents()
-  }, [copySelection, deleteSelectionContents, paintTargetLockedRef])
+    if (!await copySelection()) return
+    if (useRoomStore.getState().selection !== selection || paintTargetIdRef.current !== layerId) return
+    return deleteSelectionContents()
+  }, [copySelection, deleteSelectionContents, paintTargetIdRef, paintTargetLockedRef])
 
   // (#446) Paste puts the pixels *above* the active layer, not into it, and
   // hands them to the transform tool to place — a floating selection. Nothing
@@ -329,13 +334,18 @@ export function useSelection({
     const entry: AreaImage = { image: record.image, x, y, width: record.width, height: record.height }
     const engine = engineRef.current
     await engine?.preloadImage(entry.image)
+    const canPaste = () => {
+      const current = useRoomStore.getState().layerState
+      return current.activeId === targetId && !isLayerLocked(current, targetId, isOwnerRef.current)
+    }
+    if (!canPaste() || !await preparePaste() || !canPaste()) return
     pendingPasteRef.current = entry
     // The float occupies exactly the rect it is placed at, so the region is
     // known — selecting it is what gives the gizmo its frame, and what the
     // next cut/copy would act on once the float is down.
     setSelection(rectangleFromDrag(entry.x, entry.y, entry.x + entry.width, entry.y + entry.height))
     setTool('transform')
-  }, [setSelection, setTool, roomId, vpRef, enginePageW, enginePageH, engineRef, isOwnerRef, pendingPasteRef])
+  }, [setSelection, setTool, roomId, vpRef, enginePageW, enginePageH, engineRef, isOwnerRef, pendingPasteRef, preparePaste])
 
   return {
     selectionShapeKind, selectionCursor, setSelectionCursor, selectionRectRef, finishSelection,

@@ -26,6 +26,8 @@ export interface QuickSettingsBarProps {
   cutSelection: () => void
   pasteClipboard: () => void
   deleteSelectionContents: () => void
+  clearSelection: () => void
+  transformSelectionAvailable: boolean
   /** (#536, §17.47/48) "Высушить всё" - sends `paper_dry` (see
    *  WatercolorDryButton). */
   onCloneSourcePick: (keepLayer:boolean) => void
@@ -48,7 +50,8 @@ export interface QuickSettingsBarProps {
  *  selection and the clipboard are read from the stores. */
 export function QuickSettingsBar({
   uiHidden, compact, onShapeFrameChange, paintTargetId, paintTargetLocked,
-  copySelection, cutSelection, pasteClipboard, deleteSelectionContents, onWatercolorDry, onCloneSourcePick,
+  copySelection, cutSelection, pasteClipboard, deleteSelectionContents, clearSelection,
+  transformSelectionAvailable, onWatercolorDry, onCloneSourcePick,
 }: QuickSettingsBarProps): React.JSX.Element {
   const t = useT()
   // Every `EditorTool` is a `UiToolId` by construction — see settingsToolId
@@ -58,11 +61,13 @@ export function QuickSettingsBar({
   const setToolSetting = useRoomStore(s => s.setToolSetting)
   const shapeFrame = useRoomStore(s => s.shapeFrame)
   const selection = useRoomStore(s => s.selection)
-  const setSelection = useRoomStore(s => s.setSelection)
   // (#521) Only the clipboard's meta — enough to answer "is there anything to
   // paste" without reading the raster out of IndexedDB.
   const clipboardMeta = useClipboardStore(s => s.meta)
   const selectionActive = settingsToolId === 'selection'
+  const transformActive = settingsToolId === 'transform'
+  const selectionEditable = !!selection && !!paintTargetId && !paintTargetLocked
+    && (selectionActive || transformSelectionAvailable)
   const cloneActive=(()=>{if(settingsToolId!=='digitalBrush')return false;try{return !!digitalBrushFromPreset(toolSettings.digitalBrush.brush as string).clone}catch{return false}})()
 
   return (
@@ -112,34 +117,34 @@ export function QuickSettingsBar({
           own. Each button is disabled exactly when its action would do
           nothing, so the row also answers "is anything selected" and "is
           there anything to paste" without a word of text. */}
-      {selectionActive && (
+      {(selectionActive || transformActive) && (
         <div className={styles.selectionActions}>
-          <button
+          {selectionActive && <button
             className={styles.toolIconBtn}
             title={t('selection.copy')}
             aria-label={t('selection.copy')}
             disabled={!selection || !paintTargetId}
             onClick={copySelection}
-          ><Icon name="content_copy" /></button>
+          ><Icon name="content_copy" /></button>}
           <button
             className={styles.toolIconBtn}
             title={t('selection.cut')}
             aria-label={t('selection.cut')}
-            disabled={!selection || !paintTargetId || paintTargetLocked}
+            disabled={!selectionEditable}
             onClick={cutSelection}
           ><Icon name="content_cut" /></button>
           <button
             className={styles.toolIconBtn}
             title={t('selection.paste')}
             aria-label={t('selection.paste')}
-            disabled={!clipboardMeta || !paintTargetId || paintTargetLocked}
+            disabled={!clipboardMeta || !transformSelectionAvailable || paintTargetLocked}
             onClick={pasteClipboard}
           ><Icon name="content_paste" /></button>
           <button
             className={styles.toolIconBtn}
             title={t('selection.delete')}
             aria-label={t('selection.delete')}
-            disabled={!selection || !paintTargetId || paintTargetLocked}
+            disabled={!selectionEditable}
             onClick={deleteSelectionContents}
           ><Icon name="delete" /></button>
           <button
@@ -147,7 +152,7 @@ export function QuickSettingsBar({
             title={t('selection.clear')}
             aria-label={t('selection.clear')}
             disabled={!selection}
-            onClick={() => setSelection(null)}
+            onClick={clearSelection}
           ><Icon name="deselect" /></button>
         </div>
       )}
