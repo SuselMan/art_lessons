@@ -208,18 +208,11 @@ function LayerRowImpl({
         )
       )}
 
-      {/* The whole row is the drag handle; this only says so.
-          #411 briefly moved dnd-kit's listeners here, to stop the touch drag
-          and the long-press from fighting over one held finger. That separated
-          them by *where* the finger lands, which cost the row-wide drag people
-          actually use — and a 15px icon is not something you can aim a finger
-          at anyway. They are separated by *what the finger does* now (see the
-          sensors in LayerPanel: distance, not delay), so the grip goes back to
-          being a hint. */}
+      {/* Touching the grip allows a reorder as soon as the finger moves. */}
       {isBackground
         ? <span className={styles.gripSpacer} />
         : (
-          <span className={styles.grip} title={t('layers.dragHandle')}>
+          <span className={styles.grip} data-layer-drag-grip title={t('layers.dragHandle')}>
             <Icon name="drag_indicator" />
           </span>
         )
