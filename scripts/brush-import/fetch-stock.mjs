@@ -24,6 +24,22 @@ if (legacy) {
   }
   legacy.archived = true
   manifest.brushes.push(corrected)
-  await writeFile(manifestPath, JSON.stringify(manifest))
 }
+// #971: restore the Rake's original level-1 dab footprint reuse, keeping the
+// existing independent mask and the immutable descriptor used by old strokes.
+const rake = manifest.brushes.find(({ descriptor }) =>
+  descriptor.id === 'imported-84bbbf1a5609b7b646fba403' && descriptor.version === 34)
+if (rake) {
+  const corrected = structuredClone(rake)
+  corrected.descriptor.id = 'imported-2bdf23bc6ead4b255d1afab4'
+  corrected.descriptor.behavior.precision = {
+    level: 1, auto: false, imprecisePosition: true, bitmapSize: { width: 300, height: 300 },
+  }
+  rake.archived = true
+  const alternate = manifest.brushes.find(({ descriptor }) =>
+    descriptor.id === 'imported-0b2c3de5de2b00ad8183e55c' && descriptor.version === 128)
+  if (alternate) alternate.archived = true
+  manifest.brushes.push(corrected)
+}
+await writeFile(manifestPath, JSON.stringify(manifest))
 console.log(`Verified stock catalog: ${manifest.brushes.filter(brush => !brush.archived).length} active brush presets`)

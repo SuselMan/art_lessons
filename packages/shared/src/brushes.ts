@@ -1161,6 +1161,12 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
         && (hatching265Child || isIndependentMask190Component(maskRoot, d)
           || maskRoot.version === 191 && isTextureCombinations191Component(maskRoot, d)
           || stationaryComponent && resolveStationary195Role(maskRoot)?.family === 'pixel')
+      const legacyLightnessMaskPrecision = d.version === 34 && d.tip.kind === 'bitmap'
+        && record(d.tip.material) && d.tip.material.kind === 'lightness' && !d.tip.animation
+        && d.behavior.dual?.sampling === 'independent' && d.behavior.dual.brush.version === 27
+        && d.behavior.dual.brush.tip.imageSampling?.signal === 'inverse-gray'
+        && d.behavior.precision?.level === 1 && !d.behavior.precision.auto
+        && d.behavior.precision.imprecisePosition === true
       if (d.behavior.precision !== undefined && ((maskRoot !== undefined && !precisionChild) || d.model !== (d.filter !== undefined || smudge193 ? 'mixer' : 'stamp')
         || !(d.tangentNormal !== undefined
           ? d.tip.material === undefined ? [56, 136, 148, 195, 206, 207, 209, 216, 217, 273, 295]
@@ -1187,7 +1193,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
             && !(d.filter !== undefined && (k === 'filter' || k === 'mixer') || d.hatching !== undefined && k === 'hatching' || smudge193 && k === 'mixer'))
         || d.behavior.dual !== undefined
           && !(d.behavior.dual.sampling === 'independent'
-            && (hatching265 || stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
+            && (legacyLightnessMaskPrecision || hatching265 || stationaryPixel || [190, 191, 260].includes(Number(d.version)) && mask190))
         || ['taper', 'wetMix', 'grain', 'edgeBleed'].some(k => record(d.behavior) && d.behavior[k] !== undefined)
         || d.behavior.mirror !== undefined
           && (d.behavior.rotation?.flipX || d.behavior.rotation?.flipY)
