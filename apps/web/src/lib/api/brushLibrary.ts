@@ -5,6 +5,7 @@ import { isBrushLibrary, type BrushLibrary, type BrushImportJob } from '@grafett
 import { kseexprKernelReady,prepareKSeExprKernel,usesKSeExpr,bristleSaturationLookupReady,prepareBristleSaturationLookup,mypaintKernelReady,prepareMyPaintKernel,digitalBrushFromPreset,installBrushLibrary, installBrushPixels, retainImportedBrushResources, importedBrushAssets, isBrushAssetReady } from '../../engine/brushLibrary'
 import { apiResponse, apiPath, api } from './api'
 import { cachedBrushAsset, cacheBrushAsset } from './brushAssetCache'
+import { cacheBrushManifest, cachedBrushManifest, migrateBrushManifests } from './brushManifestCache'
 
 let library: BrushLibrary | null = null
 let roomScope: string | undefined
@@ -59,7 +60,8 @@ export function loadBrushLibrary(): Promise<void> {
 }
 
 async function loadMetadata(scope: string | undefined): Promise<void> {
-  const cacheKey = `grafetto:brush-library:v1:${scope ?? 'personal'}`
+  const cacheScope = scope ?? 'personal'
+  void migrateBrushManifests()
   let data: unknown
   try {
     const response = await apiResponse('GET /api/brush-library', { query: { roomId: scope } }, { signal: AbortSignal.timeout(30_000) })
@@ -70,12 +72,12 @@ async function loadMetadata(scope: string | undefined): Promise<void> {
     // exist. Never replace a successful in-memory manifest with stale/empty
     // offline metadata: pruning would make already loaded history unreadable.
     if (scopedLibraries.has(scope)) return
-    try { data = JSON.parse(localStorage.getItem(cacheKey) ?? 'null') } catch { /* unavailable storage */ }
+    data = await cachedBrushManifest(cacheScope)
     if (!isBrushLibrary(data, { maxBytes: 512 * 1024 * 1024, maxBrushes: 1024, maxAssets: 8192 })) throw error
   }
   if (!isBrushLibrary(data, { maxBytes: 512 * 1024 * 1024, maxBrushes: 1024, maxAssets: 8192 })) throw new Error('Invalid brush library')
   if (scope !== roomScope) return
-  try { localStorage.setItem(cacheKey, JSON.stringify(data)) } catch { /* quota/private mode */ }
+  void cacheBrushManifest(cacheScope, data)
   installBrushLibrary(data)
   library = data
   setCurrentBrushSelection(data.selection)

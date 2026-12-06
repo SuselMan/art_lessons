@@ -49,6 +49,21 @@ describe('roomStorage', () => {
     expect(readRoomSettings<RoomBlob>(storage, 'room2')).toEqual({ b: { y: 2 } })
   })
 
+  it('keeps new preferences usable under quota pressure and persists them when space returns', () => {
+    const disk = memoryStorage()
+    const storage: KeyValueStorage = { ...disk }
+    writeRoomSettings<RoomBlob>(storage, 'room1', { a: { x: 1 } })
+    storage.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError') }
+
+    writeRoomSettings<RoomBlob>(storage, 'room1', { a: { x: 2 } })
+    writeRoomSettings<RoomBlob>(storage, 'room1', { b: { y: 3 } })
+    expect(readRoomSettings<RoomBlob>(storage, 'room1')).toEqual({ a: { x: 2 }, b: { y: 3 } })
+
+    storage.setItem = disk.setItem
+    writeRoomSettings<RoomBlob>(storage, 'room1', { b: { y: 4 } })
+    expect(readRoomSettings<RoomBlob>(disk, 'room1')).toEqual({ a: { x: 2 }, b: { y: 4 } })
+  })
+
   it('treats corrupt existing data as empty rather than throwing or losing the new patch', () => {
     const storage = memoryStorage()
     storage.setItem('al_room_settings:room1', '{not json')
