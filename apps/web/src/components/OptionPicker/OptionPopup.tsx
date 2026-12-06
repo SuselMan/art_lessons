@@ -1,3 +1,4 @@
+import { BrushStrokePreview } from '../BrushStrokePreview'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
@@ -54,7 +55,7 @@ export function OptionPopup({
     >
       <OptionPreview option={option} shape="strip" />
       <span className={styles.itemLabel}>{option.label}</span>
-      {option.image && (option.photo || option.thumbnail) && <img className={styles.strokeSample} src={option.image} alt="" loading="lazy" decoding="async" />}
+      {(option.photo || option.thumbnail) && <BrushStrokePreview className={styles.strokeSample} src={option.image} />}
       {option.value === value && <Icon name="check" />}
     </button>
   )

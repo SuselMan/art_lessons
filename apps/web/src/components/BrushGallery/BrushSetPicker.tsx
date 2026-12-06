@@ -1,3 +1,4 @@
+import { BrushStrokePreview } from '../BrushStrokePreview'
 import { useEffect, useState } from 'react'
 import { NATIVE_GALLERY_BRUSHES, galleryBrushRole, galleryBrushCategory, type BrushGalleryItem, type BrushLibrary } from '@grafetto/shared'
 import { Button } from '../Button'
@@ -24,10 +25,10 @@ export function BrushSetPicker({ value, onChange }: { value: string[]; onChange:
   ]
   return <section aria-label={t('gallery.title')}>
     {error && <p role="alert">{t('gallery.loadFailed')}</p>}
-    {NATIVE_GALLERY_BRUSHES.filter(b => value.includes(b.reference)).map(b => <div className={styles.row} key={b.reference}><img className={`${styles.artwork} ${styles.nativeArtwork}`} src={TOOL_PHOTOS[b.reference.slice(7)]} alt="" /><span className={styles.name}>{t(TOOL_DISPLAY[b.tool].labelKey)}</span>{library?.nativePreviews?.[b.tool] && <img className={styles.stroke} src={library.nativePreviews[b.tool]} alt="" loading="lazy" />}<Button size="md" variant="ghost" disabled={value.length === 1} onClick={() => onChange(value.filter(v => v !== b.reference))}>{t('gallery.remove')}</Button></div>)}
+    {NATIVE_GALLERY_BRUSHES.filter(b => value.includes(b.reference)).map(b => <div className={styles.row} key={b.reference}><img className={`${styles.artwork} ${styles.nativeArtwork}`} src={TOOL_PHOTOS[b.reference.slice(7)]} alt="" /><span className={styles.name}>{t(TOOL_DISPLAY[b.tool].labelKey)}</span><BrushStrokePreview className={styles.stroke} src={library?.nativePreviews?.[b.tool]} /><Button size="md" variant="ghost" disabled={value.length === 1} onClick={() => onChange(value.filter(v => v !== b.reference))}>{t('gallery.remove')}</Button></div>)}
     {library?.brushes.map(brush => {
       const ref = `brush:${brush.descriptor.id}@${brush.descriptor.version}`
-      return <div className={styles.row} key={ref}>{brush.preview && <img className={styles.artwork} src={brush.preview} alt="" />}<span className={styles.name} title={brush.name}>{brush.name}</span>{brush.strokePreview && <img className={styles.stroke} src={brush.strokePreview} alt="" loading="lazy" />}<Button size="md" variant="ghost" disabled={value.length === 1} onClick={() => onChange(value.filter(v => v !== ref))}>{t('gallery.remove')}</Button></div>
+      return <div className={styles.row} key={ref}>{brush.preview && <img className={styles.artwork} src={brush.preview} alt="" />}<span className={styles.name} title={brush.name}>{brush.name}</span><BrushStrokePreview className={styles.stroke} src={brush.strokePreview} /><Button size="md" variant="ghost" disabled={value.length === 1} onClick={() => onChange(value.filter(v => v !== ref))}>{t('gallery.remove')}</Button></div>
     })}
     <Button size="md" variant="secondary" onClick={() => setOpen(true)}><Icon name="add" />{t('gallery.more')}</Button>
     {open && <BrushGallery selected={value} selectedItems={selectedItems} onRemove={reference => onChange(value.filter(v => v !== reference))} onClose={() => setOpen(false)} onAdd={reference => onChange([...new Set([...value, reference])])} />}

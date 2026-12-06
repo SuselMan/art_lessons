@@ -14,7 +14,7 @@ import { pickerImportedBrushes } from '../../lib/tools/brushCatalog'
 import { TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
 import { useT } from '../../i18n'
 import { useRoomStore } from '../../stores/roomStore'
-import { notifyWarning, notifyError, pushNotice, dismissNotice } from '../../stores/noticeStore'
+import { notifyWarning, notifyError, pushNotice, updateNotice, dismissNotice } from '../../stores/noticeStore'
 import {
   isPrimaryDrawingTool, PRIMARY_DRAWING_TOOLS, type EditorTool, type PrimaryDrawingTool,
 } from '../../stores/slices/toolSlice'
@@ -156,7 +156,8 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     choiceAbort.current = controller
     const state = useRoomStore.getState(), board = state.boardId, engine = engineRef.current
     if (!board || !engine) return
-    const notice = pushNotice({ key: 'selected-brush-preparation', variant: 'neutral', message: t('brushLibrary.preparingSelected'), durationMs: null })
+    const notice = pushNotice({ variant: 'neutral', message: t('brushLibrary.preparingSelected'), loading: true, durationMs: null })
+    controller.signal.addEventListener('abort', () => dismissNotice(notice), { once: true })
     try {
       const descriptor = digitalBrushFromPreset(importedId)
       const cfg = state.toolSettings.digitalBrush
@@ -167,7 +168,12 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       const pattern = hasExperimentCurrentPattern158Scope(descriptor)
         ? state.canvasPatternSelection.room === board ? state.canvasPatternSelection.pattern : { version: 1 as const, kind: 'none' as const }
         : undefined
-      const resources = prepareBrushPresets([preset], pattern ? [{ version: 1, pattern }] : [])
+      const resources = prepareBrushPresets([preset], pattern ? [{ version: 1, pattern }] : [], {
+        signal: controller.signal,
+        onProgress: percent => updateNotice(notice, { message: percent === null
+          ? t('brushLibrary.preparingSelected')
+          : t('brushLibrary.downloadingSelected', { percent }) }),
+      })
       if (resources) await resources
       if (controller.signal.aborted) return
       await publishBrushPresets(board, [preset])

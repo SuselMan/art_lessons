@@ -1,3 +1,4 @@
+import { BrushStrokePreview } from '../BrushStrokePreview'
 import { useEffect, useRef, useState } from 'react'
 import { NATIVE_GALLERY_BRUSHES, type BrushGalleryItem, type BrushGalleryPage, type BrushGalleryTab } from '@grafetto/shared'
 import { Button, IconButton } from '../Button'
@@ -148,7 +149,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
               <IconButton icon="info" size="md" variant="ghost" aria-label={t('gallery.credit')} />
             </Tooltip>}
           </div>
-          {item.strokePreview ? <img className={styles.stroke} src={item.strokePreview} alt="" loading="lazy" /> : <span className={styles.stroke} />}
+          <BrushStrokePreview className={styles.stroke} src={item.strokePreview} />
           <Button className={styles.roomAction} size="md" variant="secondary" disabled={disabled || selected.includes(item.reference) && (!onRemove || selected.length === 1)} onClick={() => { if (selected.includes(item.reference) && onRemove) void onRemove(item.reference); else void onAdd(item.reference) }}>{t(selected.includes(item.reference) ? onRemove ? 'gallery.remove' : 'gallery.added' : 'gallery.add')}</Button>
           {tab === 'uploads' && <IconButton icon="delete" size="md" variant="ghost" aria-label={t('gallery.deleteUpload')} title={t('gallery.deleteUpload')} disabled={busy} onClick={() => void run(() => api('DELETE /api/brush-gallery/uploads', { body: { reference: item.reference } }))} />}
         </div>
