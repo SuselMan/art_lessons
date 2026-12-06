@@ -12,7 +12,7 @@ test('background visibility and color update peers and survive reopening', async
     const actions = page.getByRole('button', { name: 'Background actions', exact: true })
     const backgroundVisible = () => viewer.evaluate(() =>
       window.__roomStore!.getState().layerState.items.background.visible)
-    const color = (target: typeof page) => target.evaluate(() =>
+    const color = () => viewer.evaluate(() =>
       window.__roomStore?.getState().layerState.backgroundColor)
 
     await actions.click()
@@ -27,9 +27,9 @@ test('background visibility and color update peers and survive reopening', async
     const picker = page.getByRole('dialog', { name: 'Choose background color' })
     await picker.getByRole('textbox', { name: 'Hex color' }).fill('#47a6c1')
     await picker.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect.poll(() => color(viewer)).toBe('#47a6c1')
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await expect.poll(() => color(page)).toBe('#47a6c1')
+    await expect.poll(color).toBe('#47a6c1')
+    await joinRoom(viewer, roomId)
+    await expect.poll(color).toBe('#47a6c1')
   } finally {
     await peer.close()
   }
