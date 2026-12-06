@@ -8,12 +8,12 @@ import styles from './Tooltip.module.css'
 interface TooltipProps {
   content: ReactNode
   children: ReactElement<{ 'aria-describedby'?: string; 'aria-expanded'?: boolean; 'aria-controls'?: string; onClick?: () => void }>
-  touch?: { label: string; tap?: boolean; hold?: boolean }
+  touch?: { label: string; hold: boolean }
   interactiveLabel?: string
   placement?: 'above' | 'below' | 'left' | 'right' | 'auto'
 }
 
-/** Shared hover/focus/tap help, portaled above dialogs and clamped to the viewport. */
+/** Shared hover, focus and press-and-hold help, portaled above dialogs and clamped to the viewport. */
 export function Tooltip({ content, children, touch, interactiveLabel, placement = 'auto' }: TooltipProps) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -85,10 +85,7 @@ export function Tooltip({ content, children, touch, interactiveLabel, placement 
       onFocus={event => {
         if (!touch || event.target.matches(':focus-visible')) show()
       }} onBlur={dismiss}
-      onClick={event => {
-        if (!touch) show()
-        else if (touch.tap && touchInput.current && event.detail > 0) showTouch()
-      }}
+      onClick={touch ? undefined : show}
       onKeyDownCapture={event => {
         if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss() }
       }}
@@ -101,18 +98,17 @@ export function Tooltip({ content, children, touch, interactiveLabel, placement 
 
 interface TooltipButtonProps extends ComponentPropsWithRef<'button'> {
   title: string
-  tapTooltip?: boolean
   holdTooltip?: boolean
   touchLabel?: string
   tooltipPlacement?: TooltipProps['placement']
 }
 
 export function TooltipButton({
-  title, tapTooltip = false, holdTooltip = true, touchLabel, tooltipPlacement, ...button
+  title, holdTooltip = true, touchLabel, tooltipPlacement, ...button
 }: TooltipButtonProps) {
   return (
     <Tooltip content={title} placement={tooltipPlacement}
-      touch={{ label: touchLabel ?? button['aria-label'] ?? title, tap: tapTooltip, hold: holdTooltip }}>
+      touch={{ label: touchLabel ?? button['aria-label'] ?? title, hold: holdTooltip }}>
       <button {...button} />
     </Tooltip>
   )

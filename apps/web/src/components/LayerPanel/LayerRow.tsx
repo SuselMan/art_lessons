@@ -195,7 +195,7 @@ function LayerRowImpl({
       {selectionMode && (isBackground
         ? <span className={styles.rowIconSpacer} />
         : (
-          <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
+          <TooltipButton tooltipPlacement="left" holdTooltip={false}
             className={clsx(styles.rowIconBtn, isSelected && styles.rowCheckboxOn)}
             onClick={e => { e.stopPropagation(); onToggleSelected?.(item.id) }}
             title={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
@@ -230,7 +230,7 @@ function LayerRowImpl({
           means solo now, so the pointerdown stops at the button — which also
           keeps a hold on the eye from arming the row drag. A plain tap still
           toggles visibility exactly as before. */}
-      <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
+      <TooltipButton tooltipPlacement="left" holdTooltip={false}
         className={clsx(
           styles.rowIconBtn,
           soloTarget && styles.rowIconBtnSolo,
@@ -250,7 +250,7 @@ function LayerRowImpl({
 
       {/* The background shows the same lock, permanently on and not clickable:
           it is the paper, and painting on it was never meant to be possible. */}
-      <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
+      <TooltipButton tooltipPlacement="left" holdTooltip={false}
         className={clsx(styles.rowIconBtn, showsLocked ? styles.rowIconBtnLocked : styles.rowIconBtnDim)}
         onClick={e => { e.stopPropagation(); onToggleLock(item.id) }}
         disabled={isBackground || lockInherited}
@@ -273,7 +273,7 @@ function LayerRowImpl({
           reason `.gripSpacer` above exists for the background's missing
           drag handle. */}
       {!isBackground && (isOwner || isOwnerLocked) ? (
-        <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
+        <TooltipButton tooltipPlacement="left" holdTooltip={false}
           className={clsx(
             styles.rowIconBtn,
             isOwner
@@ -296,7 +296,7 @@ function LayerRowImpl({
       )}
 
       {isFolderItem ? (
-        <TooltipButton tooltipPlacement="left" tapTooltip holdTooltip={false}
+        <TooltipButton tooltipPlacement="left" holdTooltip={false}
           className={styles.folderToggleBtn}
           onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
           title={t(collapsed ? 'layers.expand' : 'layers.collapse')}

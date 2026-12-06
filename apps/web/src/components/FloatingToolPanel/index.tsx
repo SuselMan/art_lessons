@@ -654,8 +654,6 @@ export function FloatingToolPanel({
           return (
             <TooltipButton
               holdTooltip={false}
-              touchLabel={resolved ? t(TOOL_DISPLAY[resolved].labelKey) : label}
-              tapTooltip={resolved !== null && !withdrawn && !(active && face?.isGroup) && fannedSlot !== index}
               key={index}
               data-slot={index}
               className={clsx(

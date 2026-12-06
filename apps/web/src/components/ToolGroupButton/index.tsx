@@ -79,7 +79,7 @@ export function ToolGroupButton({
 
   return (
     <>
-      <TooltipButton tooltipPlacement="right" touchLabel={touchLabel} tapTooltip={!active || !grouped} holdTooltip={!grouped}
+      <TooltipButton tooltipPlacement="right" touchLabel={touchLabel} holdTooltip={!grouped}
         ref={triggerRef}
         className={clsx(className, active && activeClassName, styles.group)}
         title={title}
