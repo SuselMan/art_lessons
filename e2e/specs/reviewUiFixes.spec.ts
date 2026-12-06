@@ -36,6 +36,41 @@ test('colour targets, native smudge default and direct numeric input', async ({ 
   expect(await page.evaluate(() => window.__roomStore!.getState().toolSettings.smudge.opacity)).toBe(0.5)
 })
 
+test('brush picker reveals the selected brush on its first frame', async ({ page }) => {
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const trigger = page.getByRole('button', { name: 'Drawing tool', exact: true })
+    .and(page.locator('button:not([data-slot])'))
+  await page.addStyleTag({ content: '[role="listbox"] { max-height: 125px !important; scroll-behavior: smooth; }' })
+
+  const open = () => trigger.evaluate(button => new Promise<{
+    scrollTop: number
+    selectedVisible: boolean
+    focused: boolean
+  }>(resolve => {
+    (button as HTMLButtonElement).click()
+    requestAnimationFrame(() => {
+      const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+      const selected = list.querySelector('[aria-selected="true"]')!
+      const bounds = list.getBoundingClientRect()
+      const row = selected.getBoundingClientRect()
+      resolve({
+        scrollTop: list.scrollTop,
+        selectedVisible: row.top >= bounds.top && row.bottom <= bounds.bottom,
+        focused: document.activeElement === selected,
+      })
+    })
+  }))
+
+  expect(await open()).toEqual({ scrollTop: 0, selectedVisible: true, focused: true })
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.__roomStore!.getState().setTool('brushPen'))
+  const reopened = await open()
+  expect(reopened.scrollTop).toBeGreaterThan(0)
+  expect(reopened.selectedVisible).toBe(true)
+  expect(reopened.focused).toBe(true)
+})
+
 test('settings use switches and segments, tooltip dismisses without closing settings, each tab resets', async ({ page, context }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

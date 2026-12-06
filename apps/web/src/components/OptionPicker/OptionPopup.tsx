@@ -1,5 +1,5 @@
 import { BrushStrokePreview } from '../BrushStrokePreview'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 
@@ -29,13 +29,28 @@ export function OptionPopup({
 }: OptionPopupProps) {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
-  // Focus the current option on open, so the list is immediately steerable by
-  // keyboard from where the value actually is (rather than from the top) and
-  // so Tab can't wander off behind the open popup.
-  useEffect(() => {
-    const index = Math.max(0, options.findIndex(o => o.value === value))
-    itemRefs.current[index]?.focus()
-  }, [options, value])
+  const measured = style.visibility !== 'hidden'
+
+  useLayoutEffect(() => {
+    const popup = popupRef.current
+    if (!measured || !popup) return
+
+    const index = Math.max(0, options.findIndex(option => option.value === value))
+    const item = itemRefs.current[index]
+    if (!item) return
+
+    // The anchor has applied its viewport height. Reveal the current option
+    // before paint and scroll only the list, even when focusing by keyboard.
+    item.focus({ preventScroll: true })
+    const bounds = popup.getBoundingClientRect()
+    const top = bounds.top + popup.clientTop
+    const bottom = top + popup.clientHeight
+    const itemBounds = item.getBoundingClientRect()
+    const delta = itemBounds.top < top
+      ? itemBounds.top - top
+      : Math.max(0, itemBounds.bottom - bottom)
+    if (delta) popup.scrollBy({ top: delta, behavior: 'instant' })
+  }, [measured, options, popupRef, value])
 
   const moveFocus = (from: number, direction: 1 | -1) => {
     const next = Math.min(options.length - 1, Math.max(0, from + direction))
