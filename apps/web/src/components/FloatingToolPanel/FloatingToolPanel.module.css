@@ -90,6 +90,18 @@
   background: var(--color-surface-2);
   color: var(--color-text);
 }
+/* The transparent hit area grows during a rapid Undo/Redo sequence.
+   It shares the button's pointer handling and leaves its face at 44px. */
+.historyRepeat {
+  z-index: 1;
+}
+.historyRepeat::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--history-hit-padding));
+  border-radius: 50%;
+  cursor: pointer;
+}
 /* The slot holding the tool currently in hand. */
 .btnActive {
   background: color-mix(in srgb, var(--color-accent) 18%, transparent);
