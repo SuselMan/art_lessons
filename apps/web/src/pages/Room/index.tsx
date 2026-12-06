@@ -443,7 +443,6 @@ function RoomEditor() {
   // (#446) The selection (selectionSlice.ts) — local to this participant: a
   // selection is what someone is about to do, and only what they did travels.
   const selection = useRoomStore(s => s.selection)
-  const setSelection = useRoomStore(s => s.setSelection)
   const setPendingSelection = useRoomStore(s => s.setPendingSelection)
   // (#399) Throws the open session's uncommitted gestures away and re-opens an
   // empty one on whatever the layer holds now. Assigned further down, where
