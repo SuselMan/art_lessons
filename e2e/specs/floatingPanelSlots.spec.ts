@@ -113,6 +113,62 @@ test.describe('the floating panel’s slots', () => {
     })
   })
 
+  test.describe('rapid history actions on touch', () => {
+    test.use({ hasTouch: true })
+
+    test('captures repeated near misses and restores the normal targets after 300 ms', async ({ page }) => {
+      await showFloatingPanel(page)
+      await createRoom(page)
+      await waitForRoomReady(page)
+      await page.clock.install()
+      await page.clock.pauseAt(new Date(Date.now() + 100))
+
+      const center = async (index: number) => {
+        const box = await slot(page, index).boundingBox()
+        if (!box) throw new Error(`The floating panel has no slot ${index}`)
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      }
+      const hitSlot = (x: number, y: number) => page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-slot]')?.getAttribute('data-slot') ?? null,
+        { x, y },
+      )
+
+      for (const [action, neighbor] of [[6, 7], [2, 1]]) {
+        const { x, y } = await center(action)
+        const adjacent = await center(neighbor)
+        const towardNeighbor = Math.hypot(adjacent.x - x, adjacent.y - y)
+        const overlapX = x + (adjacent.x - x) * 36 / towardNeighbor
+        const overlapY = y + (adjacent.y - y) * 36 / towardNeighbor
+
+        expect(await hitSlot(x, y - 25)).toBeNull()
+        await page.touchscreen.tap(x, y)
+        expect(await hitSlot(x, y - 25)).toBe(String(action))
+        expect(await hitSlot(x, y - 31)).not.toBe(String(action))
+
+        await page.clock.runFor(100)
+        await page.touchscreen.tap(x, y - 25)
+        expect(await hitSlot(x, y - 31)).toBe(String(action))
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(neighbor))
+
+        await page.clock.runFor(100)
+        await page.touchscreen.tap(x, y - 31)
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(action))
+        expect(await hitSlot(adjacent.x, adjacent.y)).toBe(String(neighbor))
+        expect(await hitSlot(x, y - 43)).not.toBe(String(action))
+
+        // One more hit in the overlap renews the window without growing it.
+        await page.clock.runFor(150)
+        await page.touchscreen.tap(overlapX, overlapY)
+        await page.clock.runFor(299)
+        expect(await hitSlot(overlapX, overlapY)).toBe(String(action))
+        expect(await hitSlot(x, y - 43)).not.toBe(String(action))
+        await page.clock.runFor(1)
+        await expect.poll(() => hitSlot(overlapX, overlapY)).toBe(String(neighbor))
+        expect(await hitSlot(x, y - 25)).toBeNull()
+      }
+    })
+  })
+
   test('shows the accent on selected and pressed slots before drawing', async ({ page }) => {
     await showFloatingPanel(page)
     await createRoom(page)
