@@ -23,7 +23,7 @@ import {
   type PanelGroups, type PanelLayout, type SlotAction, type SlotChoice, type SlotGroup,
 } from './slots'
 import type { IconName } from '../../icons/iconNames'
-import { TOOL_DISPLAY, type FloatingPanelTool } from './tools'
+import type { FloatingPanelTool } from './tools'
 import styles from './FloatingToolPanel.module.css'
 
 // Palette flyout (#190 follow-up) tuning constants — kept as plain numbers
