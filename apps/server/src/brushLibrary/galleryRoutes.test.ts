@@ -80,34 +80,47 @@ it('validates pagination and keeps favorites per user', async () => {
   } finally { await app.close() }
 })
 
-it('uses the corrected Eraser Tip in saved selections while keeping historical strokes resolvable', async () => {
+it.each([
+  { name: 'Eraser Tip', correctedId: '23d1a828eed511bef55a6eb5', version: 27, role: 'eraser',
+    old: [['1e41924549ea74e7703132a5', 27]] as const },
+  { name: 'RGBA Rake', correctedId: '2bdf23bc6ead4b255d1afab4', version: 34, role: 'drawing',
+    old: [['84bbbf1a5609b7b646fba403', 34], ['0b2c3de5de2b00ad8183e55c', 128]] as const },
+])('uses the corrected $name in saved selections while keeping historical strokes resolvable', async ({
+  name, correctedId, version, role, old,
+}) => {
   const descriptor = {
-    version: 27, model: 'stamp', category: 'paint',
+    version, model: 'stamp', category: 'paint',
     tip: { kind: 'round', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0 },
     paperInteraction: 0, spacing: .1, flow: 1, flowPer: 'pass', opacity: 1, pressureSmoothingPx: 0,
     sizeByPressure: [[0, 1], [1, 1]], flowByPressure: [[0, 1], [1, 1]], opacityByPressure: [[0, 1], [1, 1]],
   } satisfies Omit<ReturnType<typeof empty>['brushes'][number]['descriptor'], 'id'>
-  const operator = empty()
-  operator.brushes.push(
-    { name: 'Eraser Tip', source: 'deevad-25.01.bundle', warnings: [], archived: true,
-      descriptor: { ...descriptor, id: 'imported-1e41924549ea74e7703132a5' } },
-    { name: 'Eraser Tip', source: 'deevad-25.01.bundle', warnings: [],
-      descriptor: { ...descriptor, id: 'imported-23d1a828eed511bef55a6eb5', behavior: { version: 2, erase: true } } },
-  )
-  const [legacy, corrected] = operator.brushes.map(brushReference)
+  const operator = empty(), row = { name, source: 'stock.kpp', warnings: [] }
+  const archived = old.map(([id, version]) => ({
+    ...row, archived: true, descriptor: { ...descriptor, id: 'imported-' + id, version },
+  }))
+  const corrected = {
+    ...row,
+    descriptor: { ...descriptor, id: 'imported-' + correctedId,
+      ...(role === 'eraser' ? { behavior: { version: 2 as const, erase: true } } : {}) },
+  }
+  operator.brushes.push(...archived, corrected)
+  const legacy = archived.map(brushReference), current = brushReference(corrected)
   const { app, storage } = await fixture(operator)
   try {
-    storage.replaceSelection('lesson', 'alice', ['native:pencil', legacy], operator)
-    storage.pin('board', 'alice', [legacy], operator)
+    storage.replaceSelection('lesson', 'alice', ['native:pencil', ...legacy], operator)
+    storage.pin('board', 'alice', legacy, operator)
+    storage.atomic(storage.path('preferences', 'alice'), legacy)
     const selection = await app.inject('/api/rooms/board/brush-selection')
-    expect(selection.json().references).toEqual(['native:pencil', corrected])
-    const gallery = await app.inject('/api/brush-gallery?tab=library&q=Eraser%20Tip')
-    expect(gallery.json().items).toMatchObject([{ reference: corrected, role: 'eraser' }])
-    const invalid = await app.inject({
-      method: 'PATCH', url: '/api/rooms/board/brush-selection', payload: { references: [legacy] },
+    expect(selection.json().references).toEqual(['native:pencil', current])
+    for (const tab of ['library', 'favorites']) {
+      const gallery = await app.inject('/api/brush-gallery?tab=' + tab + '&q=' + encodeURIComponent(name))
+      expect(gallery.json().items).toMatchObject([{ reference: current, role }])
+    }
+    const patch = await app.inject({
+      method: 'PATCH', url: '/api/rooms/board/brush-selection', payload: { references: legacy },
     })
-    expect(invalid.statusCode).toBe(400)
-    expect(invalid.json().error).toBe('last_drawing_brush')
-    expect(brushReference(storage.library('rooms', 'board').brushes[0])).toBe(legacy)
+    expect(patch.statusCode).toBe(role === 'eraser' ? 400 : 200)
+    if (role === 'eraser') expect(patch.json().error).toBe('last_drawing_brush')
+    expect(storage.library('rooms', 'board').brushes.map(brushReference)).toEqual(legacy)
   } finally { await app.close() }
 })
