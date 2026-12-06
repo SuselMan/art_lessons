@@ -1,3 +1,4 @@
+import { rgbToHex } from '../../../lib/browser/color'
 import { useT } from '../../../i18n'
 import type { fetchReviewImage } from '../../../lib/api/reviewImage'
 import type { ComponentProps, RefObject } from 'react'
@@ -72,7 +73,12 @@ export function CanvasOverlays({
   // now rather than a store flag toggled by the toolbar button, which is what
   // lets it stay on screen under every other tool while its button selects it
   // like any other. It still intercepts no pointer events and blocks nothing.
-  const gridVisible = useRoomStore(s => s.toolSettings.grid.show as boolean)
+  const grid = useRoomStore(s => s.toolSettings.grid)
+  const gridSettings = {
+    cellWidth: grid.cellWidth as number,
+    cellHeight: grid.cellHeight as number,
+    color: rgbToHex(grid.color as [number, number, number]),
+  }
   // (#391) The transform tool's mode, from the same TOOL_SCHEMAS store every
   // other tool's settings live in. `transient` there — a transform mode
   // remembered from half an hour ago is a gizmo whose edge handles no longer
@@ -140,15 +146,16 @@ export function CanvasOverlays({
           {...brush}
         />
       )}
-      {gridVisible && (config.infinite
+      {grid.show === true && (config.infinite
         ? (
           <InfiniteGridOverlay
+            {...gridSettings}
             vp={vp}
             viewportWidth={vpRef.current?.clientWidth ?? 0}
             viewportHeight={vpRef.current?.clientHeight ?? 0}
           />
         )
-        : <GridOverlay width={config.width} height={config.height} />)}
+        : <GridOverlay {...gridSettings} width={config.width} height={config.height} />)}
       {/* (#405, #445) On screen while the ruler is in hand, and under
           every other tool too once it is locked — a straight edge you
           can draw against is the point of one, but only while you asked

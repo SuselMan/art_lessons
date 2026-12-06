@@ -62,6 +62,7 @@ export type SettingValueType =
   | {
       kind: 'numberRange'; min: number; max: number; step: number
       format?: (v: number) => string
+      zeroLabelKey?: TranslationKey
       /** (#335) Reads a typed string back into a raw value, inverting
        *  `format` — needed once these fields became directly editable
        *  (NumberField). Only formats that *change* the number need one:
@@ -1416,12 +1417,6 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
   // now rather than toggling the overlay; visibility is this setting, which is
   // what lets the grid stay on screen under every other tool — the thing a
   // construction grid is for.
-  //
-  // One field is the whole schema on purpose: the grid has no gesture of its
-  // own yet, so "selected" currently means nothing more than "its settings are
-  // the ones on screen, and nothing paints". That is a deliberate interim
-  // state, not an oversight — moving and rotating the grid by gesture is #406,
-  // and that is what will give the selection something to do.
   grid: {
     // Off by default. It was on in #405 so that picking up the grid tool did
     // something observable — the grid has no gesture of its own until #406, so
@@ -1436,6 +1431,25 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       uiControls: ['toggle'],
       quickAccess: true,
       default: false,
+    },
+    cellWidth: {
+      nameKey: 'tool.field.gridCellWidth',
+      valueType: { kind: 'numberRange', min: 0, max: 4096, step: 1, format: pxFormat, zeroLabelKey: 'tool.field.gridAutoSize' },
+      uiControls: ['slider', 'input'],
+      default: 0,
+    },
+    cellHeight: {
+      nameKey: 'tool.field.gridCellHeight',
+      valueType: { kind: 'numberRange', min: 0, max: 4096, step: 1, format: pxFormat, zeroLabelKey: 'tool.field.gridAutoSize' },
+      uiControls: ['slider', 'input'],
+      default: 0,
+    },
+    color: {
+      nameKey: 'tool.field.gridColor',
+      valueType: { kind: 'color' },
+      uiControls: ['swatch'],
+      quickAccess: true,
+      default: [105 / 255, 112 / 255, 127 / 255],
     },
   },
   // Hand (#443). The only empty schema in the registry, and it stays empty:
@@ -1694,7 +1708,7 @@ export function toolColorField(toolId: ColorCapableTool, swatch: ShapeSwatch): s
 
 export const COLOR_CAPABLE_TOOLS = [
   'pencil', 'colorPencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor', 'digitalBrush',
-  'fill',
+  'fill', 'grid',
   // (#529) The shape tool carries two colours; `toolColorField` above resolves
   // which one every colour control is acting on. Being here is what gives it
   // the palette, the picker and the eyedropper without a second code path.
