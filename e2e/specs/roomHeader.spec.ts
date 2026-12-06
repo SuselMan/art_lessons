@@ -120,6 +120,7 @@ test.describe('the room header', () => {
     await page.getByRole('button', { name: 'Menu' }).click()
     // A toggle folds in as a checkable item, carrying the pressed state.
     await expect(page.getByRole('menuitemcheckbox', { name: 'Annotations' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Invite', exact: true })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Share for review', exact: true })).toBeVisible()
   })
 })

@@ -337,7 +337,7 @@ export const en = {
   // the editor's own menu share these. On a tablet this opens the system share
   // sheet, everywhere else it copies; the strings only describe the result, so
   // they read the same either way.
-  'share.action': 'Share',
+  'share.action': 'Invite',
   'room.reviewImage': 'Drawing for review',
   'share.preparingReview': 'Preparing review preview…',
   'share.reviewBackgroundFailed': 'The link works, but its preview could not be prepared. Try Share for review again.',
