@@ -1017,14 +1017,14 @@ export const LayerPanel = memo(function LayerPanel({
       <div className={styles.listToolbar}>
         {selectionMode ? (
           <>
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
               onClick={handleSelectAll}
               title={t(allSelected ? 'layers.deselectAll' : 'layers.selectAll')}
               aria-label={t(allSelected ? 'layers.deselectAll' : 'layers.selectAll')}>
               <Icon name={allSelected ? 'deselect' : 'select_all'} />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
               onClick={handleToggleVisibleMass}
               disabled={targets.length === 0}
@@ -1034,7 +1034,7 @@ export const LayerPanel = memo(function LayerPanel({
             </TooltipButton>
             {/* (#557) Next to the mass eye, for the same reason the row's solo
                 sits under Hide/Show: the selection is what gets soloed. */}
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, soloActive && styles.toolbarBtnSolo)}
               onClick={handleSoloToolbar}
               disabled={!soloActive && targets.length === 0}
@@ -1047,7 +1047,7 @@ export const LayerPanel = memo(function LayerPanel({
                 mode — the same buttons, aimed at the selection instead of the
                 active row. */}
             <span className={styles.toolbarSpacer} />
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, allTargetsLocked && styles.toolbarBtnLocked)}
               onClick={handleToggleLockMass}
               disabled={targets.length === 0}
@@ -1081,10 +1081,10 @@ export const LayerPanel = memo(function LayerPanel({
           </>
         ) : (
           <>
-            <TooltipButton tooltipPlacement="left" tapTooltip className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
               <Icon name="add" />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" tapTooltip className={styles.toolbarBtn} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
             </TooltipButton>
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
@@ -1098,7 +1098,7 @@ export const LayerPanel = memo(function LayerPanel({
               onChange={handleImportImageChange}
             />
             <span className={styles.toolbarSpacer} />
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, isActiveLocked && styles.toolbarBtnLocked)}
               onClick={() => handleToggleLock(activeId)}
               disabled={activeId === BACKGROUND_LAYER_ID}
@@ -1107,7 +1107,7 @@ export const LayerPanel = memo(function LayerPanel({
               <Icon name={isActiveLocked ? 'lock' : 'lock_open'} />
             </TooltipButton>
             {isOwner && (
-              <TooltipButton tooltipPlacement="left" tapTooltip
+              <TooltipButton tooltipPlacement="left"
                 className={clsx(styles.toolbarBtn, isActiveOwnerLocked && styles.toolbarBtnOwnerLocked)}
                 onClick={() => handleToggleOwnerLock(activeId)}
                 disabled={activeId === BACKGROUND_LAYER_ID}
@@ -1122,7 +1122,7 @@ export const LayerPanel = memo(function LayerPanel({
                 still resting on the eye that summoned it (the #411 lesson),
                 and because this row is the one place the panel already shows
                 state at a glance. */}
-            <TooltipButton tooltipPlacement="left" tapTooltip
+            <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, soloActive && styles.toolbarBtnSolo)}
               onClick={handleSoloToolbar}
               disabled={!soloActive && targets.length === 0}

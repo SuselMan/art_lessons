@@ -74,24 +74,23 @@ test.describe('the floating panel’s slots', () => {
   test.describe('touch help', () => {
     test.use({ hasTouch: true })
 
-    test('names tools on tap and explains layer commands on hold', async ({ page }) => {
+    test('acts on tap without a tooltip and explains layer commands on hold', async ({ page }) => {
       await showFloatingPanel(page)
       await createRoom(page)
       await waitForRoomReady(page)
       const tip = page.getByRole('tooltip')
       await slot(page, 4).tap()
       await expect(slot(page, 4)).toHaveAttribute('aria-pressed', 'true')
-      await expect(tip).toHaveText('Eraser')
       await expect(tip).toBeHidden()
 
       const hand = page.getByRole('button', { name: 'Hand', exact: true })
       await hand.tap()
       await expect(hand).toHaveAttribute('aria-pressed', 'true')
-      await expect(tip).toHaveText('Hand')
+      await expect(tip).toBeHidden()
 
       const addLayer = page.getByRole('button', { name: 'Add layer', exact: true })
       await addLayer.tap()
-      await expect(tip).toHaveText('Add layer')
+      await expect(tip).toBeHidden()
       const remove = page.getByRole('button', { name: 'Delete layer', exact: true })
       await expect(remove).toBeEnabled()
       const box = await remove.boundingBox()
