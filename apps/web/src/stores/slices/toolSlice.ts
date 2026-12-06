@@ -248,7 +248,22 @@ export const createToolSlice: StateCreator<ToolSlice> = set => ({
     const resource = brushChange ? importedBrushes().find(b => b.descriptor.id === next) : undefined
     const source = resource?.sourceDefaults
     const remembered = memory[`${toolId}:${next}`]
-    const preference = brushChange ? (remembered?.size===0 && resource?.descriptor.curveTrace?.version!==3 && resource?.descriptor.spray?.version!==3 ? undefined : remembered) ?? (next === 'native' ? { size: defaultToolSettings()[toolId].size as number, opacity: defaultToolSettings()[toolId].opacity as number } : source ? { size: source.sizePx, opacity: resource?.descriptor.mypaint?.opacityPolicy ? source.opacity : toolId === 'digitalBrush' ? cfg.opacity as number : 1 } : toolId !== 'digitalBrush' && next !== 'native' ? { size: cfg.size as number, opacity: 1 } : undefined) : undefined
+    const acceptsZero = resource?.descriptor.curveTrace?.version === 3 || resource?.descriptor.spray?.version === 3
+    const rememberedPreference = remembered?.size === 0 && !acceptsZero ? undefined : remembered
+    let preference = brushChange ? rememberedPreference : undefined
+    if (brushChange && !preference) {
+      if (next === 'native') {
+        const defaults = defaultToolSettings()[toolId]
+        preference = { size: defaults.size as number, opacity: defaults.opacity as number }
+      } else if (source) {
+        preference = {
+          size: source.sizePx === 0 ? 0 : Math.max(1, Math.round(source.sizePx)),
+          opacity: resource?.descriptor.mypaint?.opacityPolicy ? source.opacity : toolId === 'digitalBrush' ? cfg.opacity as number : 1,
+        }
+      } else if (toolId !== 'digitalBrush') {
+        preference = { size: cfg.size as number, opacity: 1 }
+      }
+    }
     const mypaint = resource?.descriptor.mypaint
     const myPaintAngle = mypaint?.opacityPolicy ? remembered?.angle ?? myPaintKritaAngle(mypaint) : undefined
     return { brushPreferences: memory, toolSettings: {
