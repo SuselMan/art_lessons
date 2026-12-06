@@ -5,6 +5,7 @@ import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { ConfirmDialogProvider } from './components/ConfirmDialog'
 import { NoticeStack } from './components/Notice'
 import { StatusCard } from './components/StatusCard'
+import { Spinner } from './components/Spinner'
 import { prefetchPaper } from './engine/paper'
 import { queryClient } from './lib/api/queryClient'
 import { importRoomPage } from './pages/Room/roomChunk'
@@ -29,11 +30,9 @@ const NotFound   = lazy(() => import('./pages/NotFound').then(m => ({ default: m
 // lesson.
 const Admin      = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })))
 
-// No spinner/skeleton convention exists elsewhere in the app yet — a blank
-// page in the app's own background color (avoids a white flash) is enough
-// while a route chunk loads.
 function RouteFallback() {
-  return <div style={{ position: 'fixed', inset: 0, background: 'var(--color-bg)' }} />
+  const t = useT()
+  return <div className="app-loading" role="status" aria-label={t('common.loading')}><Spinner /></div>
 }
 
 /** (#345) Starts pulling the paper texture the moment the app boots, rather
