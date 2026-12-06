@@ -229,6 +229,15 @@ test('gallery filters reuse the shared option menu and apply role/category filte
   await page.keyboard.press('Escape')
   await expect(purpose).toHaveCount(0)
   await expect(gallery).toBeVisible()
+
+  await gallery.getByRole('searchbox', { name: 'Search brushes' }).fill('qa-no-such-brush-846319')
+  const pagination = gallery.getByRole('button', { name: /^(Previous|Next)$/ })
+  for (const name of ['Library', 'Favorites', 'My uploads', /In this room/]) {
+    await gallery.getByRole('tab', { name }).click()
+    await expect(gallery.getByText('No brushes match. Try changing the search or filters.')).toBeVisible()
+    await expect(pagination).toHaveCount(0)
+  }
+
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await gallery.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
 })
