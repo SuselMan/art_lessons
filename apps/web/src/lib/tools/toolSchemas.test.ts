@@ -33,6 +33,10 @@ describe('toolSchemas load/save', () => {
     }
   })
 
+  it('starts the native pencil at 6 px', () => {
+    expect(loadToolSettings(memoryStorage(), 'room1').pencil.size).toBe(6)
+  })
+
   it('falls back to schema defaults when nothing is stored', () => {
     expect(loadToolSettings(memoryStorage(), 'room1')).toEqual(defaultToolSettings())
   })

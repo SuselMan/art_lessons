@@ -120,7 +120,7 @@ export async function drawStroke(
  *  engine is synced *from* (useToolSync), so a size written only into the
  *  engine lasts until the next time that sync runs — locally that was always
  *  after the stroke, and on a slow CI runner it came first: the teacher's
- *  48 px stroke went down at the room's default 4 px and read too faint to
+ *  48 px stroke went down at the room's default size and read too faint to
  *  assert on. With both holding the same value, a late re-sync changes
  *  nothing. */
 export async function setBrushSize(page: Page, size: number): Promise<void> {
