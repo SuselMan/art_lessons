@@ -136,6 +136,8 @@ export const HOTKEY_ACTIONS: readonly HotkeyActionDef[] = [
   // here, and the marker is a tool someone reaches for far more often.
   { id: 'toggleSelection', category: 'tools', labelKey: 'hotkey.toggleSelection', default: { code: 'KeyA', mod: false, shift: false } },
   { id: 'toggleGrid', category: 'canvas', labelKey: 'hotkey.toggleGrid', default: { code: 'KeyG', mod: false, shift: false } },
+  { id: 'mirrorHorizontal', category: 'canvas', labelKey: 'room.mirrorHorizontal', default: { code: 'KeyF', mod: false, shift: false } },
+  { id: 'mirrorVertical', category: 'canvas', labelKey: 'room.mirrorVertical', default: { code: 'KeyF', mod: false, shift: true } },
   { id: 'resetRotation', category: 'canvas', labelKey: 'hotkey.resetRotation', default: { code: 'KeyR', mod: false, shift: false } },
   // Only the *toggle* is an action and therefore rebindable. Hold-to-pan
   // (Space) isn't in this registry at all: it has no keyup half here, and a

@@ -17,6 +17,7 @@ export interface MenuAction {
   icon?: IconName
   danger?: boolean
   disabled?: boolean
+  shortcut?: string
   title?: string // tooltip — e.g. explaining why a stub action is disabled
   /** (#575) Makes the item a toggle: `menuitemcheckbox` with a tick at the
    *  end while on. For a header button that folded into the menu on a narrow
@@ -113,6 +114,7 @@ export function Menu({ trigger, triggerClassName, triggerLabel, actions, align =
                 >
                   {action.icon && <Icon name={action.icon} />}
                   {action.label}
+                  {action.shortcut && <kbd className={styles.shortcut}>{action.shortcut}</kbd>}
                   {action.checked && <span className={styles.check}><Icon name="check" /></span>}
                 </span>
               ) : (
@@ -126,6 +128,7 @@ export function Menu({ trigger, triggerClassName, triggerLabel, actions, align =
                 >
                   {action.icon && <Icon name={action.icon} />}
                   {action.label}
+                  {action.shortcut && <kbd className={styles.shortcut}>{action.shortcut}</kbd>}
                   {action.checked && <span className={styles.check}><Icon name="check" /></span>}
                 </button>
               )}

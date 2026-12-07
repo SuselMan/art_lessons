@@ -44,6 +44,7 @@ export interface RoomHeaderProps {
   setVp: Dispatch<SetStateAction<Viewport>>
   zoomPercent: number
   onZoomDragDown: DragDown
+  mirrorView: (axis: 1 | 2) => void
   resetZoom: () => void
   fitCanvas: () => void
   handleUndo: () => void
@@ -74,7 +75,7 @@ export interface RoomHeaderProps {
  *  the menu when the header is narrow. */
 export function RoomHeader({
   engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
-  angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas,
+  angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
   handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
   stripAvailable, boardsOpen, setBoardsOpen, knownLessonId, myHandRaised, setHandRaised,
@@ -350,9 +351,10 @@ export function RoomHeader({
               triggerClassName={clsx(styles.rotationLockBtn, mirror !== 0 && styles.rotationLockBtnOn)}
               actions={([1, 2] as const).map(axis => ({
                 label: t(axis === 1 ? 'room.mirrorHorizontal' : 'room.mirrorVertical'),
+                shortcut: formatHotkeyLabel(hotkeys[axis === 1 ? 'mirrorHorizontal' : 'mirrorVertical']),
                 icon: axis === 1 ? 'swap_horiz' : 'swap_vert',
                 checked: Boolean(mirror & axis),
-                onClick: () => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis })),
+                onClick: () => mirrorView(axis),
               }))}
             />
             <div className={styles.headerDivider} />

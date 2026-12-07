@@ -81,3 +81,14 @@
   margin: var(--space-4) var(--space-8);
   background: var(--color-border);
 }
+
+.shortcut {
+  margin-left: auto;
+  color: var(--color-text-dim);
+  white-space: nowrap;
+  font: inherit;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .shortcut { display: none; }
+}

@@ -31,7 +31,7 @@ function setup(patch: Partial<EditorKeyContext> = {}) {
     commitShape: vi.fn(), cancelShape: vi.fn(),
     finishSelection: vi.fn(), cancelLasso: vi.fn(), clearSelection: vi.fn(),
     copySelection: vi.fn(), cutSelection: vi.fn(), pasteClipboard: vi.fn(), deleteSelectionContents: vi.fn(),
-    undo: vi.fn(), redo: vi.fn(), zoomBy: vi.fn(), resetZoom: vi.fn(), rotateView: vi.fn(),
+    undo: vi.fn(), redo: vi.fn(), zoomBy: vi.fn(), resetZoom: vi.fn(), rotateView: vi.fn(), mirrorView: vi.fn(),
     toggleTool: vi.fn(), setTool: vi.fn(), toggleMinimalUi: vi.fn(),
     setToolSetting: useRoomStore.getState().setToolSetting,
     ...patch,
@@ -43,6 +43,14 @@ function setup(patch: Partial<EditorKeyContext> = {}) {
   }
   return { ctx, send }
 }
+
+it('mirrors each axis using the registered shortcuts', () => {
+  const { ctx, send } = setup()
+  expect(send({ code: 'KeyF' }).preventDefault).toHaveBeenCalled()
+  expect(send({ code: 'KeyF', shiftKey: true }).preventDefault).toHaveBeenCalled()
+  expect(ctx.mirrorView).toHaveBeenNthCalledWith(1, 1)
+  expect(ctx.mirrorView).toHaveBeenNthCalledWith(2, 2)
+})
 
 const SQUARE = { points: [0, 0, 10, 0, 10, 10, 0, 10] }
 

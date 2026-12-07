@@ -1398,6 +1398,7 @@ function RoomEditor() {
   // ── keyboard shortcuts (#174: bindings come from the `hotkeys` registry
   // loaded above, not hardcoded here — see lib/input/hotkeys.ts) ─────────────────
   // (#493) The routing, and the precedence it encodes, is editorHotkeys.ts.
+  const mirrorView = (axis: 1 | 2) => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis }))
   useEditorHotkeys({
     tool, drawingTool, hotkeys,
     isTransformOpen: () => transformSessionRef.current !== null,
@@ -1416,6 +1417,7 @@ function RoomEditor() {
     undo: () => { void handleUndo() },
     redo: () => { void handleRedo() },
     zoomBy, resetZoom, toggleMinimalUi: toggleUI,
+    mirrorView,
     rotateView: radians => setVp(v => ({ ...v, angle: radians === null ? 0 : v.angle + radians })),
     toggleTool, setTool, setToolSetting,
   })
@@ -1496,7 +1498,7 @@ function RoomEditor() {
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
         leaveRoom={leaveRoom} connected={connected} pending={outboxState.pending}
-        angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} setVp={setVp}
+        angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} setVp={setVp} mirrorView={mirrorView}
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
         handleUndo={() => { void handleUndo() }} handleRedo={() => { void handleRedo() }}
         toggleAnnotationMode={toggleAnnotationMode}

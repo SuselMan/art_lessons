@@ -42,6 +42,7 @@ export interface EditorKeyContext {
   zoomBy: (factor: number) => void
   resetZoom: () => void
   toggleMinimalUi: () => void
+  mirrorView: (axis: 1 | 2) => void
   /** Turns the view by `radians`; `null` puts it back upright. */
   rotateView: (radians: number | null) => void
   toggleTool: (tool: EditorTool) => void
@@ -254,6 +255,12 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
       const direction = is('gradeSofter') ? 1 : -1
       setToolSetting(drawingTool, 'grade', prev => stepEnumOption(grades, String(prev), direction))
     }
+    return
+  }
+  const mirrorAxis = is('mirrorHorizontal') ? 1 : is('mirrorVertical') ? 2 : null
+  if (mirrorAxis) {
+    e.preventDefault()
+    if (!e.repeat && !e.isComposing) ctx.mirrorView(mirrorAxis)
     return
   }
 }
