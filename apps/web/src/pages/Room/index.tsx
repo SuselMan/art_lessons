@@ -508,11 +508,8 @@ function RoomEditor() {
   // ── realtime state (#84/#37/#38) ────────────────────────────────────────────
   const [connected,   setConnected]   = useState(false)
   const [initialConnectFailed, setInitialConnectFailed] = useState(false)
-  // Whether the socket has ever completed a connection on this mount. The
-  // distinction `connected` alone cannot make: "still opening" and "was open,
-  // dropped" both read as false, and only the second is worth warning about
-  // (see ConnectionBanner, which is what this is for). Latches once true — a
-  // later drop is a drop, not a return to the opening state.
+  // Latch the first connection so the offline banner distinguishes a drop
+  // from a socket that is still opening.
   const [everConnected, setEverConnected] = useState(false)
   // (#346) Same shape, same reason: `requestFullResync` is defined inside the
   // socket-wiring effect (it needs that effect's own `socket`), and the paper
