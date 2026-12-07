@@ -717,6 +717,8 @@ export const ru: Dictionary = {
   'tool.annotationsClear': 'Удалить все аннотации',
   'tool.annotationsClearTitle': 'Удалить все аннотации — все заметки и пометки в комнате, у всех участников. Отмена вернёт их',
   'room.annotationMode': 'Аннотации',
+  'room.annotationModeEnabled': 'Режим аннотаций включён',
+  'room.annotationModeDisable': 'Выключить',
   'room.annotationModeTitle': 'Аннотации — меняет панель инструментов на заметки и перо аннотаций. Ничто здесь не трогает рисунок',
   'room.annotationsHide': 'Скрыть заметки',
   'room.annotationsShow': 'Показать заметки',

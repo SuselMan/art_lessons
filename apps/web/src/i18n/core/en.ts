@@ -849,6 +849,8 @@ export const en = {
   'tool.annotationsClear': 'Remove all annotations',
   'tool.annotationsClearTitle': 'Remove all annotations — every note and pen mark in the room, for everyone. Undo brings them back',
   'room.annotationMode': 'Annotations',
+  'room.annotationModeEnabled': 'Annotation mode is on',
+  'room.annotationModeDisable': 'Turn off',
   'room.annotationModeTitle': 'Annotations — swaps the toolbar for notes and the annotation pen. Nothing here touches the drawing',
   'room.annotationsHide': 'Hide notes',
   'room.annotationsShow': 'Show notes',

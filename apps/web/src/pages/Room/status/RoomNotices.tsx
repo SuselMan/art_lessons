@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useEffect, useState } from 'react'
 
 import { Notice } from '../../../components/Notice'
 import { useT } from '../../../i18n'
@@ -25,12 +25,33 @@ export interface RoomNoticesProps {
   onDismissLostWork: () => void
   /** (#362) The zoom/angle readout, or null while it is not on screen. */
   toast: ComponentProps<typeof ViewportToast> | null
+  onDisableAnnotationMode?: () => void
   connection: ComponentProps<typeof ConnectionBanner>
 }
 
-/** (#343, #493) The derived notices — each one visible exactly while its own
- *  condition holds, so the condition is the whole lifetime and there is
- *  nothing to dismiss or time out. Stacked as siblings in a flex column
+function AnnotationModeToast({ onDisable }: { onDisable: () => void }) {
+  const t = useT()
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setVisible(false), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [])
+
+  if (!visible) return null
+
+  return (
+    <Notice
+      variant="neutral"
+      icon="edit_note"
+      role="status"
+      message={t('room.annotationModeEnabled')}
+      action={{ label: t('room.annotationModeDisable'), onClick: onDisable }}
+    />
+  )
+}
+
+/** (#343, #493) Room notices are stacked as siblings in a flex column
  *  instead of each guessing at the others' height; the connection banner
  *  anchored at the bottom.
  *
@@ -47,9 +68,10 @@ export interface RoomNoticesProps {
  *  for the chrome. */
 export function RoomNotices({
   isOwner, isBlockedByFreeze, classView, selectBoard, closed, lostWork, onUndoLostWork, onDismissLostWork, toast,
-  connection,
+  onDisableAnnotationMode, connection,
 }: RoomNoticesProps) {
   const t = useT()
+  const annotationMode = useRoomStore(s => s.annotationMode)
   const roomFrozen = useRoomStore(s => s.roomFrozen)
   const roomClosed = useRoomStore(s => s.room?.closedAt !== undefined)
   const { teacherOnMyBoard, readOnlyBoard, currentBoardSummary, ownAssignmentBoardId } = classView
@@ -90,6 +112,7 @@ export function RoomNotices({
             onDismiss={onDismissLostWork}
           />
         )}
+        {annotationMode && onDisableAnnotationMode && <AnnotationModeToast onDisable={onDisableAnnotationMode} />}
         {/* (#362) Last in the column on purpose: a frozen or closed room is
             the more important thing on screen and keeps the top slot, and
             being siblings is what stops the two from overlapping — the same

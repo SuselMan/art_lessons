@@ -1684,6 +1684,7 @@ function RoomEditor() {
           isOwner={isOwner} isBlockedByFreeze={isBlockedByFreeze} classView={classView} selectBoard={selectBoard}
           closed={{ busy: closedBusy, onReopen: reopenRoom, onTakeCopy: takeRoomCopy }}
           lostWork={lostWork} onUndoLostWork={undoLostWorkRecovery} onDismissLostWork={() => setLostWork(null)}
+          onDisableAnnotationMode={compact ? undefined : () => toggleAnnotationMode(false)}
           toast={uiHidden && viewportToastVisible ? { zoomPercent, angleDeg, onReset: resetZoomAndRotation, onFit: fitCanvas } : null}
           connection={{ connected, everConnected, pending: outboxState.pending, stalled: outboxState.stalled }}
         />
