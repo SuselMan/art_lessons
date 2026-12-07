@@ -60,8 +60,9 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
     try { while(queue.length) {try {await queue.shift()!()} catch(error) {app.log.error({err:error},'Brush import job persistence failed')}} } finally { running=false }
   }
   const gallery = new BrushGallery(storage, operator.manifest)
+  const activeStock = { ...operator.manifest, brushes: operator.manifest.brushes.filter(brush => !brush.archived) }
   const catalog=async(owner:string,room?:string)=> {
-    if (!room) return merge(operator.manifest, storage.library('owners',owner))
+    if (!room) return merge(activeStock, storage.library('owners',owner))
     const scope = await brushSelectionRoom(room)
     const selection = gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
     storage.bindSelectionScope(room,scope)

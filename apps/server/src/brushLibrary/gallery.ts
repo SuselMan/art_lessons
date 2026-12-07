@@ -3,23 +3,21 @@ import { boundedRead, BrushStorage, merge } from './storage.js'
 import { sampleKey, type BrushSamples } from './samples.js'
 import { brushReference } from './contentAddressing.js'
 
-// Keep old stock references available for history while using their corrected
-// versions in brush selections and favorites.
-const stockReplacements = new Map([
-  ['brush:imported-1e41924549ea74e7703132a5@27', 'brush:imported-23d1a828eed511bef55a6eb5@27'],
-  ['brush:imported-0b2c3de5de2b00ad8183e55c@128', 'brush:imported-2bdf23bc6ead4b255d1afab4@34'],
-  ['brush:imported-84bbbf1a5609b7b646fba403@34', 'brush:imported-2bdf23bc6ead4b255d1afab4@34'],
-])
-
 export class BrushGallery {
-  constructor(readonly storage: BrushStorage, readonly operator: BrushLibrary, readonly samples?: BrushSamples) {}
+  private readonly stockReplacements = new Map<string, string>()
+
+  constructor(readonly storage: BrushStorage, readonly operator: BrushLibrary, readonly samples?: BrushSamples) {
+    const active = new Set(operator.brushes.filter(brush => !brush.archived).map(brushReference))
+    for (const brush of operator.brushes) {
+      if (brush.archived && brush.replacedBy && active.has(brush.replacedBy)) {
+        this.stockReplacements.set(brushReference(brush), brush.replacedBy)
+      }
+    }
+  }
+
   currentReferences(references: string[]): string[] {
-    if (!references.some(reference => stockReplacements.has(reference))) return references
-    const activeReplacements = new Set(this.operator.brushes.filter(brush => !brush.archived).map(brushReference))
-    return [...new Set(references.map(reference => {
-      const replacement = stockReplacements.get(reference)
-      return replacement && activeReplacements.has(replacement) ? replacement : reference
-    }))]
+    if (!references.some(reference => this.stockReplacements.has(reference))) return references
+    return [...new Set(references.map(reference => this.stockReplacements.get(reference) ?? reference))]
   }
 
   favorites(owner: string): string[] {

@@ -96,7 +96,7 @@ it.each([
   } satisfies Omit<ReturnType<typeof empty>['brushes'][number]['descriptor'], 'id'>
   const operator = empty(), row = { name, source: 'stock.kpp', warnings: [] }
   const archived = old.map(([id, version]) => ({
-    ...row, archived: true, descriptor: { ...descriptor, id: 'imported-' + id, version },
+    ...row, archived: true, replacedBy: `brush:imported-${correctedId}@${descriptor.version}`, descriptor: { ...descriptor, id: 'imported-' + id, version },
   }))
   const corrected = {
     ...row,

@@ -23,6 +23,7 @@ if (legacy) {
     level: 5, auto: false, imprecisePosition: false, bitmapSize: { width: 64, height: 64 },
   }
   legacy.archived = true
+  legacy.replacedBy = brushReference(corrected)
   manifest.brushes.push(corrected)
 }
 // #971: restore the Rake's original level-1 dab footprint reuse, keeping the
@@ -36,10 +37,52 @@ if (rake) {
     level: 1, auto: false, imprecisePosition: true, bitmapSize: { width: 300, height: 300 },
   }
   rake.archived = true
+  rake.replacedBy = brushReference(corrected)
   const alternate = manifest.brushes.find(({ descriptor }) =>
     descriptor.id === 'imported-0b2c3de5de2b00ad8183e55c' && descriptor.version === 128)
-  if (alternate) alternate.archived = true
+  if (alternate) {
+    alternate.archived = true
+    alternate.replacedBy = brushReference(corrected)
+  }
   manifest.brushes.push(corrected)
 }
+// Only explicitly reviewed aliases can retire a rendering identity.
+function brushReference({ descriptor }) {
+  return `brush:${descriptor.id}@${descriptor.version}`
+}
+const byReference = new Map(manifest.brushes.map(brush => [brushReference(brush), brush]))
+if (byReference.size !== manifest.brushes.length) throw Error('Duplicate stock brush reference')
+const superseded = JSON.parse(await readFile(new URL('./stock-superseded.json', import.meta.url), 'utf8'))
+for (const [current, retired] of Object.entries(superseded)) {
+  const replacement = byReference.get(current)
+  if (!replacement || replacement.archived) throw Error(`Invalid stock replacement: ${current}`)
+  for (const reference of retired) {
+    const brush = byReference.get(reference)
+    if (!brush || brush.archived || brush.name !== replacement.name || brush.source !== replacement.source) {
+      throw Error(`Invalid superseded stock preset: ${reference} → ${current}`)
+    }
+    brush.archived = true
+    brush.replacedBy = current
+  }
+}
+
+// Fail the build instead of silently publishing multiple versions of a stock
+// preset. The source and name together allow unrelated presets sharing a title.
+const activeSources = new Map()
+for (const brush of manifest.brushes) {
+  const reference = brushReference(brush)
+  if (brush.archived) {
+    const replacement = byReference.get(brush.replacedBy)
+    if (brush.replacedBy && (!replacement || replacement.archived)) {
+      throw Error(`Invalid stock alias: ${reference} → ${brush.replacedBy}`)
+    }
+    continue
+  }
+  const key = JSON.stringify([brush.source.normalize('NFC').trim().toLowerCase(), brush.name.normalize('NFC').trim().toLowerCase()])
+  const previous = activeSources.get(key)
+  if (previous) throw Error(`Duplicate active stock preset "${brush.name}": ${previous} and ${reference}`)
+  activeSources.set(key, reference)
+}
+
 await writeFile(manifestPath, JSON.stringify(manifest))
 console.log(`Verified stock catalog: ${manifest.brushes.filter(brush => !brush.archived).length} active brush presets`)
