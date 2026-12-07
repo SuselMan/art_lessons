@@ -24,8 +24,8 @@ test('page turns retain one connection, board pixels and restored history', asyn
   const response = await page.request.post(`/api/rooms/${first}/boards`, { data: { name: 'Continuity second board' } })
   expect(response.status()).toBe(201)
   const second = (await response.json() as { id: string }).id
-  const toggle = page.getByRole('button', { name: 'Boards', exact: true })
-  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click()
+  const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
   const tiles = page.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]')
   await expect(tiles).toHaveCount(2)
   const measurements: { target: string; ms: number; connections: number }[] = []

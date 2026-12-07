@@ -1,66 +1,14 @@
-/* (#176, ADR 014 §7 step 4) The board strip: a row of page thumbnails that
-   drops down under the header. Absolutely placed, like the header itself, so
-   opening it never reflows the canvas; centred between the two rails so it
-   sits over the paper rather than over the tool columns. */
-
-.strip {
-  position: absolute;
-  top: calc(var(--header-h) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  max-width: min(760px, calc(100% - 2 * var(--rail-w) - 16px));
-  padding: var(--space-8);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-lg);
-  user-select: none;
-  transition: opacity var(--duration-normal) ease;
+.list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: var(--space-4) var(--space-8) var(--space-8);
 }
-
-/* The compact shell (#512) has no rails, so the strip may use the width. */
-.stripCompact {
-  max-width: calc(100% - 16px);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  padding: 0 var(--space-4);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-dim);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.headSpacer { flex: 1; }
-
-.headBtn {
-  width: var(--touch-target-sm);
-  height: var(--touch-target-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-dim);
-  flex-shrink: 0;
-}
-.headBtn:hover { color: var(--color-text); background: var(--color-surface-hover); }
-.headBtn :global(.material-symbols-outlined) { font-size: 20px; }
 
 .row {
   display: flex;
   gap: var(--space-8);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding: var(--space-2) var(--space-2) var(--space-6);
-  scrollbar-width: thin;
+  flex-direction: column;
 }
 
 /* One board. A button with a picture and a name; the frame is the selection
@@ -70,7 +18,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  width: 132px;
   flex-shrink: 0;
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -88,7 +35,7 @@
 .picture {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--color-paper-tint);
@@ -191,13 +138,12 @@
 /* "+" — the same footprint as a tile, so the row reads as "pages, then a
    place for the next one". */
 .add {
-  width: 132px;
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-4);
+  gap: var(--space-6);
+  min-height: var(--touch-target-sm);
   padding: var(--space-4);
   border-radius: var(--radius-md);
   border: 2px dashed var(--color-border-strong);
@@ -211,7 +157,7 @@
 .add :global(.material-symbols-outlined) { font-size: 28px; }
 
 /* (#176) The chip a student who stepped away sees: "the teacher is on …".
-   Under the header, centred, above the strip when both are up. One tap goes
+   Under the header, centred. One tap goes
    back and switches following on again. */
 .chip {
   position: absolute;
@@ -240,10 +186,4 @@
 .chipText {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* When the strip is open the chip would sit on top of it; push it below. */
-.chipBelowStrip {
-  top: auto;
-  bottom: 16px;
 }

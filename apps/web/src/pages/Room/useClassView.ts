@@ -112,10 +112,6 @@ export function useClassView({
   /** The strip is the lesson's pages only — personal boards live in the Class tab. */
   const stripList = useMemo(() => stripBoards(boards), [boards])
 
-  /** (#176) The strip is offered when there is something to turn to, or to
-   *  the owner who can make it so. The phone shell (#512) only turns pages —
-   *  for the owner too, so there it needs a second board to be worth opening. */
-  const stripAvailable = compact ? stripList.length > 1 : (isOwner || stripList.length > 1)
   const showTeacherChip = !isOwner && !following && followDest !== undefined && followDest !== boardId
   const chip = followDest === undefined ? null : followChip({
     destination: followDest, spotlightBoardId, ownAssignmentBoardId, boards,
@@ -166,7 +162,7 @@ export function useClassView({
   return {
     teacherBoard, gridAssignmentId, setGridAssignmentId, assignmentBusy, currentBoardSummary, onPersonalBoard,
     ownAssignmentBoardId, gridAssignment, gridTiles, barTiles, ownBoards, workOf, readOnlyBoard, myHandRaised,
-    handsUp, canOpenGrid, teacherOnMyBoard, bakesPreviewHere, stripList, stripAvailable, showTeacherChip,
+    handsUp, canOpenGrid, teacherOnMyBoard, bakesPreviewHere, stripList, showTeacherChip,
     chipText,
     openClassBoard, startAssignment, setClassLocation, setSpotlight, setHandRaised, setClassVisibility,
     stepInGrid,

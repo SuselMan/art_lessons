@@ -33,7 +33,7 @@ test.describe('the room header', () => {
     expect(firstUrl.searchParams.has('preview')).toBe(true)
     expect(firstUrl.searchParams.get('reviewToken')).toBeTruthy()
     await expect(page.getByText('Link copied', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Boards', exact: true }).click()
+    await page.getByRole('button', { name: /^(Open|Collapse) Boards$/ }).click()
     await page.getByRole('button', { name: 'New board', exact: true }).click()
     await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().boardId)).not.toBe(roomId)
     await waitForRoomReady(page)

@@ -24,12 +24,10 @@ interface BoardStripProps {
    *  The phone shell (#512) passes false even for the owner: there the strip
    *  is for turning pages, not for editing the lesson. */
   canEdit: boolean
-  compact: boolean
   /** A request is in flight — the "+" is held until it lands, so one tap
    *  makes one board. */
   busy: boolean
   onSelect: (boardId: string) => void
-  onClose: () => void
   onCreate: () => void
   onRename: (boardId: string, name: string) => void
   onMove: (boardId: string, direction: -1 | 1) => void
@@ -51,8 +49,8 @@ interface BoardStripProps {
  *  trigger, and a button inside a button is invalid HTML that browsers repair
  *  by moving the inner one out. */
 export function BoardStrip({
-  boards, lessonId, currentId, teacherId, participants, canEdit, compact, busy,
-  onSelect, onClose, onCreate, onRename, onMove, onDelete,
+  boards, lessonId, currentId, teacherId, participants, canEdit, busy,
+  onSelect, onCreate, onRename, onMove, onDelete,
 }: BoardStripProps) {
   const t = useT()
   // Non-null *is* the editing state, same as the header's own rename: the
@@ -71,14 +69,7 @@ export function BoardStrip({
   const countOn = (boardId: string) => participants.filter(p => p.boardId === boardId).length
 
   return (
-    <section className={clsx(styles.strip, compact && styles.stripCompact)} aria-label={t('boards.title')}>
-      <div className={styles.head}>
-        <span>{t('boards.title')}</span>
-        <span className={styles.headSpacer} />
-        <button type="button" className={styles.headBtn} onClick={onClose} title={t('boards.close')} aria-label={t('boards.close')}>
-          <Icon name="close" />
-        </button>
-      </div>
+    <section className={styles.list} aria-label={t('boards.title')}>
       <div className={styles.row}>
         {boards.map((board, index) => {
           const isCurrent = board.id === currentId
@@ -151,14 +142,14 @@ export function BoardStrip({
                       actions={[
                         { label: t('boards.rename'), icon: 'edit', onClick: () => setRenaming({ id: board.id, draft: board.name }) },
                         {
-                          label: t('boards.moveLeft'), icon: 'chevron_left',
+                          label: t('boards.moveUp'), icon: 'keyboard_arrow_up',
                           onClick: () => onMove(board.id, -1),
                           // The lesson's own board is pinned first (ADR 014 §2);
                           // the one right after it has nowhere to go either.
                           disabled: board.id === lessonId || index <= 1,
                         },
                         {
-                          label: t('boards.moveRight'), icon: 'chevron_right',
+                          label: t('boards.moveDown'), icon: 'keyboard_arrow_down',
                           onClick: () => onMove(board.id, 1),
                           disabled: board.id === lessonId || index >= boards.length - 1,
                         },
@@ -189,9 +180,6 @@ interface TeacherChipProps {
   /** What the chip says — where following would take this student (#595:
    *  the teacher's board, their own work, or a work being shown to all). */
   text: string
-  /** Whether the strip is open below the header, so the chip moves out of
-   *  its way. */
-  stripOpen: boolean
   onReturn: () => void
 }
 
@@ -199,12 +187,12 @@ interface TeacherChipProps {
  *  another board by hand. One tap goes to the teacher's board and switches
  *  following back on; the chip is the only way back into following, which is
  *  why it is a chip and not a line in a panel. */
-export function TeacherChip({ text, stripOpen, onReturn }: TeacherChipProps) {
+export function TeacherChip({ text, onReturn }: TeacherChipProps) {
   const t = useT()
   return (
     <button
       type="button"
-      className={clsx(styles.chip, stripOpen && styles.chipBelowStrip)}
+      className={styles.chip}
       onClick={onReturn}
       title={t('boards.returnToTeacher')}
     >

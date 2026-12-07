@@ -52,7 +52,7 @@ test('cold Krita selection waits, cancels safely and draws the first stroke acro
   await expect.poll(() => page.evaluate(() => window.__engine!.getOperations().filter(o => o.type === 'stroke').length)).toBe(1)
   const created = await page.request.post(`/api/rooms/${lesson}/boards`, { data: { name: 'Second QA board' } })
   expect(created.ok()).toBe(true)
-  const boards = page.getByRole('button', { name: 'Boards', exact: true })
+  const boards = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
   await boards.click()
   const tiles = page.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]')
   await expect(tiles).toHaveCount(2)

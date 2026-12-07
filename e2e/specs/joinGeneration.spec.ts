@@ -34,8 +34,8 @@ test('a rapid B-C-B UI turn emits only the newest B intent and saves ink on B', 
     return await response.json() as { id: string }
   }
   const b = await add('B'), c = await add('C')
-  const toggle = page.getByRole('button', { name: 'Boards', exact: true })
-  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click()
+  const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
   await expect(page.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]')).toHaveCount(3)
   await expect.poll(() => wires.length).toBeGreaterThan(0)
   const source = wires.at(-1)!

@@ -98,7 +98,7 @@ import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
 import { useNarrowHeader } from '../../lib/input/useNarrowHeader'
-import { RoomSidePanel } from './panels/RoomSidePanel'
+import { RoomSidePanel, type SidePanelId } from './panels/RoomSidePanel'
 import { useJoinQueue } from './net/joinQueue'
 import { JoinGate } from './status/JoinGate'
 import { NoWebGL } from './status/NoWebGL'
@@ -503,7 +503,7 @@ function RoomEditor() {
   })
   // (#542) 'color' is back in this list, but it is no longer a tab with its own
   // contents — it renders the very same body the colour popover does.
-  const [activePanel, setActivePanel] = useState<'layers' | 'color' | 'participants' | 'toolSettings' | null>('layers')
+  const [activePanel, setActivePanel] = useState<SidePanelId | null>('layers')
 
   // ── realtime state (#84/#37/#38) ────────────────────────────────────────────
   const [connected,   setConnected]   = useState(false)
@@ -579,14 +579,14 @@ function RoomEditor() {
   const classVisibility = useRoomStore(s => s.classVisibility)
   // (#493) The strip's page turns and edits — see useBoardActions.
   const boardActions = useBoardActions({ socketRef, switchBoardRef, isOwnerRef })
-  const { boardsOpen, setBoardsOpen, selectBoard } = boardActions
+  const { selectBoard, returnToTeacher } = boardActions
   // (#493) Where each board goes on screen, and the class-mode requests — see
   // useClassView.
   const classView = useClassView({
     socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId, participants, myUserId, isOwner, compact,
   })
   const {
-    onPersonalBoard, readOnlyBoard, myHandRaised, bakesPreviewHere, stripAvailable, setHandRaised, setClassVisibility,
+    onPersonalBoard, readOnlyBoard, myHandRaised, bakesPreviewHere, setHandRaised, setClassVisibility,
   } = classView
   // (#432) The latency meter's clock — see useServerClockSync.
   useServerClockSync(socketRef, connected)
@@ -1501,16 +1501,15 @@ function RoomEditor() {
         toggleAnnotationMode={toggleAnnotationMode}
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
         handleAnnotationsToggle={handleAnnotationsToggle}
-        stripAvailable={stripAvailable} boardsOpen={boardsOpen} setBoardsOpen={setBoardsOpen}
         knownLessonId={knownLessonId} myHandRaised={myHandRaised} setHandRaised={setHandRaised}
         setSettingsOpen={setSettingsOpen}
       />
 
-      {/* (#176, #595) The board strip, the teacher chip, the teacher's bar
+      {/* (#176, #595) The teacher chip, the teacher's bar
           and the class grid — see ClassChrome. */}
       <ClassChrome
-        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} boardActions={boardActions}
-        wantedBoardRef={wantedBoardRef} toggleAnnotationMode={toggleAnnotationMode}
+        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} returnToTeacher={returnToTeacher}
+        toggleAnnotationMode={toggleAnnotationMode}
       />
 
       {/* (#230) roomId/isOwner are what the Access tab needs; the panel shows
@@ -1707,27 +1706,14 @@ function RoomEditor() {
         })()}
 
         {/* ── Side panel (layers, color, …) ── */}
-        {/* (#512) Not rendered in the compact shell, like the drawing tools:
-            layers are a property of the picture, and this shell does not edit
-            the picture.
-
-            Not rendered, and the distinction cost a debugging round: an HTML
-            `hidden` attribute here does nothing, because `.layerPanelWrap` sets
-            `display: flex` and a class beats the attribute's UA stylesheet
-            rule. On a desktop that was invisible — the panel is a right-hand
-            strip. At 390 px wide it covers the whole canvas, and every touch
-            aimed at the drawing landed on the panel instead: no note, no mark,
-            not even a two-finger pan. */}
-        {!compact && (
-          <RoomSidePanel
-            uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
-            isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
-            onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
-            classView={classView} selectBoard={selectBoard}
-            toggleRoomFrozen={toggleRoomFrozen} toggleParticipantFrozen={toggleParticipantFrozen}
-            onExpandColor={expandColorField} onShapeFrameChange={shape.setFrame}
-          />
-        )}
+        <RoomSidePanel
+          uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
+          isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
+          onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
+          classView={classView} compact={compact} boardActions={boardActions} pendingBoardId={wantedBoardRef.current}
+          toggleRoomFrozen={toggleRoomFrozen} toggleParticipantFrozen={toggleParticipantFrozen}
+          onExpandColor={expandColorField} onShapeFrameChange={shape.setFrame}
+        />
 
         {/* Draggable floating tool cluster (#157) — independent of the
             header/left-toolbar above, both of which stay as they are.

@@ -55,10 +55,10 @@ function strokeCount(page: Page): Promise<number> {
   return operations(page).then(ops => ops.filter(op => op.type === 'stroke').length)
 }
 
-/** The strip is behind a header toggle; a second press would close it. */
+/** The list is behind a side-panel tab; a second press would close it. */
 async function openStrip(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Boards', exact: true })
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
   await expect(page.getByRole('region', { name: 'Boards' })).toBeVisible()
 }
 
@@ -150,6 +150,10 @@ test.describe('boards', () => {
         // board" means, so it is announced as the active one.
         expect(after.activeBoardId).toBe(board2)
         await expect(tiles(teacher)).toHaveCount(2)
+        const first = (await tiles(teacher).nth(0).boundingBox())!
+        const second = (await tiles(teacher).nth(1).boundingBox())!
+        expect(second.x).toBe(first.x)
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
         await expect(tiles(teacher).nth(1)).toHaveAttribute('aria-pressed', 'true')
       })
 
@@ -321,11 +325,8 @@ test.describe('boards', () => {
         // branch). No chip either — the teacher is here.
         expect(s.following).toBe(true)
         await expect(teacherChip(studentPage)).toHaveCount(0)
-        // A lesson with one board has nothing to turn, so a student's strip
-        // (and its toggle) go away with the board; the owner keeps theirs for
-        // the "+" — see `stripAvailable` in Room/index.tsx.
-        await expect(studentPage.getByRole('region', { name: 'Boards' })).toHaveCount(0)
-        await expect(studentPage.getByRole('button', { name: 'Boards', exact: true })).toHaveCount(0)
+        await expect(tiles(studentPage)).toHaveCount(1)
+        await expect(studentPage.getByRole('button', { name: 'New board' })).toHaveCount(0)
 
         // And what they are looking at is board 1: the teacher's stroke and
         // the one they drew there themselves, nothing from the board that

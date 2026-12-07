@@ -72,8 +72,8 @@ for (const result of [{ ok: true, seq: 999 }, { ok: false, reason: 'target_gone'
     }, { room, result })
     try {
       await expect.poll(() => page.evaluate(() => window.__retirement!.deleteStarted)).toBe(true)
-      const toggle = page.getByRole('button', { name: 'Boards', exact: true })
-      if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click()
+      const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
       await page.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]').filter({ hasText: 'Next board' }).click()
       await page.waitForFunction(id => window.__roomStore!.getState().boardId === id, next.id)
       await waitForRoomReady(page)

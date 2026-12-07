@@ -566,17 +566,15 @@ export const en = {
   // "Board", not "page": a page turns for everyone, a board is somewhere the
   // teacher stands, and a student can stay behind on another one. The chip
   // is the way back.
-  'boards.open': 'Boards',
   'boards.title': 'Boards',
-  'boards.close': 'Hide boards',
   'boards.add': 'New board',
   'boards.teacherHere': 'The teacher is on this board',
   'boards.youAreHere': 'You are on this board',
   'boards.teacherOn': 'Teacher is on “{name}”',
   'boards.returnToTeacher': 'Go to the teacher\'s board',
   'boards.rename': 'Rename',
-  'boards.moveLeft': 'Move left',
-  'boards.moveRight': 'Move right',
+  'boards.moveUp': 'Move up',
+  'boards.moveDown': 'Move down',
   'boards.delete': 'Delete board',
   'boards.deleteTitle': 'Delete “{name}”?',
   'boards.deleteMessage': 'Everything drawn on this board goes with it, for everyone. This cannot be undone.',

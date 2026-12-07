@@ -15,12 +15,12 @@ for (const dpr of [1, 1.5, 2]) {
       for (const board of [0, 1]) {
         if (board) {
           const old = await page.evaluate(() => window.__roomStore!.getState().boardId)
-          await page.getByRole('button', { name: 'Boards', exact: true }).click()
+          await page.getByRole('button', { name: /^(Open|Collapse) Boards$/ }).click()
           await page.getByRole('button', { name: 'New board', exact: true }).click()
           await page.waitForFunction(id => window.__roomStore!.getState().boardId !== id, old)
           await waitForRoomReady(page)
           // Close the strip so it cannot intercept the measured input.
-          await page.getByRole('button', { name: 'Boards', exact: true }).click()
+          await page.getByRole('button', { name: /^(Open|Collapse) Boards$/ }).click()
         }
         const expected = await page.evaluate(() => {
           const s = window.__roomStore!.getState()

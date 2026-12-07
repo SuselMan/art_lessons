@@ -21,7 +21,7 @@ test('zoom and rotation redraw the canvas after creating and switching boards (#
   await drawStroke(page, [[320, 300], [520, 300]])
   await waitForOperations(page, 'stroke')
   const first = await page.evaluate(() => window.__roomStore!.getState().boardId)
-  await page.getByRole('button', { name: 'Boards', exact: true }).click()
+  await page.getByRole('button', { name: /^(Open|Collapse) Boards$/ }).click()
   await page.getByRole('button', { name: 'New board', exact: true }).click()
   await page.waitForFunction(id => window.__roomStore!.getState().boardId !== id, first)
   await waitForRoomReady(page)

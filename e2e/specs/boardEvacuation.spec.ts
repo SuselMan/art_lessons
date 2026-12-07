@@ -26,8 +26,8 @@ test('deleting an occupied board moves its participant to main with working draw
     expect(response.status()).toBe(201)
     const board = await response.json() as { id: string }
     await joinRoom(guest, room, 'Board participant')
-    const toggle = guest.getByRole('button', { name: 'Boards', exact: true })
-    if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click()
+    const toggle = guest.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
     const tiles = guest.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]')
     await expect(tiles).toHaveCount(2)
     await tiles.nth(1).click()

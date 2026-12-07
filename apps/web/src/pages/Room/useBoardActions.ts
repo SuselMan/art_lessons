@@ -40,7 +40,6 @@ function destinationOf(s: {
 export function useBoardActions({ socketRef, switchBoardRef, isOwnerRef }: BoardActionsDeps) {
   const t = useT()
   const { confirm } = useConfirmDialog()
-  const [boardsOpen, setBoardsOpen] = useState(false)
   // One request at a time from the "+": the board lands over REST *and* over
   // the socket, and a second tap during the round trip would make two pages.
   const [boardBusy, setBoardBusy] = useState(false)
@@ -138,7 +137,7 @@ export function useBoardActions({ socketRef, switchBoardRef, isOwnerRef }: Board
   }, [confirm, t])
 
   return {
-    boardsOpen, setBoardsOpen, boardBusy, selectBoard, returnToTeacher, addBoard, renameBoardAction, moveBoard,
+    boardBusy, selectBoard, returnToTeacher, addBoard, renameBoardAction, moveBoard,
     removeBoard,
   }
 }

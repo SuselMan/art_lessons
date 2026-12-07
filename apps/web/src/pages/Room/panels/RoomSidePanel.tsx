@@ -8,19 +8,21 @@ import type { OperationDraft } from '@grafetto/shared'
 
 import { ColorFlyoutBody, type ColorFlyoutContent } from '../../../components/ColorFlyout'
 import { LayerPanel } from '../../../components/LayerPanel'
-import { SidePanel } from '../../../components/SidePanel'
+import { SidePanel, type SidePanelTab } from '../../../components/SidePanel'
 import { useT } from '../../../i18n'
 import { useSettingsStore } from '../../../stores/settingsStore'
 import { useRoomStore } from '../../../stores/roomStore'
 import type { JoinQueue } from '../net/joinQueue'
+import type { useBoardActions } from '../useBoardActions'
 import type { useClassView } from '../useClassView'
 import type { useLayerPanelBridge } from '../useLayerPanelBridge'
+import { BoardStrip } from './BoardStrip'
 import { ClassPlaces } from './ClassPlaces'
 import { ParticipantsPanel, ParticipantsRoomActions } from './ParticipantsPanel'
 import { ToolSettingsTab } from './ToolSettingsTab'
 import styles from '../Room.module.css'
 
-export type SidePanelId = 'layers' | 'color' | 'participants' | 'toolSettings'
+export type SidePanelId = 'layers' | 'color' | 'participants' | 'boards' | 'toolSettings'
 
 type ClassView = ReturnType<typeof useClassView>
 
@@ -37,9 +39,11 @@ export interface RoomSidePanelProps {
   colorContent: ColorFlyoutContent
   joinQueue: JoinQueue
   classView: Pick<ClassView,
-    | 'teacherBoard' | 'ownBoards' | 'canOpenGrid' | 'assignmentBusy' | 'handsUp' | 'workOf' | 'setClassLocation'
+    | 'stripList' | 'teacherBoard' | 'ownBoards' | 'canOpenGrid' | 'assignmentBusy' | 'handsUp' | 'workOf' | 'setClassLocation'
     | 'startAssignment' | 'setGridAssignmentId' | 'setSpotlight' | 'setHandRaised' | 'openClassBoard'>
-  selectBoard: (board: string) => void
+  compact: boolean
+  boardActions: ReturnType<typeof useBoardActions>
+  pendingBoardId: string | null
   toggleRoomFrozen: () => void
   toggleParticipantFrozen: ComponentProps<typeof ParticipantsPanel>['onToggleFreeze']
   onExpandColor: ComponentProps<typeof ToolSettingsTab>['onExpandColor']
@@ -58,7 +62,7 @@ export interface RoomSidePanelProps {
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
   uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
-  classView, selectBoard, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
+  classView, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
   const [monitorOpen, setMonitorOpen] = useState(false)
@@ -82,7 +86,7 @@ export function RoomSidePanel({
   const spotlightBoardId = useRoomStore(s => s.spotlightBoardId)
   const handsRaised = useRoomStore(s => s.handsRaised)
   const {
-    teacherBoard, ownBoards, canOpenGrid, assignmentBusy, handsUp, workOf, setClassLocation, startAssignment,
+    stripList, teacherBoard, ownBoards, canOpenGrid, assignmentBusy, handsUp, workOf, setClassLocation, startAssignment,
     setGridAssignmentId, setSpotlight, setHandRaised, openClassBoard,
   } = classView
 
@@ -99,9 +103,32 @@ export function RoomSidePanel({
     return out
   }, [layerDrawers, participants])
 
+  const { selectBoard, boardBusy, addBoard, renameBoardAction, moveBoard, removeBoard } = boardActions
+  const boardsTab: SidePanelTab<SidePanelId> = {
+    id: 'boards', icon: 'auto_stories', title: t('boards.title'),
+    content: knownLessonId && teacherBoard !== undefined && (
+      <BoardStrip
+        boards={stripList}
+        lessonId={knownLessonId}
+        currentId={pendingBoardId ?? boardId}
+        teacherId={teacherBoard}
+        participants={participants}
+        canEdit={isOwner && !compact}
+        busy={boardBusy}
+        onSelect={selectBoard}
+        onCreate={addBoard}
+        onRename={renameBoardAction}
+        onMove={moveBoard}
+        onDelete={removeBoard}
+      />
+    ),
+  }
+
+  if (compact && stripList.length < 2) return null
+
   return (
     <div className={clsx(styles.layerPanelWrap, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
-      {!isOwner && knownLessonId && teacherBoard && (
+      {!compact && !isOwner && knownLessonId && teacherBoard && (
         <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen} onClose={() => setMonitorOpen(false)}
           assignmentId={activeAssignmentId} onOpen={() => setMonitorOpen(true)} />
       )}
@@ -109,7 +136,7 @@ export function RoomSidePanel({
         side={handedness === 'left' ? 'left' : 'right'}
         active={active}
         onSelect={onSelect}
-        tabs={[
+        tabs={compact ? [boardsTab] : [
           {
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (
@@ -209,6 +236,7 @@ export function RoomSidePanel({
               </>
             ),
           },
+          boardsTab,
           {
             // #197: full settings for the *currently active* tool, same
             // TOOL_SCHEMAS/SettingField data + component the toolbar's

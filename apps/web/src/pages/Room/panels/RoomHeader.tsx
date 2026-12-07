@@ -54,10 +54,6 @@ export interface RoomHeaderProps {
   handleAnnotationPeekUp: (e: React.PointerEvent<HTMLButtonElement>) => void
   handleAnnotationsToggle: () => void
   /** Whether the board strip can be shown at all (#176). */
-  stripAvailable: boolean
-  boardsOpen: boolean
-  setBoardsOpen: Dispatch<SetStateAction<boolean>>
-  /** The lesson id once it is known — class features wait for it. */
   knownLessonId: string | null
   myHandRaised: boolean
   setHandRaised: (raised: boolean) => void
@@ -78,7 +74,7 @@ export function RoomHeader({
   angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
   handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
-  stripAvailable, boardsOpen, setBoardsOpen, knownLessonId, myHandRaised, setHandRaised,
+  knownLessonId, myHandRaised, setHandRaised,
   setSettingsOpen,
 }: RoomHeaderProps): React.JSX.Element | null {
   const t = useT()
@@ -217,12 +213,6 @@ export function RoomHeader({
       icon: 'visibility_off' as const,
       checked: annotationsHidden,
       onClick: () => setAnnotationsHidden(!annotationsHidden),
-    }] : []),
-    ...(stripAvailable ? [{
-      label: t('boards.open'),
-      icon: 'auto_stories' as const,
-      checked: boardsOpen,
-      onClick: () => setBoardsOpen(o => !o),
     }] : []),
     ...(!isOwner && knownLessonId ? [{
       label: t(myHandRaised ? 'class.lowerHand' : 'class.raiseHand'),
@@ -448,23 +438,6 @@ export function RoomHeader({
             offering it to someone who hasn't asked for the mode would be a
             button that makes the interface vanish with no visible way to
             return. */}
-        {/* (#176) The board strip's toggle. Here by the same rule as the
-            rest of this panel: turning the page is something a teacher does
-            mid-explanation, between one stroke and the next. */}
-        {!narrowHeader && stripAvailable && (
-          <>
-            <div className={styles.headerDivider} />
-            <button
-              className={clsx(styles.headerIconBtn, boardsOpen && styles.headerIconBtnActive)}
-              onClick={() => setBoardsOpen(o => !o)}
-              title={t('boards.open')}
-              aria-label={t('boards.open')}
-              aria-pressed={boardsOpen}
-            >
-              <Icon name="auto_stories" />
-            </button>
-          </>
-        )}
         {/* (#595) A student's raised hand — done *during* a lesson, between
             strokes, the test this panel holds every control to (#320). There
             for the whole lesson, not only an assignment: a question is not an

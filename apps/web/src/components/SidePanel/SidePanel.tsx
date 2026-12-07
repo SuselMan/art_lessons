@@ -62,6 +62,7 @@ export function SidePanel<Id extends string>({ tabs, active, onSelect, side = 'r
               onClick={() => onSelect(active === tab.id ? null : tab.id)}
               title={label}
               aria-label={label}
+              aria-expanded={active === tab.id}
             >
               <Icon name={tab.icon} />
               {/* aria-hidden: the count is already in the button's own label
