@@ -641,7 +641,7 @@ function RoomEditor() {
   const [engineEpoch, setEngineEpoch] = useState(0)
   const glLost = useGlContextLost(canvasRef, engineEpoch) // (#536, §17.50) see GlLostOverlay
   const initialToolRef = useRef({
-    pencil: tool === 'pencil' ? graphitePresetToken(toolSettings.pencil.grade as PencilGradeName) : toolSettings.pencil.grade,
+    pencil: tool === 'pencil' ? graphitePresetToken(toolSettings.pencil.grade as PencilGradeName) : toolSettings.pencil.grade as PencilGradeName,
     size: toolSettings.pencil.size as number,
     opacity: toolSettings.pencil.opacity as number,
     tool,
