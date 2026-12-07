@@ -55,25 +55,23 @@ deploys leave that container running. The app deployment applies the room
 migration and reads the LiveKit settings from the VPS environment. Existing
 rooms and new rooms without the voice switch enabled use no voice service.
 
-1. Point the DNS A record for `voice.grafetto.com` at the production VPS.
-   Enable the port-80 server block from `nginx.livekit.conf` in a separate
-   nginx site. Run `sudo nginx -t && sudo systemctl reload nginx`, then obtain
-   the certificate with
-   `sudo certbot certonly --webroot -w /var/www/certbot -d voice.grafetto.com`.
-   Install the full site config and validate/reload nginx again. Keep the
-   Grafetto site and its existing certificate in place.
+1. Production uses the existing TLS host `5ryx.l.time4vps.cloud`.
+   `nginx.conf` sends LiveKit signaling and RoomService requests to the
+   container and redirects Grafetto page links to `grafetto.com`. For a
+   dedicated voice hostname, set the DNS A record, obtain its certificate
+   with the certbot webroot, and install `nginx.livekit.conf` as a separate site.
 2. Install `livekit.example.yaml` as `/etc/grafetto-livekit/livekit.yaml` with
    mode 0600. Append a YAML `keys` mapping from a generated API key to a
    secret of at least 32 characters. Generate both locally on the VPS with
    `openssl rand -hex 32`. Put the same values into `LIVEKIT_API_KEY` and
    `LIVEKIT_API_SECRET` in `/opt/art-lessons/.env` and set
-   `LIVEKIT_URL=wss://voice.grafetto.com`. Keep both files out of Git and logs.
+   `LIVEKIT_URL=wss://5ryx.l.time4vps.cloud`. Keep both files out of Git and logs.
 3. Allow inbound 7881/tcp (ICE TCP), 7882/udp (ICE UDP) and 3478/udp
    (TURN UDP) in the VPS firewall. LiveKit listens on localhost for its
    HTTP/WebSocket API. Use
-   `sudo docker compose -p grafetto-livekit -f deploy/docker-compose.livekit.yml up -d`
-   from the synced deploy directory's parent and check
-   `curl --fail https://voice.grafetto.com/`. The compose file uses the host
+   Install `docker-compose.livekit.yml` at `/etc/grafetto-livekit/docker-compose.yml` and run
+   `sudo docker compose -p grafetto-livekit -f /etc/grafetto-livekit/docker-compose.yml up -d`. Check
+   `curl --fail http://127.0.0.1:7880/` on the VPS. The compose file uses the host
    network so that the host firewall controls the media ports.
 4. Release Grafetto normally. Make a private test room with voice enabled.
    Join with two accounts on different networks, check that both arrive
