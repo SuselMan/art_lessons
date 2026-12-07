@@ -204,6 +204,15 @@ topics:
     modules: [apps/server/src/rooms, apps/server/src, apps/server/src/db]
     links: [ui-socket, server-peer, server-pg]
 
+  - id: room-voice
+    level: 2
+    parent: server
+    title: Голосовой чат урока
+    issue: 984
+    why: Grafetto проверяет доступ и рассылает статус участников, а отдельный LiveKit передаёт звук.
+    modules: [apps/server/src/rooms, apps/web/src/pages/Room]
+    links: [ui-socket]
+
   - id: review-bootstrap
     level: 2
     parent: client

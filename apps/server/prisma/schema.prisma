@@ -134,6 +134,7 @@ model Room {
   infinite           Boolean             @default(false)
   canvasWidth        Int?
   canvasHeight       Int?
+  voiceEnabled       Boolean             @default(false)
   passwordHash       String?
   // (#224) Who may enter at all. Deliberately independent of `passwordHash`,
   // which stays its own toggle applicable in either mode: the password is a

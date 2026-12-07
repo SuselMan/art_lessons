@@ -1,0 +1,30 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.devices {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.devices label {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.devices select {
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.message {
+  flex-basis: 100%;
+  margin: 0;
+}

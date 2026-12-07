@@ -21,6 +21,7 @@ import {
   EMPTY_ROOM_ACCESS_DRAFT, RoomAccessControl, type RoomAccessDraft,
 } from '../../components/RoomAccessControl'
 import { ToolSetPicker } from '../../components/ToolSetPicker'
+import { Switch } from '../../components/Switch'
 import { ClassVisibilityField } from '../../components/ClassVisibilityField'
 import { Icon } from '../../components/Icon'
 import { TextInput } from '../../components/TextInput'
@@ -182,6 +183,7 @@ export function CreateRoom() {
   // panel the room's own settings use, so the two cannot drift into disagreeing
   // about what an invite list is.
   const [access,      setAccess]      = useState<RoomAccessDraft>(EMPTY_ROOM_ACCESS_DRAFT)
+  const [voiceEnabled, setVoiceEnabled] = useState(false)
   // (#548) Which tools the room offers. `undefined` = all of them, and that is
   // what gets stored — never a list of all fifteen, or the next tool this app
   // ships would be excluded from every room created today.
@@ -265,7 +267,7 @@ export function CreateRoom() {
       setEntering(true)
       navigate(`/room/${id}`, {
         state: {
-          room: { id, name, paper, paperColor: resolvedPaperColorHex, infinite: true, enabledTools, classVisibility },
+          room: { id, name, paper, paperColor: resolvedPaperColorHex, infinite: true, enabledTools, classVisibility, voiceEnabled },
           password: pw, folderId, brushReferences, ...accessPayload,
         },
       })
@@ -294,7 +296,7 @@ export function CreateRoom() {
       state: {
         room: {
           id, name, paper, paperColor: resolvedPaperColorHex, infinite: false,
-          canvasWidth: width, canvasHeight: height, enabledTools, classVisibility,
+          canvasWidth: width, canvasHeight: height, enabledTools, classVisibility, voiceEnabled,
         },
         password: pw,
         brushReferences,
@@ -527,6 +529,7 @@ export function CreateRoom() {
                 <div className={clsx(styles.tabBody, styles.panelTab)}>
                   <BrushSetPicker value={brushReferences} onChange={setBrushReferences} />
                   <ToolSetPicker utilitiesOnly value={enabledTools} onChange={setEnabledTools} />
+                  <Switch checked={voiceEnabled} onChange={setVoiceEnabled} label={t('voice.title')} />
                   <ClassVisibilityField value={classVisibility} onChange={setClassVisibility} />
                 </div>
               ),

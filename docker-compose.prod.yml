@@ -43,6 +43,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://art_lessons:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/art_lessons
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       GRAFETTO_BRUSH_STORAGE_DIR: /var/lib/grafetto/brushes
       # (#177) Unlike the two above, these are optional and come from the

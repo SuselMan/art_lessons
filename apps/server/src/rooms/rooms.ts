@@ -159,7 +159,7 @@ function pruneOperationsBeforeSnapshot(_roomId: string): void {
  *  even when the room isn't currently live in memory (e.g. a server
  *  restart between the original creation and this reload). */
 export function createRoom(
-  roomData: Pick<Room, 'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight' | 'enabledTools' | 'classVisibility'>,
+  roomData: Pick<Room, 'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight' | 'enabledTools' | 'classVisibility' | 'voiceEnabled'>,
   password: string | undefined,
   ownerId: string,
   ownerName: string,
@@ -188,6 +188,7 @@ export function createRoom(
   const room: Room = {
     ...roomData,
     // (#595) Checked, like `accessMode`: the payload is a socket's claim.
+    voiceEnabled: roomData.voiceEnabled === true || undefined,
     classVisibility: roomData.classVisibility === 'class' ? 'class' : 'teacher_only',
     hasPassword: !!password,
     // (#224/#232) Written through explicitly rather than left to the column
@@ -594,6 +595,7 @@ function wireRoomOf(record: RoomRecord, lesson: RoomRecord): Room {
     closedAt: lesson.room.closedAt,
     enabledTools: lesson.room.enabledTools,
     activeBoardId: lesson.room.activeBoardId,
+    voiceEnabled: lesson.room.voiceEnabled,
     classVisibility: lesson.room.classVisibility,
   }
 }

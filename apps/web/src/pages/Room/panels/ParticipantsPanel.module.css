@@ -284,3 +284,14 @@ button.rowIconBtn:hover { color: var(--color-text); background: var(--color-surf
 /* A raised hand is the one thing in the list asking for the teacher. */
 .hand { color: var(--color-warning); }
 button.hand:hover { color: var(--color-warning); }
+
+.voiceStatus {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--color-text-dim);
+}
+
+.speaking .voiceStatus,
+.speaking .name {
+  color: var(--color-success);
+}

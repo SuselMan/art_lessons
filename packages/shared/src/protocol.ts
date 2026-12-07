@@ -344,6 +344,7 @@ export type ServerToClientEvents = {
   // control that lands only after everyone reloads is one nobody will reach
   // for mid-lesson. `undefined` is the unrestricted room, same as on `Room`.
   room_brush_selection_changed: () => void
+  voice_presence: (data: { lessonId: string; participants: { userId: string; speaking: boolean }[] }) => void
   room_tools_changed: (data: { enabledTools?: ToggleableTool[] }) => void
   // (#254/#257 epic) Broadcast to the whole room whenever `set_participant_frozen`
   // is accepted — every participant needs this, not just the target, so
@@ -451,7 +452,7 @@ export type ClientToServerEvents = {
    *  regardless of when other participants subsequently call `join_room`. */
   create_room: (
     data: {
-      room: Pick<Room, 'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight' | 'enabledTools' | 'classVisibility'>
+      room: Pick<Room, 'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight' | 'enabledTools' | 'classVisibility' | 'voiceEnabled'>
       password?: string
       // (#232) Who may enter, decided at creation rather than only afterwards
       // through the access panel. Omitted means `anyone_with_link`, which is
@@ -481,6 +482,8 @@ export type ClientToServerEvents = {
     },
     ack: (result: JoinResult) => void,
   ) => void
+  voice_presence: (state: { joined: boolean; speaking: boolean } | null) => void
+  join_voice: (ack: (result: { ok: true; url: string; token: string } | { ok: false }) => void) => void
   join_room: (
     data: { roomId: string; password?: string; name: string; lastKnownSeq?: number },
     ack: (result: JoinResult) => void,

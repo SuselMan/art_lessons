@@ -14,7 +14,7 @@ export const PLACEHOLDER_INFINITE_CANVAS_SIZE = 8192
 
 export function toRoomConfig(
   room: Pick<RoomEntity, 'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight'>
-    & Partial<Pick<RoomEntity, 'closedAt' | 'accessMode' | 'enabledTools'>>,
+    & Partial<Pick<RoomEntity, 'closedAt' | 'accessMode' | 'enabledTools' | 'voiceEnabled'>>,
 ): RoomInfo {
   return {
     id: room.id, name: room.name,
@@ -42,6 +42,7 @@ export function toRoomConfig(
     // (#548) No fallback and none wanted: absent *is* the unrestricted room,
     // on the creator's branch and on every other one alike.
     enabledTools: room.enabledTools,
+    ...(room.voiceEnabled === true && { voiceEnabled: true }),
   }
 }
 

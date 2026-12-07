@@ -7,6 +7,8 @@ import { Menu } from '../../../components/Menu'
 import styles from './ParticipantsPanel.module.css'
 
 interface ParticipantsPanelProps {
+  voiceMembers?: ReadonlySet<string>
+  voiceSpeakers?: ReadonlySet<string>
   participants: Participant[]
   boards: readonly BoardSummary[]
   assignments: readonly AssignmentSummary[]
@@ -123,7 +125,7 @@ function JoinQueueSection({ requests, resolvingId, onResolve }: JoinQueueSection
 export const ParticipantsPanel = memo(function ParticipantsPanel({
   participants, boards, assignments, teacherBoardId, myUserId, isOwner, onToggleFreeze,
   joinRequests, resolvingRequestId = null, onResolveJoinRequest,
-  handsRaised = [], onLowerHand, workOf, onOpenWork,
+  handsRaised = [], onLowerHand, workOf, onOpenWork, voiceMembers, voiceSpeakers,
 }: ParticipantsPanelProps) {
   const t = useT()
 
@@ -172,8 +174,10 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                   : board?.name
             const tags = p.role === 'owner' ? [t('room.participant.owner'), status].filter(Boolean) : [status].filter(Boolean)
 
+            const speaking = voiceSpeakers?.has(p.userId)
+
             return (
-              <li key={p.userId} className={styles.row}>
+              <li key={p.userId} className={clsx(styles.row, speaking && styles.speaking)}>
                 <span
                   className={clsx(
                     styles.dot,
@@ -198,6 +202,10 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                     {tags.join(' · ')}
                   </span>
                 </span>
+
+                {voiceMembers?.has(p.userId) && (
+                  <span className={styles.voiceStatus}>{t(speaking ? 'voice.speaking' : 'voice.connected')}</span>
+                )}
 
                 {handsRaised.includes(p.userId) && (isOwner && onLowerHand ? (
                   <button

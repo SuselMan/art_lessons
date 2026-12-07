@@ -135,6 +135,7 @@ export type Room = {
   // sees a student's personal board besides the student and the teacher.
   // Absent on rows the server builds by hand; `teacher_only` is the default.
   classVisibility?: ClassVisibility
+  voiceEnabled?: boolean
 }
 
 /** (#595, ADR 015 §3) Whether students see each other's personal boards.

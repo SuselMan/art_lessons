@@ -17,6 +17,7 @@ import { StylusTab } from './StylusTab'
 import styles from './SettingsPanel.module.css'
 
 interface SettingsPanelProps {
+  soundContent?: React.ReactNode
   toolsContent?: React.ReactNode
   onClose: () => void
   /** The room this panel was opened from. Absent means it isn't one — the
@@ -35,7 +36,7 @@ interface SettingsPanelProps {
   onClassVisibilityChange?: (next: ClassVisibility) => void
 }
 
-type SettingsTabId = 'general' | 'stylus' | 'access' | 'tools' | 'hotkeys' | 'debug'
+type SettingsTabId = 'general' | 'sound' | 'stylus' | 'access' | 'tools' | 'hotkeys' | 'debug'
 
 /** (#321) The settings screen reached from the editor's ≡ menu.
  *
@@ -54,7 +55,7 @@ type SettingsTabId = 'general' | 'stylus' | 'access' | 'tools' | 'hotkeys' | 'de
  *  read-only mode). Those are still fixed at creation — #321 keeps that part
  *  open. */
 export function SettingsPanel({
-  toolsContent,
+  toolsContent, soundContent,
   onClose, roomId, isOwner, enabledTools, onEnabledToolsChange, classVisibility, onClassVisibilityChange,
 }: SettingsPanelProps) {
   const t = useT()
@@ -80,6 +81,7 @@ export function SettingsPanel({
 
   const tabs = [
     { id: 'general' as const, label: t('editorSettings.tab.general'), icon: 'settings' as const, content: <GeneralTab /> },
+    ...(soundContent ? [{ id: 'sound' as const, label: t('voice.sound'), icon: 'tune' as const, content: soundContent }] : []),
     { id: 'stylus' as const, label: t('editorSettings.tab.stylus'), icon: 'stylus' as const, content: <StylusTab onWideChange={onWideChange} /> },
     ...(accessAvailable
       ? [{ id: 'access' as const, label: t('editorSettings.tab.access'), icon: 'lock' as const, content: <RoomAccessControl roomId={roomId} /> }]

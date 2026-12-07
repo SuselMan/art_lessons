@@ -27,7 +27,7 @@ export interface CreatorNavState {
   brushReferences?: string[]
   room: Pick<RoomEntity,
     'id' | 'name' | 'paper' | 'paperColor' | 'infinite' | 'canvasWidth' | 'canvasHeight' | 'enabledTools'
-    | 'classVisibility'>
+    | 'classVisibility' | 'voiceEnabled'>
   password?: string
   // (#232) Picked on the create form. The mode rides along on `create_room`
   // itself so the room is never briefly open; the invites are sent afterwards

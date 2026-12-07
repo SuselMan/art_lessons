@@ -14,6 +14,7 @@ import {
   addPaletteColor, createRoom, evictIdleRooms, getParticipant, getRoomGate, getRoomSnapshot, isRoomResident, joinRoom,
   leaveRoom, retainRoomForJoin, removePaletteColor,
 } from './rooms.js'
+import { revokeVoiceAccess, voiceCredentials } from './voice.js'
 import { getRoomBacklog } from './roomStats.js'
 import { finalizeGenerator264, findDuplicateOperation, findStoredGeneratorDuplicate264, generatorAdmission264, generatorAlreadyClosed264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
 import { ensureRoomLoaded, retainRoomLoadIntent } from './roomLoader.js'
@@ -110,6 +111,21 @@ export function lessonChannel(lessonId: string): string {
   return `lesson:${lessonId}`
 }
 
+function voicePresence(io: AppServer, lessonId: string) {
+  const members = new Map<string, boolean>()
+  for (const id of io.sockets.adapter.rooms.get(lessonChannel(lessonId)) ?? []) {
+    const data = io.sockets.sockets.get(id)?.data
+    if (data?.userId && data.voice?.lessonId === lessonId) {
+      members.set(data.userId, data.voice.speaking || members.get(data.userId) === true)
+    }
+  }
+  return { lessonId, participants: Array.from(members, ([userId, speaking]) => ({ userId, speaking })) }
+}
+
+function broadcastVoicePresence(io: AppServer, lessonId: string) {
+  io.to(lessonChannel(lessonId)).emit('voice_presence', voicePresence(io, lessonId))
+}
+
 /** (#227) Removes someone from a room they are currently sitting in, as the
  *  live half of `POST /api/rooms/:id/kick` (#226). The durable half — the
  *  `RoomBlock` row — is what actually keeps them out; this is what makes it
@@ -124,6 +140,7 @@ export function lessonChannel(lessonId: string): string {
  *  A no-op for someone who isn't connected, or is connected but somewhere
  *  else. */
 export async function removeUserFromRoom(io: AppServer, lessonId: string, userId: string): Promise<void> {
+  let revokeVoice = false
   for (const socket of await io.in(userChannel(userId)).fetchSockets()) {
     // (#176) A kick is from the lesson, whichever board they are on: the
     // block is written under the lesson and the gate reads it for every board.
@@ -138,17 +155,25 @@ export async function removeUserFromRoom(io: AppServer, lessonId: string, userId
     void socket.leave(lessonChannel(lessonId))
     socket.data.roomId = undefined
     socket.data.lessonId = undefined
+    revokeVoice ||= socket.data.voiceAuthorizedLesson === lessonId
+    socket.data.voiceAuthorizedLesson = undefined
+    socket.data.voice = undefined
+    broadcastVoicePresence(io, lessonId)
 
     // Same bookkeeping a disconnect does — without it the room keeps a
     // participant nobody can remove, and never reaches the empty state that
     // lets it be evicted.
     if (leaveRoom(boardId, userId, socket.id)) io.to(lessonChannel(lessonId)).emit('peer_left', userId)
   }
+  if (revokeVoice) {
+    void revokeVoiceAccess(lessonId, userId).catch(error => reportException(error, { lessonId, userId }))
+  }
 }
 
 /** DELETE has already removed durable and resident state. Keep the socket
  * connected for other projects, but revoke every seat in this lesson. */
 export async function removeDeletedLesson(io: AppServer, lessonId: string): Promise<void> {
+  let revokeVoice = false
   for (const socket of await io.in(lessonChannel(lessonId)).fetchSockets()) {
     // A socket may have switched lessons while adapter lookup was pending.
     if (socket.data.lessonId !== lessonId) continue
@@ -159,6 +184,12 @@ export async function removeDeletedLesson(io: AppServer, lessonId: string): Prom
     void socket.leave(lessonChannel(lessonId))
     socket.data.roomId = undefined
     socket.data.lessonId = undefined
+    revokeVoice ||= socket.data.voiceAuthorizedLesson === lessonId
+    socket.data.voiceAuthorizedLesson = undefined
+    socket.data.voice = undefined
+  }
+  if (revokeVoice) {
+    void revokeVoiceAccess(lessonId).catch(error => reportException(error, { lessonId }))
   }
 }
 
@@ -476,6 +507,44 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     socket.join(userChannel(socket.data.userId!))
     registerBoardObserver(socket, log, admitRoomLoad, lessonChannel)
 
+    socket.on('voice_presence', state => {
+      const { lessonId, userId, observer, voice } = socket.data
+      if (observer || !lessonId || !userId || !rooms.get(lessonId)?.room.voiceEnabled || !getParticipant(lessonId, userId)) return
+      if (state === null) {
+        socket.emit('voice_presence', voicePresence(io, lessonId))
+        return
+      }
+      if (socket.data.voiceAuthorizedLesson !== lessonId) return
+      if (typeof state?.joined !== 'boolean' || typeof state.speaking !== 'boolean') return
+      const next = state.joined ? { lessonId, speaking: state.speaking } : undefined
+      if (voice?.lessonId === next?.lessonId && voice?.speaking === next?.speaking) return
+      socket.data.voice = next
+      broadcastVoicePresence(io, lessonId)
+    })
+
+    socket.on('join_voice', async ack => {
+      if (typeof ack !== 'function') return
+      const { lessonId, userId, observer } = socket.data
+      const lesson = lessonId ? rooms.get(lessonId) : undefined
+      if (observer || !lessonId || !userId || !lesson?.room.voiceEnabled || !getParticipant(lessonId, userId)) {
+        ack({ ok: false })
+        return
+      }
+
+      try {
+        const credentials = await voiceCredentials(lessonId, userId)
+        if (!credentials || !socket.connected || socket.data.lessonId !== lessonId) {
+          ack({ ok: false })
+          return
+        }
+        socket.data.voiceAuthorizedLesson = lessonId
+        ack({ ok: true, ...credentials })
+      } catch (error) {
+        log.warn({ err: error }, 'failed to issue voice credentials')
+        ack({ ok: false })
+      }
+    })
+
     // Registers a brand-new room and seats the caller as its `owner` (#39
     // fix: ownership is now fixed at creation time, not "whoever joins
     // first"). (#328) The payload now carries the creator's own display name,
@@ -535,6 +604,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         socket.join(lessonChannel(room.id))
         const snapshot = getRoomSnapshot(room.id, lastKnownSeq, userId)
         if (snapshot) socket.emit('room_state', snapshot)
+        if (snapshot?.room.voiceEnabled) socket.emit('voice_presence', voicePresence(io, room.id))
 
         log.info({ socketId: socket.id, roomId: room.id, userId }, 'socket created room')
         ack({ ok: true, userId })
@@ -652,6 +722,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
             }
           }
           void socket.leave(lessonChannel(previousLessonId))
+          socket.data.voiceAuthorizedLesson = undefined
+          if (socket.data.voice) {
+            socket.data.voice = undefined
+            broadcastVoicePresence(io, previousLessonId)
+          }
         }
         if (previousRoomId && previousRoomId !== roomId) void socket.leave(previousRoomId)
         socket.data.roomId = roomId
@@ -673,6 +748,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         socket.join(lessonChannel(lessonId))
         const snapshot = getRoomSnapshot(roomId, lastKnownSeq, userId, replay)
         if (snapshot) socket.emit('room_state', snapshot)
+        if (snapshot?.room.voiceEnabled) socket.emit('voice_presence', voicePresence(io, lessonId))
         // (#176) Someone the lesson already had, now on a different board, is
         // announced as having moved; everyone else — first join or a reconnect
         // to the same board — as having joined, exactly as before.
@@ -1219,7 +1295,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
 
     socket.on('disconnect', (reason) => {
       joinGeneration++
-      const { roomId, userId, lessonId } = socket.data
+      const { roomId, userId, lessonId, voice } = socket.data
+      if (voice && lessonId) broadcastVoicePresence(io, lessonId)
       if (roomId && userId) {
         // #164: leaveRoom returns false for a stale/superseded socket (a
         // newer socket for this same room+userId already took over — see

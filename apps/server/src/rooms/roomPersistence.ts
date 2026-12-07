@@ -19,6 +19,7 @@ export function persistRoomCreate(room: Room, passwordHash: string | undefined):
       passwordHash, accessMode: room.accessMode, ownerId: room.ownerId,
       // (#548) `[]` is the column's own "no restriction" — see schema.prisma.
       enabledTools: room.enabledTools ?? [],
+      voiceEnabled: room.voiceEnabled === true,
       classVisibility: room.classVisibility ?? 'teacher_only',
     },
   }))

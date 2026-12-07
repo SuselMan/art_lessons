@@ -17,6 +17,8 @@ import {
 } from '../../engine'
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
+import { useRoomVoice } from './useRoomVoice'
+import { VoiceDeviceSettings } from './panels/VoiceControls'
 import { ClassChrome } from './panels/ClassChrome'
 import { SettingsPanel } from '../../components/SettingsPanel'
 import { FloatingToolPanel, type PanelFlyout } from '../../components/FloatingToolPanel'
@@ -576,6 +578,7 @@ function RoomEditor() {
   const socketRef        = useRef<Socket<ServerToClientEvents, ClientToServerEvents> | null>(null)
   // The store's own facts about the lesson, read where the markup uses them.
   const knownLessonId = useRoomStore(s => s.lessonId)
+  const voice = useRoomVoice(socketRef, knownLessonId, config?.voiceEnabled === true && connected)
   const classVisibility = useRoomStore(s => s.classVisibility)
   // (#493) The strip's page turns and edits — see useBoardActions.
   const boardActions = useBoardActions({ socketRef, switchBoardRef, isOwnerRef })
@@ -1518,6 +1521,7 @@ function RoomEditor() {
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
           roomId={lessonId}
+          soundContent={config?.voiceEnabled && <VoiceDeviceSettings voice={voice} />}
           isOwner={isOwner}
           toolsContent={<Button size="md" variant="secondary" onClick={openGallery}><Icon name="add" />{t('gallery.more')}</Button>}
           enabledTools={enabledTools}
@@ -1710,6 +1714,7 @@ function RoomEditor() {
           uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
+          voice={voice}
           classView={classView} compact={compact} boardActions={boardActions} pendingBoardId={wantedBoardRef.current}
           toggleRoomFrozen={toggleRoomFrozen} toggleParticipantFrozen={toggleParticipantFrozen}
           onExpandColor={expandColorField} onShapeFrameChange={shape.setFrame}

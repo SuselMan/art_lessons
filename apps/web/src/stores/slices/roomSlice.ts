@@ -44,6 +44,7 @@ export interface RoomInfo {
   // shared `Room.enabledTools`, unchanged. Optional, unlike `accessMode`
   // above, and for the opposite reason: here the absence is itself the
   // meaning, so there is no default anyone could spell out wrong.
+  voiceEnabled?: boolean
   enabledTools?: ToggleableTool[]
 }
 

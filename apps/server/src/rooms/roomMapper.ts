@@ -43,6 +43,7 @@ export function toWireRoom(r: {
   // (#595) Class mode columns — same optionality as the board ones above.
   assignmentId?: string | null
   boardOwnerId?: string | null
+  voiceEnabled?: boolean
   classVisibility?: ClassVisibility
   // (#209) A `select`-based relation, not the full RoomThumbnail row — every
   // call site includes only `{ updatedAt: true }` so the (potentially large)
@@ -74,6 +75,7 @@ export function toWireRoom(r: {
     activeBoardId: r.activeBoardId ?? undefined,
     assignmentId: r.assignmentId ?? undefined,
     boardOwnerId: r.boardOwnerId ?? undefined,
+    voiceEnabled: r.voiceEnabled || undefined,
     classVisibility: r.classVisibility,
   }
 }

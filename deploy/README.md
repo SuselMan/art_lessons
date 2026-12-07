@@ -48,6 +48,44 @@ not canonical.
   binaries (Postgres bytea is enough at this scale — see #114). Both
   deferred, tracked separately (#113/#114).
 
+## Optional voice service
+
+Grafetto uses a separate, single-node LiveKit container. Ordinary Grafetto
+deploys leave that container running. The app deployment applies the room
+migration and reads the LiveKit settings from the VPS environment. Existing
+rooms and new rooms without the voice switch enabled use no voice service.
+
+1. Point the DNS A record for `voice.grafetto.com` at the production VPS.
+   Enable the port-80 server block from `nginx.livekit.conf` in a separate
+   nginx site. Run `sudo nginx -t && sudo systemctl reload nginx`, then obtain
+   the certificate with
+   `sudo certbot certonly --webroot -w /var/www/certbot -d voice.grafetto.com`.
+   Install the full site config and validate/reload nginx again. Keep the
+   Grafetto site and its existing certificate in place.
+2. Install `livekit.example.yaml` as `/etc/grafetto-livekit/livekit.yaml` with
+   mode 0600. Append a YAML `keys` mapping from a generated API key to a
+   secret of at least 32 characters. Generate both locally on the VPS with
+   `openssl rand -hex 32`. Put the same values into `LIVEKIT_API_KEY` and
+   `LIVEKIT_API_SECRET` in `/opt/art-lessons/.env` and set
+   `LIVEKIT_URL=wss://voice.grafetto.com`. Keep both files out of Git and logs.
+3. Allow inbound 7881/tcp (ICE TCP), 7882/udp (ICE UDP) and 3478/udp
+   (TURN UDP) in the VPS firewall. LiveKit listens on localhost for its
+   HTTP/WebSocket API. Use
+   `sudo docker compose -p grafetto-livekit -f deploy/docker-compose.livekit.yml up -d`
+   from the synced deploy directory's parent and check
+   `curl --fail https://voice.grafetto.com/`. The compose file uses the host
+   network so that the host firewall controls the media ports.
+4. Release Grafetto normally. Make a private test room with voice enabled.
+   Join with two accounts on different networks, check that both arrive
+   muted, verify audio in both directions and check the speaking indicator.
+   The sample provides TURN over UDP and direct ICE over TCP. Networks
+   permitting only HTTPS may need TURN/TLS on a separate public IP or a
+   layer-4 TLS proxy that can share port 443 with nginx.
+
+For a voice-only rollback, remove `LIVEKIT_URL` from the Grafetto environment
+and recreate the app server through the normal deploy. Shut down the separate
+container after any active voice sessions have ended.
+
 ## One-time VPS setup (already done, documented for reference)
 
 - `deploy` user created, member of `docker` + passwordless `sudo`, SSH

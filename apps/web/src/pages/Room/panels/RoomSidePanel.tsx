@@ -19,6 +19,8 @@ import type { useLayerPanelBridge } from '../useLayerPanelBridge'
 import { BoardStrip } from './BoardStrip'
 import { ClassPlaces } from './ClassPlaces'
 import { ParticipantsPanel, ParticipantsRoomActions } from './ParticipantsPanel'
+import { VoiceControls } from './VoiceControls'
+import type { useRoomVoice } from '../useRoomVoice'
 import { ToolSettingsTab } from './ToolSettingsTab'
 import styles from '../Room.module.css'
 
@@ -27,6 +29,7 @@ export type SidePanelId = 'layers' | 'color' | 'participants' | 'boards' | 'tool
 type ClassView = ReturnType<typeof useClassView>
 
 export interface RoomSidePanelProps {
+  voice: ReturnType<typeof useRoomVoice>
   /** Minimal UI's hidden chrome (#99). */
   uiHidden: boolean
   active: SidePanelId | null
@@ -61,7 +64,7 @@ export interface RoomSidePanelProps {
  *  What the store owns — the layer state and solo, the roster, the lesson's
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
-  uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
+  voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
   classView, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
@@ -124,7 +127,82 @@ export function RoomSidePanel({
     ),
   }
 
-  if (compact && stripList.length < 2) return null
+  const classTab: SidePanelTab<SidePanelId> = {
+    // (#328) Who's in the room, their live status, and the owner's
+    // moderation actions on each of them — plus the room-wide
+    // freeze in this tab's own header, which is where it moved to
+    // from the top bar.
+    // (#595, ADR 015 §11) The Class tab: where the class is, the
+    // lesson's assignments, and the people in it.
+    id: 'participants', icon: 'group', title: t('room.panel.class'),
+    // (#380) The one thing in this panel that needs an answer
+    // *now*. Without it on the strip, the waiting section below
+    // only reaches an owner who was already looking at this tab —
+    // which, mid-lesson, is nobody. (#595) Raised hands are the
+    // other one, counted with it — like unread messages.
+    badge: isOwner ? joinQueue.requests.length + handsUp : 0,
+    badgeLabel: [
+      joinQueue.requests.length > 0 ? t('room.joinQueue.badge', { n: joinQueue.requests.length }) : null,
+      handsUp > 0 && isOwner ? t('class.handsBadge', { n: handsUp }) : null,
+    ].filter(Boolean).join(' · '),
+    headerActions: (
+      <ParticipantsRoomActions
+        isOwner={isOwner && !boards.find(b => b.id === boardId)?.ownerId}
+        roomFrozen={roomFrozen}
+        onToggleRoomFrozen={toggleRoomFrozen}
+      />
+    ),
+    content: (
+      <>
+        <VoiceControls voice={voice} />
+        {knownLessonId && teacherBoard !== undefined && (
+          <ClassPlaces
+            isTeacher={isOwner}
+            assignments={assignments}
+            activeAssignmentId={activeAssignmentId}
+            spotlight={spotlightBoardId
+              ? { name: boards.find(b => b.id === spotlightBoardId)?.name ?? '' }
+              : null}
+            ownBoards={ownBoards}
+            currentBoardId={boardId}
+            teacherBoardId={teacherBoard}
+            canOpenGrid={canOpenGrid}
+            busy={assignmentBusy}
+            defaultName={t('class.defaultName', { n: assignments.length + 1 })}
+            onGather={() => setClassLocation(null)}
+            onSendTo={setClassLocation}
+            onStart={startAssignment}
+            onOpenGrid={setGridAssignmentId}
+            onGoto={selectBoard}
+            onSpotlightOff={() => setSpotlight(null)}
+          />
+        )}
+        {!isOwner && knownLessonId && teacherBoard && (
+          <Button variant="secondary" onClick={() => setMonitorOpen(true)}>{t('class.monitor.open')}</Button>
+        )}
+        <ParticipantsPanel
+          participants={participants}
+          voiceMembers={voice.members}
+          voiceSpeakers={voice.speakers}
+          boards={boards}
+          assignments={assignments}
+          teacherBoardId={teacherBoard}
+          myUserId={myUserId}
+          isOwner={isOwner}
+          onToggleFreeze={toggleParticipantFrozen}
+          joinRequests={joinQueue.requests}
+          resolvingRequestId={joinQueue.resolvingId}
+          onResolveJoinRequest={joinQueue.resolve}
+          handsRaised={handsRaised}
+          onLowerHand={whose => setHandRaised(false, whose)}
+          workOf={workOf}
+          onOpenWork={openClassBoard}
+        />
+      </>
+    ),
+  }
+
+  if (compact && stripList.length < 2 && !voice.enabled) return null
 
   return (
     <div className={clsx(styles.layerPanelWrap, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
@@ -136,7 +214,7 @@ export function RoomSidePanel({
         side={handedness === 'left' ? 'left' : 'right'}
         active={active}
         onSelect={onSelect}
-        tabs={compact ? [boardsTab] : [
+        tabs={compact ? [...(stripList.length >= 2 ? [boardsTab] : []), ...(voice.enabled ? [classTab] : [])] : [
           {
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (
@@ -165,77 +243,7 @@ export function RoomSidePanel({
             id: 'color', icon: 'palette', title: t('room.panel.color'),
             content: <ColorFlyoutBody {...colorContent} />,
           },
-          {
-            // (#328) Who's in the room, their live status, and the owner's
-            // moderation actions on each of them — plus the room-wide
-            // freeze in this tab's own header, which is where it moved to
-            // from the top bar.
-            // (#595, ADR 015 §11) The Class tab: where the class is, the
-            // lesson's assignments, and the people in it.
-            id: 'participants', icon: 'group', title: t('room.panel.class'),
-            // (#380) The one thing in this panel that needs an answer
-            // *now*. Without it on the strip, the waiting section below
-            // only reaches an owner who was already looking at this tab —
-            // which, mid-lesson, is nobody. (#595) Raised hands are the
-            // other one, counted with it — like unread messages.
-            badge: isOwner ? joinQueue.requests.length + handsUp : 0,
-            badgeLabel: [
-              joinQueue.requests.length > 0 ? t('room.joinQueue.badge', { n: joinQueue.requests.length }) : null,
-              handsUp > 0 && isOwner ? t('class.handsBadge', { n: handsUp }) : null,
-            ].filter(Boolean).join(' · '),
-            headerActions: (
-              <ParticipantsRoomActions
-                isOwner={isOwner && !boards.find(b => b.id === boardId)?.ownerId}
-                roomFrozen={roomFrozen}
-                onToggleRoomFrozen={toggleRoomFrozen}
-              />
-            ),
-            content: (
-              <>
-              {knownLessonId && teacherBoard !== undefined && (
-                <ClassPlaces
-                  isTeacher={isOwner}
-                  assignments={assignments}
-                  activeAssignmentId={activeAssignmentId}
-                  spotlight={spotlightBoardId
-                    ? { name: boards.find(b => b.id === spotlightBoardId)?.name ?? '' }
-                    : null}
-                  ownBoards={ownBoards}
-                  currentBoardId={boardId}
-                  teacherBoardId={teacherBoard}
-                  canOpenGrid={canOpenGrid}
-                  busy={assignmentBusy}
-                  defaultName={t('class.defaultName', { n: assignments.length + 1 })}
-                  onGather={() => setClassLocation(null)}
-                  onSendTo={setClassLocation}
-                  onStart={startAssignment}
-                  onOpenGrid={setGridAssignmentId}
-                  onGoto={selectBoard}
-                  onSpotlightOff={() => setSpotlight(null)}
-                />
-              )}
-              {!isOwner && knownLessonId && teacherBoard && (
-                <Button variant="secondary" onClick={() => setMonitorOpen(true)}>{t('class.monitor.open')}</Button>
-              )}
-              <ParticipantsPanel
-                participants={participants}
-                boards={boards}
-                assignments={assignments}
-                teacherBoardId={teacherBoard}
-                myUserId={myUserId}
-                isOwner={isOwner}
-                onToggleFreeze={toggleParticipantFrozen}
-                joinRequests={joinQueue.requests}
-                resolvingRequestId={joinQueue.resolvingId}
-                onResolveJoinRequest={joinQueue.resolve}
-                handsRaised={handsRaised}
-                onLowerHand={whose => setHandRaised(false, whose)}
-                workOf={workOf}
-                onOpenWork={openClassBoard}
-              />
-              </>
-            ),
-          },
+          classTab,
           boardsTab,
           {
             // #197: full settings for the *currently active* tool, same
