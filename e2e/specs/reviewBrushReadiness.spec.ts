@@ -35,7 +35,7 @@ test('cold Krita selection waits, cancels safely and draws the first stroke acro
   })
   const choose = async () => {
     await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
-    await page.getByRole('option', { name: /Review QA Round/ }).click()
+    await page.getByRole('button', { name: /^Review QA Round/ }).click()
   }
   await choose()
   await expect(page.getByText('Preparing brush…', { exact: true })).toBeVisible()

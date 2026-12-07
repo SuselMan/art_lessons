@@ -88,6 +88,7 @@ export function createJoinFlow({
 }: JoinFlowDeps) {
   /** The board a reconnect or a resync re-joins: the one this client is on
    *  (or heading to), falling back to the URL for the very first join. */
+  let isInitialBrushSelectionPending = isCreator && Boolean(creatorDraft?.brushReferences) && !hasJoinedRef.current
   const currentBoard = () => wantedBoardRef.current ?? boardIdRef.current ?? id
   const joinCredentials = () => lastJoinAttemptRef.current
     ?? { name: myDisplayNameRef.current, password: creatorDraft?.password }
@@ -167,7 +168,12 @@ export function createJoinFlow({
             if (result.ok) {
               if (creatorDraft.brushReferences) {
                 void api('PATCH /api/rooms/:id/brush-selection', { params: { id }, body: { references: creatorDraft.brushReferences } })
-                  .then(async () => { const { refreshBrushLibrary } = await import('../../../lib/api/brushLibrary'); await refreshBrushLibrary() })
+                  .finally(async () => {
+                    isInitialBrushSelectionPending = false
+                    if (!isCurrentSocket()) return
+                    const { refreshBrushLibrary } = await import('../../../lib/api/brushLibrary')
+                    await refreshBrushLibrary()
+                  })
                   .catch(() => notifyError(tRef.current('gallery.actionFailed')))
               }
               hasJoinedRef.current = true
@@ -326,5 +332,5 @@ export function createJoinFlow({
     )
   }
 
-  return { currentBoard, joinCredentials, reportJoinFailure, handleConnect, switchBoard, maybeFollow, requestFullResync }
+  return { currentBoard, isInitialBrushSelectionPending: () => isInitialBrushSelectionPending, joinCredentials, reportJoinFailure, handleConnect, switchBoard, maybeFollow, requestFullResync }
 }

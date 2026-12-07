@@ -4,6 +4,7 @@ import { NATIVE_GALLERY_BRUSHES, type BrushGalleryItem, type BrushGalleryPage, t
 import { Button, IconButton } from '../Button'
 import { Modal } from '../Modal'
 import { ApiError, api, apiResponse } from '../../lib/api/api'
+import { listBrushFavorites, setBrushFavorite } from '../../lib/api/brushFavorites'
 import { importBrushFile } from '../../lib/api/brushLibrary'
 import { TOOL_DISPLAY } from '../FloatingToolPanel/tools'
 import { TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
@@ -40,16 +41,9 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
   useEffect(() => {
     if (tab !== 'room') return
     const controller = new AbortController()
-    void (async () => {
-      const favorites = new Set<string>()
-      let offset = 0, total = 1
-      while (offset < total && !controller.signal.aborted) {
-        const response = await apiResponse('GET /api/brush-gallery', { query: { tab: 'favorites', offset, limit: 48 } }, { signal: controller.signal })
-        const data: BrushGalleryPage = await response.json()
-        data.items.forEach(item => favorites.add(item.reference)); total = data.total; offset += data.limit
-      }
+    void listBrushFavorites(controller.signal).then(favorites => {
       if (!controller.signal.aborted) setFavoriteOverrides(v => ({ ...v, ...Object.fromEntries(selectedItems.map(item => [item.reference, favorites.has(item.reference)])) }))
-    })().catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
+    }).catch(() => { if (!controller.signal.aborted) setError(t('gallery.loadFailed')) })
     return () => controller.abort()
   }, [tab, revision, selectedItems, t])
   useEffect(() => {
@@ -144,7 +138,7 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
       <div className={tab === 'uploads' ? `${styles.list} ${styles.uploadsList}` : styles.list}>{items.map(item => {
         const credit = BRUSH_CREDITS[item.source]
         return <div key={item.reference} className={styles.row}>
-          <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await api('PATCH /api/brush-gallery/favorites', { body: { reference: item.reference, favorite } }); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />
+          <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await setBrushFavorite(item.reference, favorite); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />
           {(item.preview || TOOL_PHOTOS[item.reference.slice(7)]) ? <img className={`${styles.artwork} ${item.reference.startsWith('native:') ? styles.nativeArtwork : ''}`} src={item.preview || TOOL_PHOTOS[item.reference.slice(7)]} alt="" loading="lazy" /> : <span className={styles.artwork} />}
           <div className={styles.name}>
             <strong title={brushName(item.reference, item.name)}>{brushName(item.reference, item.name)}</strong>

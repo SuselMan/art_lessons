@@ -1,8 +1,11 @@
 import { BrushStrokePreview } from '../BrushStrokePreview'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 
+import { IconButton } from '../Button'
+import { useT } from '../../i18n'
+import { listBrushFavorites, setBrushFavorite } from '../../lib/api/brushFavorites'
 import { Icon } from '../Icon'
 import { OptionPreview } from './OptionPreview'
 import type { PickerOption } from './types'
@@ -19,15 +22,50 @@ interface OptionPopupProps {
   style: React.CSSProperties
 }
 
-/** The list both tool-type pickers drop down — the one piece they genuinely
- *  share (the triggers themselves have nothing in common: a full-width select
- *  row and a 40 px toolbar button). Rendered as a real `listbox`, not a menu
- *  of actions: these options have a current value, and a screen reader has to
- *  be told which one it is. */
 export function OptionPopup({
   options, value, onSelect, onDismiss, label, popupRef, style,
 }: OptionPopupProps) {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const t = useT()
+  const hasFavorites = options.some(option => option.favoriteReference)
+  const [favorites, setFavorites] = useState<Set<string> | null>(null)
+  const [favoriteError, setFavoriteError] = useState('')
+  const [saving, setSaving] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!hasFavorites) return
+    const controller = new AbortController()
+    void listBrushFavorites(controller.signal).then(result => {
+      if (!controller.signal.aborted) setFavorites(result)
+    }).catch(() => {
+      if (!controller.signal.aborted) setFavoriteError(t('gallery.loadFailed'))
+    })
+    return () => controller.abort()
+  }, [hasFavorites, t])
+
+  const toggleFavorite = async (reference: string) => {
+    if (!favorites || saving.has(reference)) return
+    const favorite = !favorites.has(reference)
+    setFavoriteError('')
+    setSaving(current => new Set(current).add(reference))
+    try {
+      await setBrushFavorite(reference, favorite)
+      setFavorites(current => {
+        const next = new Set(current)
+        if (favorite) next.add(reference)
+        else next.delete(reference)
+        return next
+      })
+    } catch {
+      setFavoriteError(t('gallery.actionFailed'))
+    } finally {
+      setSaving(current => {
+        const next = new Set(current)
+        next.delete(reference)
+        return next
+      })
+    }
+  }
 
   const measured = style.visibility !== 'hidden'
 
@@ -57,14 +95,16 @@ export function OptionPopup({
     itemRefs.current[next]?.focus()
   }
 
-  const renderItem = (option: PickerOption, i: number, tile: boolean) => (
-    <button
+  const renderItem = (option: PickerOption, i: number, tile: boolean) => {
+    const reference = option.favoriteReference
+    const button = <button
       key={option.value}
       ref={el => { itemRefs.current[i] = el }}
       type="button"
-      role="option"
+      role={hasFavorites ? undefined : 'option'}
       data-value={option.value}
-      aria-selected={option.value === value}
+      aria-selected={hasFavorites ? undefined : option.value === value}
+      aria-pressed={hasFavorites && !option.action ? option.value === value : undefined}
       className={clsx(styles.item, (option.photo || option.thumbnail) && styles.brushItem, tile && styles.itemTile, option.value === value && styles.itemSelected)}
       onClick={() => { if (option.action) option.action(); else onSelect(option.value); onDismiss() }}
     >
@@ -73,7 +113,24 @@ export function OptionPopup({
       {(option.photo || option.thumbnail) && <BrushStrokePreview className={styles.strokeSample} src={option.image} />}
       {option.value === value && <Icon name="check" />}
     </button>
-  )
+
+    return reference ? (
+      <div key={option.value} className={styles.favoriteRow}>
+        {button}
+        <IconButton
+          className={styles.favorite}
+          icon="star"
+          size="md"
+          variant="ghost"
+          data-value={option.value}
+          aria-label={`${t('gallery.favorite')} · ${option.label}`}
+          aria-pressed={favorites?.has(reference) ?? false}
+          aria-disabled={!favorites || saving.has(reference)}
+          onClick={() => void toggleFavorite(reference)}
+        />
+      </div>
+    ) : button
+  }
 
   // (#573) Consecutive options sharing a heading form one section. Indexes are
   // kept from the flat list, so arrow keys still walk every option in order.
@@ -92,7 +149,7 @@ export function OptionPopup({
     <div
       ref={popupRef}
       className={clsx(styles.popup, grouped && styles.popupGrouped)}
-      role="listbox"
+      role={hasFavorites ? 'dialog' : 'listbox'}
       aria-label={label}
       style={style}
       onKeyDown={e => {
@@ -102,9 +159,10 @@ export function OptionPopup({
         else if (e.key === 'Home') { itemRefs.current[0]?.focus(); e.preventDefault() }
         else if (e.key === 'End') { itemRefs.current[options.length - 1]?.focus(); e.preventDefault() }
         else if (e.key === 'Escape') { onDismiss(); e.preventDefault(); e.stopPropagation() }
-        else if (e.key === 'Tab') { onDismiss(); e.stopPropagation() }
+        else if (e.key === 'Tab' && !hasFavorites) { onDismiss(); e.stopPropagation() }
       }}
     >
+      {favoriteError && <p role="alert">{favoriteError}</p>}
       {grouped
         ? sections.map(section => (
           <div key={section.title} role="group" aria-label={section.title} className={styles.section}>

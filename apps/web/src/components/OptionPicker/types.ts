@@ -6,6 +6,7 @@ import type { IconName } from '../../icons/iconNames'
 export interface PickerOption {
   /** Optional trailing command supplied by the product. */
   action?: () => void
+  favoriteReference?: string
   value: string
   /** Already translated — the schema stores a TranslationKey, the caller
    *  resolves it (see SettingField). */

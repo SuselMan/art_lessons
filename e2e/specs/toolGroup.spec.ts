@@ -5,6 +5,7 @@ import { createRoom, waitForRoomReady } from '../support/room'
 /** The rail's one drawing button. Read by accessible name, so the locale is
  *  pinned below the way the floating panel's spec pins it. */
 const GROUP = 'aside button[aria-label="Drawing tool"]'
+const DRAWING_LIST = '[role="dialog"][aria-label="Drawing tool"]'
 const LIST = '[role="listbox"]'
 
 async function englishRoom(page: Page): Promise<void> {
@@ -62,10 +63,10 @@ test.describe('the drawing-tool group (#544)', () => {
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
     // This is the assertion the whole ordering exists for: picking your
     // material back up out of the ruler must not put a list on screen.
-    await expect(page.locator(LIST)).toHaveCount(0)
+    await expect(page.locator(DRAWING_LIST)).toHaveCount(0)
 
     await page.locator(GROUP).click()
-    await expect(page.locator(LIST)).toBeVisible()
+    await expect(page.locator(DRAWING_LIST)).toBeVisible()
   })
 
   test('choosing a material takes it, and the button then wears it', async ({ page }) => {
@@ -74,9 +75,9 @@ test.describe('the drawing-tool group (#544)', () => {
     await waitForRoomReady(page)
 
     await page.locator(GROUP).click()
-    await page.locator(`${LIST} [role="option"]`, { hasText: 'Marker' }).click()
+    await page.locator(`${DRAWING_LIST} button[data-value]:not([aria-label])`, { hasText: 'Marker' }).click()
 
-    await expect(page.locator(LIST)).toHaveCount(0)
+    await expect(page.locator(DRAWING_LIST)).toHaveCount(0)
     await page.locator(GROUP).hover()
     await expect(page.getByRole('tooltip')).toHaveText(/^Marker/)
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'true')
@@ -96,7 +97,7 @@ test.describe('the drawing-tool group (#544)', () => {
     await expect(page.locator(GROUP)).toHaveAttribute('aria-pressed', 'false')
 
     await holdGroup(page)
-    await expect(page.locator(LIST)).toBeVisible()
+    await expect(page.locator(DRAWING_LIST)).toBeVisible()
     // The release at the end of a hold must not land as a tap as well — that
     // would select the material behind the list the hold just opened, which is
     // exactly the trap useLongPress's click suppression exists for.

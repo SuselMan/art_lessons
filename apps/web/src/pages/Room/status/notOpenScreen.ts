@@ -46,12 +46,12 @@ export function notOpenScreen(input: {
  *  socket.io reconnects on its own, and a slow network looks identical for
  *  the first moments. Only after this grace period does a still-absent
  *  connection get reported as offline rather than as "still loading". */
-export function useOfflineGrace(connected: boolean): boolean {
+export function useOfflineGrace(disconnected: boolean): boolean {
   const [offlineGraceElapsed, setOfflineGraceElapsed] = useState(false)
   useEffect(() => {
-    if (connected) { setOfflineGraceElapsed(false); return }
+    if (!disconnected) { setOfflineGraceElapsed(false); return }
     const id = window.setTimeout(() => setOfflineGraceElapsed(true), OFFLINE_OVERLAY_GRACE_MS)
     return () => window.clearTimeout(id)
-  }, [connected])
-  return offlineGraceElapsed
+  }, [disconnected])
+  return disconnected && offlineGraceElapsed
 }

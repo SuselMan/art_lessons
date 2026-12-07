@@ -227,33 +227,37 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // per room, the one the teacher has since switched off would be announced as
   // taken on every entry.
   const roomKnown = useRoomStore(s => s.room !== null)
-  const toolsetSeenRef = useRef(false)
+  const previousToolset = useRef<{ tool: EditorTool; offered: boolean; brushSelectionKnown: boolean } | null>(null)
   useEffect(() => {
     if (!roomKnown) return
-    const announce = toolsetSeenRef.current
-    toolsetSeenRef.current = true
-    if (toolOffered(tool)) return
+    const previous = previousToolset.current
+    const offered = toolOffered(tool)
+    const brushSelectionKnown = brushSelection !== undefined
+    previousToolset.current = { tool, offered, brushSelectionKnown }
+    if (offered) return
     setTool(fallbackTool)
-    if (announce) notifyWarning(t('toolset.withdrawn'), { key: 'toolset-withdrawn' })
-  }, [roomKnown, enabledTools, tool, fallbackTool, setTool, t, toolOffered])
+    if (previous?.offered && previous.tool === tool && previous.brushSelectionKnown === brushSelectionKnown) {
+      notifyWarning(t('toolset.withdrawn'), { key: 'toolset-withdrawn' })
+    }
+  }, [roomKnown, brushSelection, tool, fallbackTool, setTool, t, toolOffered])
 
   // (#544) The three things the rail's one drawing button needs: its options,
   // what it wears (see drawingGroupToolFor), and whether it is lit.
   // The immutable brush registry is outside React; this revision is its subscription key.
   const drawingGroupOptions = useMemo<PickerOption[]>(() => {
     const native = PRIMARY_DRAWING_TOOLS.filter(id => id !== 'digitalBrush' && toolOffered(id)).map(id => ({
-      value: id, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
+      value: id, favoriteReference: `native:${id}`, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
     }))
     if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...native, moreBrushes]
     return [...native, ...brushes.drawing.map(b => ({
       value: 'digital:' + b.descriptor.id, label: b.name,
-      thumbnail: b.preview, image: b.strokePreview,
+      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview,
     })), moreBrushes]
   }, [toolOffered, t, moreBrushes, brushes, enabledTools, brushSelection])
   const roleOptions = (role: 'eraser' | 'smudge'): PickerOption[] => toolOffered(role) ? [
-    ...(nativeOffered(role) ? [{ value: role, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),
+    ...(nativeOffered(role) ? [{ value: role, favoriteReference: `native:${role}`, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),
     ...((brushSelection || isToolEnabledInRoom(enabledTools, 'digitalBrush')) ? brushes[role] : []).map(b => ({ value: b.descriptor.id, label: b.name,
-      thumbnail: b.preview, image: b.strokePreview })), moreBrushes,
+      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview })), moreBrushes,
   ] : []
   const eraserGroupOptions = roleOptions('eraser')
   const smudgeGroupOptions = roleOptions('smudge')
@@ -297,10 +301,8 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       icon: TOOL_DISPLAY.pencil.icon,
       value: drawingGroupValue,
       members: drawingGroupOptions.map(option => ({
-        value: option.value,
-        label: option.label,
+        ...option,
         icon: TOOL_DISPLAY.digitalBrush.icon,
-        photo: option.photo, thumbnail: option.thumbnail, group: option.group, action: option.action, image: option.image,
       })),
     },
     eraser: { tool: 'eraser', icon: 'ink_eraser', value: eraserGroupValue, members: eraserGroupOptions.map(o => ({ ...o, icon: 'ink_eraser' as const })) },

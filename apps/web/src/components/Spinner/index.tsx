@@ -1,4 +1,4 @@
-import animatedLogo from '../../assets/logo-animated.svg'
+import animatedLogo from '../../assets/logo-animated.svg?inline'
 import staticLogo from '../../assets/logo.svg'
 import styles from './Spinner.module.css'
 

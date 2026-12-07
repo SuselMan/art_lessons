@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createRoom, waitForRoomReady } from '../support/room'
 
 const GROUP = 'aside button[aria-label="Drawing tool"]'
-const LIST = '[role="listbox"]'
+const LIST = '[role="dialog"][aria-label="Drawing tool"]'
 
 async function englishRoom(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('al_locale', 'en'))
@@ -13,7 +13,7 @@ async function englishRoom(page: Page): Promise<void> {
  *  second tap that opens its chooser. */
 async function takeMaterial(page: Page, name: string): Promise<void> {
   await page.locator(GROUP).click()
-  await page.locator(`${LIST} [role="option"]`, { hasText: name }).click()
+  await page.locator(`${LIST} button[data-value]:not([aria-label])`, { hasText: name }).click()
   await page.locator(GROUP).hover()
   await expect(page.getByRole('tooltip')).toHaveText(new RegExp(`^${name}`))
 }

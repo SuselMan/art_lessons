@@ -109,6 +109,7 @@ export interface SlotGroupState {
 }
 
 export interface SlotGroupMember {
+  favoriteReference?: string
   value: string
   icon: IconName
   label: string

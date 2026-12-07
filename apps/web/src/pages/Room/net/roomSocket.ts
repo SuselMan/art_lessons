@@ -51,6 +51,7 @@ export type RoomSocketDeps =
     confirmOwnOperation: (op: Operation, seq: number) => void
     /** The socket is connected (true) or has dropped (false). */
     onConnectionChange: (connected: boolean) => void
+    onConnectFailure?: () => void
   }
 
 /** (#84/#37/#38, #493) The room's socket for one lesson: built, kept alive,
@@ -105,7 +106,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   // following, gap resync — see joinFlow.ts. Handed the two joining emits
   // rather than the socket.
   const {
-    joinCredentials, reportJoinFailure, handleConnect, switchBoard, maybeFollow, requestFullResync,
+    isInitialBrushSelectionPending, joinCredentials, reportJoinFailure, handleConnect, switchBoard, maybeFollow, requestFullResync,
   } = createJoinFlow({
     ...deps, id, joinRoom,
     createRoom: (data, ack) => { socket.emit('create_room', data, ack) },
@@ -151,6 +152,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
       noteBanned()
       return
     }
+    deps.onConnectFailure?.()
     revival.noteConnectError()
   }
 
@@ -217,7 +219,11 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
       brushBoardScope = state.room.id
     }
     setBrushRoomScope(state.room.id)
-    void loadBrushLibrary().catch(error => console.warn('Room brush metadata unavailable', error))
+    // The creator is about to save the draft selection. Avoid displaying the
+    // server defaults in the meantime. Replay can still request its own metadata.
+    if (state.room.id !== id || !isInitialBrushSelectionPending()) {
+      void loadBrushLibrary().catch(error => console.warn('Room brush metadata unavailable', error))
+    }
     return state.tailOperations.map(presetFor)
   },state=>state.tailOperations.map(op=>op.type==='stroke'?op.brushSource:undefined)))
   socket.on('operation_confirmed',        ordered(handleOperationConfirmed, message => [presetFor(message.operation)],message=>[message.operation.type==='stroke'?message.operation.brushSource:undefined]))

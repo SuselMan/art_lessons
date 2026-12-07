@@ -6,7 +6,7 @@ import styles from './BrushStrokePreview.module.css'
 export function BrushStrokePreview({ src, className }: { src?: string; className: string }) {
   return (
     <span className={clsx(className, styles.preview)} aria-hidden="true">
-      {src ? <StrokeImage key={src} src={src} /> : <Skeleton className={styles.stroke} animated={false} />}
+      {src ? <StrokeImage key={src} src={src} /> : <Skeleton className={styles.stroke} />}
     </span>
   )
 }

@@ -85,7 +85,7 @@ export function ToolGroupButton({
         title={title}
         aria-label={label}
         aria-pressed={active}
-        aria-haspopup={grouped ? 'listbox' : undefined}
+        aria-haspopup={grouped ? (options.some(option => option.favoriteReference) ? 'dialog' : 'listbox') : undefined}
         aria-expanded={grouped ? open : undefined}
         onPointerDown={grouped ? onPointerDown : undefined}
         // The tap that opens the chooser is the *second* one, so the first tap

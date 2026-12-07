@@ -48,7 +48,7 @@ for (const tool of tools) {
       const blank = await maxDarknessOverRect(page, markRect, 32)
       if (tool === 'digitalBrush') {
         await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
-        await page.getByRole('option', { name: /QA Krita/ }).click()
+        await page.getByRole('button', { name: /^QA Krita/ }).click()
         await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().tool)).toBe('digitalBrush')
       } else {
         await page.evaluate(async selected => {

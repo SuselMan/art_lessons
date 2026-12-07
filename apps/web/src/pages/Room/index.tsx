@@ -507,6 +507,7 @@ function RoomEditor() {
 
   // ── realtime state (#84/#37/#38) ────────────────────────────────────────────
   const [connected,   setConnected]   = useState(false)
+  const [initialConnectFailed, setInitialConnectFailed] = useState(false)
   // Whether the socket has ever completed a connection on this mount. The
   // distinction `connected` alone cannot make: "still opening" and "was open,
   // dropped" both read as false, and only the second is worth warning about
@@ -837,7 +838,7 @@ function RoomEditor() {
 
   // (#313, #346, #533) Which screen covers a room that has not opened — see
   // notOpenScreen for the order and why.
-  const offlineGraceElapsed = useOfflineGrace(connected)
+  const offlineGraceElapsed = useOfflineGrace(!connected && (everConnected || initialConnectFailed))
   const reviewImage = useReviewImage(engineRef, roomContentReady, connected, vpEl, setVp)
   const notOpen = reviewImage ? null : notOpenScreen({ roomContentReady, connected, offlineGraceElapsed, paperFailed, restoreFailure })
 
@@ -1344,6 +1345,7 @@ function RoomEditor() {
         setConnected(next)
         if (next) setEverConnected(true)
       },
+      onConnectFailure: () => setInitialConnectFailed(true),
       ...stream, engineRef, socketRef, switchBoardRef, requestFullResyncRef, outboxRef,
       boardIdRef, wantedBoardRef, socketBoardRef, isOwnerRef, roomContentReadyRef,
       hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, tRef, retryJoinRef, setJoinState, queryClient,

@@ -312,8 +312,8 @@ test.describe('the floating panel’s slots', () => {
     // Now it is the second tap, and it fans out.
     await slot(page, 0).click()
 
-    await expect(page.getByRole('listbox').last()).toBeVisible()
-    await page.getByRole('option', { name: /^Charcoal/ }).click()
+    await expect(page.getByRole('dialog').last()).toBeVisible()
+    await page.getByRole('button', { name: /^Charcoal/ }).click()
     expect(await page.evaluate(() => window.__roomStore!.getState().tool)).toBe('charcoal')
     // Choosing a member changes what the group is on, not what the slot holds
     // — the slot is still the group, and nothing was written to the stored
