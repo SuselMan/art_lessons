@@ -27,7 +27,7 @@ import {hasCurveWash227Scope} from '@grafetto/shared'
 import{hasHatchingTexture222Scope,hasCloneTexture218Scope,hasTangentTexture295Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSprayWash133Scope}from'../presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
-import{hasBristleWash135Scope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
+import{hasBristleWash135Scope,hasFilterBitmapMaskScope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
 import{hasParticleMask212Candidate,hasStationary195Scope}from'@grafetto/shared'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'../presets/nativeBrushFeatures'
 import{ hasSketchSpray194Scope,hasColorSmudge193Scope,hasIndependentMask190Scope,hasNativePixel202Scope,isTextureCombinations191Scope }from'@grafetto/shared'
@@ -345,9 +345,11 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
       if(dual.brush.texture?.application)add('wet',textureEraseId(dual.brush.texture,capturedErase),true,true)
     }
   }
-  // Filter169 mask is consumed by the existing stamp renderer; no WET duplicate bank.
-  // Filters use the stamp renderer for their mask even when the preset is a mixer.
-  const painter = brush.model === 'mixer' && !brush.filter ? 'wet' : 'stamp'
+  // Legacy filter masks and the selected native mask paths use the stamp renderer.
+  const usesStampFilterMask = brush.filter?.version === 1 ||
+    (mask190 && ((brush.version === 195 && !!brush.filter) || usesNativeFilterMask(brush))) ||
+    hasFilterBitmapMaskScope(brush)
+  const painter = brush.model === 'mixer' && !usesStampFilterMask ? 'wet' : 'stamp'
   visit(brush, painter, sprayWash || particleWash || bristleWash)
   return { resources: [...resources.values()], capabilities: [...capabilities] }
 }
