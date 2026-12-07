@@ -8,13 +8,14 @@ export interface BrushCurveTrace {
  smoothing:boolean
  connect:boolean
  opacity:number
+ cap?:'square'
  composite?:ExperimentComposite
  dynamics?:{width?:BrushDynamic[];opacity?:BrushDynamic[]}
 }
 export function isBrushCurveTrace(value:unknown):value is BrushCurveTrace{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  const v=value as Record<string,unknown>
- if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics','composite'].includes(k))||(v.composite!==undefined&&(v.version===1||!isExperimentComposite(v.composite)))||(v.version!==1&&v.version!==2&&v.version!==3)||!Number.isInteger(v.history)||(v.history as number)<(v.version===3?1:2)||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
+ if(Object.keys(v).some(k=>!['version','history','smoothing','connect','opacity','dynamics','composite','cap'].includes(k))||(v.cap!==undefined&&(v.version===1||v.cap!=='square'))||(v.composite!==undefined&&(v.version===1||!isExperimentComposite(v.composite)))||(v.version!==1&&v.version!==2&&v.version!==3)||!Number.isInteger(v.history)||(v.history as number)<(v.version===3?1:2)||(v.history as number)>300||typeof v.smoothing!=='boolean'||typeof v.connect!=='boolean'||typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1)return false
  if(v.dynamics!==undefined){
   if(!v.dynamics||typeof v.dynamics!=='object'||Array.isArray(v.dynamics))return false
   for(const [key,controls]of Object.entries(v.dynamics))if(!['width','opacity'].includes(key)||!isBrushBehavior({version:2,modulations:{size:controls}}))return false

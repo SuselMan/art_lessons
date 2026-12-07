@@ -113,7 +113,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
     d['sizeByPressure']=[[0,1],[1,1]]
     d['behavior']['rendering']={'mode':'buildUp','blendMode':blend,'accumulation':'directOver','wetEdges':0,'burntEdges':0,'burntEdgesMode':'multiply'}
     # KisCurveOpOptionData::read uses getDouble without an explicit default.
-    trace={'version':3 if width==0 or history==1 else 2,'history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
+    trace={'version':3 if width==0 or history==1 else 2,'cap':'square','history':int(history),'smoothing':qt_curve_bool('smoothing'),'connect':qt_curve_bool('makeConnection'),'opacity':number('curvesOpacity',0,0,1)}
     notes=[];dynamics={}
     for option,key in [('Line width','width'),('Curves opacity','opacity')]:
         if not enabled(params.get('Pressure'+option)):continue
@@ -160,7 +160,7 @@ def curve_preset(data,root,params,name,catalog,external,*,root_brush=True,timed_
             if note['feature']=='activeDynamics':
                 note['detail']=', '.join(v for v in note['detail'].split(', ') if v not in handled)
         result['compatibility']=[n for n in result['compatibility']if n['feature']!='activeDynamics' or n['detail']]
-    result['compatibility'].append(compatibility('curveTrace','Basic input cubic smoothing and0.5px subdivision before the bounded history (depth8 admission); native default input law, not raw browser sample history. Native bounded history, quadratic midpoint or cubic one-third/two-third controls, optional connection and independent path/request opacity retained. Adaptive de Casteljau stops at0.25px flatness or256 segments; capsule AA/joins differ from Qt painter paths. Size slider controls line width.'))
+    result['compatibility'].append(compatibility('curveTrace','Basic input cubic smoothing and0.5px subdivision before the bounded history (depth8 admission); native default input law, not raw browser sample history. Native bounded history, quadratic midpoint or cubic one-third/two-third controls, optional connection and independent path/request opacity retained. Adaptive de Casteljau stops at0.25px flatness or256 segments; Square path caps retained; antialiasing and internal joins differ from Qt painter paths. Size slider controls line width.'))
     if ignored_flow:result['compatibility'].append(compatibility('ignoredNativeFlow','This native paintop evaluates Opacity, not Flow. Unused captured Flow settings do not affect rendering.','supported'))
     if ignored_mirror:result['compatibility'].append(compatibility('ignoredNativeMirror','This native paintop does not connect the brush Mirror option to its rendering path. Captured unused Brush Mirror settings do not change rendering; canvas symmetry is separate.','supported'))
     if ignored_rotation:result['compatibility'].append(compatibility('ignoredNativeRotation','This native paintop mode does not consume the generic brush Rotation option. Active family-specific angle controls remain independent.','supported'))

@@ -16,27 +16,40 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
   canvas.width = 512; canvas.height = 128
   Object.assign(canvas.style, { width: '512px', height: '128px', position: 'fixed', left: '0', top: '0' })
   document.body.append(canvas)
-  let strokes = 0
-  const engine = new PencilEngine(canvas, { paper: !brush && role === 'drawing' ? 'medium' : 'flat', pageWidth: 512, pageHeight: 128, userId: 'brush-preview', onLocalOperation: op => { if (op.type === 'stroke') strokes++ } })
+  let finishedStrokes = 0
+  const engine = new PencilEngine(canvas, {
+    paper: !brush && role === 'drawing' ? 'medium' : 'flat',
+    pageWidth: 512,
+    pageHeight: 128,
+    userId: 'brush-preview',
+    onLiveStrokeEnd: (_, cancelled) => { if (!cancelled) finishedStrokes++ },
+  })
   const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
   try {
     await engine.paperReady()
     engine.appendOperation({ type: 'layer_add', id: 'preview-layer', userId: 'brush-preview', timestamp: 0, layerId: 'ink', name: 'Preview' })
     engine.setCompositeOrder([{ id: 'ink', opacity: 1 }]); engine.setActiveLayer('ink')
+    const spray = brush?.descriptor.spray
+    const authoredSize = brush?.sourceDefaults?.sizePx
+    const sparsePixelSpray = spray?.particle.pixelPlacement === 'nearest-v1' && spray.density !== undefined
     const draw = async (points: Array<{ x: number; y: number; pressure: number }>) => {
-      const before = strokes
+      const before = finishedStrokes
       for (let i = 0; i < points.length; i++) {
         const p = points[i], type = i === 0 ? 'pointerdown' : i === points.length - 1 ? 'pointerup' : 'pointermove'
         const event = new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'pen', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: p.x, clientY: p.y, pressure: p.pressure, tiltX: 15, tiltY: 25 })
         Object.defineProperty(event, 'getCoalescedEvents', { value: () => [event] })
         canvas.dispatchEvent(event)
-        await wait(8)
+        if (!sparsePixelSpray) await wait(8)
       }
       const end = performance.now() + 20_000
-      while (strokes === before && performance.now() < end) await wait(16)
-      if (strokes === before) throw Error('Sample stroke did not commit')
-      const recorded = engine.getOperations().filter(op => op.type === 'stroke').slice(-1)[0]
-      if (points.length > 20 && (!recorded || recorded.type !== 'stroke' || strokeDabs(recorded).length < 8)) throw Error('Sample stroke contains no continuous movement')
+      while (finishedStrokes === before && performance.now() < end) await wait(16)
+      if (finishedStrokes === before) throw Error('Sample stroke did not commit')
+      const recorded = engine.getOperations().filter(op => op.type === 'stroke').at(-1)
+      if (points.length > 20) {
+        const dabCount = recorded ? engine.getOperations().reduce((count, op) => count +
+          (op.type === 'stroke' && (op === recorded || (recorded.strokeId && op.strokeId === recorded.strokeId)) ? strokeDabs(op).length : 0), 0) : 0
+        if (dabCount < 8) throw Error('Sample stroke contains no continuous movement')
+      }
     }
     if (role !== 'drawing') {
       const backdrop = document.createElement('canvas'); backdrop.width = 512; backdrop.height = 128
@@ -64,7 +77,12 @@ export async function renderBrushSample(input: BrushSampleInput): Promise<string
     if (brush?.descriptor.bristle?.ink?.useSaturation) { const work = prepareBristleSaturationLookup(brush.descriptor.bristle); if (work) await work }
     const tool: ToolType = brush ? 'digitalBrush' : input.reference as ToolType
     engine.setTool(tool); engine.setPencil(brush ? input.reference : tool === 'eraser' || tool === 'smudge' ? 'native' : 'HB')
-    engine.setSize((brush?.descriptor.spray?.version===3 || brush?.descriptor.curveTrace?.version===3 || brush?.descriptor.mypaint?.opacityPolicy) ? brush.sourceDefaults?.sizePx ?? 0 : brush ? Math.max(8, Math.min(54, brush.sourceDefaults?.sizePx ?? 28)) : tool === 'pencil' ? 14 : 26)
+    // Density grows with area. Keep timed pixel sprays within the preview raster budget.
+    engine.setSize(sparsePixelSpray
+      ? Math.min(28, authoredSize ?? spray.diameter)
+      : (spray?.version === 3 || brush?.descriptor.curveTrace?.version === 3 || brush?.descriptor.mypaint?.opacityPolicy)
+        ? authoredSize ?? 0
+        : brush ? Math.max(8, Math.min(54, authoredSize ?? 28)) : tool === 'pencil' ? 14 : 26)
     const mypaint = brush?.descriptor.mypaint
     if (mypaint?.opacityPolicy) engine.setNibAngle(myPaintKritaAngle(mypaint) * Math.PI / 180, 'canvas')
     if (!brush && tool === 'marker') { engine.setPencil('chisel'); engine.setNibAngle(Math.PI / 4, 'screen') }

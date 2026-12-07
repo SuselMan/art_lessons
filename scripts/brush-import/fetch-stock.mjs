@@ -1,6 +1,7 @@
 import {readFile, mkdir, writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
+import {gunzipSync} from 'node:zlib'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../../',import.meta.url)),pin=JSON.parse(await readFile(new URL('./stock-catalog.json',import.meta.url),'utf8'))
@@ -64,6 +65,36 @@ for (const [current, retired] of Object.entries(superseded)) {
     brush.archived = true
     brush.replacedBy = current
   }
+}
+
+// #976: install the pinned reimports while keeping the original identities
+// available for existing strokes and resolving all catalog aliases to the new versions.
+const parity = JSON.parse(await readFile(new URL('./stock-krita-parity.json', import.meta.url), 'utf8'))
+for (const asset of parity.assets) {
+  const match = /^asset:([0-9a-f]{64})$/.exec(asset.id)
+  if (!match || asset.file !== match[1] + '.bin' || manifest.assets.some(item => item.id === asset.id)) {
+    throw Error(`Invalid stock correction asset: ${asset.id}`)
+  }
+  const bytes = gunzipSync(await readFile(new URL(`./resources/${asset.file}.gz`, import.meta.url)))
+  if (bytes.length !== asset.size ** 2 || createHash('sha256').update(bytes).digest('hex') !== match[1]) {
+    throw Error(`Stock correction asset checksum mismatch: ${asset.id}`)
+  }
+  await writeFile(path.join(target, asset.file), bytes)
+  manifest.assets.push(asset)
+}
+for (const [reference, changes] of Object.entries(parity.replacements)) {
+  const previous = byReference.get(reference)
+  if (!previous || previous.archived) throw Error(`Missing active stock preset: ${reference}`)
+  const corrected = { ...previous, ...changes }
+  const replacement = brushReference(corrected)
+  if (byReference.has(replacement)) throw Error(`Duplicate stock correction: ${replacement}`)
+  for (const brush of manifest.brushes) {
+    if (brush.replacedBy === reference) brush.replacedBy = replacement
+  }
+  previous.archived = true
+  previous.replacedBy = replacement
+  manifest.brushes.push(corrected)
+  byReference.set(replacement, corrected)
 }
 
 // Fail the build instead of silently publishing multiple versions of a stock

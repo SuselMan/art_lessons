@@ -13,10 +13,13 @@ const CORNERS=[[-1,-1],[1,-1],[-1,1],[-1,1],[1,-1],[1,1]] as const
 const VERT=`attribute vec2 a_position;attribute vec2 a_local;attribute vec4 a_color;attribute vec2 a_extent;
 uniform vec2 u_resolution;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;
 void main(){v_local=a_local;v_color=a_color;v_extent=a_extent;vec2 p=a_position/u_resolution*2.-1.;gl_Position=vec4(p.x,-p.y,0.,1.);}`
-const FRAG=`precision highp float;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;uniform float u_aa;
-void main(){bool sketchWide=v_extent.x<0.;
-float halfLength=sketchWide?-v_extent.x-1.:v_extent.x;
-float d=length(vec2(max(abs(v_local.x)-halfLength,0.),v_local.y))-v_extent.y;
+const FRAG=`precision highp float;varying vec2 v_local;varying vec4 v_color;varying vec2 v_extent;uniform float u_aa;uniform bool u_curveCaps;
+void main(){bool sketchWide=!u_curveCaps&&v_extent.x<0.;
+float halfLength=sketchWide?-v_extent.x-1.:abs(v_extent.x);
+float width=abs(v_extent.y);
+bool squareCap=u_curveCaps&&(v_local.x<0.?v_extent.x<0.:v_extent.y<0.);
+float d=squareCap?max(abs(v_local.x)-halfLength,abs(v_local.y))-width
+ :length(vec2(max(abs(v_local.x)-halfLength,0.),v_local.y))-width;
 float edge=sketchWide?floor(clamp(-d,0.,1.)*256.)/256.:clamp(.5-d,0.,1.);
 float a=(u_aa>.5?edge:(d<=0.?1.:0.))*v_color.a;if(a<=0.)discard;gl_FragColor=vec4(v_color.rgb*a,a);}`
 const COPY_VERT=`attribute vec2 a_position;varying vec2 v_uv;void main(){v_uv=(a_position+1.)*.5;gl_Position=vec4(a_position,0.,1.);}`
@@ -293,12 +296,12 @@ export class SketchLineBatch{
  /** Build each path with opaque geometry before applying its path opacity,
   * then apply request opacity once across connection/curve intersections.
   * The third image is the existing pooled brushCeilingCopy scratch. */
- paintCurves(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,request:AccumulationBuffer,path:AccumulationBuffer,originX:number,originY:number):void{
+ paintCurves(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,request:AccumulationBuffer,path:AccumulationBuffer,originX:number,originY:number,squareCaps=false):void{
   this.prepare()
   for(let first=0;first<stamps.length;){
    let end=first+1;while(end<stamps.length&&stamps[end].requestGroup===stamps[first].requestGroup)end++
    request.clear()
-   this.paint(stamps.slice(first,end).map(s=>({...s,ceiling:s.pathOpacity??1,flow:1})),request,path,originX,originY,true)
+   this.paint(stamps.slice(first,end).map(s=>({...s,ceiling:s.pathOpacity??1,flow:1})),request,path,originX,originY,true,false,false,squareCaps)
    this.compositeRequest(request,coverage,stamps[first].ceiling)
    first=end
   }
@@ -364,12 +367,13 @@ export class SketchLineBatch{
    }finally{gl.disableVertexAttribArray(position);gl.disableVertexAttribArray(color);coverage.endDraw()}
   }
  }
- paint(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,aa:boolean,additive=false,requestOnly=false):void{
+ paint(stamps:readonly BehaviorPlaced[],coverage:AccumulationBuffer,temporary:AccumulationBuffer,originX:number,originY:number,aa:boolean,additive=false,requestOnly=false,squareCaps=false):void{
   if(requestOnly)this.assertPrepared();else this.prepare();const gl=this.gl,program=this.program!,composite=this.composite!
   for(let first=0;first<stamps.length;){
    let end=first+1;while(end<stamps.length&&stamps[end].group===stamps[first].group)end++
    temporary.clear();temporary.beginDraw();if(additive)gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer!)
    gl.uniform2f(gl.getUniformLocation(program,'u_resolution'),coverage.width,coverage.height);gl.uniform1f(gl.getUniformLocation(program,'u_aa'),aa?1:0)
+   gl.uniform1i(gl.getUniformLocation(program,'u_curveCaps'),squareCaps?1:0)
    const attributes=[['a_position',2,0],['a_local',2,2],['a_color',4,4],['a_extent',2,8]] as const
    const locations=attributes.map(([name,size,offset])=>{const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset*4);return loc})
    let vertices=0
@@ -414,7 +418,8 @@ export class SketchLineBatch{
      if(cx+rx+ry<0||cy+rx+ry<0||cx-rx-ry>coverage.width||cy-rx-ry>coverage.height)continue
      if(vertices===2048*6)flush()
      const c=Math.cos(s.angle),sn=Math.sin(s.angle),d=this.data
-     for(const [a,b]of CORNERS){const at=vertices++*10;d[at]=cx+a*rx*c-b*ry*sn;d[at+1]=cy+a*rx*sn+b*ry*c;d[at+2]=a*rx;d[at+3]=b*ry;d[at+4]=s.color[0];d[at+5]=s.color[1];d[at+6]=s.color[2];d[at+7]=s.flow;d[at+8]=length;d[at+9]=width}
+     // Curve mode uses the extent signs to flag the two square endpoints.
+     for(const [a,b]of CORNERS){const at=vertices++*10;d[at]=cx+a*rx*c-b*ry*sn;d[at+1]=cy+a*rx*sn+b*ry*c;d[at+2]=a*rx;d[at+3]=b*ry;d[at+4]=s.color[0];d[at+5]=s.color[1];d[at+6]=s.color[2];d[at+7]=s.flow;d[at+8]=s.curveStart?-length:length;d[at+9]=s.curveEnd?-width:width}
     }
     flush()
    }finally{for(const loc of locations)gl.disableVertexAttribArray(loc);temporary.endDraw()}

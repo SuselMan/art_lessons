@@ -6,3 +6,10 @@ it('admits the complete bounded spray contract',()=>expect(isBrushSpray(spray)).
 it('rejects unordered, truncated and nonhex CDF resources',()=>{for(const angular of ['f'.repeat(4)+lut.slice(4),lut.slice(4),'x'.repeat(1028)])expect(isBrushSpray({...spray,angular})).toBe(false)})
 it('rejects unbounded population and nonfinite geometry',()=>{for(const value of [{...spray,count:100000},{...spray,diameter:Infinity},{...spray,radial:{maximum:100,samples:lut}}])expect(isBrushSpray(value)).toBe(false)})
 it('rejects unrecognised nested particle semantics',()=>expect(isBrushSpray({...spray,particle:{...spray.particle,unknown:true}})).toBe(false))
+
+it('accepts nearest-pixel placement only for v3 single-pixel particles', () => {
+  const particle = { ...spray.particle, shape: 'pixel', width: 1, height: 1, pixelPlacement: 'nearest-v1' }
+  expect(isBrushSpray({ ...spray, version: 3, particle })).toBe(true)
+  expect(isBrushSpray({ ...spray, particle })).toBe(false)
+  expect(isBrushSpray({ ...spray, version: 3, particle: { ...particle, shape: 'bilinear' } })).toBe(false)
+})

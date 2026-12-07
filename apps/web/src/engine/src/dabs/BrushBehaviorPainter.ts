@@ -1137,8 +1137,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       const bounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
       for(const stamp of stamps){
         const trajectory=(stamp as typeof stamp&{bristleTrajectory142?:BristleGeometryStamp['bristleTrajectory142']}).bristleTrajectory142
-        const half=(stamp.segmentLength??0)*.5,radius=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)+1
-        const rx=Math.abs(Math.cos(stamp.angle))*half+radius,ry=Math.abs(Math.sin(stamp.angle))*half+radius
+        const half=(stamp.segmentLength??0)*.5
+        const cosine=Math.abs(Math.cos(stamp.angle)),sine=Math.abs(Math.sin(stamp.angle))
+        const capExtent=(stamp.cosmeticPen ? .5 : stamp.size*sizeMultiplier*.5)
+          *(stamp.curveStart||stamp.curveEnd ? cosine+sine : 1)+1
+        const rx=cosine*half+capExtent,ry=sine*half+capExtent
         const footprint=nativePoints&&trajectory?bristleNativeAA142Bounds(trajectory):{minX:stamp.x-rx,minY:stamp.y-ry,maxX:stamp.x+rx,maxY:stamp.y+ry}
         bounds.minX=Math.min(bounds.minX,footprint.minX);bounds.minY=Math.min(bounds.minY,footprint.minY)
         bounds.maxX=Math.max(bounds.maxX,footprint.maxX);bounds.maxY=Math.max(bounds.maxY,footprint.maxY)
@@ -1190,7 +1193,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         for(const tile of tiles){
           const entry=scratch.getOrCreate(tile.buffer),previous=scratch.brushCeiling(tile.buffer)
           for(const region of sprayWashRegions(bounds,tile,request.buffer.width,request.buffer.height)){
-            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY)}else if(nativeRequest){
+            current();request.assertCurrent();batch.assertPrepared();if(brush.curveTrace){drawing=true;curveRequest!.assertCurrent();curvePath!.assertCurrent();request.buffer.clear();batch.paintCurves(placed,request.buffer,curveRequest!.buffer,curvePath!.buffer,region.originX,region.originY,brush.curveTrace.cap==='square')}else if(nativeRequest){
               curveRequest!.assertCurrent()
               request.buffer.clear()
               this.bristleRequests!.paint(placed,request.buffer,curveRequest!.buffer,region.originX,region.originY,ink?{antialias:hairs.antialias,compositing:hairs.compositing}:undefined,nativePoints,brush.version===144)
@@ -2352,7 +2355,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           return
         }
         if(brush.curveTrace){
-          (this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())).paintCurves(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY)
+          (this.sketchBatch??=new SketchLineBatch(gl,this.sharedLineStaging())).paintCurves(list,coverage,ceiling,scratch.brushCeilingCopy(tile.buffer),tile.originX,tile.originY,brush.curveTrace.cap==='square')
           return
         }
         if(hasBristleNativePointCoverage(brush)){

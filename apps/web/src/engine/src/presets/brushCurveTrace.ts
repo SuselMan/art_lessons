@@ -4,7 +4,7 @@ import type {SketchStamp}from'./brushSketch'
 interface Point{x:number;y:number}
 export type CurvePathBounds={minX:number;minY:number;maxX:number;maxY:number}
 export interface CurveTraceState{points:Point[];previous?:Point;ordinal:number;input?:CurveInputState}
-export interface CurveTraceStamp extends SketchStamp{cosmeticPen?:boolean;requestGroup:number;pathOpacity:number;curvePathBounds?:CurvePathBounds}
+export interface CurveTraceStamp extends SketchStamp{cosmeticPen?:boolean;curveStart?:boolean;curveEnd?:boolean;requestGroup:number;pathOpacity:number;curvePathBounds?:CurvePathBounds}
 const mid=(a:Point,b:Point):Point=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2})
 /** Adaptive de Casteljau: bounded depth8/256 segments, <=.25px flatness
  * whenever that budget admits it. Control-polygon distance detects loops. */
@@ -55,11 +55,11 @@ export function curveTraceStamps(brush:BrushDescriptor,dab:Dab,state:CurveTraceS
  const out:CurveTraceStamp[]=[]
  if(c.version!==3&&width<.5)return out
  const usesAllocatedExtent=c.composite==='pixelCopy'||c.composite==='pixelDestinationIn'||c.composite==='pixelDestinationAtop'
- const segment=(a:Point,b:Point,path:number,opacity:number,curvePathBounds?:CurvePathBounds)=>{const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);out.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:width,...(c.version===3&&nativeWidth===0?{cosmeticPen:true}:{}),aspect:(length+width)/width,angle:Math.atan2(dy,dx),flowScale:1,color:[...color],segmentLength:length,group:ordinal*2+path,groupOpacity:1,requestGroup:ordinal,pathOpacity:opacity,...(curvePathBounds?{curvePathBounds}:{})})}
- if(c.connect)segment(previous,point,0,1,usesAllocatedExtent?pathBounds([previous,point]):undefined)
- if(c.history>1&&state.points.length===c.history&&c.opacity*controls.opacity>0){const p=state.points,n=p.length,step=Math.floor(n/3),control=c.smoothing?[p[0],p[Math.floor(n/2)],p[n-1]]:[p[0],p[step],p[step*2],p[n-1]],flat=flattenTrace(control)
+ const segment=(a:Point,b:Point,path:number,opacity:number,curvePathBounds?:CurvePathBounds,start=false,end=false)=>{const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);out.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,size:width,...(c.version===3&&nativeWidth===0?{cosmeticPen:true}:{}),aspect:(length+width)/width,angle:Math.atan2(dy,dx),flowScale:1,color:[...color],segmentLength:length,...(c.cap==='square'&&length>0?{curveStart:start,curveEnd:end}:{}),group:ordinal*2+path,groupOpacity:1,requestGroup:ordinal,pathOpacity:opacity,...(curvePathBounds?{curvePathBounds}:{})})}
+ if(c.connect)segment(previous,point,0,1,usesAllocatedExtent?pathBounds([previous,point]):undefined,true,true)
+ if(c.history>1&&state.points.length===c.history&&c.opacity*controls.opacity>0){const p=state.points,n=p.length,step=Math.floor(n/3),control=c.smoothing?[p[0],p[Math.floor(n/2)],p[n-1]]:[p[0],p[step],p[step*2],p[n-1]],segments=flattenTrace(control),flat=c.cap!=='square'?segments:segments.filter((point,i,points)=>i===0||point.x!==points[i-1].x||point.y!==points[i-1].y)
   const bounds=usesAllocatedExtent?pathBounds(control):undefined
-  for(let i=1;i<flat.length;i++)segment(flat[i-1],flat[i],1,c.opacity*controls.opacity,bounds)
+  for(let i=1;i<flat.length;i++)segment(flat[i-1],flat[i],1,c.opacity*controls.opacity,bounds,i===1,i===flat.length-1)
  }
  return out
 }
