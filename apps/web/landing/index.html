@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Grafetto — teach drawing on a shared sheet of paper</title>
-  <meta name="description" content="Grafetto is a browser-based drawing studio for online art lessons. Teacher and student draw on the same sheet with pressure- and tilt-sensitive pencils, charcoal, ink, markers and watercolour." />
+  <meta name="description" content="Grafetto is a browser-based drawing studio for online art lessons. Teacher and student draw on the same sheet with pressure- and tilt-sensitive pencils, charcoal, ink, markers, watercolour and importable Krita brushes." />
   <!-- TODO(#246): remove before the page goes to `/`. Until then it is
-       reachable on prod at /landing/ with placeholder video and legal links
-       that don't exist yet (#323), and must not be indexed in that state. -->
+       reachable on prod at /landing/index.html and stays out of search
+       while the legal pages are pending (#323). -->
   <meta name="robots" content="noindex" />
   <link rel="canonical" href="https://grafetto.com/" />
   <link rel="alternate" hreflang="en" href="https://grafetto.com/" />
@@ -26,7 +26,7 @@
 
   <!-- (#246 §2.2) This page never calls /api/*: the identity cookie is set only
        once someone enters the app, so nothing of the app's bundle loads here.
-       The only script is the theme switch and the video placeholder below. -->
+       The drawing demo loads its engine on demand. -->
   <script>
     try { var t = localStorage.getItem('grafetto_landing_theme'); if (t) document.documentElement.dataset.theme = t } catch (e) {}
   </script>
@@ -55,6 +55,7 @@
     <nav class="topnav" aria-label="Main">
       <a href="#lesson">How it works</a>
       <a href="#materials">Materials</a>
+      <a href="#krita">Krita brushes</a>
       <a href="#homework">Homework</a>
     </nav>
     <div class="top-actions">
@@ -76,30 +77,13 @@
       </p>
       <div class="actions">
         <a class="btn btn-primary" href="/create">Start a lesson</a>
-        <a class="btn btn-ghost" href="#video" data-play>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
-          Watch a lesson
-        </a>
+        <a class="btn btn-ghost" href="#materials">Try the drawing tools</a>
       </div>
 
-      <!-- The page's one bold thing: the lesson itself, in the editor's own frame,
-           with the paper glowing out of the dark page. The poster is a real frame
-           from a two-person room (teacher's correction in indigo, the student's
-           cursor on the sheet). PLACEHOLDER(#246): the recording of a real lesson
-           replaces it before publishing — set the <source> and it plays. -->
-      <figure class="stage" id="video">
+      <figure class="stage">
         <div class="stage-frame">
-          <video class="stage-video" preload="none" playsinline controls hidden>
-            <!-- <source src="./assets/lesson.mp4" type="video/mp4" /> -->
-          </video>
-          <button class="stage-poster" type="button" data-play aria-label="Play a recording of a lesson">
-            <img class="t-dark" src="./assets/poster-dark.webp" width="1920" height="1080" alt="" />
-            <img class="t-light" src="./assets/poster-light.webp" width="1920" height="1080" alt="" />
-            <span class="play" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
-            </span>
-          </button>
-          <p class="stage-soon" role="status" hidden>The lesson recording is on its way. Until then, the quickest look is to open a room.</p>
+          <img class="t-dark" src="./assets/poster-dark.webp" width="1920" height="1080" alt="Teacher and student drawing on the same sheet in Grafetto" />
+          <img class="t-light" src="./assets/poster-light.webp" width="1920" height="1080" alt="Teacher and student drawing on the same sheet in Grafetto" />
         </div>
       </figure>
 
@@ -150,6 +134,26 @@
             <button type="button" data-action="clear" class="try-edit" aria-label="Clear the sheet" title="Clear the sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="krita" class="section" aria-labelledby="krita-title">
+      <div class="card krita-panel">
+        <div class="krita-copy">
+          <h2 id="krita-title">Bring your Krita brushes.</h2>
+          <p>Start with pencils, inks and blenders from the Brush Gallery, or import your own Krita presets to use on the shared canvas.</p>
+          <p>In a room, open the Brush Gallery and choose <strong>Upload brushes</strong>.</p>
+        </div>
+        <dl class="krita-formats">
+          <div>
+            <dt><code>.kpp</code></dt>
+            <dd>Import an individual brush preset</dd>
+          </div>
+          <div>
+            <dt><code>.bundle</code></dt>
+            <dd>Import a set of brushes together</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
@@ -267,21 +271,6 @@
       try { localStorage.setItem('grafetto_landing_theme', root.dataset.theme) } catch (e) {}
     })
 
-    // Video: plays once a <source> exists; until then the poster says so.
-    var video = document.querySelector('.stage-video')
-    document.querySelectorAll('[data-play]').forEach(function (el) {
-      el.addEventListener('click', function (e) {
-        e.preventDefault()
-        document.getElementById('video').scrollIntoView({ behavior: 'smooth', block: 'center' })
-        if (video.querySelector('source')) {
-          video.hidden = false
-          document.querySelector('.stage-poster').hidden = true
-          video.play()
-        } else {
-          document.querySelector('.stage-soon').hidden = false
-        }
-      })
-    })
   </script>
 </body>
 </html>
