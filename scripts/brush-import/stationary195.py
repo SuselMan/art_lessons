@@ -96,7 +96,7 @@ def validate_payload195(d,dynamics,sizes,raw_assets):
             if r.get('accumulation')=='alphaDarken':
                 from curve_wash227 import curve_wash227_scope
                 if not curve_wash227_scope(d):raise ValueError('Invalid native195 Curve Wash scope')
-            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'dynamics':lambda x:isinstance(x,dict),'composite':lambda x:isinstance(x,str) and x in CURVE_COMPOSITES and blend=='normal' and 'erase' not in b})
+            obj(v,{'version':enum(1,2,3),'history':integer(1 if v.get('version')==3 else 2,300),'smoothing':boolean,'connect':boolean,'opacity':number()},{'cap':exact('square'),'dynamics':lambda x:isinstance(x,dict),'composite':lambda x:isinstance(x,str) and x in CURVE_COMPOSITES and blend=='normal' and 'erase' not in b})
             if 'dynamics'in v:
                 if set(v['dynamics'])-{'width','opacity'}:raise ValueError('Invalid native195 Curve dynamics')
                 for controls in v['dynamics'].values():dynamics(controls)

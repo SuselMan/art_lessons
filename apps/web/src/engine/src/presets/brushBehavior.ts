@@ -276,6 +276,8 @@ export function secondaryBrushDabs(primary: BrushDescriptor, child: BrushDescrip
 }
 export interface BehaviorStamp extends BrushStamp {
   cosmeticPen?:boolean
+  curveStart?:boolean
+  curveEnd?:boolean
   curvePathBounds?:CurvePathBounds
   sprayImageHsv?:readonly[number,number,number]
   polygon?:PolygonGeometry

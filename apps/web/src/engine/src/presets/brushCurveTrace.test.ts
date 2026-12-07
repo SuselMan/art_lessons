@@ -29,3 +29,23 @@ it('uses the recorded cosmetic pen until the authored width changes',()=>{
  expect(connectionWidth(4,.25)).toBe(1)
  expect(connectionWidth(4,0)).toBe(1)
 })
+
+it('assigns square caps only to the ends of each Krita path', () => {
+  const descriptor: BrushDescriptor = {
+    ...brush,
+    curveTrace: { ...brush.curveTrace!, version: 2, cap: 'square' },
+  }
+  expect(isBrushCurveTrace(descriptor.curveTrace)).toBe(true)
+  expect(isBrushCurveTrace({ ...descriptor.curveTrace, version: 1 })).toBe(false)
+  const trace = state()
+  for (const [x, y] of [[0, 0], [10, 0], [20, 20]]) {
+    curveTraceStamps(descriptor, { ...dab, x, y }, trace, [1, 0, 0], controls)
+  }
+  const [connection, ...curve] = curveTraceStamps(
+    descriptor, { ...dab, x: 30 }, trace, [1, 0, 0], controls,
+  )
+  expect(connection).toMatchObject({ curveStart: true, curveEnd: true })
+  expect(curve.length).toBeGreaterThan(2)
+  expect(curve.filter(stamp => stamp.curveStart)).toEqual([curve[0]])
+  expect(curve.filter(stamp => stamp.curveEnd)).toEqual([curve.at(-1)])
+})

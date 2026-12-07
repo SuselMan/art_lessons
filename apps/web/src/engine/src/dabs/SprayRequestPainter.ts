@@ -96,7 +96,7 @@ export class SprayRequestPainter{
     const bounds=washBounds??measureBounds()
     if(Number.isFinite(bounds.minX)){
     const normalizedForeground=prepared.foreground
-    const style:SpraySourceStyle={shape:spray.particle.shape,sample:!!spray.color.sampleInput,mix:!!spray.color.mixBackground,pressure:dab.pressure,foreground:[...normalizedForeground,1],background,painterOpacity:prior,hardness:brush.tip.hardness,...(wash?{requestOver:true as const}:{})}
+    const style:SpraySourceStyle={shape:spray.particle.shape,sample:!!spray.color.sampleInput,mix:!!spray.color.mixBackground,pressure:dab.pressure,foreground:[...normalizedForeground,1],background,painterOpacity:prior,hardness:brush.tip.hardness,...(spray.particle.pixelPlacement==='nearest-v1'?{pixelAligned:true as const}:{}),...(wash?{requestOver:true as const}:{})}
     const draw=stamps.map((stamp,i)=>{const control=controls[i],r=control.randomAlpha,factor=r===undefined?1:imageParticle?r:r*r;return{stamp,control,sourceIndex:spray.color.perParticle?i:0,flow:Math.max(0,Math.min(1,factor>0?flow*stamp.flowScale/factor:0))}})
     for(const tile of washTiles??target.resolveForPaint(bounds)){
      const owner=wash?washOwner!.tile(tile):undefined

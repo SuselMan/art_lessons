@@ -272,6 +272,7 @@ def spray_preset(data,root,params,name,catalog,external,resolve_resource=None):
            'dynamics':{'randomSize':flag('randomSize'),'fixedAngle':math.radians(fixed_angle),'randomAngle':weight(prefix+'randomRotationWeight',legacy=legacy) if flag('randomRotation') else 0,'radialAngle':weight(prefix+'followCursorWeigth',legacy=legacy) if flag('followCursor') else 0,'pathAngle':weight(prefix+'followDrawingAngleWeigth',legacy=legacy) if flag('followDrawingAngle') else 0},
            'color':{'perParticle':_native_bool(params,'ColorOption/colorPerParticle'),'hue':number('ColorOption/hue',0,-180,180)/180 if color else 0,'saturation':number('ColorOption/saturation',0,-100,100)/100 if color else 0,'value':number('ColorOption/value',0,-100,100)/100 if color else 0,'randomOpacity':enabled(params.get('ColorOption/useRandomOpacity'))}}
     if image_shape:spray['particle']['image']=True
+    if whole194 and spray['particle']['shape']=='pixel':spray['particle']['pixelPlacement']='nearest-v1'
     if not shape and params.get('SprayShape/shape','0')!='0':
         result['compatibility'].append(compatibility('nativeIgnored.sprayShapeId','Krita paints the brush tip when Spray Shape is disabled; the saved shape ID is retained only in source identity.','supported'))
     if enabled(params.get('Spray/useDensity')):spray['density']=number('Spray/coverage',0,0,100)/100
