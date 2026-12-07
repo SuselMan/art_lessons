@@ -2,15 +2,20 @@ import { useLayoutEffect } from 'react'
 import type { Preview } from '@storybook/react-vite'
 import { useSettingsStore } from '../src/stores/settingsStore'
 import '../src/styles/global.css'
+import './fonts.css'
 import './preview.css'
+
+const fontFamilies = ['Inter', 'Onest', 'Golos Text', 'Manrope', 'Source Sans 3', 'IBM Plex Sans']
 
 function Environment({
   theme,
   locale,
+  font,
   children,
 }: {
   theme: string
   locale: string
+  font: string
   children: React.ReactNode
 }) {
   useLayoutEffect(() => {
@@ -18,11 +23,20 @@ function Environment({
     document.documentElement.lang = locale
     useSettingsStore.getState().setLocale(locale === 'ru' ? 'ru' : 'en')
   }, [theme, locale])
+  useLayoutEffect(() => {
+    if (!fontFamilies.includes(font)) return
+    const style = document.documentElement.style
+    style.setProperty('--font-sans', `"${font}", system-ui, sans-serif`)
+    return () => {
+      style.removeProperty('--font-sans')
+    }
+  }, [font])
+
   return <div className="workshop">{children}</div>
 }
 const preview: Preview = {
   tags: ['autodocs'],
-  initialGlobals: { theme: 'dark', locale: 'en' },
+  initialGlobals: { theme: 'dark', locale: 'en', font: 'system' },
   globalTypes: {
     theme: {
       toolbar: {
@@ -30,6 +44,18 @@ const preview: Preview = {
         icon: 'circlehollow',
         dynamicTitle: true,
         items: ['dark', 'light'],
+      },
+    },
+    font: {
+      description: 'Interface typeface',
+      toolbar: {
+        title: 'Interface font',
+        icon: 'paragraph',
+        dynamicTitle: true,
+        items: [
+          { value: 'system', title: 'System font' },
+          ...fontFamilies.map((family) => ({ value: family, title: family })),
+        ],
       },
     },
     locale: {
@@ -53,6 +79,7 @@ const preview: Preview = {
       <Environment
         theme={String(context.globals.theme)}
         locale={String(context.globals.locale)}
+        font={String(context.globals.font)}
       >
         <Story />
       </Environment>
