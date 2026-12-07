@@ -42,6 +42,9 @@ jobs:
       - name: Baked paper textures
         uses: ./.github/actions/paper-bake
 
+      - name: Validate active stock brushes
+        run: node scripts/brush-import/fetch-stock.mjs
+
       - name: Typecheck
         run: pnpm run typecheck
 

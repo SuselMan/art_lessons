@@ -506,6 +506,8 @@ export interface ImportedBrush {
   source: string
   /** Hidden from new selection only; immutable descriptors remain available to replay. */
   archived?: boolean
+  /** Active stock reference used instead of this archived preset in selections. */
+  replacedBy?: string
   /** Original author artwork, sanitized PNG at most 128px; display only. */
   preview?: string
   /** Source editor defaults; opacity/flow already contribute to descriptor rendering. */
@@ -593,6 +595,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
       || !Array.isArray(b.warnings) || b.warnings.length > 100 || !b.warnings.every(w => typeof w === 'string' && w.length <= 2000)
       || !record(b.descriptor)) return false
     if (b.archived !== undefined && typeof b.archived !== 'boolean') return false
+    if (b.replacedBy !== undefined && (!b.archived || typeof b.replacedBy !== 'string' || b.replacedBy.length > 200)) return false
     if (b.sourceDefaults !== undefined && (!record(b.sourceDefaults)
       || Object.keys(b.sourceDefaults).some(key => !['sizePx','opacity','flow'].includes(key))
       || !numberIn(b.sourceDefaults.sizePx, (record(b.descriptor.spray)&&b.descriptor.spray.version===3)||(record(b.descriptor.curveTrace)&&b.descriptor.curveTrace.version===3)||(record(b.descriptor.tip)&&record(b.descriptor.tip.generatorSize)&&b.descriptor.tip.generatorSize.version===1)?0:0.01, 10000)
