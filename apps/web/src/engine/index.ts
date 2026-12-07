@@ -2991,7 +2991,12 @@ export class PencilEngine implements PencilEngineAPI {
     schedule: callback => this._authorTasks.schedule(callback),
     unschedule: handle => this._authorTasks.unschedule(handle),
     now: () => performance.now(),
-    failed: error => { this._authorInputError=error; this._stopAirbrush(); this._diagLog('[engine] author input failed',error) },
+    failed: error => {
+      if (this.gl.isContextLost()) return
+      this._authorInputError = error
+      this._stopAirbrush()
+      this._diagLog('[engine] author input failed', error)
+    },
   })
 
   private _timedClockStart=0
@@ -3357,9 +3362,9 @@ export class PencilEngine implements PencilEngineAPI {
     this._handlers        = {}
 
     this._pointer
-      .on('start', e => this._onStart(e))
-      .on('move',  e => this._onMove(e))
-      .on('end',   e => this._onEnd(e))
+      .on('start', e => this._whilePointerContextAvailable(() => this._onStart(e)))
+      .on('move',  e => this._whilePointerContextAvailable(() => this._onMove(e)))
+      .on('end',   e => this._whilePointerContextAvailable(() => this._onEnd(e)))
       .onCursor(point => {
         const zoom=this._sourceInputZoom()
         if(zoom!==undefined)pushCursorHistory(this._sourceCursorHistory,point,zoom)
@@ -6528,6 +6533,17 @@ export class PencilEngine implements PencilEngineAPI {
   // trigger is believed to be _takeCheckpoint's full-canvas readPixels (see
   // there) stalling the GPU pipeline long enough to trip a mobile browser's
   // watchdog, especially with several full-size layer textures resident.
+  private _whilePointerContextAvailable(work: () => void): void {
+    if (this._contextLost || this.gl.isContextLost()) return
+    try {
+      work()
+    } catch (error) {
+      // The driver can lose the context before it delivers webglcontextlost.
+      // Let that event retire the interrupted gesture and rebuild from the journal.
+      if (!this.gl.isContextLost()) throw error
+    }
+  }
+
   private _handleContextLost = (e: Event): void => {
     this._contextLost=true
     this._cancelOwnedAuthor(true)
@@ -7643,7 +7659,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._retireStagedBeginScratch(this._gridAuthor,lost);this._retireStagedBeginScratch(this._gridNextAuthor,lost)
     this._cancelGridAuthorStart();this._gridAuthor=undefined;this._gridNextAuthor=undefined
 
-    const owned=!!this._authorSnapshot||!!this._authorProducer||this._authorInput.pending
+    const owned=(lost&&!!this._strokeId)||!!this._authorSnapshot||!!this._authorProducer||this._authorInput.pending
     this._stopAirbrush();this._authorInput.cancel();this._authorTasks.reset()
     if(!owned)return
     const id=this._strokeId,layers=this._strokeLayerId?[this._strokeLayerId,...this._strokeExtraLayerIds]:[]

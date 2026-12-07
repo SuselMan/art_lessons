@@ -22,6 +22,46 @@ function history(type: 'operation_undo' | 'operation_redo' | 'operation_revoke',
 }
 
 describe('confirmed journal while WebGL is lost', () => {
+  it('lets the context-loss event cancel a synchronous stroke when the driver fails during pointer input', () => {
+    const { engine, gl, local } = setup()
+    const lost = vi.spyOn(gl, 'isContextLost')
+    const error = new Error('Program link error: ')
+    const render = vi.fn(() => {
+      engine['_strokeId'] = 'interrupted'
+      engine['_strokeLayerId'] = 'L'
+      lost.mockReturnValue(true)
+      throw error
+    })
+
+    expect(() => engine['_whilePointerContextAvailable'](render)).not.toThrow()
+    engine['_whilePointerContextAvailable'](render)
+    expect(render).toHaveBeenCalledOnce()
+
+    const event = new Event('webglcontextlost', { cancelable: true })
+    engine['_handleContextLost'](event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(engine['_strokeId']).toBeNull()
+    expect(engine['_strokeLayerId']).toBeNull()
+    expect(local).not.toHaveBeenCalled()
+  })
+
+  it('does not latch a queued pointer failure after the driver loses the context', () => {
+    const { engine, gl } = setup()
+    const run = vi.fn()
+    vi.spyOn(gl, 'isContextLost').mockReturnValue(true)
+    engine['_authorInput'].enqueue(function* () { throw new Error('Shader compile error: ') })
+    expect(engine['_authorInputError']).toBeUndefined()
+    expect(engine['_authorInput'].pending).toBe(false)
+    engine['_whilePointerContextAvailable'](run)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('propagates pointer failures while the context is healthy', () => {
+    const { engine } = setup()
+    const error = new Error('Invalid brush data')
+    expect(() => engine['_whilePointerContextAvailable'](() => { throw error })).toThrow(error)
+  })
+
   it('drops dead carried-wash checkpoints while preserving packed snapshot pixels', () => {
     const { engine, gl } = setup()
     const dispose = vi.fn(() => { expect(engine['_contextLost']).toBe(true) })
