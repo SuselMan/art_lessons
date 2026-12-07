@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react'
 
 import { pressureMapOf } from '../../lib/input/pressureCalibration'
 import {
-  nativePaperPreset, charcoalPresetString, DEFAULT_CHARCOAL_TYPE, DEFAULT_NIB_ANCHOR, DEFAULT_TILT_RESPONSE, digitalBrushFromPreset,
+  nativePaperPreset, graphitePresetToken, charcoalPresetString, DEFAULT_CHARCOAL_TYPE, DEFAULT_NIB_ANCHOR, DEFAULT_TILT_RESPONSE, digitalBrushFromPreset,
   digitalBrushPreset, isCharcoalNib, isCharcoalType, isNibAnchor, isPressureResponse, isTiltResponse,
   isWatercolorNib, watercolorPresetString,
   type PencilEngineAPI, type PencilGradeName,
@@ -174,19 +174,14 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     isWatercolorNib(watercolorNib) ? watercolorNib : undefined,
   )
 
-  // Same preset string engine.setPencil below records (`${nib}:${size}` for
-  // marker, the size label for liner, the charcoal type for charcoal, the
-  // grade name otherwise) — only marker's own dispatch (bullet/chisel)
-  // actually reads it (shapingForTool -> shapingForMarkerPreset), but
-  // BrushCursor takes the same shape every tool's real stroke would, not a
-  // marker-only special case.
+  // The cursor uses the same preset as the recorded stroke.
   const cursorPresetName = drawingTool === 'marker' ? `${markerNib}:${markerSize}`
     : drawingTool === 'liner' ? linerSize
     : drawingTool === 'charcoal' ? charcoalPreset
     : drawingTool === 'brushPen' ? brushPenResponse
     : drawingTool === 'watercolor' ? watercolorPreset
     : drawingTool === 'digitalBrush' ? (digitalBrushPresetName ?? 'hard-round')
-    : pencilGrade
+    : drawingTool === 'pencil' ? graphitePresetToken(pencilGrade) : pencilGrade
   // #278/#279 → #482, ADR 012 §3. The frame the chisel's angle is measured in
   // is now named and lives on the tool, so the engine resolves it (dabShaping's
   // anchoredAngleShaping) instead of the UI pre-baking it.
@@ -242,37 +237,9 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   }, [pressureCalibration, engineRef])
   useEffect(() => {
     const engine = engineRef.current
-    // engine.setPencil's argument is a generic preset-name string
-    // (StrokeOperation.preset) — pencil's own grade normally, but the
-    // liner's own size label while it's the active tool. _resolvePreset in
-    // engine/index.ts ignores this string for 'liner' rendering (liner has
-    // one flat preset regardless of size, see LINER_PRESET's own comment),
-    // but the recorded Operation should still reflect what was actually
-    // selected, not silently keep whatever pencil's grade happened to be.
-    // Marker (#252) piggybacks on this same free-form string rather than
-    // needing a new Operation field: `_resolvePreset` has no 'marker' branch
-    // yet (that's #249-251, the actual dab-shaping/compositing work), so an
-    // unrecognized presetName like this just falls back to PENCIL_PRESETS
-    // ['HB'] — the intended, explicitly-fine placeholder rendering until
-    // then — while nib+size are still faithfully recorded/replicated on the
-    // wire via the existing preset string for whenever the engine side is
-    // ready to actually read them back out of it.
-    // Charcoal's string was the type name alone until #501 ('vine'/'willow'/
-    // 'compressed'), because all three types shared one dab geometry (ADR 005
-    // §2) — they still do, but the nib no longer does, so the same slot now
-    // carries both halves and _resolvePreset reads the type out of field 0.
-    const markerPreset = `${markerNib}:${markerSize}`
     if (drawingTool === 'digitalBrush' && digitalBrushPresetName === undefined) return
-    engine?.setPencil(nativePaperPreset(drawingTool, paperType,
-      drawingTool === 'liner' ? linerSize
-        : drawingTool === 'marker' ? markerPreset
-        : drawingTool === 'charcoal' ? charcoalPreset
-        : drawingTool === 'brushPen' ? brushPenResponse
-        : drawingTool === 'watercolor' ? watercolorPreset
-        : drawingTool === 'digitalBrush' ? (digitalBrushPresetName ?? 'hard-round')
-        : pencilGrade,
-    ))
-  }, [paperType, drawingTool, pencilGrade, linerSize, markerNib, markerSize, charcoalPreset, brushPenResponse, watercolorPreset, digitalBrushPresetName, engineEpoch, engineRef])
+    engine?.setPencil(nativePaperPreset(drawingTool, paperType, cursorPresetName))
+  }, [paperType, drawingTool, cursorPresetName, digitalBrushPresetName, engineEpoch, engineRef])
   // (#405) Every line in this block reads `drawingTool` rather than the
   // selection: `setTool` takes a `ToolType`, and the four non-painting tools
   // are deliberately not one (toolSlice). Leaving the engine configured with

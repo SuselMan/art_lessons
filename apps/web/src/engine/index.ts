@@ -215,6 +215,7 @@ export type { AreaImage, AreaFillRequest, AreaFillRaster } from './src/raster/Ar
 export type { RulerLine }
 
 export { PENCIL_PRESETS, PENCIL_GRADES, GRAPHITE_GRAIN_DEFAULT, type PencilGradeName, type PencilPreset }
+export { GRAPHITE_PRESETS, graphitePresetToken } from './src/presets/pencilPresets'
 export { LINER_SIZES_MM, type LinerSizeMm }
 export {
   CHARCOAL_TYPES, DEFAULT_CHARCOAL_TYPE, CHARCOAL_GRAIN_STREAKY, isCharcoalType,

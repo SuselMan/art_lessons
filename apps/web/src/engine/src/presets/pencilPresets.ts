@@ -93,6 +93,38 @@ function buildPresets(): Record<PencilGradeName, PencilPreset> {
 
 export const PENCIL_PRESETS: Record<PencilGradeName, PencilPreset> = buildPresets()
 
+// Keep unversioned grades for strokes already saved in room history.
+const GRAPHITE_PRESET_PREFIX = 'graphite-v2:'
+
+export const GRAPHITE_PRESETS: Record<PencilGradeName, PencilPreset> = {
+  '6H': { opacity: 0.08, hardness: 0.95, sizeMultiplier: 0.50 },
+  '5H': { opacity: 0.12, hardness: 0.85, sizeMultiplier: 0.58 },
+  '4H': { opacity: 0.17, hardness: 0.74, sizeMultiplier: 0.66 },
+  '3H': { opacity: 0.23, hardness: 0.64, sizeMultiplier: 0.74 },
+  '2H': { opacity: 0.30, hardness: 0.54, sizeMultiplier: 0.82 },
+  H:    { opacity: 0.38, hardness: 0.45, sizeMultiplier: 0.90 },
+  F:    { opacity: 0.44, hardness: 0.39, sizeMultiplier: 0.95 },
+  HB:   { opacity: 0.51, hardness: 0.33, sizeMultiplier: 1.00 },
+  B:    { opacity: 0.61, hardness: 0.25, sizeMultiplier: 1.12 },
+  '2B': { opacity: 0.71, hardness: 0.17, sizeMultiplier: 1.24 },
+  '3B': { opacity: 0.80, hardness: 0.10, sizeMultiplier: 1.36 },
+  '4B': { opacity: 0.88, hardness: 0.045, sizeMultiplier: 1.48 },
+  '5B': { opacity: 0.95, hardness: 0.02, sizeMultiplier: 1.60 },
+  '6B': { opacity: 1.00, hardness: 0.005, sizeMultiplier: 1.72 },
+}
+
+export function graphitePresetToken(grade: PencilGradeName): string {
+  return GRAPHITE_PRESET_PREFIX + grade
+}
+
+export function resolvePencilPreset(preset: string): PencilPreset {
+  if (preset.startsWith(GRAPHITE_PRESET_PREFIX)) {
+    const grade = preset.slice(GRAPHITE_PRESET_PREFIX.length)
+    return GRAPHITE_PRESETS[isPencilGrade(grade) ? grade : 'HB']
+  }
+  return PENCIL_PRESETS[isPencilGrade(preset) ? preset : 'HB']
+}
+
 /** Which of DAB_FRAG's computeGrain variants graphite's own mark uses (#304
  *  follow-up) — 10 is "Solid": no stroke-side dither at all, so a pencil mark's
  *  entire texture comes from the paper's own tooth.

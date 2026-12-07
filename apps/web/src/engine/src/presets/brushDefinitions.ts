@@ -6,7 +6,7 @@ import { charcoalPresetFor } from './charcoalPresets'
 import { digitalBrushFromPreset, digitalBrushPressureFromPreset } from './digitalBrushPresets'
 import { LINER_PRESET } from './linerPresets'
 import { markerNibFromPreset } from './markerPresets'
-import { isPencilGrade, PENCIL_PRESETS } from './pencilPresets'
+import { resolvePencilPreset } from './pencilPresets'
 import { WATERCOLOR_PRESET } from './watercolorPresets'
 
 const MARKER_BULLET = Object.freeze({ opacity: 0.45, hardness: 0.78, sizeMultiplier: 1 })
@@ -39,7 +39,7 @@ function resolveDefinition(tool: ToolType, preset: string): BrushDefinition {
     : tool === 'brushPen' ? BRUSH_PEN_PRESET
     : tool === 'watercolor' ? WATERCOLOR_PRESET
     : tool === 'charcoal' ? charcoalPresetFor(preset)
-    : PENCIL_PRESETS[isPencilGrade(preset) ? preset : 'HB']
+    : resolvePencilPreset(preset)
   return Object.freeze({ format: BRUSH_DEFINITION_FORMAT, id: `grafetto:${tool}:${preset}`, version: 1,
     model: tool === 'pencil' ? 'graphite' : tool, modelVersion: 1,
     parameters: Object.freeze({ preset, deposit: Object.freeze({ ...deposit }) }) })

@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 
 import type { PaperType } from '@grafetto/shared'
 
-import { PENCIL_PRESETS, type PencilGradeName } from '../../engine'
+import { GRAPHITE_PRESETS, type PencilGradeName } from '../../engine'
 import { PencilSound, TOOL_SOUND_CONFIGS } from '../../lib/sound/PencilSound'
 import { useRoomStore } from '../../stores/roomStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -63,7 +63,7 @@ export function usePencilSound(paper: PaperType | undefined): RefObject<PencilSo
     const grain = TOOL_SOUND_CONFIGS[currentTool]
     if (!grain) return
     const sound = new PencilSound(paper, grain)
-    sound.setHardness(PENCIL_PRESETS[currentSettings.pencil.grade as PencilGradeName].hardness)
+    sound.setHardness(GRAPHITE_PRESETS[currentSettings.pencil.grade as PencilGradeName].hardness)
     sound.setVolume(useSettingsStore.getState().soundVolume)
     soundRef.current = sound
     // Autoplay activation for pen/touch is available on release.
@@ -81,7 +81,7 @@ export function usePencilSound(paper: PaperType | undefined): RefObject<PencilSo
   }, [audible, paper])
 
   useEffect(() => {
-    soundRef.current?.setHardness(PENCIL_PRESETS[pencilGrade].hardness)
+    soundRef.current?.setHardness(GRAPHITE_PRESETS[pencilGrade].hardness)
   }, [pencilGrade])
 
   useEffect(() => {

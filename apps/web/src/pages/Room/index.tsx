@@ -13,7 +13,7 @@ import type {
 } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import {
-  PencilEngine, type PencilEngineAPI, type PencilGradeName, WATERCOLOR_MIX_BY_PRESET, isWatercolorMixPreset, type AreaImage,
+  PencilEngine, graphitePresetToken, type PencilEngineAPI, type PencilGradeName, WATERCOLOR_MIX_BY_PRESET, isWatercolorMixPreset, type AreaImage,
 } from '../../engine'
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
@@ -641,7 +641,7 @@ function RoomEditor() {
   const [engineEpoch, setEngineEpoch] = useState(0)
   const glLost = useGlContextLost(canvasRef, engineEpoch) // (#536, §17.50) see GlLostOverlay
   const initialToolRef = useRef({
-    pencil: toolSettings.pencil.grade as PencilGradeName,
+    pencil: tool === 'pencil' ? graphitePresetToken(toolSettings.pencil.grade as PencilGradeName) : toolSettings.pencil.grade,
     size: toolSettings.pencil.size as number,
     opacity: toolSettings.pencil.opacity as number,
     tool,
