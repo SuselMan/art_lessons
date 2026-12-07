@@ -1015,10 +1015,13 @@ export class SmudgePainter {
         if(!owner.matches(target,runtime.binding))return{...gridNotReady(runtime.binding,'prefix'),acceptedDabs}
         const admitted=owner.admitDestinations(tiles,fresh=>this.ctx.pinGridDestinations!(target,runtime.binding,fresh))
         if(admitted.kind==='notReady')return{...admitted,acceptedDabs}
+        // Keep small dabs off full 512px render targets. Round to reusable pool buckets.
+        const span=Math.max(1,request.bounds.maxX-request.bounds.minX,request.bounds.maxY-request.bounds.minY)
+        const scratchSide=Math.min(512,2**Math.ceil(Math.log2(span)))
         let source:AccumulationBuffer|undefined,patch:AccumulationBuffer|undefined,atlas:AccumulationBuffer|undefined
         let borrowed:BorrowedGridWash|undefined,requestFailed=false
         try{
-          borrowed=this.ctx.borrowRequestWash!();const current=borrowed.kernel.captureCurrent();current();batch.assertPrepared();source=this.acquireScratch(512);patch=this.acquireScratch(512)
+          borrowed=this.ctx.borrowRequestWash!();const current=borrowed.kernel.captureCurrent();current();batch.assertPrepared();source=this.acquireScratch(scratchSide);patch=this.acquireScratch(scratchSide)
           const first=request.cells[0]
           let sampleRect={minX:Math.floor(first.sampleX),minY:Math.floor(first.sampleY)}
           let cells=request.cells
@@ -1032,18 +1035,16 @@ export class SmudgePainter {
               owner.copySourceTexel(cell.sampleX,cell.sampleY,sampleAtlas,sampleX,sampleY)
               return {...cell,sampleX,sampleY}
             })
-          }else if(grid.sampleInput){
-            owner.sampleTexel(first.sampleX,first.sampleY,source)
           }
           const destinations=compact?owner.compactDestinations(tiles,plan):tiles.map(tile=>({tile,parent:tile,entry:owner.destinationEntry(tile)}))
           // All finite admission/pins/source/program/temporary resources precede acceptance.
           state.behavior.previous={...dab};state.behavior.dabSequence=(state.behavior.dabSequence??0)+1;owner.acceptedDabs++;acceptedDabs++
-          for(const {tile,parent,entry} of destinations){for(const region of sprayWashRegions(request.bounds,tile,512,512)){
+          for(const {tile,parent,entry} of destinations){for(const region of sprayWashRegions(request.bounds,tile,scratchSide,scratchSide)){
             current();owner.assertCurrent()
             if(grid.sampleInput&&!atlas)owner.sampleTexel(first.sampleX,first.sampleY,source)
             patch.clear()
-            batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,512,paint.color,grid,dab.pressure,background,request.backgroundRect)
-            const bottom=tile.buffer.height-region.y-region.height;source.clear();entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
+            batch.paintRequest(cells,patch,region.originX,region.originY,atlas??source,sampleRect,atlas?.width??scratchSide,paint.color,grid,dab.pressure,background,request.backgroundRect)
+            const bottom=tile.buffer.height-region.y-region.height;entry.coverage.copyRegionInto(source,region.x,bottom,0,source.height-region.height,region.width,region.height)
             borrowed.kernel.transfer(patch,source,entry.coverage,region,1,1,undefined,true)
           }borrowed.present(tile,request.bounds,entry,brush,owner.opacity,state.behavior.seed)
           if(compact)copyGridDestination(tile,parent,request.bounds)}
