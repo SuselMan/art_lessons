@@ -69,6 +69,25 @@ test.describe('the drawing-tool group (#544)', () => {
     await expect(page.locator(DRAWING_LIST)).toBeVisible()
   })
 
+  test('stars a brush without selecting it or closing the chooser', async ({ page }) => {
+    await englishRoom(page)
+    await createRoom(page)
+    await waitForRoomReady(page)
+
+    await page.locator(GROUP).click()
+    const chooser = page.locator(DRAWING_LIST)
+    const favorite = chooser.getByRole('button', { name: 'Favorite · Marker' })
+    await favorite.click()
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+    await expect(chooser.getByRole('button', { name: 'Pencil', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+
+    await page.locator(GROUP).click()
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+    await favorite.click()
+    await expect(favorite).toHaveAttribute('aria-pressed', 'false')
+  })
+
   test('choosing a material takes it, and the button then wears it', async ({ page }) => {
     await englishRoom(page)
     await createRoom(page)

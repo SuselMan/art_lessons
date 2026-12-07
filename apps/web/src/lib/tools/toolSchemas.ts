@@ -712,7 +712,7 @@ const charcoalSchema = (): ToolSchema => ({
     quickAccess: true,
     default: DEFAULT_CHARCOAL_TYPE satisfies CharcoalType,
   },
-  // Default size well above pencil's 4px: a charcoal stick's contact patch is
+  // Default size well above the pencil's: a charcoal stick's contact patch is
   // broad even at a light touch (the same physical fact CHARCOAL_DAB_SHAPING's
   // own raised width floor encodes), and the upper bound matches every other
   // px-slider tool's.
