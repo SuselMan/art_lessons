@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import styles from './Button.module.css'
+import './button.css'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
@@ -7,5 +7,5 @@ export type ButtonSize = 'sm' | 'md' | 'lg'
 export function buttonClassName({ variant = 'primary', size = 'md', iconOnly = false, className }: {
   variant?: ButtonVariant; size?: ButtonSize; iconOnly?: boolean; className?: string
 } = {}) {
-  return clsx(styles.button, styles[variant], styles[size], iconOnly && styles.iconOnly, className)
+  return clsx('grafetto-button', `grafetto-button--${variant}`, `grafetto-button--${size}`, iconOnly && 'grafetto-button--iconOnly', className)
 }
