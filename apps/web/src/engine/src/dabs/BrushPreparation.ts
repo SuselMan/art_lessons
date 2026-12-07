@@ -27,7 +27,7 @@ import {hasCurveWash227Scope} from '@grafetto/shared'
 import{hasHatchingTexture222Scope,hasCloneTexture218Scope,hasTangentTexture295Scope,hasDyna210Scope,hasPixelAlignment211Scope}from'@grafetto/shared'
 import{hasLegacyColorSmudgeArithmetic175Scope,hasLegacyColorSmudgeDodgeBurn176Scope,hasLegacyColorSmudgeMinMax172Scope,hasLegacyColorSmudgeOverlay154Scope,hasSprayWash133Scope}from'../presets/stationary195Scopes'
 import{usesNativeSmudgeTexture,usesNativePixelMaterials}from'../presets/nativeBrushFeatures'
-import{hasBristleWash135Scope,hasFilterBitmapMaskScope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
+import{hasBristleWash135Scope,hasFilterMask192Scope,hasParticleWash134Scope,hasTangentNormalWash136Scope}from'../presets/stationary195Scopes'
 import{hasParticleMask212Candidate,hasStationary195Scope}from'@grafetto/shared'
 import{usesNativeFilterMask,usesNativeSketchSpray,usesNativeSmudgeFeatures}from'../presets/nativeBrushFeatures'
 import{ hasSketchSpray194Scope,hasColorSmudge193Scope,hasIndependentMask190Scope,hasNativePixel202Scope,isTextureCombinations191Scope }from'@grafetto/shared'
@@ -346,7 +346,9 @@ export function brushPreparationPlan(brush: BrushDescriptor, capturedErase = !!b
     }
   }
   // Filter169 mask is consumed by the existing stamp renderer; no WET duplicate bank.
-  visit(brush, brush.version===195&&!!brush.filter&&mask190||(usesNativeFilterMask(brush)&&mask190)||hasFilterBitmapMaskScope(brush)?'stamp':brush.model === 'mixer' ? 'wet' : 'stamp',sprayWash||particleWash||bristleWash)
+  // Filters use the stamp renderer for their mask even when the preset is a mixer.
+  const painter = brush.model === 'mixer' && !brush.filter ? 'wet' : 'stamp'
+  visit(brush, painter, sprayWash || particleWash || bristleWash)
   return { resources: [...resources.values()], capabilities: [...capabilities] }
 }
 

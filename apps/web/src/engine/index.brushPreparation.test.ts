@@ -216,3 +216,24 @@ it.each([false,true])('public selected159 raw/lightness=%s prepares its actual p
   expect(compile).not.toHaveBeenCalled();expect(upload).not.toHaveBeenCalled();expect(nativePrograms()).toBe(1)
  }finally{engine.destroy()}
 })
+
+it('prepares the stamp mask for a legacy mixer filter with a radial tip', async () => {
+  const { brushPreparationPlan } = await import('./src/dabs/BrushPreparation')
+  const lookup = 'asset:0000000000000000000000000000000000000000000000000000000000000001' as const
+  installBrushPixels(lookup, new Uint8Array(32 * 32))
+  const descriptor: BrushDescriptor = {
+    ...digitalBrushFromPreset('hard-round'),
+    version: 52,
+    model: 'mixer',
+    mixer: { load: 0, initialLoad: 0, pickup: 1, strength: 1, source: 'previousCanvas' },
+    filter: { version: 1, kind: 'unsharp', radiusX: 1, radiusY: 1, amount: 0.5, threshold: 0, lightnessOnly: true },
+    tip: {
+      kind: 'procedural', hardness: 1, aspect: 1, angle: 0, rotation: 'fixed',
+      profile: { kind: 'radialCurve', lookup, resolution: 240, encoding: 'unorm32be', antialias: false },
+    },
+  }
+  const plan = brushPreparationPlan(descriptor)
+  expect(plan.capabilities).toContain('stampCurve')
+  expect(plan.capabilities).toContain('filterBrush')
+  expect(plan.resources).toContainEqual(expect.objectContaining({ id: lookup, painter: 'stamp' }))
+})
