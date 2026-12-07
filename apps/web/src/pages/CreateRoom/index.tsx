@@ -1,3 +1,4 @@
+import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
 import { BrushSetPicker } from '../../components/BrushGallery/BrushSetPicker'
 import { useEffect, useRef, useState } from 'react'
@@ -546,6 +547,7 @@ export function CreateRoom() {
           {t(entering ? 'create.submitting' : 'create.submit')}
         </Button>
       </form>
+      <LegalFooter />
     </div>
   )
 }

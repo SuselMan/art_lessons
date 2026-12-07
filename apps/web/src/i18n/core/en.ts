@@ -15,6 +15,9 @@ import type { Message, PluralForms } from './types'
 // Those are internal instruments that change constantly and are only ever
 // read by whoever is developing the thing they measure.
 export const en = {
+  'legal.navigation': 'Legal',
+  'legal.privacy': 'Privacy and cookies',
+  'legal.terms': 'Terms of use',
   "gallery.lastDrawing": "Keep at least one drawing brush in the room.",
   "gallery.inRoom": "In this room: {n}",
   "gallery.title": "Brush gallery",

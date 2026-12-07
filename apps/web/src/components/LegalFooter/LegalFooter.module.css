@@ -1,0 +1,25 @@
+.footer {
+  margin-top: var(--space-16);
+  font-size: 13px;
+}
+
+.links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-16);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-dim);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.links a:focus-visible {
+  outline: 2px solid var(--color-accent-border);
+  outline-offset: 2px;
+}

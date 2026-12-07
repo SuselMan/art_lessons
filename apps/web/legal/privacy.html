@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="How Grafetto handles personal data during its free public beta." />
+  <title>Privacy and cookies · Grafetto</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="./legal.css" />
+  <script type="module" src="./locale.ts"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/"><!-- grafetto-logo -->Grafetto</a>
+    <nav aria-label="Language">
+      <a href="?lang=en" lang="en" hreflang="en" aria-current="true">English</a>
+      <a href="?lang=ru" lang="ru" hreflang="ru">Русский</a>
+    </nav>
+  </header>
+  <main>
+    <article lang="en">
+      <h1>Privacy and cookies</h1>
+      <p class="intro">This notice explains how Grafetto handles personal data during the free public beta. The operator and data controller is Ilia Pavlukhin.</p>
+
+      <h2>Data we handle</h2>
+      <ul>
+        <li><strong>Account and access.</strong> When you open the app, we assign your browser a guest identifier. If you sign in, we process your email address and one-time sign-in code. We also process display names, room roles, invitations and requests to join a room.</li>
+        <li><strong>Lessons and drawings.</strong> We store room and board information, drawings, uploaded images and brushes, annotations, snapshots and drawing history. This lets you share lessons, keep your work, undo changes and restore the board when you return.</li>
+        <li><strong>Security and diagnostics.</strong> We process IP addresses, browser and device identifiers, visit times and technical details such as app and browser versions, screen and graphics capabilities, input type and crash reports. We use these to investigate errors, manage sessions and protect rooms and accounts from abuse.</li>
+      </ul>
+      <p>When voice chat is available and you turn on your microphone, Grafetto transmits your audio to other connected participants through its LiveKit server. We do not record voice lessons.</p>
+      <p>We use lesson content to operate and troubleshoot the service. During the beta we do not collect it into a dataset or use it to train AI models.</p>
+
+      <h2>Why we process it</h2>
+      <p>Where the GDPR applies, we rely on performance of the service agreement for data needed to provide and save your lessons and manage your access. We rely on our legitimate interests in securing accounts, preventing abuse, diagnosing faults and recovering from failures for the processing needed for those purposes. We also process or retain information where the law requires it.</p>
+
+      <h2>Cookies and browser storage</h2>
+      <ul>
+        <li><code>al_id</code> keeps your guest identity or signed-in session and enables access to your rooms. It can last up to 400 days.</li>
+        <li><code>al_dev</code> identifies a browser for device recognition, session management, security and technical diagnostics. It can last up to 400 days.</li>
+        <li><code>al_login_nonce</code> ties a sign-in attempt to the requesting browser. It expires after 10 minutes or is cleared when sign-in succeeds.</li>
+      </ul>
+      <p>Grafetto also uses browser storage for preferences such as language and theme, cached app files and local recovery of work in progress. You can clear browser storage in your browser settings. This can sign you out, reset your settings or make guest rooms and unsynced work inaccessible from that browser.</p>
+
+      <h2>Who receives data</h2>
+      <p>Room participants can see shared lesson content and participant names according to room settings. Depending on those settings, people with a room link may be able to join and see its content.</p>
+      <p>Time4VPS hosts the service. Resend delivers sign-in emails, Sentry processes error reports, and Backblaze B2 stores off-site backups. These providers receive data needed for their role. We may also disclose data where legally required. Primary hosting is in Lithuania and off-site backups are stored in Backblaze's EU region. Email delivery and diagnostics may involve processing outside the European Economic Area. You can contact us for details about transfers and applicable safeguards.</p>
+
+      <h2>How long we keep it</h2>
+      <p>We keep account and lesson records while they are needed to provide access to saved work, subject to removal requests and any applicable legal or security requirements. Browser and IP visit records are pruned after 90 days of inactivity. Sign-in codes expire after 10 minutes. Off-site backups are normally rotated after about 31 days and may retain deleted records until the backup expires.</p>
+
+      <h2>Children and lessons</h2>
+      <p>Students can join by invitation without giving an email address. Grafetto still processes guest and lesson data as described above. An adult organising a lesson for a child must share this notice with the child's parent or guardian and follow any applicable permission requirements. If you are a parent or guardian and want to ask about or remove your child's data, contact us.</p>
+
+      <h2 id="data-requests">Data requests and account deletion</h2>
+      <p>Email <a href="mailto:i.pavluhin12@gmail.com">i.pavluhin12@gmail.com</a> to request access, correction, export or deletion. For an account request, write from the address you use to sign in. For guest work, describe the room and your role so we can identify the data. We may need to verify your authority before acting. Please keep private drawings and sign-in codes out of your first email.</p>
+      <p>Depending on applicable law, you can also object to or restrict processing and complain to your local data protection authority. If your work is part of a shared room or a copy held by someone else, we will explain what can be removed and what may remain.</p>
+    </article>
+
+    <article lang="ru" hidden>
+      <h1>Конфиденциальность и файлы cookie</h1>
+      <p class="intro">Здесь описано, как Grafetto обрабатывает персональные данные в бесплатной публичной бете. Оператор сервиса и контролёр данных — Ilia Pavlukhin.</p>
+
+      <h2>Какие данные мы обрабатываем</h2>
+      <ul>
+        <li><strong>Аккаунт и доступ.</strong> При входе в приложение браузеру присваивается гостевой идентификатор. При входе в аккаунт обрабатываем email и одноразовый код. Также обрабатываем отображаемые имена, роли в комнатах, приглашения и запросы на вход.</li>
+        <li><strong>Уроки и рисунки.</strong> Храним сведения о комнатах и досках, рисунки, загруженные изображения и кисти, аннотации, снимки досок и историю рисования. Это позволяет делиться уроками, сохранять работы, отменять действия и восстанавливать доску при возвращении.</li>
+        <li><strong>Безопасность и диагностика.</strong> Обрабатываем IP-адреса, идентификаторы браузера и устройства, время посещений и технические сведения, включая версии приложения и браузера, параметры экрана и графики, способ ввода и отчёты об ошибках. Это помогает разбирать сбои, управлять сессиями и защищать комнаты и аккаунты от злоупотреблений.</li>
+      </ul>
+      <p>Если в комнате доступен голосовой чат и вы включили микрофон, Grafetto передаёт звук другим подключённым участникам через свой сервер LiveKit. Мы не записываем голосовые уроки.</p>
+      <p>Мы используем материалы уроков для работы сервиса и устранения сбоев. Во время беты мы не собираем их в датасет и не используем для обучения моделей ИИ.</p>
+
+      <h2>На каких основаниях мы обрабатываем данные</h2>
+      <p>Там, где применяется GDPR, мы обрабатываем данные, необходимые для проведения и сохранения уроков и управления доступом, для исполнения соглашения о предоставлении сервиса. Для защиты аккаунтов, предотвращения злоупотреблений, диагностики и восстановления после сбоев опираемся на законный интерес в той мере, в какой обработка необходима для этих целей. Мы также обрабатываем или сохраняем данные, если этого требует закон.</p>
+
+      <h2>Файлы cookie и хранилище браузера</h2>
+      <ul>
+        <li><code>al_id</code> сохраняет гостевую идентификацию или сессию аккаунта и позволяет пользоваться своими комнатами. Срок действия — до 400 дней.</li>
+        <li><code>al_dev</code> помогает распознать браузер, управлять сессиями, защищать сервис и диагностировать сбои. Срок действия — до 400 дней.</li>
+        <li><code>al_login_nonce</code> связывает попытку входа с браузером, где запросили код. Действует 10 минут или до успешного входа.</li>
+      </ul>
+      <p>Grafetto также использует хранилище браузера для настроек, таких как язык и тема, кэша приложения и локального восстановления незавершённых работ. Очистить его можно в настройках браузера. После очистки может потребоваться снова войти, восстановить настройки, а гостевые комнаты и несинхронизированные работы могут стать недоступны из этого браузера.</p>
+
+      <h2>Кто получает данные</h2>
+      <p>Участники комнаты видят общие материалы урока и имена участников в соответствии с настройками комнаты. В зависимости от настроек люди со ссылкой могут войти и увидеть материалы.</p>
+      <p>Time4VPS размещает сервис. Resend доставляет письма с кодами, Sentry обрабатывает отчёты об ошибках, Backblaze B2 хранит внешние резервные копии. Поставщики получают сведения, необходимые для своих функций. Мы также можем передавать данные, если этого требует закон. Основной хостинг находится в Литве, внешние резервные копии — в европейском регионе Backblaze. Доставка писем и диагностика могут включать обработку за пределами Европейской экономической зоны. За подробностями о передаче и применимых гарантиях можно обратиться к нам.</p>
+
+      <h2>Как долго мы храним данные</h2>
+      <p>Данные аккаунта и уроков хранятся, пока они нужны для доступа к сохранённым работам, с учётом запросов на удаление и применимых требований закона и безопасности. Записи о посещениях с устройства и IP удаляются после 90 дней неактивности. Коды входа действуют 10 минут. Внешние резервные копии обычно хранятся около 31 дня и могут содержать удалённые записи до истечения срока хранения копии.</p>
+
+      <h2>Дети на уроках</h2>
+      <p>Ученик может войти по приглашению без email. Grafetto при этом обрабатывает гостевые данные и материалы урока, описанные выше. Взрослый, организующий урок для ребёнка, должен предоставить эту политику родителю или опекуну и соблюдать применимые требования к разрешениям. Родитель или опекун может обратиться к нам с вопросом о данных ребёнка или запросом на удаление.</p>
+
+      <h2 id="data-requests-ru">Запросы о данных и удаление аккаунта</h2>
+      <p>Чтобы запросить доступ, исправление, выгрузку или удаление данных, напишите на <a href="mailto:i.pavluhin12@gmail.com">i.pavluhin12@gmail.com</a>. По вопросам аккаунта пишите с адреса, который используете для входа. Для гостевой работы опишите комнату и свою роль, чтобы мы нашли данные. Перед обработкой запроса нам может потребоваться проверить ваше право на него. Не присылайте личные рисунки и коды входа в первом письме.</p>
+      <p>В зависимости от применимого закона можно также возразить против обработки, ограничить её или обратиться в местный орган по защите данных. Если рисунок входит в общую комнату или находится в копии у другого участника, мы объясним, что можно удалить и что может сохраниться.</p>
+    </article>
+    <footer><a data-en="Terms of use" data-ru="Условия использования" href="./terms.html">Terms of use</a></footer>
+  </main>
+</body>
+</html>

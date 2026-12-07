@@ -178,11 +178,10 @@ export const NAVIGATION_TIMEOUT_MS = 5000
 
 /** Paths that must never be answered with the app shell, even offline.
  *
- *  These are not navigations in normal use — nothing in the app links to them —
- *  but a person can type one into the address bar, and handing a JSON parser an
- *  HTML body is the same trap paperLoader.ts documents for a dev server's SPA
- *  fallback. Offline they get a network error, which is the truth. */
-export const NAVIGATION_FALLBACK_DENYLIST = [/^\/api\//, /^\/socket\.io\//]
+ *  API and socket paths never serve the app document. Public legal pages
+ *  are independent documents with no identity initialization, so they also
+ *  must not boot the app when the network is unavailable. */
+export const NAVIGATION_FALLBACK_DENYLIST = [/^\/api\//, /^\/socket\.io\//, /^\/legal\//]
 
 export function isNavigationFallbackDenied(url: URL): boolean {
   return NAVIGATION_FALLBACK_DENYLIST.some((rx) => rx.test(url.pathname))

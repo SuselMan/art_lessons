@@ -1,3 +1,4 @@
+import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -255,6 +256,7 @@ export function Auth() {
           </div>
         </form>
       )}
+      <LegalFooter />
     </div>
   )
 }

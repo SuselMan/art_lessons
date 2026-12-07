@@ -137,6 +137,8 @@ export default defineConfig(({ mode }) => {
           main: fileURLToPath(new URL('./index.html', import.meta.url)),
           brushPreview: fileURLToPath(new URL('./brush-preview.html', import.meta.url)),
           landing: fileURLToPath(new URL('./landing/index.html', import.meta.url)),
+          privacy: fileURLToPath(new URL('./legal/privacy.html', import.meta.url)),
+          terms: fileURLToPath(new URL('./legal/terms.html', import.meta.url)),
         },
       },
     },
@@ -150,9 +152,10 @@ export default defineConfig(({ mode }) => {
     define: { __SENTRY_DEBUG__: false, __SENTRY_TRACING__: false },
     plugins: [
       {
-        name: 'grafetto-landing-logo',
+        name: 'grafetto-static-logo',
         transformIndexHtml(html) {
-          // The static landing uses the same artwork without loading React.
+          // Static pages use the same artwork without loading React.
+          if (!html.includes('<!-- grafetto-logo -->')) return html
           const logo = readFileSync(new URL('./src/assets/logo.svg', import.meta.url), 'utf8')
           return html.replace('<!-- grafetto-logo -->', logo.replace('<svg ', '<svg aria-hidden="true" '))
         },

@@ -4,6 +4,9 @@ import type { Dictionary } from './en'
 // en.ts, ломает `npm run typecheck` здесь до тех пор, пока не переведён —
 // непереведённая строка не может тихо уехать в прод.
 export const ru: Dictionary = {
+  'legal.navigation': 'Правовая информация',
+  'legal.privacy': 'Конфиденциальность и файлы cookie',
+  'legal.terms': 'Условия использования',
   "gallery.lastDrawing": "В комнате должна остаться хотя бы одна рисующая кисть.",
   "gallery.inRoom": "В этой комнате: {n}",
   "gallery.title": "Галерея кистей",

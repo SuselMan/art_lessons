@@ -157,6 +157,7 @@ describe('navigation fallback', () => {
     // still worth a network error instead of a lie.
     expect(isNavigationFallbackDenied(new URL('https://x/api/me'))).toBe(true)
     expect(isNavigationFallbackDenied(new URL('https://x/socket.io/?EIO=4'))).toBe(true)
+    expect(isNavigationFallbackDenied(new URL('https://x/legal/privacy.html?lang=ru'))).toBe(true)
     expect(isNavigationFallbackDenied(new URL('https://x/my-lessons'))).toBe(false)
     expect(isNavigationFallbackDenied(new URL('https://x/room/abc123'))).toBe(false)
   })
