@@ -47,6 +47,20 @@ if (rake) {
   }
   manifest.brushes.push(corrected)
 }
+// #980: the pinned Sharpen preset used fallback values for its KPP filterconfig.
+// Retain the previous rendering identity for existing strokes.
+const sharpen = manifest.brushes.find(({ descriptor }) =>
+  descriptor.id === 'imported-fb4d298ac12766bbd6988781' && descriptor.version === 52)
+if (sharpen) {
+  const { id: previousId, ...descriptor } = sharpen.descriptor
+  const filter = { ...descriptor.filter, radiusX: 4, radiusY: 4, amount: 2 }
+  const rendering = { ...descriptor, filter }
+  const hash = createHash('sha256').update(JSON.stringify({ previousId, filter })).digest('hex')
+  const corrected = { ...sharpen, descriptor: { ...rendering, id: 'imported-' + hash.slice(0, 24) } }
+  sharpen.archived = true
+  sharpen.replacedBy = brushReference(corrected)
+  manifest.brushes.push(corrected)
+}
 // Only explicitly reviewed aliases can retire a rendering identity.
 function brushReference({ descriptor }) {
   return `brush:${descriptor.id}@${descriptor.version}`
