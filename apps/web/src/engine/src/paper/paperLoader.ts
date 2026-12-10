@@ -21,7 +21,7 @@ import { PAPER_MANIFEST_FILENAME, parsePaperManifest, type PaperManifest } from 
 // (#322) Filenames are content-hashed, so they cannot be built from the type
 // alone any more — the manifest written by the bake is what maps one to the
 // other. See paperManifest.ts for why the map is fetched rather than bundled.
-const PAPER_DIR = '/paper'
+const PAPER_DIR = `${import.meta.env.BASE_URL}paper`
 const PAPER_MANIFEST_URL = `${PAPER_DIR}/${PAPER_MANIFEST_FILENAME}`
 
 // One shared, module-level promise rather than one per paper type: the room's
