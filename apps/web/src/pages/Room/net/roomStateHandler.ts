@@ -13,6 +13,7 @@ import type { SnapshotGate } from './snapshotGate'
 export interface RoomStateStash {
   latestSnapshotSeq: number | null
   tailOperations: Operation[]
+  contentWatermark?: number
   participants: Participant[]
   palette: string[]
   /** (#254/#255) Room-wide freeze at the moment this state was sent. */
@@ -73,7 +74,7 @@ export function createRoomStateHandler<Engine>({
   socketBoardRef, wantedBoardRef, firstRoomStateReceivedRef, awaitingSeededBoardStateRef,
   pendingSnapshotRef, latestKnownSeqRef, isOwnerRef, engineRef, snapshotGateRef,
 }: RoomStateDeps<Engine>): ServerToClientEvents['room_state'] {
-  return async ({ room, latestSnapshotSeq, tailOperations, participants: roomParticipants, palette, frozen, lesson }) => {
+  return async ({ room, latestSnapshotSeq, tailOperations, contentWatermark, participants: roomParticipants, palette, frozen, lesson }) => {
     const store = useRoomStore.getState()
     // (#176) The social half first, whichever board this is for: the
     // strip, the teacher's board and the lesson's roster (everyone in the
@@ -153,7 +154,7 @@ export function createRoomStateHandler<Engine>({
       // next turn.
       const evacuated = wantedBoardRef.current === null && store.boardId !== null
       if (evacuated && !isOwnerRef.current) store.setFollowing(true)
-      enterBoard(arrivedBoard, { latestSnapshotSeq, tailOperations, participants: roomParticipants, palette, frozen })
+      enterBoard(arrivedBoard, { latestSnapshotSeq, tailOperations, contentWatermark, participants: roomParticipants, palette, frozen })
       useRoomStore.getState().seedReviewHistory(arrivedBoard, tailOperations)
       maybeFollow()
       return

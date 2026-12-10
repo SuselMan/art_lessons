@@ -118,7 +118,9 @@ import { createSnapshotGate } from './net/snapshotGate'
 import type { RoomStatePayload } from './restoreRoomState'
 import { useRoomRestore } from './useRoomRestore'
 import { useTransformSession, type TransformSession } from './useTransformSession'
-import { afterBoardPaint, initEngineFromStore, openParkedRoomState, releaseOnPageHide, retireEngine, wireLocalStrokeEvents } from './engineWiring'
+import { useDrawingFolders } from './useDrawingFolders'
+import type { RoomStateStash } from './net/roomStateHandler'
+import { afterBoardPaint, bindEngineBrushRoom, initEngineFromStore, openParkedRoomState, releaseOnPageHide, retireEngine, wireLocalStrokeEvents } from './engineWiring'
 import { useRoomStore, resetRoomStore, resetBoardState } from '../../stores/roomStore'
 import { useT } from '../../i18n'
 import { isHandActive } from '../../stores/slices/viewportSlice'
@@ -692,7 +694,7 @@ function RoomEditor() {
   const firstRoomStateReceivedRef = useRef(false)
   // (#493) Snapshot publisher and restore gate — see useSnapshotPublishing.
   const {
-    snapshotUploader, snapshotUploaderRef, snapshotGateRef, replayIncompleteRef, checkSnapshotBoundary,
+    snapshotUploaderRef, snapshotGateRef, replayIncompleteRef, checkSnapshotBoundary,
     markJoinRestoreDone,
   } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
@@ -840,7 +842,22 @@ function RoomEditor() {
   // notOpenScreen for the order and why.
   const offlineGraceElapsed = useOfflineGrace(!connected && (everConnected || initialConnectFailed))
   const reviewImage = useReviewImage(engineRef, roomContentReady, connected, vpEl, setVp)
-  const notOpen = reviewImage ? null : notOpenScreen({ roomContentReady, connected, offlineGraceElapsed, paperFailed, restoreFailure })
+  const folderTiles = classView.gridTiles.length ? classView.gridTiles
+    : classView.barTiles.length ? classView.barTiles : classView.activeTiles
+  const proposedFolderBoards = folderTiles
+    .slice(0, 4).map(tile => tile.board.id).sort().join(',')
+  const folderBoardsRef = useRef(proposedFolderBoards)
+  // Opening a tile closes the grid before the server answers the page turn.
+  if (!wantedBoardRef.current) folderBoardsRef.current = proposedFolderBoards
+  const classFoldersEnabled = isOwner && import.meta.env.VITE_CLASS_DRAWING_FOLDERS === '1'
+  const { activate: activateDrawingFolder, isPrepared: isDrawingFolderPrepared } = useDrawingFolders(
+    engineRef, socketRef, connected, classFoldersEnabled, folderBoardsRef.current, engineEpoch,
+  )
+
+  const pendingBoard = wantedBoardRef.current
+  const showingPreparedTransition = connected && pendingBoard !== null && isDrawingFolderPrepared(pendingBoard)
+  const notOpen = reviewImage || showingPreparedTransition ? null
+    : notOpenScreen({ roomContentReady, connected, offlineGraceElapsed, paperFailed, restoreFailure })
 
   /** (#533) Ask for the room's content again.
    *
@@ -914,24 +931,26 @@ function RoomEditor() {
   const fitCanvasRef = useRef(fitCanvas)
   fitCanvasRef.current = fitCanvas
 
-  /** (#176, ADR 014 §4) Takes this client onto `board`: everything that
-   *  described the previous board's content is put back to zero, the board's
-   *  own `room_state` is stashed for the engine that is about to be built,
-   *  and `boardId` is moved — which is what tears the old engine down (its
-   *  cleanup bakes that board's thumbnail) and mounts a fresh one that
-   *  replays the stash, exactly the path a joiner's first `room_state` has
-   *  always taken.
-   *
-   *  Runs for every way of arriving on a board: the first entry, a page turn
-   *  this client asked for, the teacher's move when following, the server
-   *  moving us off a deleted board, and a navigation into another lesson.
-   *
-   *  What is *not* reset here, on purpose: `replayIncompleteRef` and
-   *  `snapshotGateRef` are per engine mount and are reset at the top of the
-   *  mount effect instead — the outgoing engine's cleanup reads the first to
-   *  decide whether its canvas may be published as the board's preview, and
-   *  React runs that cleanup before the next mount's body. */
-  const enterBoard = useCallback((board: string, stash: NonNullable<typeof pendingSnapshotRef.current>) => {
+  const engineMountBoardRef = useRef<string | null>(null)
+  const [engineGeneration, setEngineGeneration] = useState(0)
+  const engineMountBoard = classFoldersEnabled && boardId !== null ? engineMountBoardRef.current ?? boardId : boardId
+  const engineNetworkBinding = useRef<{ boardId: string; outbox: typeof outbox } | null>(null)
+  if (engineNetworkBinding.current?.boardId === boardId) engineNetworkBinding.current.outbox = outbox
+  const activeFolderSnapshot = useRef<number | null>(null)
+
+  // A prepared folder can take over the existing engine after the server
+  // confirms the board and its sequence. Cold arrivals replay in a new engine.
+  const enterBoard = useCallback((board: string, stash: RoomStateStash) => {
+    const origin = useRoomStore.getState().boardId
+    const engine = engineRef.current
+    const folder = origin && origin !== board && engine && wantedBoardRef.current === board && isOwnerRef.current
+      ? activateDrawingFolder(origin, board, stash.contentWatermark,
+        !pendingIdsRef.current.size && !replayIncompleteRef.current && snapshotGateRef.current.ready() ? {
+          snapshotSeq: activeFolderSnapshot.current, watermark: latestKnownSeqRef.current,
+          seen: new Set(appliedOpIdsRef.current), operations: engine.getOperations(),
+          base: restoredLayerStateRef.current,
+        } : null) : null
+    activeFolderSnapshot.current = folder ? folder.snapshotSeq : stash.latestSnapshotSeq
     resetStream()
     resetLayerSeqs()
     resetDrawingActivity()
@@ -947,14 +966,36 @@ function RoomEditor() {
     // *reconnect* to the same board keeps the person's zoom; this is the one
     // moment the page genuinely changes under them.
     fitCanvasRef.current()
-    pendingSnapshotRef.current = stash
+    pendingSnapshotRef.current = folder ? null : stash
+    if (!folder) {
+      engineMountBoardRef.current = board
+      setEngineGeneration(generation => generation + 1)
+    }
     wantedBoardRef.current = null
     socketBoardRef.current = board
+    boardIdRef.current = board
     useRoomStore.getState().setBoardId(board)
+    if (folder && engine) {
+      engineMountBoardRef.current ??= origin
+      if (engineNetworkBinding.current) engineNetworkBinding.current.boardId = board
+      bindEngineBrushRoom(engine, board)
+      replayIncompleteRef.current = false
+      restoredLayerStateRef.current = folder.base
+      latestKnownSeqRef.current = folder.watermark
+      for (const id of folder.seen) appliedOpIdsRef.current.add(id)
+      for (const op of folder.operations) if (op.seq !== undefined) noteOperationSeq(op, op.seq)
+      snapshotGateRef.current = createSnapshotGate(reportInvariant)
+      snapshotGateRef.current.restoreCompleted(folder.watermark)
+      syncFromLogNow()
+      if (folder.snapshotSeq !== null) void backfillHistory(board, engine, folder.snapshotSeq)
+      setRoomContentReady(true)
+      finishOpenTimer(engine)
+    }
   // (#493) Stable: a `useCallback` with no dependencies inside useDrawingActivity,
   // so naming it keeps this callback exactly as stable as it was with the
   // bare state setter it replaces.
-  }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork])
+  }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork, activateDrawingFolder, appliedOpIdsRef, latestKnownSeqRef,
+    noteOperationSeq, snapshotGateRef, replayIncompleteRef, syncFromLogNow, finishOpenTimer, pendingIdsRef, backfillHistory])
 
   const recoverStagedGenerator = useGeneratorRecovery264(outboxRef, socketRef, appliedOpIdsRef)
   const restoreRoom = useRoomRestore({
@@ -967,13 +1008,15 @@ function RoomEditor() {
   useEffect(() => {
     // (#176) No board, no engine: a joiner has nothing to build for until the
     // first `room_state` says which board they are on.
-    if (enginePaper === undefined || boardId === null || !canvasRef.current) return
+    if (enginePaper === undefined || engineMountBoard === null || !canvasRef.current) return
     return afterBoardPaint(() => {
-      if (!canvasRef.current) return () => {}
+      const boardId = useRoomStore.getState().boardId
+      if (!boardId || !canvasRef.current) return () => {}
       // Per mount, not per board — see enterBoard's doc comment on why these two
       // are reset here rather than there.
       replayIncompleteRef.current = false
       snapshotGateRef.current = createSnapshotGate(reportInvariant)
+      const binding = { boardId, outbox: outboxRef.current }
       const engine: PencilEngine = new PencilEngine(canvasRef.current, {
         asyncFinish: false,
         joinedTouch: !import.meta.env.DEV || joinedTouchQaEnabled(import.meta.env.DEV, import.meta.env.VITE_QA_JOINED_TOUCH, location.search),
@@ -996,18 +1039,19 @@ function RoomEditor() {
         // (#493) Local operations out, peer reveals committed, the live stroke
         // channel — see engineNetwork.ts.
         ...createEngineNetworkCallbacks({
-          engineRef, appliedOpIdsRef, pendingIdsRef, outbox, markActive, pendingPreviewsRef,
+          engineRef, appliedOpIdsRef, pendingIdsRef, getOutbox: () => binding.outbox, markActive, pendingPreviewsRef,
           applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, previewScheduleRef,
-          sendLive: data => { socketRef.current?.emit('stroke_live', data) },
-          sendLiveEnd: data => { socketRef.current?.emit('stroke_live_end', data) },
+          sendLive: data => { if (socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live', data) },
+          sendLiveEnd: data => { if (socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live_end', data) },
         }),
-        onSnapshotHistoryRepairNeeded: () => repairSnapshotHistory(engine, boardId),
+        onSnapshotHistoryRepairNeeded: () => repairSnapshotHistory(engine, binding.boardId),
         // (#480) Движку некому докладывать самому — см. PencilEngineOptions.onInvariant.
         onInvariant: reportInvariant,
         // (#493) The developer switches — see useEngineDevOptions.
         ...engineDevOptions,
       })
       engineRef.current = engine
+      engineNetworkBinding.current = binding
       exposeEngineForDev(engine)
       // Tells every engine-sync effect below that there is now an engine to sync
       // to — see engineEpoch's own comment for what silently did not happen
@@ -1031,21 +1075,22 @@ function RoomEditor() {
       void openParkedRoomState(engine, {
         pendingSnapshotRef, isCreator, openTimerRef, latestKnownSeqRef, awaitPaper, setRoomContentReady, finishOpenTimer,
         restore: pending => restoreRoom(engine, pending, { mode: 'join', alreadyHadSeq: 0 }, {
-          boardId, finishOpenTimer, getSnapshotUploader: () => snapshotUploader,
+          boardId, finishOpenTimer, getSnapshotUploader: () => snapshotUploaderRef.current,
         }),
       })
 
       const unhookPageHide = releaseOnPageHide(engine) // (§17.73)
       return () => {
         engineRef.current = null
+        engineNetworkBinding.current = null
         // (#493) Final thumbnail, then destroy: `engine`, not the nulled ref.
-        retireEngine(engine, boardId, replayIncompleteRef, unhookPageHide)
+        retireEngine(engine, binding.boardId, replayIncompleteRef, unhookPageHide)
       }
     })
   }, [
-    boardId, enginePaper, enginePaperColor, engineInfinite,
+    engineMountBoard, engineGeneration, enginePaper, enginePaperColor, engineInfinite,
     markActive, applyRemoteOp, syncFromLog, engineDevOptions, checkSnapshotBoundary, restoreRoom, finishOpenTimer,
-    isCreator, snapshotUploader, outbox, repairSnapshotHistory,
+    isCreator, snapshotUploaderRef, outboxRef, repairSnapshotHistory,
     awaitPaper,
     // (#493) The ref *object* — stable for the component's life, so naming it
     // costs nothing. Never `.current`: that would rebuild the engine every

@@ -1621,6 +1621,24 @@ interface CarriedWash { key: string; userId: string; washStrokeId: string | unde
 
 // ─── Engine ────────────────────────────────────────────────────────────────────
 
+interface DrawingFolder {
+  paperWet: PaperWetness
+  cancelledPeerLayers: Set<string>
+  layers: Map<string, ILayerBuffer>
+  baseLayerIds: Set<string>
+  snapshots: SnapshotLedger
+  snapshotIO: SnapshotIO
+  log: OperationLog
+  checkpoints: CheckpointStore
+  compositeOrder: CompositeItem[]
+  displayFilter: ReadonlySet<string> | null
+  activeId: string | null
+  backgroundVisible: boolean
+  backgroundColor: [number, number, number] | undefined
+  locked: boolean
+  replayRestoredStructure: boolean
+}
+
 export class PencilEngine implements PencilEngineAPI {
   private canvas: HTMLCanvasElement
   private gl: WebGLRenderingContext
@@ -1753,7 +1771,7 @@ export class PencilEngine implements PencilEngineAPI {
    *  0..1), by the dab object the wetness field is fed with - display only,
    *  the bead's gate. See PaperWetness's WetCell.p. */
   private readonly _dabPool = new WeakMap<Dab, number>()
-  private readonly _paperWet = new PaperWetness()
+  private _paperWet = new PaperWetness()
   /** The quantized profile of what *this* gesture has seen so far, built as it
    *  is drawn and recorded on the operation. Read back by the painting path
    *  itself, so a live mark and its replay consume the identical numbers. */
@@ -2299,12 +2317,12 @@ export class PencilEngine implements PencilEngineAPI {
   // (#373, #374, #522) Each layer's standing with the room's stored snapshot —
   // anything new to publish, what its restored pixels already contain, whether
   // it may be published at all. See snapshotLedger.ts.
-  private readonly _snapshots = new SnapshotLedger()
+  private _snapshots = new SnapshotLedger()
   // (#494) Layer merge and duplicate — see structuralOps.ts.
   private readonly _structural: StructuralOps
   // (#494) Snapshot bake, restore, audit and history backfill over the ledger
   // above — see SnapshotIO.ts.
-  private readonly _snapshotIO: SnapshotIO
+  private _snapshotIO: SnapshotIO
   private _backgroundVisible = true
   private _compositeOrder: CompositeItem[]
   /** (#557) See setDisplayFilter. `null` means the screen shows the whole of
@@ -2312,6 +2330,8 @@ export class PencilEngine implements PencilEngineAPI {
   private _displayFilter: ReadonlySet<string> | null = null
   private _activeId: string | null
   private _locked: boolean
+  private readonly _drawingFolders = new Map<string, DrawingFolder>()
+  private _preparingDrawingFolder = false
 
   // WebGL context loss (#121) — true between webglcontextlost and
   // webglcontextrestored. Only gates _takeCheckpoint (see there for why);
@@ -3205,26 +3225,12 @@ export class PencilEngine implements PencilEngineAPI {
     })
     // (#494) The room snapshot in and out — see SnapshotIO.ts. The log and
     // the checkpoint store are assigned further down, hence functions.
-    this._snapshotIO = new SnapshotIO({
-      gl,
-      infinite: this._infinite,
-      ledger: this._snapshots,
-      pageSize: () => this._paper.pageSize(),
-      tileSize: () => this._tileSize(),
-      layer: id => this._layers.get(id),
-      log: () => this._log,
-      checkpoints: () => this._checkpoints,
-      quiet: id => this._snapshotQuiet(id),
-      settled: id => this._snapshotSettled(id),
-      scratchLayer: id => this._makeLayerBuffer(id),
-      withIsolatedBrushGestures: work => this._smudge.withIsolatedGestures(work),
-      applyPixelOp: (buf, id, op) => this._applyPixelOp(buf, id, op),
-      preloadImages: ops => { void this.preloadImages(ops) },
-    })
+    this._snapshotIO = this._makeSnapshotIO(this._snapshots)
     // (#494) Layer merge and duplicate — see structuralOps.ts. The layer map
     // and the log are assigned further down, hence functions.
+    const engine = this
     this._structural = new StructuralOps({
-      ledger: this._snapshots,
+      get ledger() { return engine._snapshots },
       log: () => this._log,
       layer: id => this._layers.get(id),
       hasLayer: id => this._layers.has(id),
@@ -3389,6 +3395,139 @@ export class PencilEngine implements PencilEngineAPI {
   initLayer(id: string): void {
     this._baseLayerIds.add(id)
     this._createBuffer(id)
+  }
+
+  private _makeSnapshotIO(ledger: SnapshotLedger): SnapshotIO {
+    return new SnapshotIO({
+      gl: this.gl,
+      infinite: this._infinite,
+      ledger,
+      pageSize: () => this._paper.pageSize(),
+      tileSize: () => this._tileSize(),
+      layer: id => this._layers.get(id),
+      log: () => this._log,
+      checkpoints: () => this._checkpoints,
+      quiet: id => this._snapshotQuiet(id),
+      settled: id => this._snapshotSettled(id),
+      scratchLayer: id => this._makeLayerBuffer(id),
+      withIsolatedBrushGestures: work => this._smudge.withIsolatedGestures(work),
+      applyPixelOp: (buf, id, op) => this._applyPixelOp(buf, id, op),
+      preloadImages: ops => { void this.preloadImages(ops) },
+    })
+  }
+
+  private _captureDrawingFolder(): DrawingFolder {
+    return {
+      layers: this._layers, baseLayerIds: this._baseLayerIds, snapshots: this._snapshots,
+      paperWet: this._paperWet, cancelledPeerLayers: this._cancelledPeerLayers,
+      snapshotIO: this._snapshotIO, log: this._log, checkpoints: this._checkpoints,
+      compositeOrder: this._compositeOrder, displayFilter: this._displayFilter, activeId: this._activeId,
+      backgroundVisible: this._backgroundVisible, backgroundColor: this._paper.backgroundColor,
+      locked: this._locked, replayRestoredStructure: this._replayRestoredStructure,
+    }
+  }
+
+  private _installDrawingFolder(folder: DrawingFolder): void {
+    this._paperWet = folder.paperWet
+    this._cancelledPeerLayers = folder.cancelledPeerLayers
+    this._layers = folder.layers
+    this._baseLayerIds = folder.baseLayerIds
+    this._snapshots = folder.snapshots
+    this._snapshotIO = folder.snapshotIO
+    this._log = folder.log
+    this._checkpoints = folder.checkpoints
+    this._compositeOrder = folder.compositeOrder
+    this._displayFilter = folder.displayFilter
+    this._activeId = folder.activeId
+    this._backgroundVisible = folder.backgroundVisible
+    this._paper.backgroundColor = folder.backgroundColor
+    this._locked = folder.locked
+    this._replayRestoredStructure = folder.replayRestoredStructure
+    this._wetReplayRevision = -1
+    this._paperPartialOK = false
+    this._paperDamage = null
+    this._invalidateSplitCache()
+  }
+
+  private _emptyDrawingFolder(): DrawingFolder {
+    const snapshots = new SnapshotLedger()
+    const log = new OperationLog()
+    log.onRevision = () => this._wakeGridResources()
+    return {
+      paperWet: new PaperWetness(), cancelledPeerLayers: new Set(),
+      layers: new Map(), baseLayerIds: new Set(), snapshots, snapshotIO: this._makeSnapshotIO(snapshots),
+      log, checkpoints: new CheckpointStore(CHECKPOINT_BUDGET_BYTES,
+        op => this._isCanonicalBeginOperation(op) && strokeDabs(op as StrokeOperation).some(isGridRenderableDab137)),
+      compositeOrder: [], displayFilter: null, activeId: null, backgroundVisible: true,
+      backgroundColor: undefined, locked: false, replayRestoredStructure: false,
+    }
+  }
+
+  private _releaseDrawingFolder(folder: DrawingFolder): void {
+    for (const buffer of folder.layers.values()) buffer.destroy()
+    folder.checkpoints.clear()
+  }
+
+  discardDrawingFolder(id: string): void {
+    const folder = this._drawingFolders.get(id)
+    if (!folder) return
+    this._drawingFolders.delete(id)
+    this._releaseDrawingFolder(folder)
+  }
+
+  private _clearDrawingFolders(): void {
+    for (const id of this._drawingFolders.keys()) this.discardDrawingFolder(id)
+  }
+
+  private _canChangeDrawingFolder(): boolean {
+    return !this._destroyed && !this._contextLost && !this.gl.isContextLost()
+      && !this._strokeId && !this._settle && !this._generatorTransfer264
+      && !this._rebuildJobs.size && !this._pendingRebuilds.size && !this._deferredSnapshotInstalls.size
+      && !this._unsettledLayers.size && !this._peerLiveStrokes.size && !this._peerPreviews.size
+      && !this._wash && !this._washReveals.size && !this._replayRibbonChunks.size
+      && !this._snapshotDependentLayers.size && !this._snapshotRepairRebuilds.size
+      && !this._displaySuspendDepth && !this._opQueue.length && !this._historicalSourceDepth
+      && !this._wcCanonical.pending && !this._gridAuthor
+  }
+
+  /** Prepare a folder without placing its layers in the active layer tree.
+   * The callback must complete synchronously and leave all buffers settled. */
+  prepareDrawingFolder(id: string, draw: () => void, reset = true): boolean {
+    if (!this._canChangeDrawingFolder()) return false
+    if (reset) this.discardDrawingFolder(id)
+    const folder = this._drawingFolders.get(id)
+    if (!reset && !folder) return false
+    this._drawingFolders.delete(id)
+    const active = this._captureDrawingFolder()
+    this._installDrawingFolder(folder ?? this._emptyDrawingFolder())
+    this._displaySuspendDepth++
+    this._preparingDrawingFolder = true
+    try {
+      draw()
+      this._flushPendingRebuilds()
+      this._drawingFolders.set(id, this._captureDrawingFolder())
+      return true
+    } catch (error) {
+      this._releaseDrawingFolder(this._captureDrawingFolder())
+      throw error
+    } finally {
+      this._preparingDrawingFolder = false
+      this._displaySuspendDepth--
+      this._installDrawingFolder(active)
+      this._displayIfNotSuspended()
+    }
+  }
+
+  activateDrawingFolder(activeId: string, folderId: string): boolean {
+    const folder = this._drawingFolders.get(folderId)
+    if (!folder || activeId === folderId || !this._canChangeDrawingFolder()) return false
+    this.discardDrawingFolder(activeId)
+    this._drawingFolders.delete(folderId)
+    this._drawingFolders.set(activeId, this._captureDrawingFolder())
+    this._eraseThroughIds = []
+    this._installDrawingFolder(folder)
+    this._displayIfNotSuspended()
+    return true
   }
 
   /** (#486) Replaces the pre-log layer set with the one a restored snapshot
@@ -5392,6 +5531,7 @@ export class PencilEngine implements PencilEngineAPI {
     this.canvas.removeEventListener('webglcontextlost', this._handleContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this._handleContextRestored)
     this._pointer.destroy()
+    this._clearDrawingFolders()
     this._layers.forEach(buf => buf.destroy())
     this._compositeFBO.destroy()
     this._belowCache.destroy()
@@ -5678,6 +5818,7 @@ export class PencilEngine implements PencilEngineAPI {
   /** (§17.53) Whether a rebuild replays any watercolour: only that is dear
    *  enough to slice (and needs a timer, which a test double may lack). */
   private _rebuildWantsSlicing(layerId: string, ops: PixelOperation[]): boolean {
+    if (this._preparingDrawingFolder) return false
     if (typeof setTimeout !== 'function' || this._destroyed) return false
     const best = this._checkpoints.best(layerId, ops)
     for (let i = best?.start ?? 0; i < ops.length; i++) {
@@ -6554,6 +6695,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._cancelLiveDabFlush()
     this._continuationGpuFence?.forget()
     e.preventDefault()
+    this._clearDrawingFolders()
     this._stopAirbrush()
     this._contextLost = true
     this._cancelDeferredSnapshots()
@@ -11599,7 +11741,7 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _display(): void {
-    if (this._contextLost || this.gl.isContextLost()) return
+    if (this._preparingDrawingFolder || this._contextLost || this.gl.isContextLost()) return
     // (#470) One path for both kinds of room. A bounded room used to take a
     // screen-locked DISPLAY_FRAG pass over a sheet-sized _compositeFBO, which
     // only worked because its canvas *was* the sheet; now that the camera

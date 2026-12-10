@@ -38,7 +38,7 @@ function setup() {
     sendLive: vi.fn(),
     sendLiveEnd: vi.fn(),
   }
-  return { deps, on: createEngineNetworkCallbacks(deps) }
+  return { deps, on: createEngineNetworkCallbacks({ ...deps, getOutbox: () => deps.outbox }) }
 }
 
 beforeEach(() => {

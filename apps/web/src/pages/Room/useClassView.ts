@@ -73,6 +73,10 @@ export function useClassView({
     () => classGrid(boards, currentBoardSummary?.assignmentId ?? null, presentUserIds, handsRaised),
     [boards, currentBoardSummary?.assignmentId, presentUserIds, handsRaised],
   )
+  const activeTiles = useMemo(
+    () => classGrid(boards, activeAssignmentId, presentUserIds, handsRaised),
+    [boards, activeAssignmentId, presentUserIds, handsRaised],
+  )
   /** A student's own board in each assignment they have one in — the Class
    *  tab's "my boards". */
   const ownBoards = useMemo(() => {
@@ -161,7 +165,7 @@ export function useClassView({
 
   return {
     teacherBoard, gridAssignmentId, setGridAssignmentId, assignmentBusy, currentBoardSummary, onPersonalBoard,
-    ownAssignmentBoardId, gridAssignment, gridTiles, barTiles, ownBoards, workOf, readOnlyBoard, myHandRaised,
+    ownAssignmentBoardId, gridAssignment, gridTiles, barTiles, activeTiles, ownBoards, workOf, readOnlyBoard, myHandRaised,
     handsUp, canOpenGrid, teacherOnMyBoard, bakesPreviewHere, stripList, showTeacherChip,
     chipText,
     openClassBoard, startAssignment, setClassLocation, setSpotlight, setHandRaised, setClassVisibility,

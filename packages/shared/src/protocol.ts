@@ -294,6 +294,7 @@ export type ServerToClientEvents = {
   // a double-paint.
   room_state: (state: {
     room: Room; latestSnapshotSeq: number | null; tailOperations: Operation[]; participants: Participant[]
+    contentWatermark?: number
     palette: string[]
     // (#254/#255 epic) Room-wide freeze, live in-memory only (never
     // persisted — see rooms.ts's RoomRecord.roomFrozen) — included in the

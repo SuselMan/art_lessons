@@ -6,6 +6,7 @@ import { BACKGROUND_LAYER_ID, hasValidBrushRandomContext, IMPLICIT_LAYER_IDS, SN
 
 import type { PencilEngineAPI } from '../../engine'
 import { isRestoreCancelled } from '../../engine/restoreGeneration'
+import { useRoomStore } from '../../stores/roomStore'
 import { makeInitialLayerState } from '../../stores/slices/layerSlice'
 import { computeCompositeOrder, replayLayerState } from '../../lib/layers/layers'
 import { reportSnapshotRestore } from './diagnostics/reportRestore'
@@ -49,7 +50,7 @@ export function useRemoteOperations({
 }: RemoteOperationsDeps) {
   const currentBoard = useRef(boardId)
   currentBoard.current = boardId
-  const ordinaryBackfills = useRef(new Map<PencilEngineAPI, Promise<void>>())
+  const ordinaryBackfills = useRef(new WeakMap<PencilEngineAPI, Map<string, Promise<void>>>())
   const repairs = useRef(new Map<PencilEngineAPI, Promise<void>>())
   const repairFailure = useRef(onHistoryRepairFailure)
   repairFailure.current = onHistoryRepairFailure
@@ -105,12 +106,12 @@ export function useRemoteOperations({
 
   // Stable across page turns: callers carry the owner, asynchronous work keeps it.
   const repairSnapshotHistory = useCallback((engine = engineRef.current, roomId = currentBoard.current): void => {
-    const current = () => engineRef.current === engine && currentBoard.current === roomId
+    const current = () => engineRef.current === engine && useRoomStore.getState().boardId === roomId
     if (!engine || !roomId || !current() || repairs.current.has(engine)) return
     let succeeded = false
     const work = (async () => {
       const complete = await continueSnapshotHistoryRepair(roomId, engine, {
-        ordinary: ordinaryBackfills.current.get(engine), current,
+        ordinary: ordinaryBackfills.current.get(engine)?.get(roomId), current,
         onPage: page => {
           for (const op of page) appliedOpIdsRef.current.add(op.id)
           drainDeferredQueue()
@@ -257,21 +258,23 @@ export function useRemoteOperations({
   // reach, so backfilling past that point buys nothing anyone can use. This
   // bound holds regardless of whether pruning is ever re-enabled.
   const backfillHistory = useCallback(async (roomId: string, engine: PencilEngineAPI, fromSeq: number) => {
-    const existing = ordinaryBackfills.current.get(engine)
+    const backfills = ordinaryBackfills.current.get(engine) ?? new Map<string, Promise<void>>()
+    const existing = backfills.get(roomId)
     if (existing) return existing
+    ordinaryBackfills.current.set(engine, backfills)
     // Snapshot coverage includes fromSeq; the history API/walker cursor is
     // exclusive. Keep the conversion here: repair callers already pass their
     // own exclusive cursor and must not include an extra operation.
     const work = walkHistoryBackward(roomId, fromSeq + 1, HISTORY_BACKFILL_DEPTH, page => {
-      if (engineRef.current !== engine) return
+      if (engineRef.current !== engine || useRoomStore.getState().boardId !== roomId) return
       engine.absorbHistoricalOperations(page)
       for (const op of page) appliedOpIdsRef.current.add(op.id)
       drainDeferredQueue()
     })
-    ordinaryBackfills.current.set(engine, work)
+    backfills.set(roomId, work)
     try { await work } finally {
-      ordinaryBackfills.current.delete(engine)
-      if (engineRef.current === engine && currentBoard.current === roomId && engine.pendingSnapshotHistoryRepairs().length) repairSnapshotHistory(engine, roomId)
+      backfills.delete(roomId)
+      if (engineRef.current === engine && useRoomStore.getState().boardId === roomId && engine.pendingSnapshotHistoryRepairs().length) repairSnapshotHistory(engine, roomId)
     }
   }, [engineRef, appliedOpIdsRef, drainDeferredQueue, repairSnapshotHistory])
 

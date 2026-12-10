@@ -19,7 +19,7 @@ export interface EngineNetworkDeps {
   appliedOpIdsRef: RefObject<Set<string>>
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
-  outbox: Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'stageGeneratorBatch' | 'releaseGeneratorBatch'>
+  getOutbox: () => Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'stageGeneratorBatch' | 'releaseGeneratorBatch'>
   markActive: (userId: string) => void
   pendingPreviewsRef: RefObject<PendingPreviews>
   applyRemoteOp: (op: Operation) => void
@@ -39,12 +39,13 @@ export interface EngineNetworkDeps {
  *  and when a gesture streams live. Out of Room's mount-engine effect, where
  *  these were inline options of `new PencilEngine`. */
 export function createEngineNetworkCallbacks({
-  engineRef, appliedOpIdsRef, pendingIdsRef, outbox, markActive, pendingPreviewsRef,
+  engineRef, appliedOpIdsRef, pendingIdsRef, getOutbox, markActive, pendingPreviewsRef,
   applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, sendLive, sendLiveEnd, previewScheduleRef,
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
     onDurableGeneratorBatch264: async (ops, install) => {
       if (isBoardObserver()) throw Error('generator input: read only')
+      const outbox = getOutbox()
       await outbox.stageGeneratorBatch(ops)
       for (const op of ops) appliedOpIdsRef.current.add(op.id)
       // The durable source inputs are retained on failure. Never release them
@@ -57,7 +58,7 @@ export function createEngineNetworkCallbacks({
       if (isBoardObserver()) throw Error('generator input: board is read only')
       if (appliedOpIdsRef.current.has(op.id)) throw Error('generator input: duplicate operation')
       appliedOpIdsRef.current.add(op.id)
-      try { await outbox.enqueueDurable(op) }
+      try { await getOutbox().enqueueDurable(op) }
       catch (error) { appliedOpIdsRef.current.delete(op.id); throw error }
       markActive(useRoomStore.getState().userId)
     },
@@ -83,7 +84,7 @@ export function createEngineNetworkCallbacks({
       // the instant it's created — nobody else could possibly reference
       // it yet — until its own SendResult settles one way or the other.
       if (op.type === 'layer_add' || op.type === 'folder_add') pendingIdsRef.current.add(op.layerId)
-      void outbox.enqueue(op)
+      void getOutbox().enqueue(op)
       if (op.type === 'stroke') markActive(useRoomStore.getState().userId)
     },
     onQueuedOperationApplied: () => {

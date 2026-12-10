@@ -1,0 +1,58 @@
+import { expect, it } from 'vitest'
+
+import { createTestEngine, dab, makeStroke, readTilePixels } from './testing/engineTestUtils'
+import { decodeLayerTiles } from './src/oplog/snapshotCodec'
+
+it('keeps pixels and teacher undo scoped to the active folder', () => {
+  const { engine } = createTestEngine({ userId: 'teacher' }, { width: 8, height: 8 })
+  const sharedStroke = { ...makeStroke('teacher', 'L', [dab(2, 2)]), seq: 1 }
+  const studentStroke = { ...makeStroke('student', 'L', [dab(6, 6)]), seq: 1 }
+  const teacherStroke = { ...makeStroke('teacher', 'L', [dab(4, 4)]), seq: 2 }
+
+  engine.setBaseLayers(['L'])
+  engine.appendOperation(sharedStroke, 'remote')
+  const sharedPixels = readTilePixels(engine, 'L', 0, 0, 8, 8)?.slice()
+
+  expect(engine.prepareDrawingFolder('student', () => {
+    engine.setBaseLayers(['L'])
+    engine.appendOperation(studentStroke, 'remote')
+  })).toBe(true)
+  expect(engine.getOperations().map(op => op.id)).toEqual([sharedStroke.id])
+  expect(readTilePixels(engine, 'L', 0, 0, 8, 8)).toEqual(sharedPixels)
+
+  expect(engine.activateDrawingFolder('shared', 'student')).toBe(true)
+  expect(engine.getOperations().map(op => op.id)).toEqual([studentStroke.id])
+  const studentPixels = readTilePixels(engine, 'L', 0, 0, 8, 8)?.slice()
+  expect(studentPixels).toBeDefined()
+  expect(studentPixels).not.toEqual(sharedPixels)
+  engine.appendOperation(teacherStroke, 'remote')
+  expect(engine.undo()?.id).toBe(teacherStroke.id)
+  expect(readTilePixels(engine, 'L', 0, 0, 8, 8)).toEqual(studentPixels)
+
+  expect(engine.activateDrawingFolder('student', 'shared')).toBe(true)
+  expect(engine.getOperations().map(op => op.id)).toEqual([sharedStroke.id])
+  expect(readTilePixels(engine, 'L', 0, 0, 8, 8)).toEqual(sharedPixels)
+  engine.destroy()
+})
+
+it('restores a hidden folder with its own snapshot coverage for shared layer IDs', () => {
+  const { engine } = createTestEngine({ userId: 'teacher' }, { width: 8, height: 8 })
+  engine.setBaseLayers(['L'])
+  engine.appendOperation(makeStroke('teacher', 'L', [dab(4, 4)]), 'remote')
+  const baked = engine.bakeNetworkSnapshot('L')
+  expect(baked).not.toBeNull()
+  const { tiles } = decodeLayerTiles(baked!, 0)
+
+  expect(engine.prepareDrawingFolder('student', () => {
+    engine.setBaseLayers(['L'])
+    engine.restoreLayerFromSnapshot('L', tiles, 9)
+  })).toBe(true)
+  expect(engine.isOperationCoveredByLoadedSnapshot('L', 9)).toBe(false)
+  expect(engine.activateDrawingFolder('shared', 'student')).toBe(true)
+  expect(engine.isOperationCoveredByLoadedSnapshot('L', 9)).toBe(true)
+  expect(engine.isOperationCoveredByLoadedSnapshot('L', 10)).toBe(false)
+  expect(readTilePixels(engine, 'L', 0, 0, 8, 8)).toEqual(tiles[0].pixels)
+  expect(engine.activateDrawingFolder('student', 'shared')).toBe(true)
+  expect(engine.isOperationCoveredByLoadedSnapshot('L', 9)).toBe(false)
+  engine.destroy()
+})

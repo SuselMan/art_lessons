@@ -80,8 +80,14 @@ export function wireLocalStrokeEvents(
  *  applied later, by restoreRoomState. */
 const brushResourceLeases = new WeakMap<PencilEngineAPI, () => void>()
 
-export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): void {
+export function bindEngineBrushRoom(engine: PencilEngineAPI, boardId: string): void {
+  const prior = brushResourceLeases.get(engine)
   brushResourceLeases.set(engine, retainBrushRoomResources(boardId))
+  prior?.()
+}
+
+export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): void {
+  bindEngineBrushRoom(engine, boardId)
   const ls = useRoomStore.getState().layerState
   for (const id of ls.rootOrder) {
     if (ls.items[id]?.kind === 'layer') engine.initLayer(id)

@@ -540,7 +540,7 @@ export function getRoomSnapshot(
 ): {
   room: Room; latestSnapshotSeq: number | null
   tailOperations: Operation[]; participants: Participant[]
-  palette: string[]; frozen: boolean; lesson: LessonState
+  palette: string[]; frozen: boolean; lesson: LessonState; contentWatermark: number
 } | undefined {
   const record = rooms.get(roomId)
   if (!record) return undefined
@@ -573,6 +573,7 @@ export function getRoomSnapshot(
     // its entire history.
     latestSnapshotSeq: record.layerStateSeq,
     tailOperations,
+    contentWatermark: replay?.watermark ?? record.nextSeq - 1,
     // (#176) The lesson's roster, each with the board they are on — being in
     // a lesson is being in every board of it.
     participants: [...lesson.participants.values()],
