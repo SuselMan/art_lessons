@@ -175,6 +175,8 @@ type Attempt<T> = { ok: true; value: T } | { ok: false; retriable: boolean; erro
 
 export interface RestoreOptions {
   signal?: AbortSignal
+  /** Snapshot selected alongside the operations on the lesson socket. */
+  snapshot?: SnapshotIndex | null
   /** Test seam. Sleeping for real would make the retry tests as slow as the
    *  backoff they assert. */
   sleep?: (ms: number) => Promise<void>
@@ -296,7 +298,7 @@ export async function restoreLatestSnapshot(
     // is a fault, and collapsing the two — as this did until #474 — spends the
     // one signal that says so. `null` is how the 204 leaves the retry loop:
     // "never baked" is a settled answer and must not be asked again.
-    const body = await withRetry<SnapshotIndex | null>(async () => {
+    const body = options.snapshot !== undefined ? options.snapshot : await withRetry<SnapshotIndex | null>(async () => {
       try {
         return { ok: true, value: await api('GET /api/rooms/:roomId/snapshots/index', { params: { roomId } }) }
       } catch (error) {

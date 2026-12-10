@@ -76,6 +76,19 @@ function recordingSink() {
 describe('restoreLatestSnapshot', () => {
   beforeEach(() => { decompressions.count = 0 })
 
+  it('restores the snapshot selected alongside the folder operation stream', async () => {
+    const tile = { originX: 0, originY: 0, width: 1, height: 1, pixels: new Uint8Array([0, 0, 0, 255]) }
+    const data = await compressLayerTiles(encodeLayerTiles([tile]))
+    const fetch = mockRestoreFetch({ seq: 301 }, { 'background/300': data })
+    const { sink, applied } = recordingSink()
+    const outcome = await restoreLatestSnapshot('room-1', sink, {
+      snapshot: { seq: 300, layerState: ONE_LAYER_STATE, layers: [{ layerId: 'background', seq: 300, hash: 'h' }] },
+    })
+    expect(outcome).toMatchObject({ status: 'restored', head: { seq: 300 } })
+    expect(applied).toMatchObject([{ layerId: 'background', coveredSeq: 300, tiles: [tile] }])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it("reports 'none' on a 204 (room has no snapshot yet)", async () => {
     global.fetch = vi.fn().mockResolvedValue({ status: 204, ok: true })
     const { sink, begun } = recordingSink()

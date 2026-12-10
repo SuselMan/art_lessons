@@ -1,3 +1,4 @@
+import { createClassFolderStream } from './classFolderStream.js'
 import { registerBoardObserver } from './boardObserver.js'
 import { hasRequiredOperationBrushContext, pinOperationBrush } from '../brushLibrary/storage.js'
 import type { Server, DefaultEventsMap } from 'socket.io'
@@ -265,6 +266,11 @@ export async function announceBoardThumbnail(
 const personalBoardsInFlight = new Set<string>()
 
 export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): void {
+  const classFolders = createClassFolderStream(log, admitRoomLoad)
+  function broadcastOperation(boardId: string, seq: number, operation: Operation) {
+    io.to(boardId).emit('operation_confirmed', { seq, operation })
+    classFolders.publish(boardId, operation)
+  }
   const liveGenerators264 = new Map<string, Set<string>>()
   const generatorKey264 = (roomId: string, userId: string, layerId: string, strokeId: string) => JSON.stringify([roomId, userId, layerId, strokeId])
   const endedLive264 = new Set<string>()
@@ -306,7 +312,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       void ensureGeneratorDurable264(roomId, operation).then(() => {
         pendingGeneratorEnds264.delete(operation.id)
         residency.release()
-        io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+        broadcastOperation(roomId, operation.seq!, operation)
       }).catch(err => {
         log.error({ err, roomId, operationId: operation.id }, 'generator END persistence retry failed')
         const timer = setTimeout(attempt, 30_000)
@@ -351,7 +357,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         const operation = finalizeGenerator264(roomId, userId, layerId, strokeId, lastId)
         if (operation) {
           await persistGeneratorEnd264(roomId, operation)
-          io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+          broadcastOperation(roomId, operation.seq!, operation)
         }
       })().catch(err => {
         log.error({ err, roomId }, 'generator expiry failed')
@@ -506,6 +512,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     // access-control has to tell one person travels this way.
     socket.join(userChannel(socket.data.userId!))
     registerBoardObserver(socket, log, admitRoomLoad, lessonChannel)
+    const resetClassFolders = classFolders.register(socket)
 
     socket.on('voice_presence', state => {
       const { lessonId, userId, observer, voice } = socket.data
@@ -594,6 +601,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           password, userId, name?.trim() || FALLBACK_PARTICIPANT_NAME, socket.id,
           isRoomAccessMode(accessMode) ? accessMode : 'anyone_with_link',
         )
+        if (socket.data.lessonId !== room.id) resetClassFolders()
         socket.data.roomId = room.id
         socket.data.lessonId = room.id
 
@@ -729,6 +737,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           }
         }
         if (previousRoomId && previousRoomId !== roomId) void socket.leave(previousRoomId)
+        if (previousLessonId !== lessonId) resetClassFolders()
         socket.data.roomId = roomId
         socket.data.lessonId = lessonId
 
@@ -817,7 +826,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         const operation = finalizeGenerator264(roomId, userId, data.layerId, data.strokeId, data.expectedLastId)
         if (!operation) { ack({ ok: false }); return }
         await persistGeneratorEnd264(roomId, operation)
-        io.to(roomId).emit('operation_confirmed', { seq: operation.seq!, operation })
+        broadcastOperation(roomId, operation.seq!, operation)
         ack({ ok: true })
       } catch { ack({ ok: false }) }
     })
@@ -834,7 +843,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           const op = row.data as Operation
           if (!row.layerId || !Number.isSafeInteger(row.seq) || row.seq <= 0 || !isGeneratorInputStrokeChunk264(op)
             || op.type !== 'stroke' || op.id !== row.id || op.seq !== row.seq || op.userId !== userId || op.layerId !== row.layerId) continue
-          io.to(roomId).emit('operation_confirmed', { seq: row.seq, operation: op })
+          broadcastOperation(roomId, row.seq, op)
           found.push({ id: row.id, seq: row.seq, layerId: row.layerId, coveredSeq: record.coveredSeqByLayer.get(row.layerId) ?? 0 })
         }
         const foundIds = new Set(found.map(row => row.id))
@@ -843,7 +852,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           if (!foundIds.has(id) && op?.type === 'stroke' && op.userId === userId && op.generatorInput264 !== undefined && op.seq !== undefined) {
             await ensureGeneratorDurable264(roomId, op)
             if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId || rooms.get(roomId) !== record) { ack({ ok: false }); return }
-            io.to(roomId).emit('operation_confirmed', { seq: op.seq, operation: op })
+            broadcastOperation(roomId, op.seq, op)
             found.push({ id, seq: op.seq, layerId: op.layerId, coveredSeq: record.coveredSeqByLayer.get(op.layerId) ?? 0 })
           }
         }
@@ -881,7 +890,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (existing) {
           await ensureGeneratorDurable264(roomId, existing)
           if (existing.type === 'stroke' && existing.generatorInput264) {
-            io.to(roomId).emit('operation_confirmed', { seq: existing.seq!, operation: existing })
+            broadcastOperation(roomId, existing.seq!, existing)
           }
           ack?.({ ok: true, seq: existing.seq!, duplicate: true })
           return
@@ -932,7 +941,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           const duplicate = findDuplicateOperation(roomId, op.id)
           if (duplicate) {
             await ensureGeneratorDurable264(roomId, duplicate)
-            if (duplicate.type === 'stroke' && duplicate.generatorInput264) io.to(roomId).emit('operation_confirmed', { seq: duplicate.seq!, operation: duplicate })
+            if (duplicate.type === 'stroke' && duplicate.generatorInput264) broadcastOperation(roomId, duplicate.seq!, duplicate)
             ack?.({ ok: true, seq: duplicate.seq!, duplicate: true }); return
           }
           const currentReason = getOperationRejectReason(roomId, userId, op)
@@ -976,7 +985,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         }
         await ensureGeneratorDurable264(roomId, stamped)
         ack?.({ ok: true, seq: stamped.seq! })
-        io.to(roomId).emit('operation_confirmed', { seq: stamped.seq!, operation: stamped })
+        broadcastOperation(roomId, stamped.seq!, stamped)
         // (#480) После рассылки, а не до: проверка — наблюдение за комнатой, и
         // задерживать ею доставку операции незачем.
         if (stamped.seq! % SNAPSHOT_SEQ_INTERVAL === 0) checkSnapshotLag(roomId)

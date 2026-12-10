@@ -2,6 +2,7 @@ import type { GeneratorLiveInput264 } from './generatorInputOperations.wip.js'
 import type { BrushSourceContext } from './brushSource.js'
 import type { BrushRandomSeeds } from './brushRandom.js'
 import type { Operation } from './operations.js'
+import type { SnapshotIndex } from './rest.js'
 import type {
   AssignmentSummary, BoardSummary, ClassVisibility, LessonState, Participant, Room, RoomAccessMode, RoomJoinRequest,
 } from './room.js'
@@ -433,10 +434,13 @@ export type ServerToClientEvents = {
   // A hand went up or down. On the lesson channel: a raised hand is not
   // private, the class sees it just as it would in a room.
   participant_hand_changed: (data: { userId: string; raised: boolean }) => void
-  // A board's preview was re-uploaded. Only to the sockets that may see the
-  // board (a student's work is not announced to classmates under
-  // `teacher_only`). Before this the strip only ever had the pictures that
-  // existed when the lesson was opened.
+  // The selected snapshot layers and uncovered operations come from the same
+  // replay plan. Later confirmed operations follow on the lesson socket.
+  class_folder_state: (data: {
+    boardId: string; snapshot: SnapshotIndex | null; watermark: number; operations: Operation[]
+  }) => void
+  class_folder_operation: (data: { boardId: string; operation: Operation }) => void
+  // Previews go only to sockets allowed to see the board.
   class_preview: (data: { boardId: string; updatedAt: string; bytes: ArrayBuffer }) => void
   board_thumbnail_updated: (data: { boardId: string; updatedAt: string }) => void
 }
@@ -511,6 +515,7 @@ export type ClientToServerEvents = {
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation
   // follows through `operation` above.
+  watch_class_folders: (boardIds: string[]) => void
   watch_class_previews: (watch: boolean) => void
   publish_class_preview: (boardId: string, bytes: ArrayBuffer) => void
   stroke_live: (data: StrokeLiveData) => void

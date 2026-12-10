@@ -187,6 +187,23 @@ async function classroom() {
 }
 
 describe('join_room to a board on a live socket (#176)', () => {
+  it('streams personal folder operations to the teacher without moving their seat', async () => {
+    const { lessonId, boardId, teacher, student } = await classroom()
+    noteBoardCreated(lessonId, { id: boardId, name: boardId, order: 1, ownerId: 'student', assignmentId: 'assignment' })
+    await join(student, boardId, 'Alice')
+    const denied = silent(student, 'class_folder_state')
+    student.emit('watch_class_folders', [boardId])
+    const initial = next(teacher, 'class_folder_state')
+    teacher.emit('watch_class_folders', [boardId])
+    expect(await initial).toMatchObject({ boardId, snapshot: null, watermark: 0, operations: [] })
+    expect(getParticipant(lessonId, 'teacher')?.boardId).toBe(lessonId)
+
+    const change = next(teacher, 'class_folder_operation')
+    student.emit('operation', stroke('personal-folder-stroke', 'student'))
+    expect(await change).toMatchObject({ boardId, operation: { id: 'personal-folder-stroke', seq: 1 } })
+    await denied
+  })
+
   it('turns the page: the lesson hears peer_board_changed, not a leave and a join', async () => {
     const { lessonId, boardId, teacher, student } = await classroom()
     const moved = next(teacher, 'peer_board_changed')
