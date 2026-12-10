@@ -1188,7 +1188,8 @@ export interface PencilEngineAPI {
   // where the browser cannot encode WebP — check `blob.type`). Only the small
   // result is ever read back, which is what makes it cheap enough to call
   // every few seconds on a tablet that is drawing. Null if encoding failed.
-  bakePreview(maxSide?: number): Promise<Blob | null>
+  // An explicit composite can preview resident layers outside the current view.
+  bakePreview(maxSide?: number, layers?: readonly CompositeItem[]): Promise<Blob | null>
   destroy(): void
 }
 
@@ -5350,12 +5351,12 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** See PencilEngineAPI's doc comment, and ADR 015 §5 for why it exists;
    *  the work is Exporter's (#494). */
-  async bakePreview(maxSide = 320): Promise<Blob | null> {
+  async bakePreview(maxSide = 320, layers?: readonly CompositeItem[]): Promise<Blob | null> {
     await this._paper.ready()
     if (this._wcJoinedDeferred || this._wcJoinedDeferredError !== null || this._wcJoinedRecoveryLayers.size || this._wcJoinedTouchLease && this._strokeLayerId) return null
     if (this._destroyed || this._contextLost) return null
     if (this._wcAsyncFinish && (this._wcAsyncError !== null || !await this._wcCanonical.ready() || this._wcAsyncError !== null || this._strokeLayerId)) return null
-    return this._exporter.bakePreview(maxSide)
+    return this._exporter.bakePreview(maxSide, layers)
   }
 
   destroy(): void {

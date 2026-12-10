@@ -214,9 +214,9 @@ export class Exporter {
    *  no content bounds; exportPNG falls back to the on-screen view there, and
    *  this falls back to blank paper of the viewport's size, which is the same
    *  picture without touching the visible canvas. */
-  bakePreview(maxSide: number): Promise<Blob | null> {
-    const rect = this.ctx.infinite ? (this.allContentBounds() ?? this.viewRect()) : this.sheetRect()
-    const composite = this.buildContentComposite(rect, Math.max(1, Math.floor(maxSide)) * 2)
+  bakePreview(maxSide: number, layers = this.ctx.compositeOrder()): Promise<Blob | null> {
+    const rect = this.ctx.infinite ? (this.allContentBounds(layers) ?? this.viewRect()) : this.sheetRect()
+    const composite = this.buildContentComposite(rect, Math.max(1, Math.floor(maxSide)) * 2, layers)
     if (!composite) return Promise.resolve(null)
 
     const { bounds, buffer } = composite
@@ -263,8 +263,12 @@ export class Exporter {
    *  buffer (destroy() once read). Null if every layer is empty. Public for
    *  the engine tests, which assert on these raw pixels: MockGL never
    *  rasterizes the paper/transparent passes, and encoding needs a DOM. */
-  buildContentComposite(rect: ExportRect | null = null, previewMaxSide?: number): { bounds: ExportRect; buffer: AccumulationBuffer } | null {
-    const raw = rect ?? this.allContentBounds()
+  buildContentComposite(
+    rect: ExportRect | null = null,
+    previewMaxSide?: number,
+    layers = this.ctx.compositeOrder(),
+  ): { bounds: ExportRect; buffer: AccumulationBuffer } | null {
+    const raw = rect ?? this.allContentBounds(layers)
     if (!raw) return null
 
     const worldWidth = Math.min(Math.ceil(raw.width), MAX_EXPORT_DIMENSION_PX)
@@ -286,7 +290,7 @@ export class Exporter {
     buffer.clear()
 
     const frame = { ...exactFrame(bounds), centerX: width / 2, centerY: height / 2, scale }
-    for (const { id, opacity } of this.ctx.compositeOrder()) {
+    for (const { id, opacity } of layers) {
       this.ctx.drawLayer(frame, id, opacity, buffer.fbo, width, height)
     }
 
@@ -309,9 +313,9 @@ export class Exporter {
    *  — the same set the screen draws (a hidden layer's content is no more
    *  "part of the drawing" here than it is on screen). Null if every one of
    *  them is empty, or there are no layers at all. */
-  private allContentBounds(): ExportRect | null {
+  private allContentBounds(layers = this.ctx.compositeOrder()): ExportRect | null {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-    for (const { id } of this.ctx.compositeOrder()) {
+    for (const { id } of layers) {
       const b = this.ctx.contentBounds(id)
       if (!b) continue
       minX = Math.min(minX, b.x); minY = Math.min(minY, b.y)

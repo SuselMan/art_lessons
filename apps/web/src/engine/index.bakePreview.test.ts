@@ -83,6 +83,26 @@ describe('bakePreview (#595)', () => {
     expect(reads[0].width).toBeGreaterThan(reads[0].height * 4)
   })
 
+  it('frames an offscreen layer without changing the displayed composite', async () => {
+    const { engine, canvas } = createTestEngine({ userId: 'u', infinite: true }, { width: 64, height: 64 })
+    engine.appendOperation(makeLayerAdd('u', 'visible'))
+    engine.appendOperation(makeLayerAdd('u', 'offscreen'))
+    engine.setCompositeOrder([{ id: 'visible', opacity: 1 }])
+    engine.appendOperation(fillStroke('u', 'visible', 100, 100, 8))
+    engine.appendOperation(fillStroke('u', 'visible', 900, 100, 8))
+    engine.appendOperation(fillStroke('u', 'offscreen', 100, 900, 8))
+
+    const reads = recordReadbacks(canvas.getContext('webgl') as MockGL)
+    captureEncoder(() => new Blob([], { type: 'image/webp' }))
+
+    await engine.bakePreview(64, [{ id: 'offscreen', opacity: 1 }])
+    await engine.bakePreview(64)
+
+    expect(reads).toHaveLength(2)
+    expect(reads[0].width).toBe(reads[0].height)
+    expect(reads[1].width).toBeGreaterThan(reads[1].height * 4)
+  })
+
   it('still produces a picture of an empty infinite room (blank paper, viewport-sized)', async () => {
     const { engine, canvas } = createTestEngine({ userId: 'u', infinite: true }, { width: 64, height: 32 })
     const reads = recordReadbacks(canvas.getContext('webgl') as MockGL)
