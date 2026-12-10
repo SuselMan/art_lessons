@@ -6,7 +6,7 @@ import type { ClientToServerEvents, JoinResult, Operation, ServerToClientEvents 
 import { canonicalStrokeStorage, hasValidBrushRandomContext,hasValidBrushSourceContext,copyBrushSourceContext, isClassVisibility, isRoomAccessMode, isTransientReject, sanitizeEnabledTools, SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 
 import {
-  abortAssignmentStart, beginAssignmentStart, canSeeLessonBoard, canSeeResidentBoard, getClassroom, getLessonStateFor,
+  abortAssignmentStart, beginAssignmentStart, getLessonBoards, canSeeLessonBoard, canSeeResidentBoard, getClassroom, getLessonStateFor,
   noteAssignmentStarted, noteBoardCreated, personalBoardIn, setActiveBoard, setClassLocation, setClassVisibility,
   setHandRaised, setSpotlight,
 } from './classroom.js'
@@ -1004,6 +1004,30 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // signal at all beyond a log line on the VPS nobody is reading.
         reportException(err, context)
         ack?.({ ok: false, reason: 'server_error' })
+      }
+    })
+
+    // The preview audience follows the same visibility rule as the lesson grid.
+    let lastClassPreviewAt = 0
+    socket.on('watch_class_previews', watch => {
+      socket.data.previewLessonId = watch === true ? socket.data.lessonId : undefined
+    })
+    socket.on('publish_class_preview', (boardId, bytes: unknown) => {
+      const { roomId, userId, lessonId, observer } = socket.data
+      const now = Date.now()
+      if (boardId !== roomId || !roomId || !userId || !lessonId || observer || now - lastClassPreviewAt < 400) return
+      if (!Buffer.isBuffer(bytes) || bytes.length < 16 || bytes.length > 64 * 1024) return
+      if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') return
+      if (!getLessonBoards(lessonId)?.some(board => board.id === roomId && board.ownerId === userId)) return
+      lastClassPreviewAt = now
+      const updatedAt = new Date(now).toISOString()
+      const payload = new Uint8Array(bytes).buffer
+      const recipients = io.sockets.adapter.rooms.get(lessonChannel(lessonId))
+      for (const id of recipients ?? []) {
+        const recipient = io.sockets.sockets.get(id)
+        if (!recipient?.data.userId || recipient.data.previewLessonId !== lessonId) continue
+        if (!canSeeLessonBoard(lessonId, roomId, recipient.data.userId)) continue
+        recipient.volatile.emit('class_preview', { boardId: roomId, updatedAt, bytes: payload })
       }
     })
 

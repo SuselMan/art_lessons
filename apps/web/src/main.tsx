@@ -115,7 +115,7 @@ queryClient.getQueryCache().subscribe(event => {
 // (#48) After the identity warm-up is queued, not before: registration opens
 // its own request for the worker script, and the cookie warm-up is the one
 // thing on this path that races (see the comment above it).
-registerServiceWorker(apply => {
+if (import.meta.env.BASE_URL === '/') registerServiceWorker(apply => {
   // Not inside the provider tree, so the locale is read from the store rather
   // than through useT() — and read here, when the offer is shown, rather than
   // at registration: the worker can find an update long after boot, by which

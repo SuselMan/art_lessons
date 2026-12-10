@@ -6,6 +6,7 @@
 export interface SocketData {
   /** Immutable read-only transport; never owns a participant seat. */
   observer?: boolean
+  previewLessonId?: string
   voiceAuthorizedLesson?: string
   voice?: { lessonId: string; speaking: boolean }
   // (#176) The *board* this socket draws on — its content channel. For a

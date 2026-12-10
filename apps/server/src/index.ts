@@ -314,7 +314,7 @@ const start = async () => {
     // expects it). The override exists so a second checkout can be run and
     // tested next to a live dev server instead of fighting it for the port —
     // this repo routinely has several worktrees open at once.
-    await app.listen({ port: Number(process.env.PORT ?? 4000), host: '0.0.0.0' })
+    await app.listen({ port: Number(process.env.PORT ?? 4000), host: process.env.GRAFETTO_BIND_HOST ?? '0.0.0.0' })
   } catch (err) {
     app.log.error(err)
     process.exit(1)

@@ -30,7 +30,7 @@ export interface ShareNavigator {
  *  this stays a pure function; `window.location.origin` never carries a
  *  trailing slash. */
 export function roomShareUrl(roomId: string, origin: string, forReview = false, generation?: string): string {
-  return `${origin}/room/${roomId}${forReview ? '?preview' + (generation ? '&reviewToken=' + encodeURIComponent(generation) : '') : ''}`
+  return `${origin}${import.meta.env.BASE_URL}room/${roomId}${forReview ? '?preview' + (generation ? '&reviewToken=' + encodeURIComponent(generation) : '') : ''}`
 }
 
 /** Whether to open the OS share sheet instead of copying.

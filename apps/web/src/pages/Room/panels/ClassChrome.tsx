@@ -1,4 +1,6 @@
 import clsx from 'clsx'
+import type { RefObject } from 'react'
+import type { RoomSocket } from '../net/roomSocket'
 
 import { useRoomStore } from '../../../stores/roomStore'
 import type { useBoardActions } from '../useBoardActions'
@@ -10,6 +12,7 @@ import styles from '../Room.module.css'
 export interface ClassChromeProps {
   /** Minimal UI's hidden chrome (#99). */
   uiHidden: boolean
+  socketRef: RefObject<RoomSocket | null>
   isOwner: boolean
   /** The phone shell (#512), which only watches. */
   compact: boolean
@@ -23,7 +26,7 @@ export interface ClassChromeProps {
  *  student's board, and the class grid over the canvas. Out of Room; what the
  *  store owns is read here, and the class view comes from its hook. */
 export function ClassChrome({
-  uiHidden, isOwner, compact, classView, returnToTeacher, toggleAnnotationMode,
+  uiHidden, isOwner, compact, classView, socketRef, returnToTeacher, toggleAnnotationMode,
 }: ClassChromeProps) {
   const knownLessonId = useRoomStore(s => s.lessonId)
   const boardId = useRoomStore(s => s.boardId)
@@ -67,6 +70,7 @@ export function ClassChrome({
       {gridAssignment && canOpenGrid && (
         <ClassGrid
           assignment={gridAssignment}
+          socketRef={socketRef}
           isCurrent={gridAssignment.id === activeAssignmentId}
           tiles={gridTiles}
           isTeacher={isOwner}

@@ -88,7 +88,7 @@ export function App() {
             is: a notice pushed by a request that failed on one page has to
             survive navigating away from that page. */}
         <NoticeStack />
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           {/* (#570) Inside the router so its fallback can link out, outside
               Suspense so a chunk that throws while loading is caught too. */}
           <AppErrorBoundary>

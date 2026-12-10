@@ -697,7 +697,7 @@ function RoomEditor() {
   } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
   const previewScheduleRef = useLivePreviewBake({
-    engineRef, boardId, active: bakesPreviewHere,
+    engineRef, boardId, active: bakesPreviewHere, personal: onPersonalBoard, socketRef,
     canBake: () => roomContentReadyRef.current && snapshotGateRef.current.ready() && !replayIncompleteRef.current
       && !pendingSnapshotRef.current && Array.from(pendingPreviewsRef.current.commitSeqs()).length === 0,
   })
@@ -1340,7 +1340,7 @@ function RoomEditor() {
       // Same-origin: the Vite dev server proxies /socket.io to apps/server
       // (see vite.config.ts) — works under both `npm run dev` (https, needed
       // for AudioWorklet-based sound experiments) and `npm run dev:http`.
-      openSocket: () => io({ withCredentials: true }),
+      openSocket: () => io({ withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io` }),
       onConnectionChange: next => {
         setConnected(next)
         if (next) setEverConnected(true)
@@ -1511,7 +1511,7 @@ function RoomEditor() {
       {/* (#176, #595) The teacher chip, the teacher's bar
           and the class grid — see ClassChrome. */}
       <ClassChrome
-        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} returnToTeacher={returnToTeacher}
+        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} socketRef={socketRef} returnToTeacher={returnToTeacher}
         toggleAnnotationMode={toggleAnnotationMode}
       />
 

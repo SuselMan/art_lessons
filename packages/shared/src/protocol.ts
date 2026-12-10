@@ -437,6 +437,7 @@ export type ServerToClientEvents = {
   // board (a student's work is not announced to classmates under
   // `teacher_only`). Before this the strip only ever had the pictures that
   // existed when the lesson was opened.
+  class_preview: (data: { boardId: string; updatedAt: string; bytes: ArrayBuffer }) => void
   board_thumbnail_updated: (data: { boardId: string; updatedAt: string }) => void
 }
 
@@ -510,6 +511,8 @@ export type ClientToServerEvents = {
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation
   // follows through `operation` above.
+  watch_class_previews: (watch: boolean) => void
+  publish_class_preview: (boardId: string, bytes: ArrayBuffer) => void
   stroke_live: (data: StrokeLiveData) => void
   // (#432) One round of clock estimation: the server answers with its own
   // Date.now(). The client times the round trip and keeps the fastest of a

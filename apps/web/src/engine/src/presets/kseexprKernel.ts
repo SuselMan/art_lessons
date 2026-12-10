@@ -22,7 +22,7 @@ export function usesKSeExpr(filter:BrushFilter|undefined):boolean {
 export function prepareKSeExprKernel():Promise<void> {
   if(kernel)return Promise.resolve()
   return pending??=(async()=>{
-    const response=await fetch('/brush-kernels/kseexpr-4.0.4.wasm')
+    const response=await fetch(`${import.meta.env.BASE_URL}brush-kernels/kseexpr-4.0.4.wasm`)
     if(!response.ok)throw Error('KSeExpr kernel download failed')
     const bytes=await response.arrayBuffer()
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))

@@ -32,7 +32,7 @@ export function withMyPaintTiles<T>(request:NonNullable<typeof tileRequest>,work
 export function prepareMyPaintKernel():Promise<void>{
  if(kernel)return Promise.resolve()
  return pending??=(async()=>{
-  const r=await fetch('/brush-kernels/mypaint-1.6.1.wasm');if(!r.ok)throw Error('MyPaint kernel download failed')
+  const r=await fetch(`${import.meta.env.BASE_URL}brush-kernels/mypaint-1.6.1.wasm`);if(!r.ok)throw Error('MyPaint kernel download failed')
   const bytes=await r.arrayBuffer(),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')
   if(hash!==MYPAINT_WASM_SHA256)throw Error('MyPaint kernel integrity mismatch')
   const module=await WebAssembly.compile(bytes),allowed=new Set(['env.grafetto_tile','env.emscripten_notify_memory_growth','wasi_snapshot_preview1.proc_exit','wasi_snapshot_preview1.fd_close','wasi_snapshot_preview1.fd_write','wasi_snapshot_preview1.fd_seek'])

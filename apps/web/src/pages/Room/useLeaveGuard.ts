@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useHref, useLocation, useNavigate } from 'react-router-dom'
 
 import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import { useT } from '../../i18n'
@@ -19,6 +19,7 @@ export function useLeaveGuard(): () => Promise<void> {
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
+  const editorUrl = useHref(location)
   const { confirm } = useConfirmDialog()
   // Whether the editor is on screen rather than the join gate — see the back
   // guard below for why a boolean and not the room.
@@ -114,9 +115,9 @@ export function useLeaveGuard(): () => Promise<void> {
   // a history entry.
   useEffect(() => {
     if (!editorOnScreen) return
-    setBackNavigationGuard(location.pathname + location.search + location.hash)
+    setBackNavigationGuard(editorUrl)
     return () => setBackNavigationGuard(null)
-  }, [editorOnScreen, location.pathname, location.search, location.hash])
+  }, [editorOnScreen, editorUrl])
 
   return leaveRoom
 }

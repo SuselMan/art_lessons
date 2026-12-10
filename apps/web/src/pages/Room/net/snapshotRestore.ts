@@ -6,7 +6,7 @@ import { isLayerStateShape, type LayerState, type Operation, type SnapshotIndex 
 
 import { awaitRestore } from '../../../engine/restoreGeneration'
 
-import { api, ApiError, apiPath } from '../../../lib/api/api'
+import { api, ApiError, apiPath, apiResponse } from '../../../lib/api/api'
 import { decodeLayerTiles, decompressLayerTiles, type SnapshotTile } from '../../../engine/snapshots'
 import { assertStructuralSnapshotBase } from './structuralSnapshotBase'
 
@@ -260,6 +260,22 @@ async function fetchBlobs(
   )
   if (failed) throw firstError
   return blobs
+}
+
+/** Warm the browser cache for the immutable layers on the board the
+ * teacher is about to open. Restore still obtains the current index. */
+export async function prefetchSnapshotLayers(roomId: string, signal: AbortSignal): Promise<void> {
+  const response = await apiResponse('GET /api/rooms/:roomId/snapshots/index', { params: { roomId } }, { signal })
+  if (response.status === 204) return
+  const index: SnapshotIndex = await response.json()
+  for (const layer of index.layers.slice(0, 3)) {
+    const url = apiPath('GET /api/rooms/:roomId/snapshots/:layerId/:seq', {
+      params: { roomId, layerId: layer.layerId, seq: layer.seq },
+    })
+    const response = await fetch(url, { credentials: 'include', signal, priority: 'low' })
+    if (!response.ok) return
+    await response.blob()
+  }
 }
 
 export async function restoreLatestSnapshot(

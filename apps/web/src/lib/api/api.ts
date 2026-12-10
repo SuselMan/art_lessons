@@ -13,7 +13,7 @@ import { BANNED_ERROR_CODE, noteBanned } from './banned'
 // direct http:// request from an https:// page is blocked as mixed content
 // regardless of CORS. Room/index.tsx's socket connection uses the same
 // same-origin + proxy approach.
-const API_BASE = ''
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
 
 /** Thrown by api() on a non-ok response. Carries the parsed `{ error }`
  *  body's code (e.g. 'invalid_credentials') so callers can show a specific
