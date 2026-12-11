@@ -7,7 +7,7 @@ it('replaces the visible target layer once at its actual opacity using projected
     previews: () => ({ tiles: new Map() }),
     materialPresentations: () => new Map([['paint', { originX: 0, originY: 0, worldWidth: 2560, worldHeight: 1600,
       buffer: { width: 1024, height: 640, texture: 'material', setMipSampling: mip } }]]),
-    layers: () => new Map([['paint', { resolveVisible: resolve }]]),
+    layer: (id: string) => id === 'paint' ? { resolveVisible: resolve } : undefined,
   } as unknown as LayerCompositorContext
   const compositor = new LayerCompositor(ctx), draw = vi.fn()
   compositor.drawTileComposite = draw
@@ -22,7 +22,7 @@ it('canonical exports and camera frames outside the replacement read the actual 
     previews: () => ({ tiles: new Map(), areaLayers: new Set() }),
     materialPresentations: () => new Map([['paint', { originX: 0, originY: 0, worldWidth: 100, worldHeight: 100,
       buffer: { width: 50, height: 50, texture: 'material', setMipSampling: vi.fn() } }]]),
-    layers: () => new Map([['paint', { resolveVisible: resolve }]]),
+    layer: (id: string) => id === 'paint' ? { resolveVisible: resolve } : undefined,
   } as unknown as LayerCompositorContext
   const compositor = new LayerCompositor(ctx), draw = vi.fn()
   compositor.drawTileComposite = draw
@@ -38,7 +38,7 @@ it('selection previews take precedence and projected mip sampling uses texel rat
     previews: () => ({ tiles, areaLayers: new Set() }),
     materialPresentations: () => new Map([['paint', { originX: 0, originY: 0, worldWidth: 100, worldHeight: 100,
       buffer: { width: 10, height: 10, texture: 'material', setMipSampling: mip, ensureMipmaps: ensure } }]]),
-    layers: () => new Map([['paint', { resolveVisible: resolve }]]),
+    layer: (id: string) => id === 'paint' ? { resolveVisible: resolve } : undefined,
   } as unknown as LayerCompositorContext
   const compositor = new LayerCompositor(ctx), draw = vi.fn()
   compositor.drawTileComposite = draw

@@ -8,7 +8,7 @@ function fixture(filter:'linear'|'nearest'='linear'){
  const buffer=new AccumulationBuffer(gl,16,16,filter),tile={originX:0,originY:0,buffer}
  const previews={tiles:new Map(),areaLayers:new Set<string>()},materials=new Map()
  const layer={resolveVisible:vi.fn(()=>[tile]),resolveCoarse:vi.fn(()=>[] as typeof tile[]),coarseWorldSize:()=>({w:32,h:32})}
- const ctx={gl,previews:()=>previews,materialPresentations:()=>materials,layers:()=>new Map([['ink',layer]]),reveals:()=>new Map()} as unknown as LayerCompositorContext
+ const ctx={gl,previews:()=>previews,materialPresentations:()=>materials,layer:(id:string)=>id==='ink'?layer:undefined,reveals:()=>new Map()} as unknown as LayerCompositorContext
  const compositor=new LayerCompositor(ctx),during:number[]=[]
  compositor.drawTileComposite=vi.fn(()=>{during.push(mock.getMinFilter(buffer.texture)!);})
  return {mock,buffer,tile,previews,materials,layer,compositor,during}

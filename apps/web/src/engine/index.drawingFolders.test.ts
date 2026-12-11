@@ -1,3 +1,4 @@
+import { assignmentLayerId } from '@grafetto/shared'
 import { expect, it } from 'vitest'
 
 import { createTestEngine, dab, makeStroke, readTilePixels } from './testing/engineTestUtils'
@@ -54,5 +55,31 @@ it('restores a hidden folder with its own snapshot coverage for shared layer IDs
   expect(readTilePixels(engine, 'L', 0, 0, 8, 8)).toEqual(tiles[0].pixels)
   expect(engine.activateDrawingFolder('student', 'shared')).toBe(true)
   expect(engine.isOperationCoveredByLoadedSnapshot('L', 9)).toBe(false)
+  engine.destroy()
+})
+
+it('keeps namespaced layers resident while switching assignment folders', () => {
+  const { engine } = createTestEngine({ userId: 'teacher' }, { width: 8, height: 8 })
+  const alice = assignmentLayerId('alice', 'layer-1')
+  const bob = assignmentLayerId('bob', 'layer-1')
+  const aliceStroke = { ...makeStroke('alice', alice, [dab(2, 2)]), seq: 1 }
+  const bobStroke = { ...makeStroke('bob', bob, [dab(6, 6)]), seq: 1 }
+  for (const [folder, layer, stroke] of [['alice', alice, aliceStroke], ['bob', bob, bobStroke]] as const) {
+    expect(engine.prepareAssignmentDrawingFolder(folder, () => {
+      engine.setBaseLayers([layer])
+      engine.appendOperation(stroke, 'remote')
+    })).toBe(true)
+  }
+  expect(engine.activateDrawingFolder('lesson', 'alice')).toBe(true)
+  const alicePixels = readTilePixels(engine, alice, 0, 0, 8, 8)?.slice()
+  expect(alicePixels).toBeDefined()
+  expect(engine.getOperations().map(op => op.id)).toEqual([aliceStroke.id])
+
+  expect(engine.activateDrawingFolder('alice', 'bob')).toBe(true)
+  expect(engine.getOperations().map(op => op.id)).toEqual([bobStroke.id])
+  expect(readTilePixels(engine, bob, 0, 0, 8, 8)).not.toEqual(alicePixels)
+
+  expect(engine.activateDrawingFolder('bob', 'alice')).toBe(true)
+  expect(readTilePixels(engine, alice, 0, 0, 8, 8)).toEqual(alicePixels)
   engine.destroy()
 })

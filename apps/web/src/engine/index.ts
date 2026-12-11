@@ -172,6 +172,7 @@ import {
 } from './src/raster/matrix'
 import { snapToRuler, type RulerLine } from './src/input/rulerSnap'
 import { TiledLayerBuffer, LayerTilesNotReady, type TileRebuilder } from './src/buffers/TiledLayerBuffer'
+import { AssignmentLayerBuffers, type LayerBuffers } from './src/buffers/AssignmentLayerBuffers'
 import type { ILayerBuffer, PaintTarget } from './src/buffers/ILayerBuffer'
 import { TILE_SIZE, tilesOverlappingRect, tileWorldRect, type WorldRect } from './src/buffers/tileMath'
 import { packTilePixels, unpackTilePixels } from './src/buffers/pinnedTiles'
@@ -1624,7 +1625,7 @@ interface CarriedWash { key: string; userId: string; washStrokeId: string | unde
 interface DrawingFolder {
   paperWet: PaperWetness
   cancelledPeerLayers: Set<string>
-  layers: Map<string, ILayerBuffer>
+  layers: LayerBuffers
   baseLayerIds: Set<string>
   snapshots: SnapshotLedger
   snapshotIO: SnapshotIO
@@ -2312,7 +2313,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   // Layer management
   private _deferredSnapshotInstalls = new Map<string, DeferredSnapshotInstall>()
-  private _layers: Map<string, ILayerBuffer>
+  private _layers: LayerBuffers
   private _baseLayerIds: Set<string> // pre-log layers (background, initial layer)
   // (#373, #374, #522) Each layer's standing with the room's stored snapshot —
   // anything new to publish, what its restored pixels already contain, whether
@@ -2330,6 +2331,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _displayFilter: ReadonlySet<string> | null = null
   private _activeId: string | null
   private _locked: boolean
+  private readonly _assignmentSceneLayers = new Map<string, ILayerBuffer>()
   private readonly _drawingFolders = new Map<string, DrawingFolder>()
   private _preparingDrawingFolder = false
 
@@ -3124,7 +3126,7 @@ export class PencilEngine implements PencilEngineAPI {
   this._compositor = new LayerCompositor({
     gl,
     screenBuf: () => this._screenBuf,
-    layers: () => this._layers,
+    layer: id => this._layers.get(id) ?? this._assignmentSceneLayers.get(id),
     previews: () => this._previews,
     transientPreviews: () => this._asyncLocalPreviewTiles(),
     materialPresentations: () => this._materialPresentationLayers(),
@@ -3208,7 +3210,7 @@ export class PencilEngine implements PencilEngineAPI {
       screenBuf: () => this._screenBuf,
       pageSize: () => this._paper.pageSize(),
       compositeOrder: () => this._compositeOrder,
-      contentBounds: id => this.getContentBounds(id),
+      contentBounds: id => this._bufferContentBounds(this._layers.get(id) ?? this._assignmentSceneLayers.get(id)),
       // Export the material target, never the transient wet presentation.
       // The screen continues its reveal while the offscreen export draws.
       drawLayer: (frame, id, opacity, fbo, w, h) => this._drawCompositeItem(frame, id, opacity, fbo, w, h, false),
@@ -3449,13 +3451,14 @@ export class PencilEngine implements PencilEngineAPI {
     this._invalidateSplitCache()
   }
 
-  private _emptyDrawingFolder(): DrawingFolder {
+  private _emptyDrawingFolder(assignmentId?: string): DrawingFolder {
     const snapshots = new SnapshotLedger()
     const log = new OperationLog()
     log.onRevision = () => this._wakeGridResources()
     return {
       paperWet: new PaperWetness(), cancelledPeerLayers: new Set(),
-      layers: new Map(), baseLayerIds: new Set(), snapshots, snapshotIO: this._makeSnapshotIO(snapshots),
+      layers: assignmentId === undefined ? new Map() : new AssignmentLayerBuffers(assignmentId, this._assignmentSceneLayers),
+      baseLayerIds: new Set(), snapshots, snapshotIO: this._makeSnapshotIO(snapshots),
       log, checkpoints: new CheckpointStore(CHECKPOINT_BUDGET_BYTES,
         op => this._isCanonicalBeginOperation(op) && strokeDabs(op as StrokeOperation).some(isGridRenderableDab137)),
       compositeOrder: [], displayFilter: null, activeId: null, backgroundVisible: true,
@@ -3465,6 +3468,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _releaseDrawingFolder(folder: DrawingFolder): void {
     for (const buffer of folder.layers.values()) buffer.destroy()
+    folder.layers.clear()
     folder.checkpoints.clear()
   }
 
@@ -3492,14 +3496,22 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** Prepare a folder without placing its layers in the active layer tree.
    * The callback must complete synchronously and leave all buffers settled. */
+  prepareAssignmentDrawingFolder(id: string, draw: () => void, reset = true): boolean {
+    return this._prepareDrawingFolder(id, draw, reset, id)
+  }
+
   prepareDrawingFolder(id: string, draw: () => void, reset = true): boolean {
+    return this._prepareDrawingFolder(id, draw, reset)
+  }
+
+  private _prepareDrawingFolder(id: string, draw: () => void, reset: boolean, assignmentId?: string): boolean {
     if (!this._canChangeDrawingFolder()) return false
     if (reset) this.discardDrawingFolder(id)
     const folder = this._drawingFolders.get(id)
     if (!reset && !folder) return false
     this._drawingFolders.delete(id)
     const active = this._captureDrawingFolder()
-    this._installDrawingFolder(folder ?? this._emptyDrawingFolder())
+    this._installDrawingFolder(folder ?? this._emptyDrawingFolder(assignmentId))
     this._displaySuspendDepth++
     this._preparingDrawingFolder = true
     try {
@@ -4851,9 +4863,11 @@ export class PencilEngine implements PencilEngineAPI {
    *  tightenContentBounds, which the transform gizmo calls before reading
    *  this. */
   getContentBounds(layerId: string): { x: number; y: number; width: number; height: number } | null {
-    const layerBuf = this._layers.get(layerId)
-    if (!layerBuf) return null
-    const rect = layerBuf.getContentBoundsWorld()
+    return this._bufferContentBounds(this._layers.get(layerId))
+  }
+
+  private _bufferContentBounds(layerBuf: ILayerBuffer | undefined) {
+    const rect = layerBuf?.getContentBoundsWorld()
     if (!rect) return null
     return { x: rect.minX, y: rect.minY, width: rect.maxX - rect.minX, height: rect.maxY - rect.minY }
   }

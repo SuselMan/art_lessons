@@ -47,7 +47,7 @@ export interface LayerMaterialPresentation {
 export interface LayerCompositorContext {
   readonly gl: WebGLRenderingContext
   screenBuf(): WebGLBuffer
-  layers(): ReadonlyMap<string, ILayerBuffer>
+  layer(id: string): ILayerBuffer | undefined
   previews(): LayerPreviews
   materialPresentations?(): ReadonlyMap<string, LayerMaterialPresentation>
   transientPreviews?(): ReadonlyMap<string, readonly PreviewTile[]>
@@ -173,7 +173,7 @@ export class LayerCompositor {
       }
       if (!areaPreview) return
     }
-    const buf = this.ctx.layers().get(id)
+    const buf = this.ctx.layer(id)
     if (!buf) return
 
     if (areaPreview) {
