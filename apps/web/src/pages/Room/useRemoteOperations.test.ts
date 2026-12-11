@@ -18,10 +18,17 @@ vi.mock('react', () => ({
   },
 }))
 vi.mock('./net/snapshotRestore', () => ({ restoreLatestSnapshot: vi.fn(), walkHistoryBackward: vi.fn(async () => {}) }))
-import { useRemoteOperations } from './useRemoteOperations'
+import { useRemoteOperations as runRemoteOperations } from './useRemoteOperations'
+import { useRoomStore } from '../../stores/roomStore'
 import { walkHistoryBackward } from './net/snapshotRestore'
 import { createTestEngine, dab, makeStroke } from '../../engine/testing/engineTestUtils'
 import { createBrushRandomStrokeId } from '@grafetto/shared'
+
+// Navigation updates the room store before the hook renders on the new board.
+function useRemoteOperations(deps: RemoteOperationsDeps) {
+  useRoomStore.setState({ boardId: deps.boardId })
+  return runRemoteOperations(deps)
+}
 
 describe('Room repair hook render identity', () => {
   it('keeps repair/restore/backfill callbacks stable across board changes and calls the latest failure handler', async () => {
