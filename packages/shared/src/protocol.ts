@@ -317,6 +317,7 @@ export type ServerToClientEvents = {
   // client (reliable history spec v0.2, §11). `seq` is carried at the top
   // level (not just inside `operation`, where it's optional until stamped)
   // so logging/replay/gap-detection never has to reach into the union.
+  assignment_canvas_confirmed: (msg: { folderId: string; operation: Operation }) => void
   operation_confirmed: (msg: { seq: number; operation: Operation }) => void
   // (#429) A peer's in-progress stroke, relayed as it is drawn — see
   // StrokeLiveData. Sent via `socket.to`, not `io.to`: unlike
@@ -518,6 +519,7 @@ export type ClientToServerEvents = {
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation
   // follows through `operation` above.
+  assignment_canvas_operation: (request: { folderId: string; operation: Operation }, ack: (result: SendResult) => void) => void
   assignment_canvas_history: (
     request: { folderId: string; afterSeq: number },
     ack: (result:

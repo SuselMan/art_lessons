@@ -515,7 +515,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     socket.join(userChannel(socket.data.userId!))
     registerBoardObserver(socket, log, admitRoomLoad, lessonChannel)
     const resetClassFolders = classFolders.register(socket)
-    registerAssignmentCanvasHistory(socket, log)
+    registerAssignmentCanvasHistory(socket, log, (lessonId, folderId, operation) => {
+      for (const id of io.sockets.adapter.rooms.get(lessonChannel(lessonId)) ?? []) {
+        const recipient = io.sockets.sockets.get(id)
+        if (!recipient?.data.userId || recipient.data.observer || recipient.data.lessonId !== lessonId) continue
+        if (!canSeeLessonBoard(lessonId, folderId, recipient.data.userId)) continue
+        recipient.emit('assignment_canvas_confirmed', { folderId, operation })
+      }
+    })
 
     socket.on('voice_presence', state => {
       const { lessonId, userId, observer, voice } = socket.data
@@ -1041,10 +1048,10 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     socket.on('publish_class_preview', (boardId, bytes: unknown) => {
       const { roomId, userId, lessonId, observer } = socket.data
       const now = Date.now()
-      if (boardId !== roomId || !roomId || !userId || !lessonId || observer || now - lastClassPreviewAt < 400) return
+      if (!roomId || !userId || !lessonId || observer || now - lastClassPreviewAt < 400) return
       if (!Buffer.isBuffer(bytes) || bytes.length < 16 || bytes.length > 64 * 1024) return
       if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') return
-      if (!getLessonBoards(lessonId)?.some(board => board.id === roomId && board.ownerId === userId)) return
+      if (!getLessonBoards(lessonId)?.some(board => board.id === boardId && board.ownerId === userId && (boardId === roomId || board.canvasFolder))) return
       lastClassPreviewAt = now
       const updatedAt = new Date(now).toISOString()
       const payload = new Uint8Array(bytes).buffer
@@ -1052,8 +1059,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       for (const id of recipients ?? []) {
         const recipient = io.sockets.sockets.get(id)
         if (!recipient?.data.userId || recipient.data.previewLessonId !== lessonId) continue
-        if (!canSeeLessonBoard(lessonId, roomId, recipient.data.userId)) continue
-        recipient.volatile.emit('class_preview', { boardId: roomId, updatedAt, bytes: payload })
+        if (!canSeeLessonBoard(lessonId, boardId, recipient.data.userId)) continue
+        recipient.volatile.emit('class_preview', { boardId, updatedAt, bytes: payload })
       }
     })
 

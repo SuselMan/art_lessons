@@ -1,4 +1,4 @@
-import type { Operation } from '@grafetto/shared'
+import type { Operation, RejectReason } from '@grafetto/shared'
 
 import { prisma } from '../db/prisma.js'
 
@@ -24,20 +24,37 @@ export async function readAssignmentCanvasHistory(folderId: string, afterSeq: nu
 
 /** Persist an already authorized operation. The row lock serializes writers
  * in this folder, and the cursor advances only when the operation commits. */
-export function appendAssignmentCanvasOperation(folderId: string, op: Operation) {
+type AppendResult =
+  | { operation: Operation; duplicate: boolean }
+  | { reason: RejectReason }
+
+export function appendAssignmentCanvasOperation(
+  folderId: string,
+  op: Operation,
+  validate: (history: Operation[]) => RejectReason | null,
+): Promise<AppendResult> {
   return prisma.$transaction(async tx => {
     const [folder] = await tx.$queryRaw<{ nextSeq: number }[]>`
       SELECT "nextSeq" FROM "AssignmentCanvasFolder" WHERE id = ${folderId} FOR UPDATE
     `
-    if (!folder) return null
+    if (!folder) return { reason: 'target_gone' }
     const existing = await tx.assignmentCanvasOperation.findUnique({
       where: { id: op.id },
       select: { folderId: true, userId: true, data: true },
     })
     if (existing) {
       return existing.folderId === folderId && existing.userId === op.userId
-        ? existing.data as Operation : null
+        ? { operation: existing.data as Operation, duplicate: true }
+        : { reason: 'invalid_operation' }
     }
+
+    const history = await tx.assignmentCanvasOperation.findMany({
+      where: { folderId },
+      orderBy: { seq: 'asc' },
+      select: { data: true },
+    })
+    const reason = validate(history.map(row => row.data as Operation))
+    if (reason) return { reason }
 
     const stamped = { ...op, seq: folder.nextSeq }
     await tx.assignmentCanvasOperation.create({
@@ -47,6 +64,6 @@ export function appendAssignmentCanvasOperation(folderId: string, op: Operation)
       where: { id: folderId },
       data: { nextSeq: { increment: 1 } },
     })
-    return stamped
+    return { operation: stamped, duplicate: false }
   })
 }

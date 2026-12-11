@@ -10,13 +10,14 @@ export function isFolder(item: LayerItem): item is LayerFolder {
 export function insertAssignmentLayers(
   lesson: LayerState, folderId: string, name: string, canvas: LayerState,
 ): LayerState {
-  const scopedId = (id: string) => assignmentLayerId(folderId, id)
-  const children = (ids: string[]) => ids.filter(id => id !== BACKGROUND_LAYER_ID).map(scopedId)
-  const rootId = scopedId('')
+  const rootId = assignmentLayerId(folderId, '')
+  const scopedId = (id: string) => id.startsWith(rootId) ? id : assignmentLayerId(folderId, id)
+  const isBackground = (id: string) => id === BACKGROUND_LAYER_ID || id === scopedId(BACKGROUND_LAYER_ID)
+  const children = (ids: string[]) => ids.filter(id => !isBackground(id)).map(scopedId)
   const previous = new Set(collectDescendants(lesson, rootId))
   const items = Object.fromEntries(Object.entries(lesson.items).filter(([id]) => !previous.has(id)))
   for (const [id, item] of Object.entries(canvas.items)) {
-    if (id === BACKGROUND_LAYER_ID) continue
+    if (isBackground(id)) continue
     const mappedId = scopedId(id)
     items[mappedId] = item.kind === 'folder'
       ? { ...item, id: mappedId, children: children(item.children) }

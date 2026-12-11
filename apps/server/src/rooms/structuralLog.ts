@@ -79,8 +79,8 @@ export function advanceStructuralLog(entries: StructuralEntry[], op: Operation):
   }
 }
 
-export function deriveLayerIds(entries: readonly StructuralEntry[]): { aliveIds: Set<string>; deletedIds: Set<string> } {
-  const aliveIds = new Set<string>(IMPLICIT_LAYER_IDS)
+export function deriveLayerIds(entries: readonly StructuralEntry[], implicitLayerIds = IMPLICIT_LAYER_IDS): { aliveIds: Set<string>; deletedIds: Set<string> } {
+  const aliveIds = new Set<string>(implicitLayerIds)
   const deletedIds = new Set<string>()
   for (const entry of entries) {
     if (entry.state !== 'done') continue
