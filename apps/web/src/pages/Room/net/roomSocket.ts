@@ -9,6 +9,7 @@ import type { PencilEngineAPI } from '../../../engine'
 import { BANNED_ERROR_CODE, noteBanned } from '../../../lib/api/banned'
 import { prepareBrushPresets, setBrushRoomScope, loadBrushLibrary, refreshBrushLibrary } from '../../../lib/api/brushLibrary'
 import { dismissNotice, notifyError } from '../../../stores/noticeStore'
+import { useRoomStore } from '../../../stores/roomStore'
 import { createBoardEventHandlers } from './boardEvents'
 import { createConfirmedStreamHandler, type ConfirmedStreamDeps } from './confirmedStream'
 import { createJoinFlow, type JoinFlowDeps } from './joinFlow'
@@ -119,6 +120,11 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
     },
   })
   switchBoardRef.current = next => { void switchBoard(next) }
+  // The initial room_state precedes the join ack. Once we know who joined,
+  // target their assignment even if they already had a folder in the roster.
+  const unsubscribeAssignmentEntry = useRoomStore.subscribe((state, previous) => {
+    if (state.userId !== previous.userId && state.boards.some(board => board.canvasFolder)) maybeFollow()
+  })
   // (#346) Published for the paper retry, which lives outside this function —
   // see requestFullResyncRef's own comment in Room.
   requestFullResyncRef.current = requestFullResync
@@ -255,6 +261,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
 
   return () => {
     disposed = true
+    unsubscribeAssignmentEntry()
     if (brushNotice) dismissNotice(brushNotice)
     brushes.cancel()
     setBrushRoomScope(undefined)
