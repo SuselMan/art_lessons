@@ -270,7 +270,60 @@ model Assignment {
   endedAt     DateTime?
   boards      Room[]         @relation("AssignmentBoards")
 
+  folders     AssignmentCanvasFolder[]
+
   @@index([lessonId, order])
+}
+
+// A personal canvas in the assignment's lesson. Its id also identifies
+// the hidden root of its layer tree. Keeping the replay cursor and snapshot
+// structure on the folder lets each authorized viewer catch up independently.
+model AssignmentCanvasFolder {
+  id           String                           @id @default(uuid())
+  assignmentId String
+  assignment   Assignment                       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  ownerId      String
+  name         String
+  createdAt    DateTime                          @default(now())
+  nextSeq      Int                               @default(1)
+  operations   AssignmentCanvasOperation[]
+  checkpoints  AssignmentCanvasLayerCheckpoint[]
+  structure    AssignmentCanvasStructure?
+
+  @@unique([assignmentId, ownerId])
+}
+
+model AssignmentCanvasOperation {
+  id        String                 @id
+  folderId  String
+  folder    AssignmentCanvasFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  seq       Int
+  userId    String
+  data      Json
+  createdAt DateTime               @default(now())
+
+  @@unique([folderId, seq])
+}
+
+model AssignmentCanvasLayerCheckpoint {
+  folderId     String
+  folder       AssignmentCanvasFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  layerId      String
+  seq          Int
+  data         Bytes
+  hash         String
+  verification String                 @default("unverified")
+  createdAt    DateTime               @default(now())
+
+  @@id([folderId, layerId, seq])
+}
+
+model AssignmentCanvasStructure {
+  folderId  String                 @id
+  folder    AssignmentCanvasFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  seq       Int
+  state     Json
+  updatedAt DateTime               @updatedAt
 }
 
 enum AssignmentSeed {
