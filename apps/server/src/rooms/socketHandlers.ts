@@ -33,7 +33,7 @@ import { describeClient } from '../health/clientDescription.js'
 import { createSnapshotLagWatch } from '../health/snapshotLagWatch.js'
 import { reportException, reportIssue } from '../instrument.js'
 import { prisma } from '../db/prisma.js'
-import { flushRoomWrites, rooms } from './roomRegistry.js'
+import { enqueueWrite, flushRoomWrites, rooms } from './roomRegistry.js'
 import { advanceGeneratorInput264, isGeneratorLiveInput264, isGeneratorInputStrokeChunk264 } from '@grafetto/shared'
 import { unfinishedGenerators264 } from './generatorOrder264.wip.js'
 
@@ -527,6 +527,20 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (voice?.lessonId === next?.lessonId && voice?.speaking === next?.speaking) return
       socket.data.voice = next
       broadcastVoicePresence(io, lessonId)
+    })
+
+    socket.on('enable_room_voice', () => {
+      const { lessonId, userId, observer } = socket.data
+      const lesson = lessonId ? rooms.get(lessonId) : undefined
+      if (observer || !lessonId || !userId || !lesson || lesson.room.ownerId !== userId
+        || !getParticipant(lessonId, userId) || lesson.room.voiceEnabled) return
+
+      enqueueWrite(lessonId, async () => {
+        if (lesson.room.voiceEnabled) return
+        await prisma.room.update({ where: { id: lessonId }, data: { voiceEnabled: true } })
+        lesson.room = { ...lesson.room, voiceEnabled: true }
+        io.to(lessonChannel(lessonId)).emit('room_voice_enabled', { lessonId })
+      })
     })
 
     socket.on('join_voice', async ack => {

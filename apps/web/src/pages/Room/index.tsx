@@ -18,7 +18,7 @@ import {
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
 import { useRoomVoice } from './useRoomVoice'
-import { VoiceDeviceSettings } from './panels/VoiceControls'
+import { VoiceSettings } from './panels/VoiceControls'
 import { ClassChrome } from './panels/ClassChrome'
 import { SettingsPanel } from '../../components/SettingsPanel'
 import { FloatingToolPanel, type PanelFlyout } from '../../components/FloatingToolPanel'
@@ -1566,7 +1566,7 @@ function RoomEditor() {
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
           roomId={lessonId}
-          soundContent={config?.voiceEnabled && <VoiceDeviceSettings voice={voice} />}
+          soundContent={(isOwner || config?.voiceEnabled) && <VoiceSettings voice={voice} enabled={config?.voiceEnabled === true} onEnable={isOwner && connected ? () => socketRef.current?.emit('enable_room_voice') : undefined} />}
           isOwner={isOwner}
           toolsContent={<Button size="md" variant="secondary" onClick={openGallery}><Icon name="add" />{t('gallery.more')}</Button>}
           enabledTools={enabledTools}

@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { joinRoom, waitForRoomReady } from '../support/room'
 
-test.skip(!process.env.LIVEKIT_URL, 'Requires a local LiveKit instance')
-
 test.use({
   video: 'off',
   launchOptions: {
@@ -26,12 +24,12 @@ function hasLiveAudio(page: Page) {
 }
 
 test('joins muted, relays audio and shows the active speaker in the class', async ({ page, browser }) => {
+  test.skip(!process.env.LIVEKIT_URL, 'Requires a local LiveKit instance')
   await page.goto('/create')
   await page.locator('form input[type=text]').first().fill('Voice lesson')
   await page.getByRole('tab', { name: 'Tools' }).click()
   const toggle = page.getByRole('switch', { name: 'Voice chat' })
-  await expect(toggle).not.toBeChecked()
-  await toggle.click()
+  await expect(toggle).toBeChecked()
   await page.locator('form button[type=submit]').click()
   await page.waitForURL(/\/room\/[^/]+$/)
   await waitForRoomReady(page)
@@ -63,6 +61,35 @@ test('joins muted, relays audio and shows the active speaker in the class', asyn
     await page.getByRole('button', { name: 'Leave voice' }).click()
     await expect(student.getByText('Speaking', { exact: true })).toHaveCount(0)
     await expect.poll(() => hasLiveAudio(student)).toBe(false)
+  } finally {
+    await student.close()
+  }
+})
+
+test('enables voice in a room that was created with it off', async ({ page, browser }) => {
+  await page.goto('/create')
+  await page.locator('form input[type=text]').first().fill('Voice settings lesson')
+  await page.getByRole('tab', { name: 'Tools' }).click()
+  const toggle = page.getByRole('switch', { name: 'Voice chat' })
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await page.locator('form button[type=submit]').click()
+  await page.waitForURL(/\/room\/[^/]+$/)
+  await waitForRoomReady(page)
+
+  const roomId = new URL(page.url()).pathname.split('/').pop()!
+  const student = await browser.newPage({ viewport: { width: 1400, height: 900 } })
+  try {
+    await joinRoom(student, roomId)
+    await openClass(student)
+    await expect(student.getByRole('button', { name: 'Join voice' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+    await page.getByRole('tab', { name: 'Sound' }).click()
+    await page.getByRole('button', { name: 'Enable voice chat' }).click()
+    await expect(page.getByRole('combobox', { name: 'Microphone' })).toBeVisible()
+    await expect(student.getByRole('button', { name: 'Join voice' })).toBeVisible()
   } finally {
     await student.close()
   }

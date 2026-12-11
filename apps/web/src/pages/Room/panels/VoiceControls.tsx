@@ -33,7 +33,13 @@ export function VoiceControls({ voice }: VoiceProps) {
   )
 }
 
-export function VoiceDeviceSettings({ voice }: VoiceProps) {
+export function VoiceSettings({ voice, enabled, onEnable }: VoiceProps & { enabled: boolean; onEnable?: () => void }) {
+  const t = useT()
+  if (enabled) return <VoiceDeviceSettings voice={voice} />
+  return onEnable ? <Button variant="secondary" onClick={onEnable}>{t('voice.enable')}</Button> : null
+}
+
+function VoiceDeviceSettings({ voice }: VoiceProps) {
   const t = useT()
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   useEffect(() => {

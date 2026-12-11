@@ -234,6 +234,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('palette_updated',            ordered(control.palette_updated))
   socket.on('room_frozen_changed',        ordered(control.room_frozen_changed))
   socket.on('room_brush_selection_changed', () => { void refreshBrushLibrary().catch(error => console.warn('Brush selection refresh failed', error)) })
+  socket.on('room_voice_enabled',         ordered(control.room_voice_enabled))
   socket.on('room_tools_changed',         ordered(control.room_tools_changed))
   socket.on('room_closed_changed',        ordered(control.room_closed_changed))
   socket.on('participant_frozen_changed', ordered(control.participant_frozen_changed))

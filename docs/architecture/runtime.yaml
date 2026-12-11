@@ -226,6 +226,7 @@ links:
     messages:
       - { dir: '→', name: create_room, type: 'Room, JoinResult', note: 'ответ через ack' }
       - { dir: '→', name: join_room, type: 'JoinResult', note: 'в запросе — последний известный seq' }
+      - { dir: '→', name: enable_room_voice, type: 'void', runtime: 'только владелец урока' }
       - { dir: '→', name: join_voice, type: 'ack', note: 'краткоживущий токен LiveKit для участника урока' }
       - { dir: '→', name: voice_presence, type: 'state', note: 'запрос текущего списка или собственный статус подключения и речи' }
       - { dir: '→', name: observe_board, type: 'JoinResult', note: 'отдельный read-only iframe: без участия в roster и смены доски ученика' }
@@ -252,6 +253,7 @@ links:
       - { dir: '←', name: class_folder_operation, type: 'boardId, Operation' }
       - { dir: '←', name: class_preview, type: 'boardId, updatedAt, bytes', runtime: 'только получателям с доступом к работе' }
       - { dir: '←', name: room_state, type: 'Room, Operation[], Participant[], LessonState', note: 'всё для входа: комната, хвост лога, участники' }
+      - { dir: '←', name: room_voice_enabled, type: 'lessonId' }
       - { dir: '←', name: voice_presence, type: 'participants', note: 'голосовой статус участников урока' }
       - { dir: '←', name: operation_confirmed, type: 'seq, Operation', note: 'подтверждение — операция получила место в общем порядке' }
       - { dir: '←', name: peer_stroke_live, type: 'StrokeLiveData' }

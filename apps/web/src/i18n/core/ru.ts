@@ -71,6 +71,7 @@ export const ru: Dictionary = {
   'common.moreInfo': 'Подробнее',
   'access.resetConfirm': 'Подтвердить: вход по ссылке без пароля',
   'common.close': 'Закрыть',
+  'voice.enable': 'Включить голосовой чат',
   'voice.title': 'Голосовой чат',
   'voice.sound': 'Звук',
   'voice.microphone': 'Микрофон',

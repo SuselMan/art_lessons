@@ -82,6 +82,7 @@ export const en = {
   'common.moreInfo': 'More information',
   'access.resetConfirm': 'Confirm reset: anyone with the link, without a password',
   'common.close': 'Close',
+  'voice.enable': 'Enable voice chat',
   'voice.title': 'Voice chat',
   'voice.sound': 'Sound',
   'voice.microphone': 'Microphone',

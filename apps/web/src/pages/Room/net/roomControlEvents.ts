@@ -13,7 +13,7 @@ import { applyJoinRequestCreated, applyJoinRequestResolved } from './joinQueue'
 
 export type RoomControlEventHandlers = Pick<ServerToClientEvents,
   | 'palette_updated' | 'room_frozen_changed' | 'room_tools_changed' | 'room_closed_changed'
-  | 'participant_frozen_changed' | 'join_request_resolved' | 'join_request_created' | 'kicked'>
+  | 'room_voice_enabled' | 'participant_frozen_changed' | 'join_request_resolved' | 'join_request_created' | 'kicked'>
 
 export interface RoomControlEventDeps {
   engineRef: RefObject<Pick<PencilEngineAPI, 'endPeerLiveStroke'> | null>
@@ -78,6 +78,12 @@ export function createRoomControlEventHandlers({
     // everyone including them, because the effect is local and immediate on
     // every screen: the buttons go, and a hand holding one of the withdrawn
     // tools has to be given something else (see the effect near selectTool).
+    room_voice_enabled: ({ lessonId }) => {
+      useRoomStore.setState(state => state.lessonId === lessonId && state.room
+        ? { room: { ...state.room, voiceEnabled: true } }
+        : state)
+    },
+
     room_tools_changed: ({ enabledTools: next }) => {
       useRoomStore.getState().setRoomEnabledTools(next)
     },

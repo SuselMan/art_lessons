@@ -184,7 +184,7 @@ export function CreateRoom() {
   // panel the room's own settings use, so the two cannot drift into disagreeing
   // about what an invite list is.
   const [access,      setAccess]      = useState<RoomAccessDraft>(EMPTY_ROOM_ACCESS_DRAFT)
-  const [voiceEnabled, setVoiceEnabled] = useState(false)
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
   // (#548) Which tools the room offers. `undefined` = all of them, and that is
   // what gets stored — never a list of all fifteen, or the next tool this app
   // ships would be excluded from every room created today.

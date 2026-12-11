@@ -262,6 +262,21 @@ describe('join_room to a board on a live socket (#176)', () => {
   })
 })
 
+it('enables voice on the lesson only for its owner and broadcasts across boards', async () => {
+  const { lessonId, boardId, teacher, student } = await classroom()
+  await join(student, boardId, 'Alice')
+  const denied = silent(teacher, 'room_voice_enabled')
+  student.emit('enable_room_voice')
+  await denied
+  expect(mockPrisma.room.update).not.toHaveBeenCalled()
+
+  const enabled = next(student, 'room_voice_enabled')
+  teacher.emit('enable_room_voice')
+  expect(await enabled).toEqual({ lessonId })
+  expect(mockPrisma.room.update).toHaveBeenCalledWith({ where: { id: lessonId }, data: { voiceEnabled: true } })
+  expect(getRoomSnapshot(boardId, undefined, 'student')?.room.voiceEnabled).toBe(true)
+})
+
 describe('set_active_board (#176)', () => {
   it('is refused for a student: nothing broadcast, nothing persisted', async () => {
     const { boardId, teacher, student } = await classroom()

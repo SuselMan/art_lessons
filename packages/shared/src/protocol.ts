@@ -346,6 +346,7 @@ export type ServerToClientEvents = {
   // control that lands only after everyone reloads is one nobody will reach
   // for mid-lesson. `undefined` is the unrestricted room, same as on `Room`.
   room_brush_selection_changed: () => void
+  room_voice_enabled: (data: { lessonId: string }) => void
   voice_presence: (data: { lessonId: string; participants: { userId: string; speaking: boolean }[] }) => void
   room_tools_changed: (data: { enabledTools?: ToggleableTool[] }) => void
   // (#254/#257 epic) Broadcast to the whole room whenever `set_participant_frozen`
@@ -489,6 +490,7 @@ export type ClientToServerEvents = {
     ack: (result: JoinResult) => void,
   ) => void
   voice_presence: (state: { joined: boolean; speaking: boolean } | null) => void
+  enable_room_voice: () => void
   join_voice: (ack: (result: { ok: true; url: string; token: string } | { ok: false }) => void) => void
   join_room: (
     data: { roomId: string; password?: string; name: string; lastKnownSeq?: number },
