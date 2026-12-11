@@ -74,7 +74,7 @@ export function useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, p
   const checkSnapshotBoundary = useCallback(() => {
     const engine = engineRef.current
     const uploader = snapshotUploaderRef.current
-    if (!engine || !uploader) return
+    if (!engine || !uploader || useRoomStore.getState().assignmentCanvasId) return
     const plan = snapshotGateRef.current.observe({
       latestKnownSeq: latestKnownSeqRef.current,
       pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
@@ -92,7 +92,7 @@ export function useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, p
     if (!snapshotUploader) return
     const timer = setInterval(() => {
       const engine = engineRef.current
-      if (!engine || pendingIdsRef.current.size) return
+      if (!engine || pendingIdsRef.current.size || useRoomStore.getState().assignmentCanvasId) return
       const seq = snapshotGateRef.current.firstSnapshotWatermark({
         latestKnownSeq: latestKnownSeqRef.current,
         pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),

@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { io, type Socket } from 'socket.io-client'
 import clsx from 'clsx'
 import type {
-  Operation,
+  Operation, LayerState,
   ClientToServerEvents, ServerToClientEvents,
 } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
@@ -66,6 +66,7 @@ import { useEngineDevOptions } from './useEngineDevOptions'
 import { useMinimalUi } from './useMinimalUi'
 import { useLessonActions } from './useLessonActions'
 import { useBoardActions } from './useBoardActions'
+import { useAssignmentCanvases, sendAssignmentOperation } from './useAssignmentCanvases'
 import { useClassView } from './useClassView'
 import { useServerClockSync } from './net/useServerClockSync'
 import { useLogDerivedState } from './useLogDerivedState'
@@ -587,8 +588,9 @@ function RoomEditor() {
   const { selectBoard, returnToTeacher } = boardActions
   // (#493) Where each board goes on screen, and the class-mode requests — see
   // useClassView.
+  const [shownAssignment, setShownAssignment] = useState<string | null>(null)
   const classView = useClassView({
-    socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId, participants, myUserId, isOwner, compact,
+    socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId: shownAssignment ?? boardId, participants, myUserId, isOwner, compact,
   })
   const {
     onPersonalBoard, readOnlyBoard, myHandRaised, bakesPreviewHere, setHandRaised, setClassVisibility,
@@ -667,7 +669,12 @@ function RoomEditor() {
   // (#148, #169, #386, #508) The store's layer state and annotations, derived
   // from the engine's log — coalesced per burst, or now — see
   // useLogDerivedState.
-  const { restoredLayerStateRef, syncFromLog, syncFromLogNow } = useLogDerivedState({ engineRef })
+  const assignmentBaseRef = useRef<LayerState | null>(null)
+  const { restoredLayerStateRef, syncFromLog, syncFromLogNow } = useLogDerivedState({ engineRef, assignmentBaseRef })
+  const { runtime: assignmentRuntime, wanted: wantedAssignment } = useAssignmentCanvases({
+    boardId, lessonId: knownLessonId, ready: roomContentReady, engineEpoch, engineRef, socketRef, assignmentBaseRef,
+    setShown: setShownAssignment, syncLayers: syncFromLogNow, resolveTransform: resolveTransformCommit,
+  })
   syncFromLogRef.current = syncFromLog
   // (#289 §17, #312) Work the server refused as `target_gone`, brought back on
   // fresh layers and reported — see useLostWork.
@@ -699,7 +706,8 @@ function RoomEditor() {
   } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
   const previewScheduleRef = useLivePreviewBake({
-    engineRef, boardId, active: bakesPreviewHere, personal: onPersonalBoard, socketRef,
+    engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere, personal: onPersonalBoard, socketRef,
+    assignmentCanvas: shownAssignment !== null,
     canBake: () => roomContentReadyRef.current && snapshotGateRef.current.ready() && !replayIncompleteRef.current
       && !pendingSnapshotRef.current && Array.from(pendingPreviewsRef.current.commitSeqs()).length === 0,
   })
@@ -845,7 +853,7 @@ function RoomEditor() {
   const folderTiles = classView.gridTiles.length ? classView.gridTiles
     : classView.barTiles.length ? classView.barTiles : classView.activeTiles
   const proposedFolderBoards = folderTiles
-    .slice(0, 4).map(tile => tile.board.id).sort().join(',')
+    .filter(tile => !tile.board.canvasFolder).slice(0, 4).map(tile => tile.board.id).sort().join(',')
   const folderBoardsRef = useRef(proposedFolderBoards)
   // Opening a tile closes the grid before the server answers the page turn.
   if (!wantedBoardRef.current) folderBoardsRef.current = proposedFolderBoards
@@ -1040,9 +1048,11 @@ function RoomEditor() {
         // channel — see engineNetwork.ts.
         ...createEngineNetworkCallbacks({
           engineRef, appliedOpIdsRef, pendingIdsRef, getOutbox: () => binding.outbox, markActive, pendingPreviewsRef,
+          sendAssignmentOperation: op => sendAssignmentOperation(assignmentRuntime.current?.outbox(), op),
+          assignmentActive: () => Boolean(assignmentRuntime.current?.active()),
           applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, previewScheduleRef,
-          sendLive: data => { if (socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live', data) },
-          sendLiveEnd: data => { if (socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live_end', data) },
+          sendLive: data => { if (!assignmentRuntime.current?.active() && socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live', data) },
+          sendLiveEnd: data => { if (!assignmentRuntime.current?.active() && socketBoardRef.current === binding.boardId) socketRef.current?.emit('stroke_live_end', data) },
         }),
         onSnapshotHistoryRepairNeeded: () => repairSnapshotHistory(engine, binding.boardId),
         // (#480) Движку некому докладывать самому — см. PencilEngineOptions.onInvariant.
@@ -1181,7 +1191,9 @@ function RoomEditor() {
   // (#493) How an operation leaves this client — optimistic, through the
   // outbox, or refused — and undo/redo, in useOperationDispatch.
   const { dispatchOp, handleUndo, handleRedo } = useOperationDispatch({
-    roomContentReady, editingBlocked, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
+    roomContentReady, editingBlocked, connected, outbox: {
+      enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
+    }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
   })
 
@@ -1391,6 +1403,18 @@ function RoomEditor() {
         if (next) setEverConnected(true)
       },
       onConnectFailure: () => setInitialConnectFailed(true),
+      routeAssignmentCanvas: next => {
+        if (assignmentRuntime.current) return assignmentRuntime.current.route(next)
+        if (!useRoomStore.getState().boards.some(board => board.id === next && board.canvasFolder)) return false
+        wantedAssignment.current = next
+        return true
+      },
+      shownAssignmentCanvas: () => assignmentRuntime.current?.active() ?? null,
+      beforeTransportRestore: async () => assignmentRuntime.current?.restoreTransport(),
+      deferTransportConfirmation: apply => {
+        if (assignmentRuntime.current) assignmentRuntime.current.defer(apply)
+        else apply()
+      },
       ...stream, engineRef, socketRef, switchBoardRef, requestFullResyncRef, outboxRef,
       boardIdRef, wantedBoardRef, socketBoardRef, isOwnerRef, roomContentReadyRef,
       hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, tRef, retryJoinRef, setJoinState, queryClient,

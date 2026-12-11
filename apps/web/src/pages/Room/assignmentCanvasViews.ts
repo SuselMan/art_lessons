@@ -1,6 +1,6 @@
 import { assignmentLayerId, BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, type LayerState, type Operation } from '@grafetto/shared'
 
-import type { PencilEngine } from '../../engine'
+import type { PencilEngineAPI } from '../../engine'
 import { hexToRgb } from '../../lib/browser/color'
 import { computeCompositeOrder, insertAssignmentLayers, projectAssignmentLayers, replayLayerState } from '../../lib/layers/layers'
 import { makeInitialLayerState } from '../../stores/slices/layerSlice'
@@ -22,10 +22,10 @@ export class AssignmentCanvasViews {
   private lessonLayers = makeInitialLayerState()
   private activeFolder: string | null = null
 
-  private readonly engine: PencilEngine
+  private readonly engine: PencilEngineAPI
   private readonly transportBoard: string
 
-  constructor(engine: PencilEngine, transportBoard: string) {
+  constructor(engine: PencilEngineAPI, transportBoard: string) {
     this.engine = engine
     this.transportBoard = transportBoard
   }

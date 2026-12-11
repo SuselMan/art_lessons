@@ -1,0 +1,185 @@
+import { useEffect, useRef, type RefObject } from 'react'
+
+import type { LayerState, Operation } from '@grafetto/shared'
+
+import type { PencilEngineAPI } from '../../engine'
+import { prepareBrushPresets } from '../../lib/api/brushLibrary'
+import { useRoomStore } from '../../stores/roomStore'
+import { AssignmentCanvasViews } from './assignmentCanvasViews'
+import { createAssignmentCanvasOutbox } from './net/assignmentCanvasOutbox'
+import { subscribeToAssignmentCanvases } from './net/assignmentCanvasStream'
+import type { Outbox } from './net/outbox'
+import type { RoomSocket } from './net/roomSocket'
+
+interface Dependencies {
+  boardId: string | null
+  lessonId: string | null
+  ready: boolean
+  engineEpoch: number
+  engineRef: RefObject<PencilEngineAPI | null>
+  socketRef: RefObject<RoomSocket | null>
+  assignmentBaseRef: RefObject<LayerState | null>
+  setShown: (id: string | null) => void
+  syncLayers: () => void
+  resolveTransform: (id: string) => void
+}
+
+export function useAssignmentCanvases(deps: Dependencies) {
+  const { boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef,
+    setShown, syncLayers, resolveTransform } = deps
+  const runtime = useRef<{
+    active: () => string | null
+    route: (id: string) => boolean
+    restoreTransport: () => Promise<void>
+    defer: (apply: () => void) => void
+    outbox: () => Outbox | undefined
+  } | null>(null)
+  const wanted = useRef<string | null>(null)
+
+  useEffect(() => {
+    const engine = engineRef.current
+    const socket = socketRef.current
+    if (!boardId || !lessonId || !ready || !engine || !socket) return
+
+    const views = new AssignmentCanvasViews(engine, boardId)
+    const outboxes = new Map<string, Outbox>()
+    const loading = new Set<string>()
+    const dirty = new Set<string>()
+    const parked: (() => void)[] = []
+    let frame = 0
+    let disposed = false
+    let restoringTransport = false
+    let brushWork = Promise.resolve()
+
+    const select = (id: string | null) => {
+      if (id === views.activeId) return true
+      if (!views.select(id, useRoomStore.getState().layerState)) return false
+      assignmentBaseRef.current = id ? views.getBase(id) ?? null : null
+      useRoomStore.setState({ assignmentCanvasId: id })
+      setShown(id)
+      if (!id) for (const apply of parked.splice(0)) apply()
+      syncLayers()
+      engine.setActiveLayer(useRoomStore.getState().layerState.activeId)
+      return true
+    }
+
+    const processFrame = () => {
+      frame = 0
+      const next = wanted.current
+      const known = useRoomStore.getState().boards
+      if (next && !known.some(board => board.id === next && board.canvasFolder)) wanted.current = null
+      if (views.activeId && !known.some(board => board.id === views.activeId && board.canvasFolder)) {
+        select(null)
+      }
+      for (const [id, outbox] of outboxes) {
+        if (known.some(board => board.id === id && board.canvasFolder) || views.activeId === id) continue
+        stream.discard(id)
+        views.remove(id)
+        outbox.dispose()
+        outboxes.delete(id)
+        dirty.delete(id)
+      }
+      const id = dirty.values().next().value
+      if (id && views.update(id)) {
+        dirty.delete(id)
+        if (id === views.activeId) syncLayers()
+      } else if (id) {
+        dirty.delete(id)
+        dirty.add(id)
+      }
+      const selected = restoringTransport || select(wanted.current)
+      if (dirty.size || (!selected && !loading.has(wanted.current ?? ''))) schedule()
+    }
+    const schedule = () => {
+      if (!disposed && !frame) frame = requestAnimationFrame(processFrame)
+    }
+
+    const stream = subscribeToAssignmentCanvases(socket, (id, operation) => {
+      brushWork = brushWork.then(async () => {
+        await prepareBrushPresets(['preset' in operation ? operation.preset : undefined],
+          [operation.type === 'stroke' ? operation.brushSource : undefined])
+        if (disposed || !outboxes.has(id)) return
+        views.enqueue(id, operation)
+        dirty.add(id)
+        schedule()
+      }).catch(error => console.error('Assignment canvas brush preparation failed', error))
+    })
+
+    const syncRoster = () => {
+      for (const board of useRoomStore.getState().boards) {
+        if (!board.canvasFolder || loading.has(board.id) || outboxes.has(board.id)) continue
+        const id = board.id
+        views.add(id, board.name)
+        loading.add(id)
+        const outbox = createAssignmentCanvasOutbox(lessonId, id,
+          () => socketRef.current === socket ? socket : null,
+          (op, result) => {
+            if (views.activeId === id) resolveTransform(op.id)
+            if (!result.ok) console.warn('Assignment operation refused', result.reason)
+          })
+        outboxes.set(id, outbox)
+        void stream.prepare(id).then(async allowed => {
+          await brushWork
+          if (disposed || outboxes.get(id) !== outbox) return
+          if (!allowed) {
+            if (wanted.current === id) wanted.current = null
+            return
+          }
+          views.markLoaded(id)
+          dirty.add(id)
+          schedule()
+          await outbox.hydrate()
+          await outbox.resendAll()
+        }).catch(error => console.error('Assignment canvas history unavailable', error))
+          .finally(() => loading.delete(id))
+      }
+      schedule()
+    }
+    const unsubscribe = useRoomStore.subscribe((state, prev) => {
+      if (state.boards !== prev.boards) syncRoster()
+    })
+    syncRoster()
+
+    runtime.current = {
+      active: () => views.activeId,
+      route(id) {
+        const scope = useRoomStore.getState().boards.some(board => board.id === id && board.canvasFolder)
+        wanted.current = scope ? id : null
+        if (!select(wanted.current)) schedule()
+        return scope || id === boardId
+      },
+      async restoreTransport() {
+        restoringTransport = true
+        while (!disposed && !select(null)) {
+          await new Promise<void>(resolve => setTimeout(resolve, 16))
+        }
+      },
+      defer(apply) {
+        if (views.activeId) parked.push(apply)
+        else apply()
+      },
+      outbox: () => outboxes.get(views.activeId ?? ''),
+    }
+    return () => {
+      disposed = true
+      runtime.current = null
+      cancelAnimationFrame(frame)
+      unsubscribe()
+      stream.close()
+      for (const [id, outbox] of outboxes) {
+        views.remove(id)
+        outbox.dispose()
+      }
+      assignmentBaseRef.current = null
+      useRoomStore.setState({ assignmentCanvasId: null })
+      setShown(null)
+    }
+  }, [boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef, setShown, syncLayers, resolveTransform])
+  return { runtime, wanted }
+}
+
+export function sendAssignmentOperation(outbox: Outbox | undefined, operation: Operation): boolean {
+  if (!outbox) return false
+  void outbox.enqueue(operation)
+  return true
+}

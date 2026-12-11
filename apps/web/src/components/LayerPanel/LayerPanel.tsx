@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { TooltipButton } from '../Tooltip'
 import type { Dispatch, SetStateAction } from 'react'
 import clsx from 'clsx'
-import { nanoid } from 'nanoid'
+import { newLayerId } from '../../lib/layers/newLayerId'
 import {
   DndContext,
   closestCenter,
@@ -529,14 +529,14 @@ export const LayerPanel = memo(function LayerPanel({
     // Names created here are shared content, not local chrome: they ride the
     // operation log to every participant, so a layer created by a Russian UI
     // reads as "Слой 3" for everyone, exactly like a room name does.
-    addLayerAbove(nanoid(8), t('layers.defaultLayerName', { n: count + 1 }))
+    addLayerAbove(newLayerId(), t('layers.defaultLayerName', { n: count + 1 }))
   }, [addLayerAbove, layerState.items, t])
 
   // Unlike a new layer, a new folder deliberately does not become the active
   // row: `activeId` is where strokes land, and a folder holds no pixels of its
   // own (the same reason its row menu disables Clear — see #329).
   const handleAddFolder = useCallback(() => {
-    const folderId = nanoid(8)
+    const folderId = newLayerId()
     const selection = new Set(selectedIds.filter(id => id !== BACKGROUND_LAYER_ID && items[id]))
     // Walk the whole tree, including collapsed folders, so click order never
     // changes stacking order and selected descendants ride with their folder.
@@ -581,7 +581,7 @@ export const LayerPanel = memo(function LayerPanel({
       // still has to decode is not in the layer yet — the frame would fall
       // back to the whole sheet.
       await preloadImage?.(dataUrl)
-      const newId = nanoid(8)
+      const newId = newLayerId()
       addLayerAbove(newId, file.name.replace(/\.[^./]+$/, '') || t('layers.referenceName'))
       onOp({ type: 'image_import', layerId: newId, image: dataUrl, width, height })
       // (#608) People did not find the transform tool on their own, and moving
@@ -661,7 +661,7 @@ export const LayerPanel = memo(function LayerPanel({
   // ── merge ────────────────────────────────────────────────────────────────────
 
   const emitMerge = useCallback((ids: string[], name: string, parentId: string | null, index: number) => {
-    const newId = nanoid(8)
+    const newId = newLayerId()
     onOp({
       type: 'layer_merge', layerId: newId, name,
       sources: computeMergeOrder(layerState, ids),

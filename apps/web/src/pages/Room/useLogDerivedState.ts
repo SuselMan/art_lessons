@@ -7,6 +7,7 @@ import { useRoomStore } from '../../stores/roomStore'
 import { makeInitialLayerState } from '../../stores/slices/layerSlice'
 
 export interface LogDerivedStateDeps {
+  assignmentBaseRef?: RefObject<LayerState | null>
   engineRef: RefObject<PencilEngineAPI | null>
 }
 
@@ -15,7 +16,7 @@ export interface LogDerivedStateDeps {
  *  derivation, the base it sits on after a snapshot restore (#169), the
  *  per-burst coalescing that keeps it cheap (#148), and the synchronous form
  *  for callers that read the store straight after (#386). Out of Room. */
-export function useLogDerivedState({ engineRef }: LogDerivedStateDeps) {
+export function useLogDerivedState({ engineRef, assignmentBaseRef }: LogDerivedStateDeps) {
   // LayerState is derived: base room state + replay of done operations, with
   // per-user view fields (selection, collapse, local lock) carried over.
   // Defined here (rather than further down, closer to dispatchOp/handleUndo)
@@ -53,7 +54,7 @@ export function useLogDerivedState({ engineRef }: LogDerivedStateDeps) {
     const ops = base
       ? (engine?.getOperationsSinceRestore() ?? [])
       : (engine?.getOperations() ?? [])
-    useRoomStore.getState().syncLayerStateFromLog(base ?? makeInitialLayerState(), ops)
+    useRoomStore.getState().syncLayerStateFromLog(assignmentBaseRef?.current ?? base ?? makeInitialLayerState(), assignmentBaseRef?.current ? engine?.getOperations() ?? [] : ops)
     // (#508) Annotations fold from the *whole* done log, not from the
     // since-restore tail LayerState uses, and with no base to sit on. The
     // asymmetry is the point: a snapshot restores pixels and the stored
@@ -64,7 +65,7 @@ export function useLogDerivedState({ engineRef }: LogDerivedStateDeps) {
     // and folding all of them from empty is both correct and, because the fold
     // is keyed by annotation id, immune to being run twice.
     useRoomStore.getState().syncAnnotationsFromLog(engine?.getOperations() ?? [])
-  }, [engineRef])
+  }, [engineRef, assignmentBaseRef])
   const syncFromLog = useCallback(() => {
     if (syncFromLogScheduledRef.current) return
     syncFromLogScheduledRef.current = true

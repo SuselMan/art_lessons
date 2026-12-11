@@ -29,7 +29,7 @@ export interface OperationDispatchDeps {
   /** Frozen, closed for editing, or a board this user may only look at. */
   editingBlocked: boolean
   connected: boolean
-  outbox: Outbox
+  outbox: Pick<Outbox, 'enqueue'>
   engineRef: RefObject<PencilEngineAPI | null>
   /** Ids this client created and the server has not confirmed yet — the
    *  "local island" an operation may act on optimistically. */

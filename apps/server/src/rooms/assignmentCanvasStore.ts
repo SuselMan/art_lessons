@@ -48,12 +48,21 @@ export function appendAssignmentCanvasOperation(
         : { reason: 'invalid_operation' }
     }
 
-    const history = await tx.assignmentCanvasOperation.findMany({
-      where: { folderId },
-      orderBy: { seq: 'asc' },
-      select: { data: true },
-    })
-    const reason = validate(history.map(row => row.data as Operation))
+    // Gate admission needs structural edits, locks and the authors/order
+    // of other operations to fold undo. Pixel payloads are only for replay.
+    const history = await tx.$queryRaw<{ data: Operation }[]>`
+      SELECT CASE
+        WHEN "data"->>'type' IN (
+          'folder_add', 'layer_add', 'layer_delete', 'layer_merge', 'layer_duplicate',
+          'layer_lock', 'layer_owner_lock', 'operation_undo', 'operation_redo', 'operation_revoke'
+        ) THEN "data"
+        ELSE jsonb_build_object('type', "data"->>'type', 'id', "id", 'userId', "userId")
+      END AS data
+      FROM "AssignmentCanvasOperation"
+      WHERE "folderId" = ${folderId}
+      ORDER BY "seq"
+    `
+    const reason = validate(history.map(row => row.data))
     if (reason) return { reason }
 
     const stamped = { ...op, seq: folder.nextSeq }

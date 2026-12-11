@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+import { newLayerId } from '../../lib/layers/newLayerId'
 import type { LayerState, OperationDraft } from '@grafetto/shared'
 import { isFolder } from '../../lib/layers/layers'
 
@@ -35,7 +35,7 @@ export function buildDuplicateOps(
   parentId: string | null, index: number, name: string,
 ): { ops: OperationDraft[]; newId: string } {
   const source = items[sourceId]
-  const newId = nanoid(8)
+  const newId = newLayerId()
   if (!source) return { ops: [], newId }
 
   if (!isFolder(source)) {

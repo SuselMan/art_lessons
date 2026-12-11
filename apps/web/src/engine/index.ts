@@ -1190,6 +1190,9 @@ export interface PencilEngineAPI {
   // result is ever read back, which is what makes it cheap enough to call
   // every few seconds on a tablet that is drawing. Null if encoding failed.
   // An explicit composite can preview resident layers outside the current view.
+  prepareAssignmentDrawingFolder(id: string, draw: () => void, reset?: boolean): boolean
+  activateDrawingFolder(activeId: string, folderId: string): boolean
+  discardDrawingFolder(id: string): void
   bakePreview(maxSide?: number, layers?: readonly CompositeItem[]): Promise<Blob | null>
   destroy(): void
 }

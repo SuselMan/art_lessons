@@ -115,6 +115,7 @@ export interface RoomInfoSlice {
    *  when that board's `room_state` arrives (see Room/index.tsx's
    *  handleRoomState), never ahead of it, so an engine keyed on this is never
    *  built for a board the server has not seated us on. Null until then. */
+  assignmentCanvasId: string | null
   boardId: string | null
   /** The strip, in `order`. The lesson's own board is the first entry, under
    *  the lesson's id. */
@@ -183,6 +184,7 @@ export const createRoomInfoSlice: StateCreator<RoomInfoSlice> = set => ({
     state.room ? { room: { ...state.room, enabledTools } } : {}
   )),
   lessonId: null,
+  assignmentCanvasId: null,
   boardId: null,
   boards: [],
   activeBoardId: null,

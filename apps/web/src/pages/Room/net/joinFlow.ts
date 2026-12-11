@@ -41,6 +41,9 @@ export interface CreatorNavState {
 }
 
 export interface JoinFlowDeps {
+  routeAssignmentCanvas?: (id: string) => boolean
+  shownAssignmentCanvas?: () => string | null
+  beforeTransportRestore?: () => Promise<void>
   /** The id this lesson's socket was opened for — see sessionId in Room. */
   id: string
   isCreator: boolean
@@ -81,6 +84,7 @@ export interface JoinFlowDeps {
  *  two emits that join, handed in — so the whole flow can be driven by a
  *  test answering those emits however it likes. */
 export function createJoinFlow({
+  routeAssignmentCanvas, shownAssignmentCanvas, beforeTransportRestore,
   id, isCreator, creatorDraft, joinRoom, createRoom, isCurrentSocket, noteConnected,
   applyIdentity, setRoomContentReady,
   hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, latestKnownSeqRef, lastConfirmedSeqRef, outboxRef,
@@ -264,9 +268,12 @@ export function createJoinFlow({
   let boardJoinGeneration = 0
   const switchBoard = async (next: string) => {
     if (isBoardObserver() || !hasJoinedRef.current) return
+    if (routeAssignmentCanvas?.(next)) return
     if (next === (wantedBoardRef.current ?? boardIdRef.current)) return
     const generation = ++boardJoinGeneration
     wantedBoardRef.current = next
+    if (shownAssignmentCanvas?.()) await beforeTransportRestore?.()
+    if (generation !== boardJoinGeneration || wantedBoardRef.current !== next) return
     setRoomContentReady(false)
     await outboxRef.current.whenIdle(BOARD_SWITCH_DRAIN_MS)
     // Superseded while waiting — by a later turn, or by the server moving
@@ -301,7 +308,7 @@ export function createJoinFlow({
       // render has refreshed the ref, and a teacher who "followed" would now
       // be sent into the spotlight or a student's board.
       following: s.following, isOwner: isOwnerRef.current || isTeacherIn(s), lessonId: s.lessonId,
-      activeBoardId: s.activeBoardId, boardId: s.boardId, wantedBoardId: wantedBoardRef.current,
+      activeBoardId: s.activeBoardId, boardId: shownAssignmentCanvas?.() ?? s.boardId, wantedBoardId: wantedBoardRef.current,
       spotlightBoardId: s.spotlightBoardId,
       ownAssignmentBoardId: ownBoardIn(s.boards, s.activeAssignmentId, s.userId)?.id ?? null,
     })

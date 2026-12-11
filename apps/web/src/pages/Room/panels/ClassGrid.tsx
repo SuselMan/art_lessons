@@ -72,7 +72,7 @@ export function ClassGrid({
     prefetchRef.current = null
   }
   function queuePrefetch(boardId: string) {
-    if (boardId === currentId) return
+    if (boardId === currentId || tiles.some(tile => tile.board.id === boardId && tile.board.canvasFolder)) return
     stopPrefetch()
     const abort = new AbortController()
     const timer = window.setTimeout(() => {

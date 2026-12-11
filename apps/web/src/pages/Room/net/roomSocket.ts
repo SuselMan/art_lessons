@@ -25,7 +25,7 @@ export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>
  *  listed here on its own is what this function adds around them. */
 export type RoomSocketDeps =
   & Pick<JoinFlowDeps,
-    | 'isCreator' | 'creatorDraft' | 'applyIdentity' | 'setRoomContentReady' | 'hasJoinedRef' | 'lastJoinAttemptRef'
+    | 'routeAssignmentCanvas' | 'shownAssignmentCanvas' | 'isCreator' | 'creatorDraft' | 'applyIdentity' | 'setRoomContentReady' | 'hasJoinedRef' | 'lastJoinAttemptRef'
     | 'myDisplayNameRef' | 'outboxRef' | 'wantedBoardRef' | 'boardIdRef' | 'socketBoardRef' | 'isOwnerRef' | 'tRef'>
   & Pick<RoomStateDeps<PencilEngineAPI>,
     | 'holdReviewArrivals' | 'replaceUrl' | 'enterBoard' | 'awaitPaper' | 'markJoinRestoreDone' | 'clearRestoreFailure' | 'restoreCatchup'
@@ -51,6 +51,8 @@ export type RoomSocketDeps =
     confirmOwnOperation: (op: Operation, seq: number) => void
     /** The socket is connected (true) or has dropped (false). */
     onConnectionChange: (connected: boolean) => void
+    beforeTransportRestore?: () => Promise<void>
+    deferTransportConfirmation?: (apply: () => void) => void
     onConnectFailure?: () => void
   }
 
@@ -212,7 +214,10 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('boards_reordered',           ordered(board.boards_reordered))
   socket.on('board_deleted',              ordered(board.board_deleted))
   socket.on('connect',                    handleConnect)
-  socket.on('room_state',                 ordered(handleRoomState, state => {
+  socket.on('room_state',                 ordered(async state => {
+    if (deps.shownAssignmentCanvas?.()) await deps.beforeTransportRestore?.()
+    return handleRoomState(state)
+  }, state => {
     if (brushBoardScope !== state.room.id) {
       brushes.cancel()
       brushes = createBrushGate()
@@ -226,11 +231,15 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
     }
     return state.tailOperations.map(presetFor)
   },state=>state.tailOperations.map(op=>op.type==='stroke'?op.brushSource:undefined)))
-  socket.on('operation_confirmed',        ordered(handleOperationConfirmed, message => [presetFor(message.operation)],message=>[message.operation.type==='stroke'?message.operation.brushSource:undefined]))
+  socket.on('operation_confirmed',        ordered(message => {
+    const apply = () => handleOperationConfirmed(message)
+    if (deps.deferTransportConfirmation) deps.deferTransportConfirmation(apply)
+    else apply()
+  }, message => [presetFor(message.operation)],message=>[message.operation.type==='stroke'?message.operation.brushSource:undefined]))
   socket.on('peer_joined',                ordered(peer.peer_joined))
   socket.on('peer_left',                  ordered(peer.peer_left))
-  socket.on('peer_stroke_live',           ordered(peer.peer_stroke_live, data => [data.preset],data=>[data.brushSource]))
-  socket.on('peer_stroke_live_end',       ordered(peer.peer_stroke_live_end))
+  socket.on('peer_stroke_live',           ordered(data => { if (!deps.shownAssignmentCanvas?.()) peer.peer_stroke_live(data) }, data => [data.preset],data=>[data.brushSource]))
+  socket.on('peer_stroke_live_end',       ordered(data => { if (!deps.shownAssignmentCanvas?.()) peer.peer_stroke_live_end(data) }))
   socket.on('palette_updated',            ordered(control.palette_updated))
   socket.on('room_frozen_changed',        ordered(control.room_frozen_changed))
   socket.on('room_brush_selection_changed', () => { void refreshBrushLibrary().catch(error => console.warn('Brush selection refresh failed', error)) })

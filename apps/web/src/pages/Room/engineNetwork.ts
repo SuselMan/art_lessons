@@ -20,6 +20,8 @@ export interface EngineNetworkDeps {
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
   getOutbox: () => Pick<Outbox, 'enqueue' | 'enqueueDurable' | 'stageGeneratorBatch' | 'releaseGeneratorBatch'>
+  sendAssignmentOperation?: (op: Operation) => boolean
+  assignmentActive?: () => boolean
   markActive: (userId: string) => void
   pendingPreviewsRef: RefObject<PendingPreviews>
   applyRemoteOp: (op: Operation) => void
@@ -41,10 +43,11 @@ export interface EngineNetworkDeps {
 export function createEngineNetworkCallbacks({
   engineRef, appliedOpIdsRef, pendingIdsRef, getOutbox, markActive, pendingPreviewsRef,
   applyRemoteOp, syncFromLog, checkSnapshotBoundary, editingBlockedRef, sendLive, sendLiveEnd, previewScheduleRef,
+  sendAssignmentOperation, assignmentActive,
 }: EngineNetworkDeps): EngineNetworkCallbacks {
   return {
     onDurableGeneratorBatch264: async (ops, install) => {
-      if (isBoardObserver()) throw Error('generator input: read only')
+      if (assignmentActive?.() || isBoardObserver()) throw Error('generator input: read only')
       const outbox = getOutbox()
       await outbox.stageGeneratorBatch(ops)
       for (const op of ops) appliedOpIdsRef.current.add(op.id)
@@ -55,7 +58,7 @@ export function createEngineNetworkCallbacks({
       markActive(useRoomStore.getState().userId)
     },
     onDurableGeneratorOperation264: async op => {
-      if (isBoardObserver()) throw Error('generator input: board is read only')
+      if (assignmentActive?.() || isBoardObserver()) throw Error('generator input: board is read only')
       if (appliedOpIdsRef.current.has(op.id)) throw Error('generator input: duplicate operation')
       appliedOpIdsRef.current.add(op.id)
       try { await getOutbox().enqueueDurable(op) }
@@ -79,6 +82,7 @@ export function createEngineNetworkCallbacks({
     // old inline ack callback did — watermark, pendingIds, the seq confirmation (#537).
     onLocalOperation: op => {
       if (isBoardObserver()) return
+      if (sendAssignmentOperation?.(op)) { syncFromLog(); return }
       appliedOpIdsRef.current.add(op.id)
       // (#289 §2/§4) A fresh layer/folder is a "local island" member from
       // the instant it's created — nobody else could possibly reference
