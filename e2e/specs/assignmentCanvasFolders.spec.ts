@@ -197,6 +197,9 @@ test('teacher board previews update live and the same assignment opens from eith
   test.setTimeout(240_000)
   const joins = trackRoomJoins(teacher)
   const lesson = await createRoom(teacher, 'Shared board previews')
+  await waitForRoomReady(teacher)
+  await drawStroke(teacher, [[440, 340], [490, 355]])
+  await waitForOperations(teacher, 'stroke', 1)
   const response = await teacher.request.post(`/api/rooms/${lesson}/boards`, { data: { name: 'Board two' } })
   expect(response.status()).toBe(201)
   const second = (await response.json() as { id: string }).id
