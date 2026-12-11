@@ -4,6 +4,8 @@ import { prisma } from '../db/prisma.js'
 
 /** After authorization against the lesson and folder, read a consistent
  * prefix. A caller can use the returned watermark to start its live stream. */
+const HISTORY_PAGE_SIZE = 128
+
 export async function readAssignmentCanvasHistory(folderId: string, afterSeq: number) {
   const folder = await prisma.assignmentCanvasFolder.findUnique({
     where: { id: folderId },
@@ -14,6 +16,7 @@ export async function readAssignmentCanvasHistory(folderId: string, afterSeq: nu
   const rows = await prisma.assignmentCanvasOperation.findMany({
     where: { folderId, seq: { gt: afterSeq, lte: watermark } },
     orderBy: { seq: 'asc' },
+    take: HISTORY_PAGE_SIZE,
     select: { data: true },
   })
   return { watermark, operations: rows.map(row => row.data as Operation) }

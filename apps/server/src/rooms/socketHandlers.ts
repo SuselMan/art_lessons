@@ -1,3 +1,4 @@
+import { registerAssignmentCanvasHistory } from './assignmentCanvasHistory.js'
 import { createClassFolderStream } from './classFolderStream.js'
 import { registerBoardObserver } from './boardObserver.js'
 import { hasRequiredOperationBrushContext, pinOperationBrush } from '../brushLibrary/storage.js'
@@ -513,6 +514,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     socket.join(userChannel(socket.data.userId!))
     registerBoardObserver(socket, log, admitRoomLoad, lessonChannel)
     const resetClassFolders = classFolders.register(socket)
+    registerAssignmentCanvasHistory(socket, log)
 
     socket.on('voice_presence', state => {
       const { lessonId, userId, observer, voice } = socket.data

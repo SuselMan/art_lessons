@@ -518,6 +518,13 @@ export type ClientToServerEvents = {
   // StrokeLiveData. No ack: this is not a record, and there is nothing the
   // sender would do differently on a failure. The gesture's real operation
   // follows through `operation` above.
+  assignment_canvas_history: (
+    request: { folderId: string; afterSeq: number },
+    ack: (result:
+      | { ok: true; watermark: number; operations: Operation[] }
+      | { ok: false }
+    ) => void,
+  ) => void
   watch_class_folders: (boardIds: string[]) => void
   watch_class_previews: (watch: boolean) => void
   publish_class_preview: (boardId: string, bytes: ArrayBuffer) => void
