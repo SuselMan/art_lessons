@@ -1584,7 +1584,7 @@ function RoomEditor() {
       {/* (#176, #595) The teacher chip, the teacher's bar
           and the class grid — see ClassChrome. */}
       <ClassChrome
-        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} socketRef={socketRef} returnToTeacher={returnToTeacher}
+        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} returnToTeacher={returnToTeacher}
         toggleAnnotationMode={toggleAnnotationMode} previews={boardPreviews}
       />
 

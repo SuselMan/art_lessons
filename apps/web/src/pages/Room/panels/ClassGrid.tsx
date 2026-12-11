@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { RoomSocket } from '../net/roomSocket'
+import { useEffect, useRef, useState } from 'react'
 import { prefetchSnapshotLayers } from '../net/snapshotRestore'
 import clsx from 'clsx'
 
@@ -19,7 +18,6 @@ interface ClassGridProps {
   /** The assignment whose works these are — the one opened from the Class
    *  tab, not necessarily the one the class is on. */
   assignment: AssignmentSummary
-  socketRef: RefObject<RoomSocket | null>
   previews: ReadonlyMap<string, BoardPreview>
   /** Whether the class is on this assignment right now. */
   isCurrent: boolean
@@ -63,7 +61,7 @@ function updatedAgo(at: string | undefined, now: number, t: TFunction): string {
  *  between two students, and leaving the editor would tear the engine down
  *  for nothing. */
 export function ClassGrid({
-  assignment, isCurrent, tiles, isTeacher, currentId, spotlightBoardId, socketRef, previews,
+  assignment, isCurrent, tiles, isTeacher, currentId, spotlightBoardId, previews,
   onOpen, onClose, onGather, onSendHere, onSpotlight, onLowerHand,
 }: ClassGridProps) {
   const t = useT()
