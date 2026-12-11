@@ -30,6 +30,8 @@ export interface LayerFolder {
   locked?: boolean
   ownerLocked?: boolean
   children: string[]  // ordered ids, top→bottom
+  /** A server-owned root for a personal assignment canvas. */
+  assignmentFolder?: true
 }
 
 export type LayerItem = RasterLayer | LayerFolder
@@ -89,3 +91,9 @@ export function operationLayerIds(op: { layerId?: string; layerIds?: string[] })
 // layer as never-created and reject every delete/merge/transform touching it.
 export const INITIAL_LAYER_ID = 'layer-1'
 export const IMPLICIT_LAYER_IDS: readonly string[] = [BACKGROUND_LAYER_ID, INITIAL_LAYER_ID]
+
+/** Identifies the same layer in the lesson's tree and any snapshot of its
+ * assignment folder. Existing canvases can contain identical local IDs. */
+export function assignmentLayerId(folderId: string, layerId: string): string {
+  return `assignment:${folderId.length}:${folderId}:${layerId}`
+}

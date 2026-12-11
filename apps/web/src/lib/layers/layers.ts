@@ -1,8 +1,52 @@
 import type { LayerFolder, LayerItem, LayerState, Operation, OperationDraft, RasterLayer, LayerMoveOperation } from '@grafetto/shared'
-import { BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { assignmentLayerId, BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 export function isFolder(item: LayerItem): item is LayerFolder {
   return item.kind === 'folder'
+}
+
+/** Bind a stored canvas to a root folder of the lesson. Pixel restoration
+ * uses the same ID mapping so changing the view can reuse the same buffers. */
+export function insertAssignmentLayers(
+  lesson: LayerState, folderId: string, name: string, canvas: LayerState,
+): LayerState {
+  const scopedId = (id: string) => assignmentLayerId(folderId, id)
+  const children = (ids: string[]) => ids.filter(id => id !== BACKGROUND_LAYER_ID).map(scopedId)
+  const rootId = scopedId('')
+  const previous = new Set(collectDescendants(lesson, rootId))
+  const items = Object.fromEntries(Object.entries(lesson.items).filter(([id]) => !previous.has(id)))
+  for (const [id, item] of Object.entries(canvas.items)) {
+    if (id === BACKGROUND_LAYER_ID) continue
+    const mappedId = scopedId(id)
+    items[mappedId] = item.kind === 'folder'
+      ? { ...item, id: mappedId, children: children(item.children) }
+      : { ...item, id: mappedId }
+  }
+  items[rootId] = {
+    kind: 'folder', id: rootId, name, children: children(canvas.rootOrder),
+    visible: true, opacity: 1, collapsed: true, assignmentFolder: true,
+  }
+  const rootOrder = lesson.rootOrder.includes(rootId) ? lesson.rootOrder : [rootId, ...lesson.rootOrder]
+  return { ...lesson, items, rootOrder }
+}
+
+/** A viewer's layer tree, shared by the canvas and the layers panel. The
+ * assignment root is structural and is omitted from the editable view.
+ * The server controls which assignment roots the client receives. */
+export function projectAssignmentLayers(state: LayerState, folderId: string | null): LayerState {
+  const isAssignmentFolder = (id: string) => {
+    const item = state.items[id]
+    return item?.kind === 'folder' && item.assignmentFolder === true
+  }
+  const rootId = folderId === null ? null : assignmentLayerId(folderId, '')
+  const folder = rootId !== null && state.rootOrder.includes(rootId) ? state.items[rootId] : undefined
+  const rootOrder = folder?.kind === 'folder' && folder.assignmentFolder
+    ? [...folder.children, ...state.rootOrder.filter(id => id === BACKGROUND_LAYER_ID)]
+    : state.rootOrder.filter(id => folderId === null ? !isAssignmentFolder(id) : id === BACKGROUND_LAYER_ID)
+  const items = Object.fromEntries(rootOrder.flatMap(id => collectDescendants(state, id))
+    .map(id => [id, state.items[id]] as const).filter(([, item]) => item !== undefined))
+  const view = { ...state, items, rootOrder }
+  return sanitizeSelection(view)
 }
 
 /**

@@ -7,13 +7,13 @@ import type {
   LayerRenameOperation, LayerMergeOperation, LayerDuplicateOperation,
   LayerLockOperation, LayerOwnerLockOperation, Operation, OperationDraft,
 } from '@grafetto/shared'
-import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
+import { assignmentLayerId, BACKGROUND_LAYER_ID } from '@grafetto/shared'
 
 import {
   applyContentOp, replayLayerState, overlayLocalFields, sanitizeSelection,
   removeItems, parentOf, computeCompositeOrder, computeMergeOrder, getVisibleOrder,
   collectDescendants, isLayerLocked, isLockedAgainst, isEffectivelyVisible, placementAbove, ancestorsOf,
-  eraseThroughTargets, soloKeepSet, isVisibleUnderSolo,
+  eraseThroughTargets, soloKeepSet, isVisibleUnderSolo, insertAssignmentLayers, projectAssignmentLayers,
 } from './layers'
 
 function layer(id: string, overrides: Partial<RasterLayer> = {}): RasterLayer {
@@ -29,6 +29,52 @@ function stateOf(items: Record<string, LayerItem>, rootOrder: string[], extra: P
 }
 
 const baseOp = { id: 'op', userId: 'u1', timestamp: 0 }
+
+describe('assignment folder visibility', () => {
+  const lesson = stateOf({
+    lesson: layer('lesson'), [BACKGROUND_LAYER_ID]: layer(BACKGROUND_LAYER_ID),
+  }, ['lesson', BACKGROUND_LAYER_ID])
+  const alice = stateOf({
+    sketches: folder('sketches', ['ink', 'draft'], { opacity: 0.5 }),
+    ink: layer('ink'),
+    draft: layer('draft', { visible: false }),
+  }, ['sketches'])
+  const bob = stateOf({ ink: layer('ink') }, ['ink'])
+  const state = insertAssignmentLayers(insertAssignmentLayers(lesson, 'alice', 'Alice', alice), 'bob', 'Bob', bob)
+
+  it('switches the composite and layer list locally while preserving the original tree', () => {
+    const aliceView = projectAssignmentLayers(state, 'alice')
+    const bobView = projectAssignmentLayers(state, 'bob')
+    const lessonView = projectAssignmentLayers(state, null)
+    const aliceInk = assignmentLayerId('alice', 'ink')
+    const bobInk = assignmentLayerId('bob', 'ink')
+    expect(getVisibleOrder(aliceView)).toEqual(['sketches', 'ink', 'draft'].map(id => assignmentLayerId('alice', id)))
+    expect(computeCompositeOrder(aliceView).filter(item => item.id !== BACKGROUND_LAYER_ID)).toEqual([
+      { id: aliceInk, opacity: 0.5 },
+    ])
+    expect(getVisibleOrder(bobView)).toEqual([bobInk])
+    expect(getVisibleOrder(lessonView)).toEqual(['lesson'])
+    expect(aliceView.items[aliceInk]).toBe(state.items[aliceInk])
+    expect(aliceView.items[bobInk]).toBeUndefined()
+    expect(state.rootOrder).toEqual([
+      assignmentLayerId('bob', ''), assignmentLayerId('alice', ''), 'lesson', BACKGROUND_LAYER_ID,
+    ])
+  })
+
+  it('replaces a folder after snapshot restore and removes its deleted layers', () => {
+    const updated = insertAssignmentLayers(state, 'alice', 'Alice', stateOf({ fresh: layer('fresh') }, ['fresh']))
+    expect(updated.rootOrder).toEqual(state.rootOrder)
+    expect(updated.items[assignmentLayerId('alice', 'ink')]).toBeUndefined()
+    expect(getVisibleOrder(projectAssignmentLayers(updated, 'alice'))).toEqual([assignmentLayerId('alice', 'fresh')])
+    expect(updated.items[assignmentLayerId('bob', 'ink')]).toBe(state.items[assignmentLayerId('bob', 'ink')])
+  })
+
+  it('does not fall back to another canvas when the selected folder is missing', () => {
+    const view = projectAssignmentLayers(state, 'unavailable')
+    expect(getVisibleOrder(view)).toEqual([])
+    expect(view.activeId).toBe(BACKGROUND_LAYER_ID)
+  })
+})
 
 describe('applyContentOp', () => {
   // No placement fields at all: how every layer_add in the log looked before
