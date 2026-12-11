@@ -11,6 +11,8 @@ import { Button } from '../../../components/Button'
 import type { GridTile } from '../../../lib/boards/classMode'
 import { apiPath } from '../../../lib/api/api'
 
+import type { BoardPreview } from '../useBoardPreviews'
+
 import styles from './ClassGrid.module.css'
 
 interface ClassGridProps {
@@ -18,6 +20,7 @@ interface ClassGridProps {
    *  tab, not necessarily the one the class is on. */
   assignment: AssignmentSummary
   socketRef: RefObject<RoomSocket | null>
+  previews: ReadonlyMap<string, BoardPreview>
   /** Whether the class is on this assignment right now. */
   isCurrent: boolean
   tiles: GridTile[]
@@ -60,7 +63,7 @@ function updatedAgo(at: string | undefined, now: number, t: TFunction): string {
  *  between two students, and leaving the editor would tear the engine down
  *  for nothing. */
 export function ClassGrid({
-  assignment, isCurrent, tiles, isTeacher, currentId, spotlightBoardId, socketRef,
+  assignment, isCurrent, tiles, isTeacher, currentId, spotlightBoardId, socketRef, previews,
   onOpen, onClose, onGather, onSendHere, onSpotlight, onLowerHand,
 }: ClassGridProps) {
   const t = useT()
@@ -81,40 +84,6 @@ export function ClassGrid({
     prefetchRef.current = { abort, timer }
   }
   useEffect(() => stopPrefetch, [])
-  const previews = useRef(new Map<string, { src: string; updatedAt: string }>())
-  const boardsRef = useRef(tiles)
-  boardsRef.current = tiles
-  const [, refreshPreviews] = useState(0)
-  useEffect(() => {
-    const socket = socketRef.current
-    if (!socket) return
-    const entries = previews.current
-    const watch = () => { socket.emit('watch_class_previews', true) }
-    const receive: import('@grafetto/shared').ServerToClientEvents['class_preview'] = ({ boardId, bytes, updatedAt }) => {
-      if (!boardsRef.current.some(({ board }) => board.id === boardId)) return
-      const previous = entries.get(boardId)
-      if (previous) URL.revokeObjectURL(previous.src)
-      entries.set(boardId, { src: URL.createObjectURL(new Blob([bytes], { type: 'image/webp' })), updatedAt })
-      refreshPreviews(n => n + 1)
-    }
-    socket.on('room_state', watch)
-    socket.on('class_preview', receive)
-    if (socket.connected) watch()
-    return () => {
-      socket.off('room_state', watch)
-      socket.off('class_preview', receive)
-      if (socket.connected) socket.emit('watch_class_previews', false)
-      for (const { src } of entries.values()) URL.revokeObjectURL(src)
-      entries.clear()
-    }
-  }, [socketRef])
-  useEffect(() => {
-    for (const [id, preview] of previews.current) {
-      if (tiles.some(({ board }) => board.id === id)) continue
-      URL.revokeObjectURL(preview.src)
-      previews.current.delete(id)
-    }
-  }, [tiles])
   // "N min ago" has to move on its own while the grid is open.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -161,7 +130,7 @@ export function ClassGrid({
           <div className={styles.grid}>
             {tiles.map(({ board, present, handRaised }) => {
               const lit = board.id === spotlightBoardId
-              const preview = previews.current.get(board.id)
+              const preview = previews.get(board.id)
               const live = preview && (!board.thumbnailUpdatedAt || preview.updatedAt > board.thumbnailUpdatedAt)
               const thumbnail = live ? preview.src : board.thumbnailUpdatedAt
                 ? apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: board.id }, query: { v: board.thumbnailUpdatedAt } })

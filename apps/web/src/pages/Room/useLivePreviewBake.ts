@@ -13,7 +13,6 @@ export interface LivePreviewBakeDeps {
   /** Whether this client is the board's baker — see bakesLivePreview. */
   active: boolean
   canBake: () => boolean
-  personal: boolean
   assignmentCanvas?: boolean
   socketRef: RefObject<RoomSocket | null>
 }
@@ -23,7 +22,7 @@ export interface LivePreviewBakeDeps {
  *  failed uploads are retried at the normal interval. The caller guards
  *  completed restore and pending peer strokes through canBake.
  *  The ref also receives confirmed operations from the socket stream. */
-export function useLivePreviewBake({ engineRef, boardId, active, canBake, personal, socketRef, assignmentCanvas }: LivePreviewBakeDeps) {
+export function useLivePreviewBake({ engineRef, boardId, active, canBake, socketRef, assignmentCanvas }: LivePreviewBakeDeps) {
   const canBakeRef = useRef(canBake)
   canBakeRef.current = canBake
   const previewScheduleRef = useRef<ReturnType<typeof createPreviewSchedule> | null>(null)
@@ -51,11 +50,11 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, person
     }, 250)
     let publishedWhileDrawing = false
     let lastCommit = -1
-    const liveTimer = personal ? window.setInterval(() => {
+    const liveTimer = window.setInterval(() => {
       const drawing = useRoomStore.getState().strokeActive
       const engine = engineRef.current
       const socket = socketRef.current
-      if ((!drawing && !publishedWhileDrawing && (!assignmentCanvas || lastCommit === engine?.getOperations().length)) || document.hidden || !engine || !socket?.connected || inFlight ||
+      if ((!drawing && !publishedWhileDrawing && lastCommit === engine?.getOperations().length) || document.hidden || !engine || !socket?.connected || inFlight ||
         !canBakeRef.current()) return
       inFlight = true
       const commit = engine.getOperations().length
@@ -69,7 +68,7 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, person
         publishedWhileDrawing = drawing
         lastCommit = commit
       }).catch(() => {}).finally(() => { inFlight = false })
-    }, 500) : undefined
+    }, 500)
     return () => {
       window.clearInterval(liveTimer)
       window.clearInterval(timer)
@@ -77,6 +76,6 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, person
       if (previewScheduleRef.current === schedule) previewScheduleRef.current = null
     }
   // `engineRef` is a ref object, stable for the component's life.
-  }, [active, boardId, engineRef, personal, socketRef, assignmentCanvas])
+  }, [active, boardId, engineRef, socketRef, assignmentCanvas])
   return previewScheduleRef
 }

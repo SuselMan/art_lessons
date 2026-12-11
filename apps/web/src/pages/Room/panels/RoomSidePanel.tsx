@@ -1,3 +1,4 @@
+import type { BoardPreview } from '../useBoardPreviews'
 import { DEFAULT_PAPER_COLORS } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
 import { TeacherMonitor } from './TeacherMonitor'
@@ -44,6 +45,7 @@ export interface RoomSidePanelProps {
   classView: Pick<ClassView,
     | 'stripList' | 'teacherBoard' | 'ownBoards' | 'canOpenGrid' | 'assignmentBusy' | 'handsUp' | 'workOf' | 'setClassLocation'
     | 'startAssignment' | 'setGridAssignmentId' | 'setSpotlight' | 'setHandRaised' | 'openClassBoard'>
+  previews: ReadonlyMap<string, BoardPreview>
   compact: boolean
   boardActions: ReturnType<typeof useBoardActions>
   pendingBoardId: string | null
@@ -65,7 +67,7 @@ export interface RoomSidePanelProps {
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
   voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
-  classView, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
+  classView, previews, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
   const [monitorOpen, setMonitorOpen] = useState(false)
@@ -111,7 +113,7 @@ export function RoomSidePanel({
     id: 'boards', icon: 'auto_stories', title: t('boards.title'),
     content: knownLessonId && teacherBoard !== undefined && (
       <BoardStrip
-        boards={stripList}
+        boards={stripList} previews={previews}
         lessonId={knownLessonId}
         currentId={pendingBoardId ?? boardId}
         teacherId={teacherBoard}

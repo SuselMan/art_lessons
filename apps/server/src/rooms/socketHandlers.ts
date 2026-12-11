@@ -269,7 +269,7 @@ const personalBoardsInFlight = new Set<string>()
 export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): void {
   // The latest assignment thumbnails are transient, like the live stroke
   // stream. Bound the total payload even when several lessons are running.
-  const assignmentPreviews = new Map<string, { boardId: string; updatedAt: string; bytes: ArrayBuffer }>()
+  const boardPreviews = new Map<string, { boardId: string; updatedAt: string; bytes: ArrayBuffer }>()
 
   const classFolders = createClassFolderStream(log, admitRoomLoad)
   function broadcastOperation(boardId: string, seq: number, operation: Operation) {
@@ -1051,7 +1051,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       socket.data.previewLessonId = watch === true ? lessonId : undefined
       if (watch !== true || !lessonId || !userId || socket.data.observer) return
       for (const board of getLessonBoards(lessonId) ?? []) {
-        const preview = assignmentPreviews.get(board.id)
+        const preview = boardPreviews.get(board.id)
         if (preview && canSeeLessonBoard(lessonId, board.id, userId)) socket.emit('class_preview', preview)
       }
     })
@@ -1062,15 +1062,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (!Buffer.isBuffer(bytes) || bytes.length < 16 || bytes.length > 64 * 1024) return
       if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') return
       const board = getLessonBoards(lessonId)?.find(board => board.id === boardId)
-      if (board?.ownerId !== userId || (boardId !== roomId && !board.canvasFolder)) return
+      if (!board || (board.ownerId && board.ownerId !== userId) || (!board.canvasFolder && boardId !== roomId)) return
+      if (!canSeeLessonBoard(lessonId, boardId, userId)) return
       lastClassPreviewAt = now
       const updatedAt = new Date(now).toISOString()
       const payload = new Uint8Array(bytes).buffer
-      if (board.canvasFolder) {
-        assignmentPreviews.delete(boardId)
-        assignmentPreviews.set(boardId, { boardId, updatedAt, bytes: payload })
-        if (assignmentPreviews.size > 256) assignmentPreviews.delete(assignmentPreviews.keys().next().value!)
-      }
+      boardPreviews.delete(boardId)
+      boardPreviews.set(boardId, { boardId, updatedAt, bytes: payload })
+      if (boardPreviews.size > 256) boardPreviews.delete(boardPreviews.keys().next().value!)
       const recipients = io.sockets.adapter.rooms.get(lessonChannel(lessonId))
       for (const id of recipients ?? []) {
         const recipient = io.sockets.sockets.get(id)

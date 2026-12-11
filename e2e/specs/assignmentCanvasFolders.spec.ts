@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { ClientToServerEvents, Operation, ServerToClientEvents } from '@grafetto/shared'
 import { assignmentLayerId, INITIAL_LAYER_ID } from '../../packages/shared/src/layers'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { io, type Socket } from 'socket.io-client'
 
 import { createRoom, drawStroke, joinRoom, waitForOperations, waitForRoomReady } from '../support/room'
@@ -21,6 +21,13 @@ function trackRoomJoins(page: Page) {
     if (request.method() === 'POST' && request.url().includes('/socket.io/')) record(request.postData())
   })
   return joins
+}
+
+async function previewBytes(image: Locator): Promise<number[]> {
+  return image.evaluate(async (element: HTMLImageElement) => {
+    const response = await fetch(element.src)
+    return Array.from(new Uint8Array(await response.arrayBuffer()))
+  })
 }
 
 test('assignment canvases stay in one lesson and show live ink before pen-up', async ({ page: teacher, browser }) => {
@@ -53,9 +60,9 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
     try {
       await student.mouse.move(box.x + 520, box.y + 370, { steps: 4 })
       await expect(image).toBeVisible()
-      const before = await image.getAttribute('src')
+      const before = await previewBytes(image)
       await student.mouse.move(box.x + 690, box.y + 420, { steps: 6 })
-      await expect(image).not.toHaveAttribute('src', before!)
+      await expect.poll(() => previewBytes(image)).not.toEqual(before)
     } finally {
       await student.mouse.up()
     }
@@ -182,5 +189,79 @@ test('15 students draw simultaneously while the teacher walks the assignment fol
   } finally {
     for (const socket of sockets) socket.close()
     await Promise.all(requests.map(request => request.dispose()))
+  }
+})
+
+test('teacher board previews update live and the same assignment opens from either board', async ({ page: teacher, browser }) => {
+  test.skip(process.env.GRAFETTO_ASSIGNMENT_CANVAS_FOLDERS !== '1', 'Requires folder assignments')
+  test.setTimeout(240_000)
+  const joins = trackRoomJoins(teacher)
+  const lesson = await createRoom(teacher, 'Shared board previews')
+  const response = await teacher.request.post(`/api/rooms/${lesson}/boards`, { data: { name: 'Board two' } })
+  expect(response.status()).toBe(201)
+  const second = (await response.json() as { id: string }).id
+  const context = await browser.newContext()
+  const openBoards = async (page: Page) => {
+    const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+    return page.getByRole('region', { name: 'Boards' })
+  }
+  try {
+    const student = await context.newPage()
+    await joinRoom(student, lesson, 'Alice')
+    const studentBoards = await openBoards(student)
+    const secondTile = studentBoards.getByRole('button', { name: 'Board two', exact: true })
+    await (await openBoards(teacher)).getByRole('button', { name: 'Board two', exact: true }).click()
+    await expect.poll(() => student.evaluate(() => window.__roomStore!.getState().boardId)).toBe(second)
+    await waitForRoomReady(teacher)
+    await teacher.bringToFront()
+    const canvas = (await teacher.locator('canvas').first().boundingBox())!
+    const liveImage = secondTile.locator('img[src^="blob:"]')
+    await teacher.mouse.move(canvas.x + 450, canvas.y + 340)
+    await teacher.mouse.down()
+    try {
+      await teacher.mouse.move(canvas.x + 520, canvas.y + 370, { steps: 4 })
+      await expect(liveImage).toBeVisible()
+      const before = await previewBytes(liveImage)
+      await teacher.mouse.move(canvas.x + 690, canvas.y + 420, { steps: 6 })
+      await expect.poll(() => previewBytes(liveImage)).not.toEqual(before)
+    } finally {
+      await teacher.mouse.up()
+    }
+    await waitForOperations(teacher, 'stroke', 1)
+
+    const places = teacher.getByRole('region', { name: 'Where the class is' })
+    if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
+    await places.getByRole('button', { name: 'New assignment', exact: true }).click()
+    await places.getByRole('button', { name: 'Hand out', exact: true }).click()
+    const selected = (page: Page) => page.evaluate(() => window.__roomStore!.getState().assignmentCanvasId)
+    await expect.poll(() => selected(student)).toBeTruthy()
+    const folder = await selected(student)
+    await student.getByRole('button', { name: 'Close viewer' }).click()
+    await student.bringToFront()
+    await drawStroke(student, [[430, 490], [610, 495]])
+    await waitForOperations(student, 'stroke', 1)
+
+    const openWork = async (transport: string) => {
+      const count = joins.length
+      if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
+      await places.getByRole('button', { name: 'All works: Assignment 1' }).click()
+      await teacher.getByRole('dialog', { name: 'Class' }).getByRole('button', { name: 'Alice', exact: true }).click()
+      await expect.poll(() => selected(teacher)).toBe(folder)
+      expect(await teacher.evaluate(() => window.__roomStore!.getState().boardId)).toBe(transport)
+      await waitForOperations(teacher, 'stroke', 1)
+      expect(joins).toHaveLength(count)
+    }
+    await openWork(second)
+    await teacher.getByRole('button', { name: 'Return to my canvas' }).click()
+    await expect.poll(() => selected(teacher)).toBeNull()
+
+    await (await openBoards(teacher)).getByRole('button', { name: 'Shared board previews', exact: true }).click()
+    await expect.poll(() => teacher.evaluate(() => window.__roomStore!.getState().boardId)).toBe(lesson)
+    await waitForRoomReady(teacher)
+    await openWork(lesson)
+    expect(await selected(student)).toBe(folder)
+  } finally {
+    await context.close()
   }
 })

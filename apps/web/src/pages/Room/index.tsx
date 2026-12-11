@@ -58,6 +58,7 @@ import { useToolChoice } from './useToolChoice'
 import { useZoomControls } from './useZoomControls'
 import { useRemoteOperations } from './useRemoteOperations'
 import { useSnapshotPublishing } from './useSnapshotPublishing'
+import { useBoardPreviews } from './useBoardPreviews'
 import { useLivePreviewBake } from './useLivePreviewBake'
 import { useLostWork } from './useLostWork'
 import { useBoardOutbox } from './useBoardOutbox'
@@ -704,9 +705,11 @@ function RoomEditor() {
     snapshotUploaderRef, snapshotGateRef, replayIncompleteRef, checkSnapshotBoundary,
     markJoinRestoreDone,
   } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
+  const boardPreviews = useBoardPreviews(socketRef, lessonId ?? null,
+    (!compact && activePanel === 'boards') || Boolean(classView.gridAssignment && classView.canOpenGrid))
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
   const previewScheduleRef = useLivePreviewBake({
-    engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere, personal: onPersonalBoard, socketRef,
+    engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere, socketRef,
     assignmentCanvas: shownAssignment !== null,
     canBake: () => roomContentReadyRef.current && snapshotGateRef.current.ready() && !replayIncompleteRef.current
       && !pendingSnapshotRef.current && Array.from(pendingPreviewsRef.current.commitSeqs()).length === 0,
@@ -1582,7 +1585,7 @@ function RoomEditor() {
           and the class grid — see ClassChrome. */}
       <ClassChrome
         uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} socketRef={socketRef} returnToTeacher={returnToTeacher}
-        toggleAnnotationMode={toggleAnnotationMode}
+        toggleAnnotationMode={toggleAnnotationMode} previews={boardPreviews}
       />
 
       {/* (#230) roomId/isOwner are what the Access tab needs; the panel shows
@@ -1785,7 +1788,7 @@ function RoomEditor() {
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
           voice={voice}
-          classView={classView} compact={compact} boardActions={boardActions} pendingBoardId={wantedBoardRef.current}
+          classView={classView} previews={boardPreviews} compact={compact} boardActions={boardActions} pendingBoardId={wantedBoardRef.current}
           toggleRoomFrozen={toggleRoomFrozen} toggleParticipantFrozen={toggleParticipantFrozen}
           onExpandColor={expandColorField} onShapeFrameChange={shape.setFrame}
         />

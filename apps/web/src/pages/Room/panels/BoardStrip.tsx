@@ -8,10 +8,13 @@ import { Icon } from '../../../components/Icon'
 import { Menu } from '../../../components/Menu'
 import { apiPath } from '../../../lib/api/api'
 
+import type { BoardPreview } from '../useBoardPreviews'
+
 import styles from './BoardStrip.module.css'
 
 interface BoardStripProps {
   boards: BoardSummary[]
+  previews: ReadonlyMap<string, BoardPreview>
   /** The lesson's own id — its first board, pinned first and never deleted. */
   lessonId: string
   /** The board this client is on; null while the first one is still loading. */
@@ -38,18 +41,13 @@ interface BoardStripProps {
  *  under the header: one tile per board — picture, name, who is on it — with
  *  the current one framed and the teacher's marked.
  *
- *  Thumbnails come from the same endpoint the lesson list uses, keyed by
- *  `thumbnailUpdatedAt` for cache-busting. That key is as of join time (the
- *  server does not announce thumbnails live) plus whatever this client baked
- *  itself on leaving a page (see the engine cleanup in Room/index.tsx) — so
- *  the picture of a page *someone else* drew on refreshes on the next reload,
- *  and that is an accepted gap of the first cut.
+ *  Prefer a newer live preview, with the stored thumbnail as fallback.
  *
  *  The tile is a `div[role=button]`, not a `<button>`: it holds the "⋮" menu
  *  trigger, and a button inside a button is invalid HTML that browsers repair
  *  by moving the inner one out. */
 export function BoardStrip({
-  boards, lessonId, currentId, teacherId, participants, canEdit, busy,
+  boards, previews, lessonId, currentId, teacherId, participants, canEdit, busy,
   onSelect, onCreate, onRename, onMove, onDelete,
 }: BoardStripProps) {
   const t = useT()
@@ -75,6 +73,12 @@ export function BoardStrip({
           const isCurrent = board.id === currentId
           const isTeacher = board.id === teacherId
           const people = countOn(board.id)
+          const preview = previews.get(board.id)
+          const thumbnail = preview && (!board.thumbnailUpdatedAt || preview.updatedAt > board.thumbnailUpdatedAt)
+            ? preview.src
+            : board.thumbnailUpdatedAt && apiPath('GET /api/rooms/:roomId/thumbnail', {
+              params: { roomId: board.id }, query: { v: board.thumbnailUpdatedAt },
+            })
           const isRenaming = renaming?.id === board.id
           return (
             <div
@@ -91,9 +95,9 @@ export function BoardStrip({
               }}
             >
               <div className={styles.picture}>
-                {board.thumbnailUpdatedAt ? (
+                {thumbnail ? (
                   <img
-                    src={apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: board.id }, query: { v: board.thumbnailUpdatedAt } })}
+                    src={thumbnail}
                     alt=""
                     loading="lazy"
                     draggable={false}
