@@ -48,6 +48,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       GRAFETTO_BRUSH_STORAGE_DIR: /var/lib/grafetto/brushes
+      GRAFETTO_ASSIGNMENT_CANVAS_FOLDERS: ${GRAFETTO_ASSIGNMENT_CANVAS_FOLDERS:-1}
       # (#177) Unlike the two above, these are optional and come from the
       # deploy invocation rather than the VPS's .env — the workflow passes
       # them alongside SERVER_IMAGE (see deploy.yml). A DSN is a write-only
