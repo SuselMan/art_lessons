@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { TooltipButton } from '../Tooltip'
 import type { Dispatch, SetStateAction } from 'react'
 import clsx from 'clsx'
-import { newLayerId } from '../../lib/layers/newLayerId'
+import { newLayerId } from './newLayerId'
 import {
   DndContext,
   closestCenter,

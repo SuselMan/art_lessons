@@ -247,8 +247,11 @@ links:
       - { dir: '→', name: set_hand_raised, type: 'raised' }
       - { dir: '→', name: set_class_visibility, type: 'ClassVisibility' }
       - { dir: '→', name: watch_class_folders, type: 'boardIds' }
+      - { dir: '→', name: assignment_canvas_history, type: 'folderId, afterSeq, watermark, Operation[]' }
+      - { dir: '→', name: assignment_canvas_operation, type: 'folderId, Operation, SendResult' }
+      - { dir: '←', name: assignment_canvas_confirmed, type: 'folderId, Operation' }
       - { dir: '→', name: watch_class_previews, type: 'boolean' }
-      - { dir: '→', name: publish_class_preview, type: 'boardId, bytes', runtime: 'проверка владельца работы, размера и сигнатуры WebP' }
+      - { dir: '→', name: publish_class_preview, type: 'boardId, bytes', runtime: 'проверка доступа к доске, права отправителя, размера и сигнатуры WebP' }
       - { dir: '←', name: class_folder_state, type: 'boardId, SnapshotIndex, watermark, Operation[]' }
       - { dir: '←', name: class_folder_operation, type: 'boardId, Operation' }
       - { dir: '←', name: class_preview, type: 'boardId, updatedAt, bytes', runtime: 'только получателям с доступом к работе' }

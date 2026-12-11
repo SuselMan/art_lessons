@@ -1,4 +1,4 @@
-import { newLayerId } from '../../lib/layers/newLayerId'
+import { newLayerId } from './newLayerId'
 import type { LayerState, OperationDraft } from '@grafetto/shared'
 import { isFolder } from '../../lib/layers/layers'
 
