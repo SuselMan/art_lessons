@@ -5,7 +5,7 @@ import type { AssignmentSummary, BoardSummary } from '@grafetto/shared'
 import { prisma } from '../db/prisma.js'
 import { inheritedBoardFields } from './lessons.js'
 import { flushRoomWrites } from './rooms.js'
-import { toAssignmentSummary } from './roomLoader.js'
+import { toAssignmentCanvasSummary, toAssignmentSummary } from './roomLoader.js'
 
 /** (#595, ADR 015 §4) The rows class mode creates: an assignment round and
  *  the personal boards in it. The in-memory side (rooms.ts's class-mode
@@ -35,7 +35,7 @@ function personalBoardSummary(row: { id: string; name: string; assignmentId: str
  *  Whether a round may start (none running, the caller is the teacher) is
  *  decided before this, in memory — see rooms.ts's beginAssignmentStart. */
 export async function createAssignment(
-  lessonId: string, name: string, students: readonly Student[],
+  lessonId: string, name: string, students: readonly Student[], canvasFolders = false,
 ): Promise<{ assignment: AssignmentSummary; boards: BoardSummary[] }> {
   // The lesson row may still be a queued write if the round is handed out
   // seconds after the lesson was created (rooms.ts's persistRoomCreate is
@@ -47,19 +47,23 @@ export async function createAssignment(
   const assignmentId = randomUUID()
 
   const [assignment, boards] = await prisma.$transaction(async tx => {
-    const created = await tx.assignment.create({ data: { id: assignmentId, lessonId, name, order } })
-    const rows = await Promise.all(students.map(student => tx.room.create({
+    const created = await tx.assignment.create({ data: { id: assignmentId, lessonId, name, order, canvasFolders } })
+    const boards = canvasFolders
+      ? (await Promise.all(students.map(student => tx.assignmentCanvasFolder.create({
+        data: { assignmentId, ownerId: student.userId, name: student.name },
+      })))).map(toAssignmentCanvasSummary)
+      : (await Promise.all(students.map(student => tx.room.create({
       data: {
         id: randomUUID(), name: student.name, assignmentId, boardOwnerId: student.userId,
         ...inheritedBoardFields(lesson),
       },
       select: { id: true, name: true, assignmentId: true, boardOwnerId: true },
-    })))
+    })))).map(personalBoardSummary)
     await tx.room.update({ where: { id: lessonId }, data: { activeAssignmentId: assignmentId, spotlightBoardId: null } })
-    return [created, rows] as const
+    return [created, boards] as const
   })
 
-  return { assignment: toAssignmentSummary(assignment), boards: boards.map(personalBoardSummary) }
+  return { assignment: toAssignmentSummary(assignment), boards }
 }
 
 /** The latecomer's board (ADR 015 §4): a student who arrives while a round is
@@ -68,8 +72,16 @@ export async function createAssignment(
  *  `@@unique([assignmentId, boardOwnerId])` constraint: the loser reads back
  *  the winner's row. */
 export async function createPersonalBoard(
-  lessonId: string, assignmentId: string, student: Student,
+  lessonId: string, assignmentId: string, student: Student, canvasFolders = false,
 ): Promise<BoardSummary> {
+  if (canvasFolders) {
+    const row = await prisma.assignmentCanvasFolder.upsert({
+      where: { assignmentId_ownerId: { assignmentId, ownerId: student.userId } },
+      create: { assignmentId, ownerId: student.userId, name: student.name },
+      update: {},
+    })
+    return toAssignmentCanvasSummary(row)
+  }
   const lesson = await prisma.room.findUniqueOrThrow({ where: { id: lessonId }, select: LESSON_FIELDS })
   try {
     const row = await prisma.room.create({

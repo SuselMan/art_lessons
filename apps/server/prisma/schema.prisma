@@ -270,6 +270,7 @@ model Assignment {
   endedAt     DateTime?
   boards      Room[]         @relation("AssignmentBoards")
 
+  canvasFolders Boolean       @default(false)
   folders     AssignmentCanvasFolder[]
 
   @@index([lessonId, order])

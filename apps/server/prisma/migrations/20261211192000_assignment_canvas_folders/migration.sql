@@ -1,3 +1,5 @@
+ALTER TABLE "Assignment" ADD COLUMN "canvasFolders" BOOLEAN NOT NULL DEFAULT false;
+
 -- CreateTable
 CREATE TABLE "AssignmentCanvasFolder" (
     "id" TEXT NOT NULL,

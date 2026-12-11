@@ -155,6 +155,7 @@ export function isClassVisibility(value: unknown): value is ClassVisibility {
  *  never ends: the class is sent to it, called away from it and sent back
  *  (`set_class_location`), and its boards stay the students' throughout. */
 export type AssignmentSummary = {
+  canvasFolders?: true
   id: string
   name: string
   order: number
@@ -166,6 +167,7 @@ export type AssignmentSummary = {
 // arrives with its own `room_state` once the client joins it. The lesson
 // itself is the first entry, at `order` 0, under its own id.
 export type BoardSummary = {
+  canvasFolder?: true
   /** Runtime teacher-board freeze; personal freeze remains on Participant. */
   frozen?: boolean
   id: string

@@ -143,9 +143,10 @@ async function loadRoom(roomId: string, load: PendingRoomLoad, residency?: Pick<
 
   // (#176) The strip, for a lesson. A board's record keeps none: the list is
   // read off the lesson on every room_state, whichever board asked.
-  const boards = dbRoom.lessonId === null ? await loadBoardSummaries(roomId) : []
-  // (#595) The lesson's assignment rounds, same reasoning as the strip.
   const assignments = dbRoom.lessonId === null ? await loadAssignments(roomId) : []
+  const boards = dbRoom.lessonId === null
+    ? await loadBoardSummaries(roomId, assignments.some(assignment => assignment.canvasFolders))
+    : []
 
   // (#254/#258) Rebuild the owner-lock mirror from the operation log itself
   // — `layer_owner_lock` is a normal, persisted Operation (unlike
@@ -211,7 +212,7 @@ async function loadRoom(roomId: string, load: PendingRoomLoad, residency?: Pick<
 /** (#176) A lesson's strip as Postgres has it: the lesson row itself and every
  *  row pointing at it, in `boardOrder`. Thumbnail narrowed to `updatedAt` for
  *  the same reason every other room query narrows it. */
-async function loadBoardSummaries(lessonId: string): Promise<BoardSummary[]> {
+async function loadBoardSummaries(lessonId: string, hasCanvasFolders: boolean): Promise<BoardSummary[]> {
   const rows = await prisma.room.findMany({
     where: { OR: [{ id: lessonId }, { lessonId }] },
     orderBy: { boardOrder: 'asc' },
@@ -220,13 +221,24 @@ async function loadBoardSummaries(lessonId: string): Promise<BoardSummary[]> {
       thumbnail: { select: { updatedAt: true } },
     },
   })
-  return rows.map(row => ({
+  const folders = hasCanvasFolders ? await prisma.assignmentCanvasFolder.findMany({
+    where: { assignment: { lessonId } },
+    orderBy: { createdAt: 'asc' },
+  }) : []
+  const boards: BoardSummary[] = rows.map(row => ({
     id: row.id, name: row.name, order: row.boardOrder,
     thumbnailUpdatedAt: row.thumbnail?.updatedAt.toISOString(),
     // (#595) Personal boards ride in the same cache — the strip and the class
     // grid are one list, split by these two fields at the read site.
     ...(row.assignmentId && row.boardOwnerId ? { assignmentId: row.assignmentId, ownerId: row.boardOwnerId } : {}),
   }))
+  return [...boards, ...folders.map(toAssignmentCanvasSummary)]
+}
+
+export function toAssignmentCanvasSummary(row: {
+  id: string; name: string; assignmentId: string; ownerId: string
+}): BoardSummary {
+  return { id: row.id, name: row.name, assignmentId: row.assignmentId, ownerId: row.ownerId, order: 0, canvasFolder: true }
 }
 
 /** (#595) A lesson's assignment rounds, in order. */
@@ -236,9 +248,12 @@ async function loadAssignments(lessonId: string): Promise<AssignmentSummary[]> {
 }
 
 export function toAssignmentSummary(row: {
-  id: string; name: string; order: number; createdAt: Date
+  id: string; name: string; order: number; createdAt: Date; canvasFolders?: boolean
 }): AssignmentSummary {
-  return { id: row.id, name: row.name, order: row.order, createdAt: row.createdAt.toISOString() }
+  return {
+    id: row.id, name: row.name, order: row.order, createdAt: row.createdAt.toISOString(),
+    ...(row.canvasFolders ? { canvasFolders: true } : {}),
+  }
 }
 
 /** Finishes a cold load's fold by asking Postgres the one question the

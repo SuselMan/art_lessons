@@ -410,7 +410,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
     if (personalBoardsInFlight.has(key)) return
     personalBoardsInFlight.add(key)
     try {
-      const board = await createPersonalBoard(lessonId, assignmentId, student)
+      const board = await createPersonalBoard(lessonId, assignmentId, student,
+        rooms.get(lessonId)?.assignments.some(assignment => assignment.id === assignmentId && assignment.canvasFolders))
       // The round may have ended while the row was being written; the board
       // is theirs either way and is recorded, but nobody is sent to it.
       noteBoardCreated(lessonId, board)
