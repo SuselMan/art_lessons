@@ -883,9 +883,13 @@ function RoomEditor() {
   // (#493) How the network's operations reach the engine — once each, deferred
   // until their target arrives, restored from a snapshot and backfilled behind
   // it — see useRemoteOperations.
+  const deferTransport = useCallback((apply: () => void) => {
+    if (assignmentRuntime.current) assignmentRuntime.current.defer(apply)
+    else apply()
+  }, [assignmentRuntime])
   const { applyRemoteOp, restoreFromSnapshot, backfillHistory, repairSnapshotHistory } = useRemoteOperations({
     engineRef, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
-    confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary,
+    confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary, deferTransport,
     boardId: boardId ?? id ?? '', onHistoryRepairFailure: () => setRestoreFailure('transfer'),
   })
 
@@ -1411,10 +1415,7 @@ function RoomEditor() {
       },
       shownAssignmentCanvas: () => assignmentRuntime.current?.active() ?? null,
       beforeTransportRestore: async () => assignmentRuntime.current?.restoreTransport(),
-      deferTransportConfirmation: apply => {
-        if (assignmentRuntime.current) assignmentRuntime.current.defer(apply)
-        else apply()
-      },
+      deferTransportConfirmation: deferTransport,
       ...stream, engineRef, socketRef, switchBoardRef, requestFullResyncRef, outboxRef,
       boardIdRef, wantedBoardRef, socketBoardRef, isOwnerRef, roomContentReadyRef,
       hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, tRef, retryJoinRef, setJoinState, queryClient,
@@ -1442,7 +1443,7 @@ function RoomEditor() {
     })
   }, [
     sessionId, isCreator, creatorDraft, syncFromLog, applyRemoteOp, applyIdentity, checkSnapshotBoundary, markJoinRestoreDone,
-    restoreRoom, confirmOwnOperation, enterBoard,
+    restoreRoom, confirmOwnOperation, enterBoard, deferTransport,
     // (#429) Used by the live-stroke handler, markLayerActive too. Both are
     // useCallback with no dependencies (see their definitions), so they are
     // stable for this component's lifetime and can never tear the socket

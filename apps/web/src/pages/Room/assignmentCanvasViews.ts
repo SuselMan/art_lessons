@@ -77,7 +77,7 @@ export class AssignmentCanvasViews {
     if (folder.resident && folder.pending.length === 0) return true
     if (this.activeFolder === id) {
       this.paint(id, folder)
-      return true
+      return folder.pending.length === 0
     }
     const prepared = this.engine.prepareAssignmentDrawingFolder(id, () => {
       if (!folder.initialized) this.engine.setBaseLayers([folder.base.activeId])

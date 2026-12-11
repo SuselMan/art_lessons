@@ -38,6 +38,7 @@ export interface RemoteOperationsDeps {
   noteOperationSeq: (op: Operation, seq: number) => void
   syncFromLog: () => void
   checkSnapshotBoundary: () => void
+  deferTransport?: (apply: () => void) => void
 }
 
 /** (#493) How the network's operations reach the engine: once each, deferred
@@ -46,7 +47,7 @@ export interface RemoteOperationsDeps {
  *  are what restoreRoomState is handed. */
 export function useRemoteOperations({
   engineRef, boardId, onHistoryRepairFailure, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
-  confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary,
+  confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary, deferTransport,
 }: RemoteOperationsDeps) {
   const currentBoard = useRef(boardId)
   currentBoard.current = boardId
@@ -106,7 +107,10 @@ export function useRemoteOperations({
 
   // Stable across page turns: callers carry the owner, asynchronous work keeps it.
   const repairSnapshotHistory = useCallback((engine = engineRef.current, roomId = currentBoard.current): void => {
-    const current = () => engineRef.current === engine && useRoomStore.getState().boardId === roomId
+    const current = () => {
+      const state = useRoomStore.getState()
+      return engineRef.current === engine && state.boardId === roomId && !state.assignmentCanvasId
+    }
     if (!engine || !roomId || !current() || repairs.current.has(engine)) return
     let succeeded = false
     const work = (async () => {
@@ -124,12 +128,14 @@ export function useRemoteOperations({
         repairs.current.delete(engine)
         // Success proved no pending range. A range appearing before this
         // completion edge is new work; failures never retry their old range.
-        if (succeeded && current() && engine.pendingSnapshotHistoryRepairs().length) queueMicrotask(() => {
+        const resume = () => {
           if (current() && engine.pendingSnapshotHistoryRepairs().length) repairSnapshotHistory(engine, roomId)
-        })
+        }
+        if (useRoomStore.getState().assignmentCanvasId) deferTransport?.(resume)
+        else if (succeeded) queueMicrotask(resume)
       })
     repairs.current.set(engine, work)
-  }, [engineRef, appliedOpIdsRef, syncFromLog, checkSnapshotBoundary, drainDeferredQueue])
+  }, [engineRef, appliedOpIdsRef, syncFromLog, checkSnapshotBoundary, drainDeferredQueue, deferTransport])
 
   // (#169 bug fix) Injects a downloaded snapshot's pixels + structure into
   // `engine` and sets restoredLayerStateRef so syncFromLog starts deriving
@@ -265,18 +271,21 @@ export function useRemoteOperations({
     // Snapshot coverage includes fromSeq; the history API/walker cursor is
     // exclusive. Keep the conversion here: repair callers already pass their
     // own exclusive cursor and must not include an extra operation.
-    const work = walkHistoryBackward(roomId, fromSeq + 1, HISTORY_BACKFILL_DEPTH, page => {
+    const onTransport = deferTransport ?? ((apply: () => void) => apply())
+    const work = walkHistoryBackward(roomId, fromSeq + 1, HISTORY_BACKFILL_DEPTH, page => onTransport(() => {
       if (engineRef.current !== engine || useRoomStore.getState().boardId !== roomId) return
       engine.absorbHistoricalOperations(page)
       for (const op of page) appliedOpIdsRef.current.add(op.id)
       drainDeferredQueue()
-    })
+    }))
     backfills.set(roomId, work)
     try { await work } finally {
       backfills.delete(roomId)
-      if (engineRef.current === engine && useRoomStore.getState().boardId === roomId && engine.pendingSnapshotHistoryRepairs().length) repairSnapshotHistory(engine, roomId)
+      onTransport(() => {
+        if (engineRef.current === engine && useRoomStore.getState().boardId === roomId && engine.pendingSnapshotHistoryRepairs().length) repairSnapshotHistory(engine, roomId)
+      })
     }
-  }, [engineRef, appliedOpIdsRef, drainDeferredQueue, repairSnapshotHistory])
+  }, [engineRef, appliedOpIdsRef, drainDeferredQueue, repairSnapshotHistory, deferTransport])
 
   return { applyRemoteOp, restoreFromSnapshot, backfillHistory, repairSnapshotHistory }
 }
