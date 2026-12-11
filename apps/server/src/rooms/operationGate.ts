@@ -7,13 +7,17 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
 export interface GateBoard {
   room: Pick<Room, 'boardOwnerId'>
+  assignmentFolder?: {
+    id: string
+    findOperation: (id: string) => Pick<Operation, 'userId'> | undefined
+  }
   /** (#258) Layers the owner reserved. */
   lockedLayerIds: ReadonlySet<string>
   /** (#518) Layers anyone in the room locked. */
@@ -74,6 +78,7 @@ export function operationRejectReason(
   if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
   if (op.type === 'operation_revoke' && !isOwner) return 'not_owner'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
+  if (record.assignmentFolder && !targetsAssignmentFolder(record.assignmentFolder, op, userId)) return 'invalid_operation'
 
   // (#289 epic, reliable history spec v0.2 §8) Existence isn't a privilege —
   // checked before the owner short-circuit below, so not even the room's
@@ -122,6 +127,25 @@ export function operationRejectReason(
   if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
   if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   return null
+}
+
+/** A folder's authority also covers sources and destinations. Even the
+ * teacher must submit an operation to the scope that owns its targets. */
+function targetsAssignmentFolder(folder: NonNullable<GateBoard['assignmentFolder']>, op: Operation, userId: string): boolean {
+  const rootId = assignmentLayerId(folder.id, '')
+  const inFolder = (id: unknown) => typeof id === 'string' && id.length > rootId.length && id.startsWith(rootId)
+  switch (op.type) {
+    case 'operation_undo':
+    case 'operation_redo':
+      return folder.findOperation(op.targetOpId)?.userId === userId
+    case 'operation_revoke':
+      return folder.findOperation(op.targetOpId) !== undefined
+  }
+  if ('parentId' in op && op.parentId != null && op.parentId !== rootId && !inFolder(op.parentId)) return false
+  const structuralIds = 'layerId' in op || 'layerIds' in op ? operationLayerIds(op) : []
+  return structuralIds.every(inFolder)
+    && paintedLayerIds(op).every(inFolder)
+    && operationReadLayerIds(op).every(inFolder)
 }
 
 /** Whether a non-owner's operation touches a layer the owner reserved.

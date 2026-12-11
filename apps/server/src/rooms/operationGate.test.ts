@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
+import { assignmentLayerId, createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
 
 import { generatorOrder264 } from './generatorOrder264.wip.js'
 import { operationRejectReason, type GateBoard, type GateLesson } from './operationGate.js'
@@ -151,4 +151,51 @@ describe('recorded brush random metadata', () => {
 it('rejects malformed generator input at the generator ordering boundary',()=>{
  const op={...stroke(OWNER),generatorInput264:{version:1 as const,operations:[]}}
  expect(generatorOrder264([],op)).toBe('invalid')
+})
+
+
+describe('assignment folder operation scope', () => {
+  const localLayer = assignmentLayerId('alice', 'layer-1')
+  const otherLayer = assignmentLayerId('bob', 'layer-1')
+  const folder = board({
+    assignmentFolder: {
+      id: 'alice',
+      findOperation: id => id === 'student-stroke' ? { userId: STUDENT } : undefined,
+    },
+  })
+
+  it('only accepts strokes on layers in the selected folder', () => {
+    expect(reason(folder, lesson(), stroke(STUDENT, localLayer))).toBeNull()
+    expect(reason(folder, lesson(), stroke(OWNER, otherLayer))).toBe('invalid_operation')
+  })
+
+  it('rejects a merge with a source in another folder', () => {
+    const merge: Operation = {
+      ...base(OWNER), type: 'layer_merge', layerId: assignmentLayerId('alice', 'merged'),
+      name: 'Merged', parentId: assignmentLayerId('alice', ''), index: 0,
+      sources: [{ id: otherLayer, opacity: 1 }],
+    }
+    expect(reason(folder, lesson(), merge)).toBe('invalid_operation')
+  })
+
+  it('rejects moving an authorized layer into another folder', () => {
+    const move: Operation = {
+      ...base(OWNER), type: 'layer_move', layerIds: [localLayer],
+      parentId: assignmentLayerId('bob', ''), index: 0,
+    }
+    expect(reason(folder, lesson(), move)).toBe('invalid_operation')
+  })
+
+  it('keeps the wrapper outside ordinary layer operations', () => {
+    expect(reason(folder, lesson(), del(OWNER, assignmentLayerId('alice', '')))).toBe('invalid_operation')
+  })
+
+  it('requires undo to target the participant’s own operation in this folder', () => {
+    const undo = (userId: string, targetOpId: string): Operation => ({
+      ...base(userId), type: 'operation_undo', targetOpId,
+    })
+    expect(reason(folder, lesson(), undo(STUDENT, 'student-stroke'))).toBeNull()
+    expect(reason(folder, lesson(), undo(OWNER, 'student-stroke'))).toBe('invalid_operation')
+    expect(reason(folder, lesson(), undo(STUDENT, 'unknown'))).toBe('invalid_operation')
+  })
 })
