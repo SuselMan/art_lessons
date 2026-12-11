@@ -93,8 +93,15 @@ it('includes the snapshot boundary in ordinary history backfill through the real
   expect(engine.getOperations().map(op=>op.id)).toEqual(['prefix','snapshot-boundary-final','tail'])
   expect(engine.getOperations()[1]).toMatchObject({strokeEnd:true,brushRandom:seeds,strokeId})
   expect(deps.appliedOpIdsRef.current).toEqual(new Set(ops.map(op=>op.id)))
-  // Reconnect/backfill repeats the inclusive boundary; history merge stays idempotent.
-  await useRemoteOperations(deps).backfillHistory('room',engine,2)
+  // A page finishing while the assignment is selected must wait for the lesson view.
+  const lessonWork: (() => void)[] = []
+  const absorb = vi.spyOn(engine, 'absorbHistoricalOperations')
+  await useRemoteOperations({
+   ...deps, deferTransport: apply => lessonWork.push(apply),
+  }).backfillHistory('room',engine,2)
+  expect(absorb).not.toHaveBeenCalled()
+  for (const apply of lessonWork) apply()
+  expect(absorb).toHaveBeenCalledOnce()
   expect(engine.getOperations().map(op=>op.id)).toEqual(['prefix','snapshot-boundary-final','tail'])
  } finally {engine.destroy();vi.mocked(walkHistoryBackward).mockReset()}
 })
