@@ -150,6 +150,7 @@ jobs:
 
       - name: Build apps/web static bundle
         env:
+          VITE_CLASS_DRAWING_FOLDERS: '1'
           VITE_APP_VERSION: ${{ steps.version.outputs.value }}
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
           VITE_SENTRY_RELEASE: ${{ github.sha }}
