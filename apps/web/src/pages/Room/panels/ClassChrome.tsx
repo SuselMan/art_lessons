@@ -1,88 +1,52 @@
-import type { BoardPreview } from '../useBoardPreviews'
 import clsx from 'clsx'
 
 import { useRoomStore } from '../../../stores/roomStore'
+import type { BoardPreview } from '../useBoardPreviews'
 import type { useBoardActions } from '../useBoardActions'
 import type { useClassView } from '../useClassView'
 import { TeacherChip } from './BoardStrip'
-import { ClassBar, ClassGrid } from './ClassGrid'
+import { ClassGrid } from './ClassGrid'
 import styles from '../Room.module.css'
 
-export interface ClassChromeProps {
-  /** Minimal UI's hidden chrome (#99). */
+interface ClassChromeProps {
   uiHidden: boolean
   previews: ReadonlyMap<string, BoardPreview>
   isOwner: boolean
-  /** The phone shell (#512), which only watches. */
-  compact: boolean
   classView: ReturnType<typeof useClassView>
   returnToTeacher: ReturnType<typeof useBoardActions>['returnToTeacher']
-  toggleAnnotationMode: (next: boolean) => void
 }
 
-/** (#176, #595, #493) The lesson's chrome between the header and the canvas:
- *  the "teacher is on …" chip, the teacher's bar on a
- *  student's board, and the class grid over the canvas. Out of Room; what the
- *  store owns is read here, and the class view comes from its hook. */
-export function ClassChrome({
-  uiHidden, isOwner, compact, classView, previews, returnToTeacher, toggleAnnotationMode,
-}: ClassChromeProps) {
-  const knownLessonId = useRoomStore(s => s.lessonId)
+export function ClassChrome({ uiHidden, isOwner, classView, previews, returnToTeacher }: ClassChromeProps) {
   const boardId = useRoomStore(s => s.assignmentCanvasId ?? s.boardId)
-  const spotlightBoardId = useRoomStore(s => s.spotlightBoardId)
-  const activeAssignmentId = useRoomStore(s => s.activeAssignmentId)
-  const annotationMode = useRoomStore(s => s.annotationMode)
-  const {
-    teacherBoard, showTeacherChip, chipText, onPersonalBoard, currentBoardSummary,
-    gridAssignmentId, setGridAssignmentId, barTiles, stepInGrid, setSpotlight, gridAssignment, canOpenGrid, gridTiles,
-    openClassBoard, setClassLocation, setHandRaised,
-  } = classView
-  return (
-    <>
-      {knownLessonId && teacherBoard !== undefined && (
-        <div className={clsx(uiHidden && styles.uiHidden)}>
-          {showTeacherChip && chipText !== null && (
-            <TeacherChip
-              text={chipText}
-              onReturn={returnToTeacher}
-            />
-          )}
-          {/* (#595) The teacher's bar on a student's board. Takes the chip's
-              place — the teacher never has one. */}
-          {isOwner && onPersonalBoard && currentBoardSummary && !compact && gridAssignmentId === null && (
-            <ClassBar
-              name={currentBoardSummary.name}
-              lit={spotlightBoardId === currentBoardSummary.id}
-              canStep={barTiles.length > 1}
-              annotating={annotationMode}
-              onGrid={() => setGridAssignmentId(currentBoardSummary.assignmentId ?? null)}
-              onReturnToOwn={() => openClassBoard(teacherBoard)}
-              onStep={stepInGrid}
-              onSpotlight={() => setSpotlight(spotlightBoardId === currentBoardSummary.id ? null : currentBoardSummary.id)}
-              onAnnotatingChange={next => toggleAnnotationMode(next)}
-            />
-          )}
-        </div>
-      )}
+  const participants = useRoomStore(s => s.participants)
+  const boards = useRoomStore(s => s.boards)
+  const assignments = useRoomStore(s => s.assignments)
+  const myUserId = useRoomStore(s => s.userId)
+  const { showTeacherChip, chipText, setGridAssignmentId, gridAssignment, canOpenGrid, gridTiles,
+    openClassBoard, setHandRaised } = classView
 
-      {/* (#595) The class grid, over the canvas — see ClassGrid's own note. */}
-      {gridAssignment && canOpenGrid && (
-        <ClassGrid
-          assignment={gridAssignment}
-          previews={previews}
-          isCurrent={gridAssignment.id === activeAssignmentId}
-          tiles={gridTiles}
-          isTeacher={isOwner}
-          currentId={boardId}
-          spotlightBoardId={spotlightBoardId}
-          onOpen={openClassBoard}
-          onClose={() => setGridAssignmentId(null)}
-          onGather={() => setClassLocation(null)}
-          onSendHere={() => setClassLocation(gridAssignment.id)}
-          onSpotlight={setSpotlight}
-          onLowerHand={whose => setHandRaised(false, whose)}
-        />
-      )}
-    </>
+  if (gridAssignment && canOpenGrid) {
+    return (
+      <ClassGrid
+        assignment={gridAssignment}
+        previews={previews}
+        tiles={gridTiles}
+        isTeacher={isOwner}
+        myUserId={myUserId}
+        participants={participants}
+        boards={boards}
+        assignments={assignments}
+        currentId={boardId}
+        onOpen={openClassBoard}
+        onClose={() => setGridAssignmentId(null)}
+        onLowerHand={whose => setHandRaised(false, whose)}
+      />
+    )
+  }
+
+  return showTeacherChip && chipText !== null && (
+    <div className={clsx(uiHidden && styles.uiHidden)}>
+      <TeacherChip text={chipText} onReturn={returnToTeacher} />
+    </div>
   )
 }

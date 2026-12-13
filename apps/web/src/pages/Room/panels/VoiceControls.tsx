@@ -37,10 +37,26 @@ export function VoiceControls({ voice }: VoiceProps) {
   )
 }
 
-export function VoicePill({ voice, openSoundSettings }: VoiceProps & { openSoundSettings: () => void }) {
+const pillPositionKey = 'al_floating_pill_position'
+
+function initialPillPosition() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(pillPositionKey) ?? 'null')
+    if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) return { x: Number(saved.x), y: Number(saved.y) }
+  } catch { /* Storage is optional. */ }
+  return { x: 0, y: 0 }
+}
+
+interface FloatingPillProps extends VoiceProps {
+  openSoundSettings: () => void
+  onInvite?: () => void
+  navigation?: { name: string; canStep: boolean; onGrid: () => void; onStep: (step: -1 | 1) => void }
+}
+
+export function FloatingPill({ voice, openSoundSettings, onInvite, navigation }: FloatingPillProps) {
   const t = useT()
   const pill = useRef<HTMLDivElement>(null)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [offset, setOffset] = useState(initialPillPosition)
   const clamp = useCallback(({ x, y }: { x: number; y: number }) => {
     const element = pill.current
     const editor = element?.offsetParent
@@ -52,27 +68,54 @@ export function VoicePill({ voice, openSoundSettings }: VoiceProps & { openSound
       y: Math.max(inset - element.offsetTop, Math.min(y, editor.clientHeight - element.offsetTop - element.offsetHeight - inset)),
     }
   }, [])
-  const { onPointerDown } = useDraggablePosition(offset, { onChange: setOffset, clamp })
+  const { onPointerDown } = useDraggablePosition(offset, { onChange: position => {
+    setOffset(position)
+    try { localStorage.setItem(pillPositionKey, JSON.stringify(position)) } catch { /* Storage is optional. */ }
+  }, clamp })
   useEffect(() => {
-    const editor = pill.current?.offsetParent
-    if (!editor) return
+    const element = pill.current
+    const editor = element?.offsetParent
+    if (!element || !editor) return
     const observer = new ResizeObserver(() => setOffset(clamp))
     observer.observe(editor)
+    observer.observe(element)
     return () => observer.disconnect()
   }, [clamp])
 
   const micLabel = t(voice.mic ? 'voice.mute' : 'voice.unmute')
   const leaveLabel = t('voice.leave')
+  const voiceJoined = voice.enabled && voice.status === 'joined'
   return (
     <div
       ref={pill}
       className={styles.pill}
       style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
       role="group"
-      aria-label={t('voice.title')}
+      aria-label={t('class.floatingControls')}
       onPointerDown={onPointerDown}
     >
       <span className={styles.grip}><Icon name="drag_indicator" /></span>
+      {navigation && (
+        <div className={styles.pillGroup}>
+          <IconButton icon="grid_view" variant="ghost" className={styles.pillButton}
+            aria-label={t('class.backToGrid')} title={t('class.backToGrid')} onClick={navigation.onGrid} />
+          <IconButton icon="chevron_left" variant="ghost" className={styles.pillButton}
+            aria-label={t('class.previous')} title={t('class.previous')} disabled={!navigation.canStep}
+            onClick={() => navigation.onStep(-1)} />
+          <span className={styles.workName} title={navigation.name}>{navigation.name}</span>
+          <IconButton icon="chevron_right" variant="ghost" className={styles.pillButton}
+            aria-label={t('class.next')} title={t('class.next')} disabled={!navigation.canStep}
+            onClick={() => navigation.onStep(1)} />
+        </div>
+      )}
+      {onInvite && (
+        <Button className={styles.invite} variant="primary" size="sm"
+          aria-label={t('class.invite')} title={t('class.invite')} onClick={onInvite}>
+          <Icon name="smart_display" />
+          <span>{t('class.invite')}</span>
+        </Button>
+      )}
+      {voiceJoined && <div className={styles.pillGroup}>
       <IconButton
         className={styles.pillButton} icon={voice.mic ? 'mic' : 'mic_off'} variant="ghost"
         aria-label={micLabel} title={micLabel} aria-pressed={voice.mic}
@@ -90,7 +133,8 @@ export function VoicePill({ voice, openSoundSettings }: VoiceProps & { openSound
           ...(voice.playbackBlocked ? [{ label: t('voice.playback'), icon: 'volume_up' as const, onClick: voice.startAudio }] : []),
         ]}
       />
-      {voice.error && <p className={styles.pillMessage} role="status">{t('voice.error')}</p>}
+      </div>}
+      {voiceJoined && voice.error && <p className={styles.pillMessage} role="status">{t('voice.error')}</p>}
     </div>
   )
 }

@@ -116,6 +116,8 @@ export const MATERIAL_ICON_NAMES = [
   'save',
   'school',
   'screen_rotation_alt',
+  'smart_display',
+  'picture_in_picture_alt',
   'search',
   'search_off',
   'select_all',

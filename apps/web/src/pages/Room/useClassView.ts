@@ -1,5 +1,5 @@
 import { isBoardObserver } from './observerMode'
-import { useCallback, useMemo, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
 import type { Socket } from 'socket.io-client'
 
 import type { ClassVisibility, ClientToServerEvents, Participant, ServerToClientEvents } from '@grafetto/shared'
@@ -10,7 +10,7 @@ import {
   bakesLivePreview, classGrid, followChip, isForeignPersonalBoard, isPersonalBoard, neighbourInGrid, ownBoardIn,
   stripBoards,
 } from '../../lib/boards/classMode'
-import { notifyError } from '../../stores/noticeStore'
+import { dismissNotice, notifyError, pushNotice } from '../../stores/noticeStore'
 import { useRoomStore } from '../../stores/roomStore'
 
 export interface ClassViewDeps {
@@ -24,8 +24,6 @@ export interface ClassViewDeps {
   participants: Participant[]
   myUserId: string
   isOwner: boolean
-  /** The phone shell (#512), which only watches. */
-  compact: boolean
 }
 
 /** (#493) Class mode as the screen needs it (#595, ADR 015): which board this
@@ -35,7 +33,7 @@ export interface ClassViewDeps {
  *  what this person may see; this decides where each piece goes. Out of Room;
  *  covered by classMode.spec and boards.spec. */
 export function useClassView({
-  socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId, participants, myUserId, isOwner, compact,
+  socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId, participants, myUserId, isOwner,
 }: ClassViewDeps) {
   const t = useT()
   const boards = useRoomStore(s => s.boards)
@@ -66,8 +64,12 @@ export function useClassView({
    *  of one assignment: the grid's own, the board's own. */
   const gridAssignment = assignments.find(a => a.id === gridAssignmentId) ?? null
   const gridTiles = useMemo(
-    () => classGrid(boards, gridAssignmentId, presentUserIds, handsRaised),
-    [boards, gridAssignmentId, presentUserIds, handsRaised],
+    () => {
+      const tiles = classGrid(boards, gridAssignmentId, presentUserIds, handsRaised)
+      if (isOwner) return tiles
+      return [...tiles.filter(tile => tile.board.ownerId === myUserId), ...tiles.filter(tile => tile.board.ownerId !== myUserId)]
+    },
+    [boards, gridAssignmentId, presentUserIds, handsRaised, isOwner, myUserId],
   )
   const barTiles = useMemo(
     () => classGrid(boards, currentBoardSummary?.assignmentId ?? null, presentUserIds, handsRaised),
@@ -106,7 +108,7 @@ export function useClassView({
     : undefined
   /** "All works" is the teacher's always; a student's only when the lesson
    *  shows work to the class. Not in the phone shell, which only watches. */
-  const canOpenGrid = !compact && (isOwner || classVisibility === 'class')
+  const canOpenGrid = isOwner || classVisibility === 'class'
   /** "Учитель смотрит вашу работу": the teacher is on this student's own board. */
   const teacherOnMyBoard = !isOwner && onPersonalBoard && currentBoardSummary?.ownerId === myUserId
     && participants.some(p => p.role === 'owner' && p.boardId === boardId)
@@ -143,14 +145,53 @@ export function useClassView({
       if (!result.ok) notifyError(t('class.error.start'), { key: 'assignment-start' })
     })
   }, [assignmentBusy, t, socketRef])
-  /** (ADR 015 §11) Moves the class: to an assignment, or (null) "Все ко мне". */
-  const setClassLocation = useCallback((assignmentId: string | null) => {
-    socketRef.current?.emit('set_class_location', { assignmentId })
-    setGridAssignmentId(null)
-  }, [socketRef])
-  const setSpotlight = useCallback((target: string | null) => {
-    socketRef.current?.emit('set_spotlight', { boardId: target })
-  }, [socketRef])
+  const inviteClass = useCallback(() => {
+    if (boardId) socketRef.current?.emit('invite_class_to_board', { boardId })
+  }, [boardId, socketRef])
+
+  useEffect(() => {
+    const socket = socketRef.current
+    if (!socket || !knownLessonId || isOwner || isBoardObserver()) return
+    let noticeId: string | undefined
+    let active = true
+    let newestInvitation: string | undefined
+    const handleInvitation: ServerToClientEvents['class_board_invitation'] = invitation => {
+      if (invitation.lessonId !== knownLessonId) return
+      newestInvitation = invitation.id
+      noticeId = pushNotice({
+        key: 'class-board-invitation',
+        variant: 'neutral',
+        icon: 'smart_display',
+        message: invitation.personal
+          ? t('class.inviteWork', { name: invitation.name })
+          : t('class.inviteBoard'),
+        action: {
+          label: t('class.goToInvitation'),
+          onClick: () => {
+            socket.timeout(6000).emit('accept_class_board_invitation', { id: invitation.id }, (error, result) => {
+              if (!active || newestInvitation !== invitation.id) return
+              if (error || !result.ok) {
+                notifyError(t('class.invitationUnavailable'), { key: 'class-invitation-unavailable' })
+              } else {
+                const state = useRoomStore.getState()
+                state.setLesson(result.lesson)
+                state.setFollowing(false)
+                setGridAssignmentId(null)
+                switchBoardRef.current?.(result.boardId)
+              }
+              if (noticeId) dismissNotice(noticeId)
+            })
+          },
+        },
+      })
+    }
+    socket.on('class_board_invitation', handleInvitation)
+    return () => {
+      active = false
+      socket.off('class_board_invitation', handleInvitation)
+      if (noticeId) dismissNotice(noticeId)
+    }
+  }, [socketRef, knownLessonId, isOwner, t, switchBoardRef])
   const setHandRaised = useCallback((raised: boolean, whose?: string) => {
     socketRef.current?.emit('set_hand_raised', whose ? { raised, userId: whose } : { raised })
   }, [socketRef])
@@ -160,15 +201,15 @@ export function useClassView({
   const stepInGrid = useCallback((step: -1 | 1) => {
     if (!boardId) return
     const next = neighbourInGrid(barTiles, boardId, step)
-    if (next) switchBoardRef.current?.(next)
-  }, [boardId, barTiles, switchBoardRef])
+    if (next) openClassBoard(next)
+  }, [boardId, barTiles, openClassBoard])
 
   return {
     teacherBoard, gridAssignmentId, setGridAssignmentId, assignmentBusy, currentBoardSummary, onPersonalBoard,
     ownAssignmentBoardId, gridAssignment, gridTiles, barTiles, activeTiles, ownBoards, workOf, readOnlyBoard, myHandRaised,
     handsUp, canOpenGrid, teacherOnMyBoard, bakesPreviewHere, stripList, showTeacherChip,
     chipText,
-    openClassBoard, startAssignment, setClassLocation, setSpotlight, setHandRaised, setClassVisibility,
+    openClassBoard, startAssignment, inviteClass, setHandRaised, setClassVisibility,
     stepInGrid,
   }
 }

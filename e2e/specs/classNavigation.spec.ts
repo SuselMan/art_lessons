@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { createRoom, joinRoom } from '../support/room'
+
+async function openClass(page: Page) {
+  const panel = page.getByRole('region', { name: 'Class', exact: true })
+  if (!await panel.isVisible()) await page.getByRole('button', { name: /^Open Class/ }).click()
+  return panel
+}
+
+function currentBoard(page: Page) {
+  return page.evaluate(() => {
+    const state = window.__roomStore?.getState()
+    return state?.assignmentCanvasId ?? state?.boardId
+  })
+}
+
+test('a private assignment board opens for a classmate only after accepting the teacher’s invitation', async ({ page: teacher, browser }) => {
+  const lesson = await createRoom(teacher, 'Class navigation')
+  const aliceContext = await browser.newContext()
+  const bobContext = await browser.newContext()
+  try {
+    const alice = await aliceContext.newPage()
+    const bob = await bobContext.newPage()
+    await joinRoom(alice, lesson, 'Alice')
+    await joinRoom(bob, lesson, 'Bob')
+
+    const places = await openClass(teacher)
+    await places.getByRole('button', { name: 'New assignment', exact: true }).click()
+    await places.getByRole('button', { name: 'Hand out', exact: true }).click()
+    await expect.poll(async () => {
+      const board = await currentBoard(bob)
+      return Boolean(board && board !== lesson)
+    }).toBe(true)
+    const bobsBoard = await currentBoard(bob)
+    await expect.poll(async () => {
+      const board = await currentBoard(alice)
+      return Boolean(board && board !== lesson)
+    }).toBe(true)
+    const alicesBoard = await currentBoard(alice)
+    expect(alicesBoard).not.toBe(bobsBoard)
+
+    await places.getByRole('button', { name: 'Assignment 1', exact: true }).click()
+    const gallery = teacher.getByRole('region', { name: 'Assignment 1' })
+    await expect(gallery.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
+    await gallery.getByRole('button', { name: 'Alice', exact: true }).click()
+    await expect.poll(() => currentBoard(teacher)).toBe(alicesBoard)
+
+    await teacher.getByRole('button', { name: 'Invite everyone', exact: true }).click()
+    const go = bob.getByRole('button', { name: 'Go to board', exact: true })
+    await expect(go).toBeVisible()
+    expect(await currentBoard(bob)).toBe(bobsBoard)
+    expect(await bob.evaluate(id => window.__roomStore?.getState().boards.some(board => board.id === id), alicesBoard)).toBe(false)
+    await go.click()
+    await expect.poll(() => currentBoard(bob)).toBe(alicesBoard)
+
+    const bobsPlaces = await openClass(bob)
+    await bobsPlaces.getByRole('button', { name: 'Assignment 1', exact: true }).click()
+    await expect.poll(() => currentBoard(bob)).toBe(bobsBoard)
+    await expect(bob.getByRole('region', { name: 'Assignment 1' })).toHaveCount(0)
+
+    await expect(bob.getByRole('button', { name: 'Close viewer', exact: true })).toHaveCount(0)
+    await bobsPlaces.getByRole('button', { name: 'Watch teacher’s board', exact: true }).click()
+    await expect(bob.getByRole('button', { name: 'Close viewer', exact: true })).toBeVisible()
+
+    await teacher.getByRole('button', { name: 'Menu', exact: true }).click()
+    await teacher.getByRole('menuitem', { name: 'Settings', exact: true }).click()
+    const settings = teacher.getByRole('dialog', { name: 'Settings', exact: true })
+    await settings.getByRole('tab', { name: 'Tools', exact: true }).click()
+    await settings.getByRole('switch', { name: "Students see each other's work" }).click()
+    await expect.poll(() => bob.evaluate(() => window.__roomStore?.getState().classVisibility)).toBe('class')
+    await bobsPlaces.getByRole('button', { name: 'Assignment 1', exact: true }).click()
+    const studentGallery = bob.getByRole('region', { name: 'Assignment 1', exact: true })
+    await expect(studentGallery.getByRole('button', { name: /^(Alice|Bob)$/ }).first()).toHaveAccessibleName('Bob')
+    await expect(studentGallery.getByText('Your board', { exact: true })).toBeVisible()
+    await studentGallery.getByRole('button', { name: 'Alice', exact: true }).click()
+    await expect.poll(() => currentBoard(bob)).toBe(alicesBoard)
+    await bob.getByRole('button', { name: 'Back to works' }).click()
+    await expect(studentGallery).toBeVisible()
+  } finally {
+    await Promise.all([aliceContext.close(), bobContext.close()])
+  }
+})

@@ -1,6 +1,5 @@
 import type { BoardPreview } from '../useBoardPreviews'
 import { DEFAULT_PAPER_COLORS } from '@grafetto/shared'
-import { Button } from '../../../components/Button'
 import { TeacherMonitor } from './TeacherMonitor'
 import { useMemo, useState, type ComponentProps } from 'react'
 import clsx from 'clsx'
@@ -43,8 +42,8 @@ export interface RoomSidePanelProps {
   colorContent: ColorFlyoutContent
   joinQueue: JoinQueue
   classView: Pick<ClassView,
-    | 'stripList' | 'teacherBoard' | 'ownBoards' | 'canOpenGrid' | 'assignmentBusy' | 'handsUp' | 'workOf' | 'setClassLocation'
-    | 'startAssignment' | 'setGridAssignmentId' | 'setSpotlight' | 'setHandRaised' | 'openClassBoard'>
+    | 'stripList' | 'teacherBoard' | 'ownBoards' | 'canOpenGrid' | 'assignmentBusy' | 'handsUp' | 'workOf'
+    | 'startAssignment' | 'setGridAssignmentId' | 'setHandRaised' | 'openClassBoard' | 'gridAssignmentId' | 'currentBoardSummary'>
   previews: ReadonlyMap<string, BoardPreview>
   compact: boolean
   boardActions: ReturnType<typeof useBoardActions>
@@ -87,13 +86,20 @@ export function RoomSidePanel({
   const boardId = useRoomStore(s => s.boardId)
   const boards = useRoomStore(s => s.boards)
   const assignments = useRoomStore(s => s.assignments)
-  const activeAssignmentId = useRoomStore(s => s.activeAssignmentId)
-  const spotlightBoardId = useRoomStore(s => s.spotlightBoardId)
   const handsRaised = useRoomStore(s => s.handsRaised)
   const {
-    stripList, teacherBoard, ownBoards, canOpenGrid, assignmentBusy, handsUp, workOf, setClassLocation, startAssignment,
-    setGridAssignmentId, setSpotlight, setHandRaised, openClassBoard,
+    stripList, teacherBoard, ownBoards, canOpenGrid, assignmentBusy, handsUp, workOf, startAssignment,
+    setGridAssignmentId, setHandRaised, openClassBoard, gridAssignmentId, currentBoardSummary,
   } = classView
+  const selectedAssignmentId = gridAssignmentId ?? currentBoardSummary?.assignmentId ?? null
+  const presence = new Map<string | null, string[]>()
+  for (const participant of participants) {
+    const location = boards.find(board => board.id === participant.boardId)
+    const key = participant.assignmentId ?? location?.assignmentId ?? null
+    const names = presence.get(key) ?? []
+    names.push(participant.name)
+    presence.set(key, names)
+  }
 
   // Layer id → the colours of the peers drawing into it, for the layer
   // panel's outline. A peer without a roster entry (left a moment ago, the
@@ -161,26 +167,21 @@ export function RoomSidePanel({
           <ClassPlaces
             isTeacher={isOwner}
             assignments={assignments}
-            activeAssignmentId={activeAssignmentId}
-            spotlight={spotlightBoardId
-              ? { name: boards.find(b => b.id === spotlightBoardId)?.name ?? '' }
-              : null}
-            ownBoards={ownBoards}
-            currentBoardId={boardId}
-            teacherBoardId={teacherBoard}
-            canOpenGrid={canOpenGrid}
+            activeAssignmentId={selectedAssignmentId}
+            presence={presence}
             busy={assignmentBusy}
             defaultName={t('class.defaultName', { n: assignments.length + 1 })}
-            onGather={() => setClassLocation(null)}
-            onSendTo={setClassLocation}
             onStart={startAssignment}
-            onOpenGrid={setGridAssignmentId}
-            onGoto={selectBoard}
-            onSpotlightOff={() => setSpotlight(null)}
+            onAssignment={assignmentId => {
+              if (canOpenGrid) setGridAssignmentId(assignmentId)
+              else {
+                const own = ownBoards.get(assignmentId)
+                if (own) openClassBoard(own)
+              }
+            }}
+            onTeacherBoard={() => openClassBoard(teacherBoard)}
+            onMonitor={!isOwner ? () => setMonitorOpen(true) : undefined}
           />
-        )}
-        {!isOwner && knownLessonId && teacherBoard && (
-          <Button variant="secondary" onClick={() => setMonitorOpen(true)}>{t('class.monitor.open')}</Button>
         )}
         <ParticipantsPanel
           participants={participants}
@@ -197,26 +198,25 @@ export function RoomSidePanel({
           onResolveJoinRequest={joinQueue.resolve}
           handsRaised={handsRaised}
           onLowerHand={whose => setHandRaised(false, whose)}
-          workOf={workOf}
+          previews={previews}
+          selectedAssignmentId={selectedAssignmentId}
+          workOf={userId => selectedAssignmentId ? boards.find(board => board.assignmentId === selectedAssignmentId && board.ownerId === userId)?.id : workOf(userId)}
           onOpenWork={openClassBoard}
         />
       </>
     ),
   }
 
-  if (compact && stripList.length < 2 && !voice.enabled) return null
-
   return (
-    <div className={clsx(styles.layerPanelWrap, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
-      {!compact && !isOwner && knownLessonId && teacherBoard && (
-        <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen} onClose={() => setMonitorOpen(false)}
-          assignmentId={activeAssignmentId} onOpen={() => setMonitorOpen(true)} />
+    <div className={clsx(styles.layerPanelWrap, gridAssignmentId && canOpenGrid && styles.gallerySidePanel, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
+      {!isOwner && knownLessonId && teacherBoard && (
+        <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen} onClose={() => setMonitorOpen(false)} />
       )}
       <SidePanel
-        side={handedness === 'left' ? 'left' : 'right'}
+        side={(gridAssignmentId && canOpenGrid) || handedness === 'left' ? 'left' : 'right'}
         active={active}
         onSelect={onSelect}
-        tabs={compact ? [...(stripList.length >= 2 ? [boardsTab] : []), ...(voice.enabled ? [classTab] : [])] : [
+        tabs={compact ? [...(stripList.length >= 2 ? [boardsTab] : []), classTab] : [
           {
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (

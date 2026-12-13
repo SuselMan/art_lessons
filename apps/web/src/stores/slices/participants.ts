@@ -15,12 +15,15 @@ export type ParticipantsAction =
   // (#176, ADR 014) Someone in the lesson turned to another board. Sent to
   // everyone *else* in the lesson; the mover learns their own board from the
   // `room_state` the turn hands them, which carries the whole roster afresh.
-  | { type: 'peer_board_changed'; userId: string; boardId: string }
+  | { type: 'peer_board_changed'; userId: string; boardId: string; assignmentId?: string | null }
+  | { type: 'assignment_presence'; userId: string; assignmentId: string | null }
 
 export function participantsReducer(state: Participant[], action: ParticipantsAction): Participant[] {
   switch (action.type) {
+    case 'assignment_presence':
+      return state.map(p => p.userId === action.userId ? { ...p, assignmentId: action.assignmentId } : p)
     case 'peer_board_changed':
-      return state.map(p => (p.userId === action.userId ? { ...p, boardId: action.boardId } : p))
+      return state.map(p => (p.userId === action.userId ? { ...p, boardId: action.boardId, assignmentId: action.assignmentId } : p))
     case 'room_state':
       // The snapshot is authoritative — replaces whatever we had (e.g. after
       // a reconnect where our local list may be stale).

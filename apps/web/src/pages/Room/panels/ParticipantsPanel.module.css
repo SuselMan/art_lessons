@@ -295,3 +295,20 @@ button.hand:hover { color: var(--color-warning); }
 .speaking .name {
   color: var(--color-success);
 }
+
+.workPreview {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-dim);
+  background: var(--color-paper-tint);
+}
+
+.workPreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

@@ -213,6 +213,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('lesson_state',               ordered(board.lesson_state))
   socket.on('participant_hand_changed',   ordered(board.participant_hand_changed))
   socket.on('board_thumbnail_updated',    ordered(board.board_thumbnail_updated))
+  socket.on('assignment_presence',       ordered(board.assignment_presence))
   socket.on('peer_board_changed',         ordered(board.peer_board_changed))
   socket.on('active_board_changed',       ordered(board.active_board_changed))
   socket.on('board_created',              ordered(board.board_created))

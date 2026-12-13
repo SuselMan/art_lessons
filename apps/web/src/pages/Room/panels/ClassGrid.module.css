@@ -1,30 +1,12 @@
-/* (#595, ADR 015 §6) The class grid: every student's board of the running
-   round at once. An overlay over the editor rather than a page — the teacher
-   dips into it between two students — sized to leave the header visible, so
-   the lesson it belongs to never disappears from view. */
-
-.backdrop {
-  position: absolute;
-  inset: var(--header-h) 0 0 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--space-16);
-  background: var(--color-scrim);
-}
-
 .panel {
+  position: absolute;
+  inset: var(--header-h) 0 0 var(--gallery-side-width, 0px);
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
-  width: min(1100px, 100%);
-  max-height: 100%;
-  padding: var(--space-14) var(--space-16) var(--space-16);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-xl);
+  gap: var(--space-16);
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--color-surface);
   overflow: hidden;
 }
 
@@ -35,42 +17,23 @@
   flex-wrap: wrap;
   color: var(--color-text);
 }
-.head > :global(.material-symbols-outlined) { font-size: 22px; color: var(--color-accent); }
+.heading { min-width: 0; }
 
 .title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.presence {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-dim);
+  font-size: 13px;
 }
 
 .spacer { flex: 1; }
-
-.headAction {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  height: var(--touch-target-sm);
-  padding: 0 var(--space-14) 0 var(--space-10);
-  border-radius: 20px;
-  border: 1px solid var(--color-border-strong);
-  color: var(--color-text);
-  font-size: 13px;
-  white-space: nowrap;
-  transition: background var(--duration-fast), border-color var(--duration-fast);
-}
-.headAction:hover { background: var(--color-surface-hover); }
-.headAction :global(.material-symbols-outlined) { font-size: 18px; }
-
-.headActionPrimary {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.headActionPrimary:hover { background: var(--color-accent-hover); }
 
 .close {
   width: var(--touch-target-sm);
@@ -96,12 +59,16 @@
    tell one drawing from another at. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min)), 1fr));
   gap: var(--space-12);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
 }
+
+.large { --tile-min: 280px; }
+.medium { --tile-min: 205px; }
+.small { --tile-min: 140px; }
 
 .tile {
   display: flex;
@@ -205,67 +172,32 @@
 
 /* ── The teacher's bar on a student's board ─────────────────────────────── */
 
-.bar {
-  position: absolute;
-  top: calc(var(--header-h) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  width: max-content;
-  gap: var(--space-4);
-  max-width: calc(100% - 2 * var(--panel-inset, 8px) - 16px);
-  padding: var(--space-4);
-  border-radius: 24px;
-  border: 1px solid var(--color-accent-border);
+
+
+.tile {
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text);
-  font-size: 13px;
-  white-space: nowrap;
 }
 
-.barBtn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  height: var(--touch-target-sm);
-  padding: 0 var(--space-12) 0 var(--space-8);
-  border-radius: 20px;
-  color: var(--color-text);
-  transition: background var(--duration-fast);
+.tile:focus-visible, .close:focus-visible {
+  outline: 2px solid var(--color-accent-border);
+  outline-offset: -2px;
 }
-.barBtn:hover { background: var(--color-surface-hover); }
-.barBtn :global(.material-symbols-outlined) { font-size: 18px; color: var(--color-text-dim); }
-.barBtnOn { background: var(--color-surface-2); }
-.barBtnOn :global(.material-symbols-outlined) { color: var(--color-accent); }
 
-.barIcon {
-  width: var(--touch-target-sm);
-  height: var(--touch-target-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
+.own {
+  position: absolute;
+  bottom: var(--space-6);
+  left: var(--space-6);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.location {
+  margin-inline: var(--space-6);
   color: var(--color-text-dim);
-}
-.barIcon:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover); }
-.barIcon:disabled { opacity: 0.35; cursor: default; }
-
-.barName {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-  padding: 0 var(--space-2);
-}
-
-.barDivider {
-  width: 1px;
-  height: 20px;
-  background: var(--color-border);
-  margin: 0 var(--space-2);
+  font-size: 12px;
 }

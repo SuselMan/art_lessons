@@ -212,7 +212,7 @@ describe('join_room to a board on a live socket (#176)', () => {
 
     await join(student, boardId, 'Alice')
 
-    expect(await moved).toEqual({ userId: 'student', boardId })
+    expect(await moved).toEqual({ userId: 'student', boardId, assignmentId: null })
     await expect(leftOrJoined).rejects.toThrow(/within/)
     const received = await state
     expect(received.room.id).toBe(boardId)
@@ -766,7 +766,7 @@ it('#780 broadcasts the remaining socket board seat after the latest tab leaves'
   await taken
   const moved = next(teacher, 'peer_board_changed')
   newer.close()
-  expect(await moved).toEqual({ userId: 'student', boardId })
+  expect(await moved).toEqual({ userId: 'student', boardId, assignmentId: null })
   await silent(teacher, 'peer_left', 30)
 })
 
@@ -854,7 +854,7 @@ it('#780 announces the old lesson board fallback when the latest socket moves to
   await createLesson(client('teacher'), destination)
   const fallback = next(teacher, 'peer_board_changed', 300)
   await join(newer, destination, 'Alice')
-  expect(await fallback).toEqual({ userId: 'student', boardId })
+  expect(await fallback).toEqual({ userId: 'student', boardId, assignmentId: null })
   await silent(teacher, 'peer_left', 20)
 })
 
@@ -940,7 +940,7 @@ it.each([
   await join(student, destinationBoard, 'Alice')
   await new Promise(resolve => setTimeout(resolve, 20))
   expect(getParticipant(lessonId, 'student')?.boardId).toBe(lessonId)
-  expect(events).toEqual(siblingOrder === 'older' ? [{ userId: 'student', boardId: lessonId }] : [])
+  expect(events).toEqual(siblingOrder === 'older' ? [{ userId: 'student', boardId: lessonId, assignmentId: null }] : [])
   await _flushPendingWrites(boardId)
   expect(isRoomResident(boardId)).toBe(false)
   const left = next(teacher, 'peer_left')

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { prefetchSnapshotLayers } from '../net/snapshotRestore'
 import clsx from 'clsx'
 
-import type { AssignmentSummary } from '@grafetto/shared'
+import type { AssignmentSummary, Participant, BoardSummary } from '@grafetto/shared'
 
 import { useT, type TFunction } from '../../../i18n'
 import { Icon } from '../../../components/Icon'
-import { Button } from '../../../components/Button'
+import { OptionSelect } from '../../../components/OptionPicker'
 import type { GridTile } from '../../../lib/boards/classMode'
 import { apiPath } from '../../../lib/api/api'
 
@@ -19,20 +19,16 @@ interface ClassGridProps {
    *  tab, not necessarily the one the class is on. */
   assignment: AssignmentSummary
   previews: ReadonlyMap<string, BoardPreview>
-  /** Whether the class is on this assignment right now. */
-  isCurrent: boolean
+  participants: Participant[]
+  boards: BoardSummary[]
+  assignments: AssignmentSummary[]
+  myUserId: string
   tiles: GridTile[]
   isTeacher: boolean
   /** The board this client is on, framed like the strip frames its page. */
   currentId: string | null
-  spotlightBoardId: string | null
   onOpen: (boardId: string) => void
   onClose: () => void
-  /** "Все ко мне" — shown while the class is on this assignment. */
-  onGather: () => void
-  /** "Вернуть всех сюда" — shown while it is not. */
-  onSendHere: () => void
-  onSpotlight: (boardId: string | null) => void
   onLowerHand: (userId: string) => void
 }
 
@@ -46,25 +42,28 @@ function updatedAgo(at: string | undefined, now: number, t: TFunction): string {
   return t('class.updatedMinutes', { n: minutes })
 }
 
-/** (#595, ADR 015 §6, §11) All the works of one assignment at a glance — the
- *  big view behind the Class tab's "Все работы": one tile per student's board — its live preview, the student's name, whether they
- *  are here, a raised hand, how fresh the picture is. Raised hands first,
- *  then by name (see lib/boards/classMode's classGrid). A tap goes to the board.
- *
- *  The teacher's version also carries the controls: showing one work to
- *  everyone, and moving the class — "Все ко мне" from here, or "Вернуть всех
- *  сюда" when it is elsewhere. Students get it read-only, and only when the
- *  lesson shows work to the class; what they may open is what the server put
- *  in their list.
- *
- *  An overlay over the canvas rather than a page: the teacher dips into it
- *  between two students, and leaving the editor would tear the engine down
- *  for nothing. */
+const sizeKey = 'al_class_grid_size'
+const gridSizes = ['large', 'medium', 'small'] as const
+type GridSize = typeof gridSizes[number]
+
+function initialSize(): GridSize {
+  try {
+    const saved = localStorage.getItem(sizeKey)
+    if (saved === 'large' || saved === 'small') return saved
+  } catch { /* Storage is optional. */ }
+  return 'medium'
+}
+
 export function ClassGrid({
-  assignment, isCurrent, tiles, isTeacher, currentId, spotlightBoardId, previews,
-  onOpen, onClose, onGather, onSendHere, onSpotlight, onLowerHand,
+  assignment, tiles, isTeacher, currentId, previews, participants, boards, assignments, myUserId,
+  onOpen, onClose, onLowerHand,
 }: ClassGridProps) {
   const t = useT()
+  const [size, setSize] = useState(initialSize)
+  const locations = new Map(boards.map(board => [board.id, board.assignmentId]))
+  const roster = new Map(participants.map(participant => [participant.userId, participant]))
+  const onAssignment = participants.filter(participant => participant.role !== 'owner'
+    && (participant.assignmentId ?? locations.get(participant.boardId ?? '')) === assignment.id).length
   const prefetchRef = useRef<{ abort: AbortController; timer: number } | null>(null)
   function stopPrefetch() {
     if (!prefetchRef.current) return
@@ -95,28 +94,21 @@ export function ClassGrid({
   }, [onClose])
 
   return (
-    <div className={styles.backdrop} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <section className={styles.panel} role="dialog" aria-label={t('class.title')}>
+    <section className={styles.panel} aria-label={assignment.name}>
         <header className={styles.head}>
-          <Icon name="grid_view" />
-          <h2 className={styles.title}>{assignment.name}</h2>
+          <div className={styles.heading}>
+            <h2 className={styles.title}>{assignment.name}</h2>
+            <p className={styles.presence}>{t('class.assignmentPresence', { here: onAssignment, total: tiles.length })}</p>
+          </div>
           <span className={styles.spacer} />
-          {isTeacher && spotlightBoardId && tiles.some(tile => tile.board.id === spotlightBoardId) && (
-            <button type="button" className={styles.headAction} onClick={() => onSpotlight(null)}>
-              <Icon name="visibility_off" />
-              <span>{t('class.spotlightOff')}</span>
-            </button>
-          )}
-          {isTeacher && (
-            <button
-              type="button"
-              className={clsx(styles.headAction, styles.headActionPrimary)}
-              onClick={isCurrent ? onGather : onSendHere}
-            >
-              <Icon name={isCurrent ? 'group' : 'move_down'} />
-              <span>{t(isCurrent ? 'class.gather' : 'class.sendHere')}</span>
-            </button>
-          )}
+          <OptionSelect label={t('class.gridSize')} value={size}
+            options={gridSizes.map(value => ({ value, label: t(`class.gridSize.${value}` as const) }))}
+            onChange={value => {
+              const next = gridSizes.find(option => option === value)
+              if (!next) return
+              setSize(next)
+              try { localStorage.setItem(sizeKey, next) } catch { /* Storage is optional. */ }
+            }} />
           <button type="button" className={styles.close} onClick={onClose} title={t('common.close')} aria-label={t('common.close')}>
             <Icon name="close" />
           </button>
@@ -125,9 +117,14 @@ export function ClassGrid({
         {tiles.length === 0 && <p className={styles.empty}>{t('class.noStudents')}</p>}
 
         {tiles.length > 0 && (
-          <div className={styles.grid}>
+          <div className={clsx(styles.grid, styles[size])}>
             {tiles.map(({ board, present, handRaised }) => {
-              const lit = board.id === spotlightBoardId
+              const participant = roster.get(board.ownerId!)
+              const locationId = participant?.assignmentId ?? locations.get(participant?.boardId ?? '')
+              const location = locationId === assignment.id ? t('class.onAssignment')
+                : locationId ? assignments.find(item => item.id === locationId)?.name
+                  : present ? t('class.teacherBoard') : t('class.absent')
+              const own = board.ownerId === myUserId
               const preview = previews.get(board.id)
               const live = preview && (!board.thumbnailUpdatedAt || preview.updatedAt > board.thumbnailUpdatedAt)
               const thumbnail = live ? preview.src : board.thumbnailUpdatedAt
@@ -138,7 +135,7 @@ export function ClassGrid({
                   key={board.id}
                   role="button"
                   tabIndex={0}
-                  className={clsx(styles.tile, board.id === currentId && styles.tileCurrent, lit && styles.tileLit)}
+                  className={clsx(styles.tile, board.id === currentId && styles.tileCurrent)}
                   onPointerEnter={e => { if (e.pointerType === 'mouse') queuePrefetch(board.id) }}
                   onPointerLeave={stopPrefetch}
                   onFocus={() => queuePrefetch(board.id)}
@@ -162,11 +159,7 @@ export function ClassGrid({
                         <Icon name="pan_tool" />
                       </span>
                     )}
-                    {lit && (
-                      <span className={styles.lit} title={t('class.spotlightOn')}>
-                        <Icon name="star" />
-                      </span>
-                    )}
+                    {own && <span className={styles.own}>{t('class.yourBoard')}</span>}
                   </div>
                   <div className={styles.meta}>
                     <span
@@ -174,100 +167,22 @@ export function ClassGrid({
                       title={t(present ? 'class.present' : 'class.absent')}
                     />
                     <span className={styles.name}>{board.name}</span>
-                    {isTeacher && (
-                      // The tile's own click opens the board; these two act on
-                      // it from the grid, so they stop it.
-                      <span className={styles.tileActions} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                        {handRaised && (
-                          <button
-                            type="button"
-                            className={styles.tileAction}
-                            onClick={() => onLowerHand(board.ownerId!)}
-                            title={t('class.lowerHand')}
-                            aria-label={t('class.lowerHand')}
-                          >
-                            <Icon name="pan_tool" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={clsx(styles.tileAction, lit && styles.tileActionOn)}
-                          onClick={() => onSpotlight(lit ? null : board.id)}
-                          title={t(lit ? 'class.spotlightOff' : 'class.spotlight')}
-                          aria-label={t(lit ? 'class.spotlightOff' : 'class.spotlight')}
-                          aria-pressed={lit}
-                        >
-                          <Icon name="star" />
-                        </button>
-                      </span>
+                    {isTeacher && handRaised && (
+                      <button type="button" className={styles.tileAction}
+                        onClick={event => { event.stopPropagation(); onLowerHand(board.ownerId!) }}
+                        onKeyDown={event => event.stopPropagation()}
+                        aria-label={t('class.lowerHand')} title={t('class.lowerHand')}>
+                        <Icon name="pan_tool" />
+                      </button>
                     )}
                   </div>
+                  <span className={styles.location}>{location}</span>
                   <span className={styles.updated}>{updatedAgo(live ? preview.updatedAt : board.thumbnailUpdatedAt, now, t)}</span>
                 </div>
               )
             })}
           </div>
         )}
-      </section>
-    </div>
-  )
-}
-
-interface ClassBarProps {
-  /** The student whose board this is. */
-  name: string
-  lit: boolean
-  /** Whether the ‹ › arrows have anywhere to go. */
-  canStep: boolean
-  /** Annotations are the default here; "править в работе" is this off. */
-  annotating: boolean
-  onGrid: () => void
-  onReturnToOwn: () => void
-  onStep: (step: -1 | 1) => void
-  onSpotlight: () => void
-  onAnnotatingChange: (next: boolean) => void
-}
-
-/** (#595, ADR 015 §6) The teacher's bar on a student's board: back to the
- *  grid, the student's name with ‹ › to walk to the next one in the grid's
- *  order, "show everyone", and the switch between remarking over the work
- *  (annotations — the default on entry) and correcting in it. */
-export function ClassBar({ name, lit, canStep, annotating, onGrid, onReturnToOwn, onStep, onSpotlight, onAnnotatingChange }: ClassBarProps) {
-  const t = useT()
-  return (
-    <div className={styles.bar} role="toolbar" aria-label={t('class.barLabel', { name })}>
-      <Button variant="ghost" size="sm" onClick={onReturnToOwn}>
-        <Icon name="chevron_left" />
-        <span>{t('class.returnToOwnCanvas')}</span>
-      </Button>
-      <span className={styles.barDivider} />
-      <button type="button" className={styles.barBtn} onClick={onGrid}>
-        <Icon name="grid_view" />
-        <span>{t('class.title')}</span>
-      </button>
-      <span className={styles.barDivider} />
-      <button type="button" className={styles.barIcon} onClick={() => onStep(-1)} disabled={!canStep} aria-label={t('class.previous')} title={t('class.previous')}>
-        <Icon name="chevron_left" />
-      </button>
-      <span className={styles.barName}>{name}</span>
-      <button type="button" className={styles.barIcon} onClick={() => onStep(1)} disabled={!canStep} aria-label={t('class.next')} title={t('class.next')}>
-        <Icon name="chevron_right" />
-      </button>
-      <span className={styles.barDivider} />
-      <button type="button" className={clsx(styles.barBtn, lit && styles.barBtnOn)} onClick={onSpotlight} aria-pressed={lit}>
-        <Icon name="star" />
-        <span>{t(lit ? 'class.spotlightOff' : 'class.spotlight')}</span>
-      </button>
-      <button
-        type="button"
-        className={clsx(styles.barBtn, !annotating && styles.barBtnOn)}
-        onClick={() => onAnnotatingChange(!annotating)}
-        aria-pressed={!annotating}
-        title={t('class.editInWorkHint')}
-      >
-        <Icon name="brush" />
-        <span>{t('class.editInWork')}</span>
-      </button>
-    </div>
+    </section>
   )
 }

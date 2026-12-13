@@ -93,6 +93,8 @@ export const ICON_CODEPOINTS: Record<MaterialIconName, string> = {
   'save': '\u{e161}',
   'school': '\u{e80c}',
   'screen_rotation_alt': '\u{ebee}',
+  'smart_display': '\u{f06a}',
+  'picture_in_picture_alt': '\u{e911}',
   'search': '\u{e8b6}',
   'search_off': '\u{ea76}',
   'select_all': '\u{e162}',

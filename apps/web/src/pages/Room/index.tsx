@@ -18,7 +18,7 @@ import {
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
 import { useRoomVoice } from './useRoomVoice'
-import { VoicePill, VoiceSettings } from './panels/VoiceControls'
+import { FloatingPill, VoiceSettings } from './panels/VoiceControls'
 import { ClassChrome } from './panels/ClassChrome'
 import { SettingsPanel } from '../../components/SettingsPanel'
 import { FloatingToolPanel, type PanelFlyout } from '../../components/FloatingToolPanel'
@@ -591,11 +591,15 @@ function RoomEditor() {
   // useClassView.
   const [shownAssignment, setShownAssignment] = useState<string | null>(null)
   const classView = useClassView({
-    socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId: shownAssignment ?? boardId, participants, myUserId, isOwner, compact,
+    socketRef, switchBoardRef, isOwnerRef, selectBoard, boardId: shownAssignment ?? boardId, participants, myUserId, isOwner,
   })
   const {
     onPersonalBoard, readOnlyBoard, myHandRaised, bakesPreviewHere, setHandRaised, setClassVisibility,
   } = classView
+  const galleryOpenInClass = Boolean(classView.canOpenGrid && classView.gridAssignment)
+  useEffect(() => {
+    if (galleryOpenInClass) setActivePanel(compact || window.matchMedia('(max-width: 660px)').matches ? null : 'participants')
+  }, [galleryOpenInClass, compact])
   // (#432) The latency meter's clock — see useServerClockSync.
   useServerClockSync(socketRef, connected)
   // (#222) Closed for editing — the lesson has been handed out and stopped
@@ -706,7 +710,7 @@ function RoomEditor() {
     markJoinRestoreDone,
   } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   const boardPreviews = useBoardPreviews(socketRef, lessonId ?? null,
-    (!compact && activePanel === 'boards') || Boolean(classView.gridAssignment && classView.canOpenGrid))
+    activePanel === 'boards' || activePanel === 'participants' || galleryOpenInClass)
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
   const previewScheduleRef = useLivePreviewBake({
     engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere, socketRef,
@@ -1554,7 +1558,8 @@ function RoomEditor() {
   return (
     <div
       ref={editorRef}
-      className={clsx(styles.editor, handedness === 'left' && styles.leftHanded)}
+      className={clsx(styles.editor, handedness === 'left' && styles.leftHanded,
+        galleryOpenInClass && styles.galleryEditor, activePanel !== null && styles.sidePanelOpen)}
       // #102: suppress the native context menu during pen and touch gestures.
       onContextMenu={e => e.preventDefault()}
     >
@@ -1574,15 +1579,23 @@ function RoomEditor() {
         openSettings={() => setSettingsTab('general')}
       />
 
-      {/* (#176, #595) The teacher chip, the teacher's bar
-          and the class grid — see ClassChrome. */}
-      <ClassChrome
-        uiHidden={uiHidden} isOwner={isOwner} compact={compact} classView={classView} returnToTeacher={returnToTeacher}
-        toggleAnnotationMode={toggleAnnotationMode} previews={boardPreviews}
-      />
+      <ClassChrome uiHidden={uiHidden} isOwner={isOwner} classView={classView}
+        returnToTeacher={returnToTeacher} previews={boardPreviews} />
 
-      {voice.enabled && voice.status === 'joined' && (
-        <VoicePill voice={voice} openSoundSettings={() => setSettingsTab('sound')} />
+      {((voice.enabled && voice.status === 'joined') || (!galleryOpenInClass && (
+        (knownLessonId && isOwner && connected) || (classView.canOpenGrid && onPersonalBoard)
+      ))) && (
+        <FloatingPill voice={voice} openSoundSettings={() => setSettingsTab('sound')}
+          onInvite={!galleryOpenInClass && isOwner && connected ? classView.inviteClass : undefined}
+          navigation={!galleryOpenInClass && classView.canOpenGrid && classView.currentBoardSummary?.assignmentId
+            ? {
+                name: classView.currentBoardSummary.name,
+                canStep: classView.barTiles.length > 1,
+                onGrid: () => classView.setGridAssignmentId(classView.currentBoardSummary?.assignmentId ?? null),
+                onStep: classView.stepInGrid,
+              }
+            : undefined}
+        />
       )}
 
       {/* (#230) roomId/isOwner are what the Access tab needs; the panel shows
@@ -1612,7 +1625,7 @@ function RoomEditor() {
             for two nearly empty columns, so the wrapper stacks them into one
             instead. Everywhere else it is `display: contents` and changes
             nothing at all: both bars keep their own absolute positioning. */}
-        <div className={clsx(
+        <div hidden={galleryOpenInClass} className={clsx(
           styles.toolRail,
           compact && styles.toolRailCompact,
           // (#512) The wrapper carries the rail's surface in the compact shell,
@@ -1839,7 +1852,7 @@ function RoomEditor() {
           // from the toolbar and leaves this up has removed nothing at all.
           // Found exactly that way: the toolbar was clean and the panel was
           // still handing out a pencil.
-          hidden={compact || !floatingPanelVisible(floatingPanelMode, deviceType, uiHidden)}
+          hidden={galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, deviceType, uiHidden)}
           layout={floatingPanelLayout}
           onLayoutChange={setFloatingPanelLayout}
           undoHotkeyLabel={formatHotkeyLabel(hotkeys.undo)}

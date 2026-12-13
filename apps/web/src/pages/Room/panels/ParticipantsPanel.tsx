@@ -1,3 +1,5 @@
+import type { BoardPreview } from '../useBoardPreviews'
+import { apiPath } from '../../../lib/api/api'
 import { memo } from 'react'
 import clsx from 'clsx'
 import type { AssignmentSummary, BoardSummary, Participant, RoomJoinRequest } from '@grafetto/shared'
@@ -10,6 +12,8 @@ interface ParticipantsPanelProps {
   voiceMembers?: ReadonlySet<string>
   voiceSpeakers?: ReadonlySet<string>
   participants: Participant[]
+  previews?: ReadonlyMap<string, BoardPreview>
+  selectedAssignmentId?: string | null
   boards: readonly BoardSummary[]
   assignments: readonly AssignmentSummary[]
   teacherBoardId?: string
@@ -125,7 +129,7 @@ function JoinQueueSection({ requests, resolvingId, onResolve }: JoinQueueSection
 export const ParticipantsPanel = memo(function ParticipantsPanel({
   participants, boards, assignments, teacherBoardId, myUserId, isOwner, onToggleFreeze,
   joinRequests, resolvingRequestId = null, onResolveJoinRequest,
-  handsRaised = [], onLowerHand, workOf, onOpenWork, voiceMembers, voiceSpeakers,
+  previews, selectedAssignmentId, handsRaised = [], onLowerHand, workOf, onOpenWork, voiceMembers, voiceSpeakers,
 }: ParticipantsPanelProps) {
   const t = useT()
 
@@ -155,7 +159,15 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
           {participants.map(p => {
             const board = boards.find(b => b.id === p.boardId)
             const frozen = p.role !== 'owner' && (p.frozen || !!board?.frozen)
-            const assignment = assignments.find(a => a.id === board?.assignmentId)
+            const assignment = assignments.find(a => a.id === (p.assignmentId ?? board?.assignmentId))
+            const work = selectedAssignmentId
+              ? boards.find(b => b.assignmentId === selectedAssignmentId && b.ownerId === p.userId)
+              : undefined
+            const live = work ? previews?.get(work.id) : undefined
+            const thumbnail = work && (live && (!work.thumbnailUpdatedAt || live.updatedAt > work.thumbnailUpdatedAt)
+              ? live.src : work.thumbnailUpdatedAt
+                ? apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: work.id }, query: { v: work.thumbnailUpdatedAt } })
+                : undefined)
             const isSelf  = p.userId === myUserId
             // The owner can't be frozen server-side (rooms.ts's
             // setParticipantFrozen), so there is nothing to offer on their row —
@@ -167,8 +179,8 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
             // boards stay unnamed rather than showing an incorrect location.
             const status = frozen
               ? t('room.participant.drawingFrozen')
-              : board?.assignmentId
-                ? assignment?.name
+              : assignment
+                ? assignment.name
                 : teacherBoardId !== undefined && p.boardId === teacherBoardId
                   ? t('room.participant.atTeacher')
                   : board?.name
@@ -178,7 +190,11 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
 
             return (
               <li key={p.userId} className={clsx(styles.row, speaking && styles.speaking)}>
-                <span
+                {work ? (
+                  <span className={styles.workPreview} aria-hidden="true">
+                    {thumbnail ? <img src={thumbnail} alt="" draggable={false} /> : <Icon name="draw" />}
+                  </span>
+                ) : <span
                   className={clsx(
                     styles.dot,
                     frozen && styles.dotFrozen,
@@ -187,7 +203,7 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                   aria-hidden="true"
                 >
                   {frozen ? <Icon name="ac_unit" /> : p.name.slice(0, 1).toUpperCase()}
-                </span>
+                </span>}
 
                 <span className={styles.identity}>
                   <span className={styles.name} title={p.name}>

@@ -69,6 +69,18 @@ function participantKey(lessonId: string, userId: string): string {
 // also what lets a socket switching boards leave the right one without the
 // handler having to say which.
 const boardOfSocket = new Map<string, string>()
+const assignmentOfSocket = new Map<string, string>()
+
+export function setAssignmentPresence(lessonId: string, userId: string, socketId: string, assignmentId: string | null) {
+  const participant = rooms.get(lessonId)?.participants.get(userId)
+  if (!participant) return false
+  if (assignmentId) assignmentOfSocket.set(socketId, assignmentId)
+  else assignmentOfSocket.delete(socketId)
+  if (currentSocketForParticipant.get(participantKey(lessonId, userId)) !== socketId
+    || participant.assignmentId === assignmentId) return false
+  participant.assignmentId = assignmentId
+  return true
+}
 
 /** Takes `socketId` off `boardId`'s roster, and lets the board go if it was
  *  the last one there. A lesson's own record is never released by this: its
@@ -315,10 +327,14 @@ export function joinRoom(
   // (setParticipantFrozen refuses to add them to the set in the first
   // place), but this stays explicit rather than relying on that alone.
   const frozen = role === 'member' && lesson.frozenUserIds.has(userId)
-  const participant: Participant = { userId, name, role, color, frozen, boardId: roomId }
+  const participant: Participant = {
+    userId, name, role, color, frozen, boardId: roomId,
+    assignmentId: record.room.assignmentId ?? null,
+  }
   lesson.participants.set(userId, participant)
   record.sockets.add(socketId)
   boardOfSocket.set(socketId, roomId)
+  assignmentOfSocket.delete(socketId)
   seatConnection(key, socketId, roomId)
   // The RoomParticipant row is the lesson's: it is what "Мои уроки" lists and
   // what an invite_only lesson re-admits by, and a board is neither listed nor
@@ -370,7 +386,10 @@ export function leaveRoom(roomId: string, userId: string, socketId: string): boo
   // socket that holds it may release it (#164, below).
   removeSocketFromBoard(roomId, socketId)
   // A join to another lesson may already have registered the next board.
-  if (boardOfSocket.get(socketId) === roomId) boardOfSocket.delete(socketId)
+  if (boardOfSocket.get(socketId) === roomId) {
+    boardOfSocket.delete(socketId)
+    assignmentOfSocket.delete(socketId)
+  }
 
   const key = participantKey(lesson?.room.id ?? roomId, userId)
   const connections = connectionsForParticipant.get(key)
@@ -380,7 +399,10 @@ export function leaveRoom(roomId: string, userId: string, socketId: string): boo
   if (remaining) {
     currentSocketForParticipant.set(key, remaining[0])
     const participant = lesson?.participants.get(userId)
-    if (participant) participant.boardId = remaining[1]
+    if (participant) {
+      participant.boardId = remaining[1]
+      participant.assignmentId = assignmentOfSocket.get(remaining[0]) ?? rooms.get(remaining[1])?.room.assignmentId ?? null
+    }
     return false
   }
   currentSocketForParticipant.delete(key)
@@ -438,7 +460,11 @@ export function forgetDeletedLesson(lessonId: string): void {
   const lesson = rooms.get(lessonId)
   const ids = new Set([lessonId])
   for (const [id, record] of rooms) if (record.lessonId === lessonId) ids.add(id)
-  for (const [socketId, boardId] of boardOfSocket) if (ids.has(boardId)) boardOfSocket.delete(socketId)
+  for (const [socketId, boardId] of boardOfSocket) {
+    if (!ids.has(boardId)) continue
+    boardOfSocket.delete(socketId)
+    assignmentOfSocket.delete(socketId)
+  }
   for (const userId of lesson?.participants.keys() ?? []) {
     const key = participantKey(lessonId, userId)
     currentSocketForParticipant.delete(key)

@@ -57,6 +57,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
       assignmentBaseRef.current = id ? views.getBase(id) ?? null : null
       useRoomStore.setState({ assignmentCanvasId: id })
       setShown(id)
+      socket.emit('view_assignment_canvas', { folderId: id })
       if (!id) for (const apply of parked.splice(0)) apply()
       syncLayers()
       engine.setActiveLayer(useRoomStore.getState().layerState.activeId)

@@ -11,6 +11,36 @@ import { enqueueWrite, lessonRecordOf, rooms, socialRecord, type RoomRecord } fr
  *  Rows are written by boardRoutes.ts and classMode.ts; this is the in-memory
  *  half they report to. Moved out of rooms.ts. */
 
+type BoardInvitation = { id: string; boardId: string; name: string; personal: boolean }
+const invitations = new WeakMap<RoomRecord, BoardInvitation>()
+const invitationAccess = new WeakMap<RoomRecord, Map<string, Set<string>>>()
+
+export function inviteToBoard(lessonId: string, boardId: string, id: string): BoardInvitation | null {
+  const lesson = socialRecord(lessonId)
+  const board = lesson?.boards.find(item => item.id === boardId)
+  if (!lesson || !board) return null
+  const invitation = { id, boardId, name: board.name, personal: !!board.ownerId }
+  invitations.set(lesson, invitation)
+  return invitation
+}
+
+export function acceptBoardInvitation(lessonId: string, userId: string, id: string) {
+  const lesson = socialRecord(lessonId)
+  const invitation = lesson && invitations.get(lesson)
+  if (!lesson || !invitation || invitation.id !== id || !lesson.boards.some(b => b.id === invitation.boardId)) return null
+  const access = invitationAccess.get(lesson) ?? new Map<string, Set<string>>()
+  const boards = access.get(userId) ?? new Set<string>()
+  boards.add(invitation.boardId)
+  access.set(userId, boards)
+  invitationAccess.set(lesson, access)
+  return { boardId: invitation.boardId, lesson: lessonStateFor(lesson, userId) }
+}
+
+export function hasBoardInvitationAccess(lessonId: string, boardId: string, userId: string): boolean {
+  const lesson = socialRecord(lessonId)
+  return !!lesson && invitationAccess.get(lesson)?.get(userId)?.has(boardId) === true
+}
+
 /** (#595) The lesson half of `room_state`, for one recipient — see the shared
  *  `LessonState`. Every personal board this person may not see is left out
  *  entirely, not just its picture: under `teacher_only` a classmate's board id
@@ -19,7 +49,8 @@ export function lessonStateFor(lesson: RoomRecord, viewerId: string): LessonStat
   const facts = lessonVisibility(lesson)
   return {
     id: lesson.room.id,
-    boards: lesson.boards.filter(b => canSeeBoard(viewerId, { board: { id: b.id, boardOwnerId: b.ownerId }, lesson: facts })).map(b => lesson.frozenBoardIds.has(b.id) ? { ...b, frozen: true } : b),
+    boards: lesson.boards.filter(b => canSeeBoard(viewerId, { board: { id: b.id, boardOwnerId: b.ownerId }, lesson: facts })
+      || hasBoardInvitationAccess(lesson.room.id, b.id, viewerId)).map(b => lesson.frozenBoardIds.has(b.id) ? { ...b, frozen: true } : b),
     activeBoardId: lesson.room.activeBoardId ?? null,
     assignments: lesson.assignments,
     activeAssignmentId: lesson.activeAssignmentId,
@@ -139,7 +170,9 @@ export function noteBoardDeleted(lessonId: string, boardId: string): { wasActive
 export function canSeeResidentBoard(roomId: string, userId: string): boolean {
   const record = rooms.get(roomId)
   if (!record) return false
-  return canSeeBoard(userId, { board: record.room, lesson: lessonVisibility(lessonRecordOf(record)) })
+  const lesson = lessonRecordOf(record)
+  return canSeeBoard(userId, { board: record.room, lesson: lessonVisibility(lesson) })
+    || hasBoardInvitationAccess(lesson.room.id, roomId, userId)
 }
 
 /** Whether `userId` may see board `boardId` of `lessonId`, answered from the
@@ -152,6 +185,7 @@ export function canSeeLessonBoard(lessonId: string, boardId: string, userId: str
   const board = lesson.boards.find(b => b.id === boardId)
   if (!board) return false
   return canSeeBoard(userId, { board: { id: board.id, boardOwnerId: board.ownerId }, lesson: lessonVisibility(lesson) })
+    || hasBoardInvitationAccess(lessonId, boardId, userId)
 }
 
 export type Classroom = {

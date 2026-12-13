@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { acceptBoardInvitation, inviteToBoard } from './classroom.js'
 import { registerAssignmentCanvasHistory } from './assignmentCanvasHistory.js'
 import { createClassFolderStream } from './classFolderStream.js'
 import { registerBoardObserver } from './boardObserver.js'
@@ -13,7 +15,7 @@ import {
   setHandRaised, setSpotlight,
 } from './classroom.js'
 import {
-  addPaletteColor, createRoom, evictIdleRooms, getParticipant, getRoomGate, getRoomSnapshot, isRoomResident, joinRoom,
+  addPaletteColor, createRoom, evictIdleRooms, getParticipant, getRoomGate, getRoomSnapshot, isRoomResident, joinRoom, setAssignmentPresence,
   leaveRoom, retainRoomForJoin, removePaletteColor,
 } from './rooms.js'
 import { revokeVoiceAccess, voiceCredentials } from './voice.js'
@@ -228,7 +230,7 @@ export async function evacuateBoard(io: AppServer, lessonId: string, boardId: st
     socket.join(lessonId)
     const snapshot = getRoomSnapshot(lessonId, undefined, userId, replay)
     if (snapshot) socket.emit('room_state', snapshot)
-    io.to(lessonChannel(lessonId)).except(socket.id).emit('peer_board_changed', { userId, boardId: lessonId })
+    io.to(lessonChannel(lessonId)).except(socket.id).emit('peer_board_changed', { userId, boardId: lessonId, assignmentId: null })
   }
 }
 
@@ -748,13 +750,13 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // tails on their original boards. A rejected join leaves them intact.
         if (previousRoomId && previousRoomId !== roomId) cancelLiveStrokes(userId)
         if (previousLessonId && previousLessonId !== lessonId) {
-          const previousBoardId = getParticipant(previousLessonId, userId)?.boardId
+          const previous = { ...getParticipant(previousLessonId, userId) }
           if (previousRoomId && leaveRoom(previousRoomId, userId, socket.id)) {
             socket.to(lessonChannel(previousLessonId)).emit('peer_left', userId)
           } else {
             const participant = getParticipant(previousLessonId, userId)
-            if (participant?.boardId && participant.boardId !== previousBoardId) {
-              io.to(lessonChannel(previousLessonId)).emit('peer_board_changed', { userId, boardId: participant.boardId })
+            if (participant?.boardId && (participant.boardId !== previous.boardId || participant.assignmentId !== previous.assignmentId)) {
+              io.to(lessonChannel(previousLessonId)).emit('peer_board_changed', { userId, boardId: participant.boardId, assignmentId: participant.assignmentId })
             }
           }
           void socket.leave(lessonChannel(previousLessonId))
@@ -790,7 +792,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // announced as having moved; everyone else — first join or a reconnect
         // to the same board — as having joined, exactly as before.
         const switched = result.previousBoardId !== undefined && result.previousBoardId !== roomId
-        if (switched) socket.to(lessonChannel(lessonId)).emit('peer_board_changed', { userId, boardId: roomId })
+        if (switched) socket.to(lessonChannel(lessonId)).emit('peer_board_changed', { userId, boardId: roomId, assignmentId: result.participant.assignmentId })
         else socket.to(lessonChannel(lessonId)).emit('peer_joined', result.participant)
 
         log.info({ socketId: socket.id, roomId, lessonId, userId, role: result.participant.role }, 'socket joined room')
@@ -1336,6 +1338,36 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       if (assignmentId !== null) giveMissingBoards(lessonId)
     })
 
+    socket.on('invite_class_to_board', data => {
+      const { roomId, userId, lessonId, observer } = socket.data
+      if (!roomId || !userId || !lessonId || observer || !isTeacher(roomId, userId)) return
+      if (typeof data?.boardId !== 'string') return
+      const invitation = inviteToBoard(lessonId, data.boardId, randomUUID())
+      if (!invitation) return
+      const { id, name, personal } = invitation
+      socket.to(lessonChannel(lessonId)).emit('class_board_invitation', { lessonId, id, name, personal })
+    })
+
+    socket.on('accept_class_board_invitation', (data, ack) => {
+      if (typeof ack !== 'function') return
+      const { lessonId, userId, observer } = socket.data
+      const accepted = lessonId && userId && !observer && getParticipant(lessonId, userId) && typeof data?.id === 'string'
+        ? acceptBoardInvitation(lessonId, userId, data.id) : null
+      ack(accepted ? { ok: true, ...accepted } : { ok: false })
+    })
+
+    socket.on('view_assignment_canvas', data => {
+      const { lessonId, userId, roomId, observer } = socket.data
+      if (!lessonId || !userId || !roomId || observer || !data) return
+      const folderId = data.folderId
+      const board = typeof folderId === 'string' && getLessonBoards(lessonId)?.find(item => item.id === folderId && item.canvasFolder)
+      if (folderId !== null && (!board || !canSeeLessonBoard(lessonId, folderId, userId))) return
+      const assignmentId = board ? board.assignmentId ?? null : null
+      if (setAssignmentPresence(lessonId, userId, socket.id, assignmentId)) {
+        io.to(lessonChannel(lessonId)).emit('assignment_presence', { userId, assignmentId })
+      }
+    })
+
     socket.on('set_spotlight', ({ boardId }) => {
       const { roomId, userId, lessonId } = socket.data
       if (!roomId || !userId || !lessonId || !isTeacher(roomId, userId)) return
@@ -1375,11 +1407,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // its own doc comment) — must not broadcast peer_left in that case,
         // the user is still very much present via that newer socket.
         cancelLiveStrokes(userId)
-        const previousBoardId = getParticipant(roomId, userId)?.boardId
+        const previous = { ...getParticipant(roomId, userId) }
         const actuallyLeft = leaveRoom(roomId, userId, socket.id)
         const participant = getParticipant(lessonId ?? roomId, userId)
-        if (participant?.boardId && participant.boardId !== previousBoardId) {
-          io.to(lessonChannel(lessonId ?? roomId)).emit('peer_board_changed', { userId, boardId: participant.boardId })
+        if (participant?.boardId && (participant.boardId !== previous.boardId || participant.assignmentId !== previous.assignmentId)) {
+          io.to(lessonChannel(lessonId ?? roomId)).emit('peer_board_changed', { userId, boardId: participant.boardId, assignmentId: participant.assignmentId })
         }
         if (actuallyLeft) socket.to(lessonChannel(lessonId ?? roomId)).emit('peer_left', userId)
         // (#480) Только если комната действительно ушла из памяти. Забывать

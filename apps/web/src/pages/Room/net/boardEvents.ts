@@ -6,7 +6,7 @@ import { isTeacherIn } from '../../../lib/boards/classMode'
 import { useRoomStore } from '../../../stores/roomStore'
 
 export type BoardEventHandlers = Pick<ServerToClientEvents,
-  | 'peer_board_changed' | 'active_board_changed' | 'board_created' | 'board_renamed' | 'boards_reordered'
+  | 'assignment_presence' | 'peer_board_changed' | 'active_board_changed' | 'board_created' | 'board_renamed' | 'boards_reordered'
   | 'board_deleted' | 'lesson_state' | 'participant_hand_changed' | 'board_thumbnail_updated'>
 
 export interface BoardEventDeps {
@@ -40,8 +40,12 @@ export function createBoardEventHandlers({
     // Someone else turned a page. Their cursor and live ink stop arriving on
     // their own (content is per board channel); the roster is what has to be
     // told, so the strip and the participants list can say who is where.
-    peer_board_changed: ({ userId, boardId: peerBoard }) => {
-      useRoomStore.getState().applyParticipantAction({ type: 'peer_board_changed', userId, boardId: peerBoard })
+    peer_board_changed: ({ userId, boardId: peerBoard, assignmentId }) => {
+      useRoomStore.getState().applyParticipantAction({ type: 'peer_board_changed', userId, boardId: peerBoard, assignmentId })
+    },
+
+    assignment_presence: payload => {
+      useRoomStore.getState().applyParticipantAction({ type: 'assignment_presence', ...payload })
     },
 
     // The teacher moved (or their board was deleted — null means the

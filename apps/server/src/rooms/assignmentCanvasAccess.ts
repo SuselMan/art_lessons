@@ -1,3 +1,4 @@
+import { hasBoardInvitationAccess } from './classroom.js'
 import { prisma } from '../db/prisma.js'
 import { mayReadBoardContent } from './boardContentAccess.js'
 import { canDrawOnBoard, canSeeBoard } from './lessons.js'
@@ -22,6 +23,6 @@ export async function assignmentCanvasAccess(lessonId: string, folderId: string,
   if (!folder) return null
   const { assignment: { lesson }, ...canvas } = folder
   const board = { id: canvas.id, boardOwnerId: canvas.ownerId }
-  if (!canSeeBoard(userId, { board, lesson })) return null
+  if (!canSeeBoard(userId, { board, lesson }) && !hasBoardInvitationAccess(lessonId, folderId, userId)) return null
   return { canvas, canDraw: lesson.closedAt === null && canDrawOnBoard(userId, board, lesson.ownerId) }
 }

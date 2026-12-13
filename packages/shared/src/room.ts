@@ -322,6 +322,7 @@ export type Participant = {
   // boards existed keeps compiling. For a lesson with one board it equals the
   // lesson id.
   boardId?: string
+  assignmentId?: string | null
 }
 
 // Room color palette (#190 epic). One palette per room (not per-user, and not

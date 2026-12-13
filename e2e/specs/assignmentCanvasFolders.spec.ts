@@ -49,7 +49,7 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
     await expect.poll(() => studentCursorPackets).toBeGreaterThan(0)
     await teacher.mouse.move(650, 400, { steps: 4 })
     await expect(student.getByTestId('peer-cursor')).toHaveCount(1)
-    const places = teacher.getByRole('region', { name: 'Where the class is' })
+    const places = teacher.getByRole('region', { name: 'Class' })
     if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
     await places.getByRole('button', { name: 'New assignment', exact: true }).click()
     await places.getByRole('button', { name: 'Hand out', exact: true }).click()
@@ -59,15 +59,14 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
       return [room?.boardId, Boolean(room?.boards.find(b => b.id === room.assignmentCanvasId)?.canvasFolder)]
     })).toEqual([lesson, true])
     const folder = await student.evaluate(() => window.__roomStore!.getState().assignmentCanvasId)
-    await student.getByRole('button', { name: 'Close viewer' }).click()
     await expect(student.getByTestId('peer-cursor')).toHaveCount(0)
     const packetsBeforeAssignmentHover = studentCursorPackets
     await student.mouse.move(650, 450, { steps: 8 })
     await teacher.mouse.move(650, 450, { steps: 8 })
     await expect(student.getByTestId('peer-cursor')).toHaveCount(0)
     expect(studentCursorPackets).toBe(packetsBeforeAssignmentHover)
-    await places.getByRole('button', { name: 'All works: Assignment 1' }).click()
-    const tile = teacher.getByRole('dialog', { name: 'Class' }).getByRole('button', { name: 'Alice', exact: true })
+    await places.getByRole('button', { name: 'Assignment 1' }).click()
+    const tile = teacher.getByRole('region', { name: 'Assignment 1' }).getByRole('button', { name: 'Alice', exact: true })
     const image = tile.locator('img[src^="blob:"]')
     const box = (await student.locator('canvas').first().boundingBox())!
     await student.mouse.move(box.x + 450, box.y + 340)
@@ -132,7 +131,7 @@ test('15 students draw simultaneously while the teacher walks the assignment fol
     }))
     expect(new Set(students.map(student => student.id)).size).toBe(15)
     await expect.poll(() => teacher.evaluate(() => window.__roomStore!.getState().participants.length)).toBe(16)
-    const places = teacher.getByRole('region', { name: 'Where the class is' })
+    const places = teacher.getByRole('region', { name: 'Class' })
     if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
     await places.getByRole('button', { name: 'New assignment', exact: true }).click()
     await places.getByRole('button', { name: 'Hand out', exact: true }).click()
@@ -171,8 +170,8 @@ test('15 students draw simultaneously while the teacher walks the assignment fol
     const times: number[] = []
     let switchedWhileDrawing = false
     for (const student of [students[0], students[7], students[14], students[0]]) {
-      await places.getByRole('button', { name: 'All works: Assignment 1' }).click()
-      const tile = teacher.getByRole('dialog', { name: 'Class' }).getByRole('button', { name: student.name, exact: true })
+      await places.getByRole('button', { name: 'Assignment 1' }).click()
+      const tile = teacher.getByRole('region', { name: 'Assignment 1' }).getByRole('button', { name: student.name, exact: true })
       const scope = folders.get(student.id)!
       await tile.evaluate((element, scope) => element.addEventListener('click', () => {
         const start = performance.now()
@@ -248,14 +247,13 @@ test('teacher board previews update live and the same assignment opens from eith
     }
     await waitForOperations(teacher, 'stroke', 1)
 
-    const places = teacher.getByRole('region', { name: 'Where the class is' })
+    const places = teacher.getByRole('region', { name: 'Class' })
     if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
     await places.getByRole('button', { name: 'New assignment', exact: true }).click()
     await places.getByRole('button', { name: 'Hand out', exact: true }).click()
     const selected = (page: Page) => page.evaluate(() => window.__roomStore!.getState().assignmentCanvasId)
     await expect.poll(() => selected(student)).toBeTruthy()
     const folder = await selected(student)
-    await student.getByRole('button', { name: 'Close viewer' }).click()
     await student.bringToFront()
     await drawStroke(student, [[430, 490], [610, 495]])
     await waitForOperations(student, 'stroke', 1)
@@ -263,8 +261,8 @@ test('teacher board previews update live and the same assignment opens from eith
     const openWork = async (transport: string) => {
       const count = joins.length
       if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
-      await places.getByRole('button', { name: 'All works: Assignment 1' }).click()
-      await teacher.getByRole('dialog', { name: 'Class' }).getByRole('button', { name: 'Alice', exact: true }).click()
+      await places.getByRole('button', { name: 'Assignment 1' }).click()
+      await teacher.getByRole('region', { name: 'Assignment 1' }).getByRole('button', { name: 'Alice', exact: true }).click()
       await expect.poll(() => selected(teacher)).toBe(folder)
       expect(await teacher.evaluate(() => window.__roomStore!.getState().boardId)).toBe(transport)
       await waitForOperations(teacher, 'stroke', 1)

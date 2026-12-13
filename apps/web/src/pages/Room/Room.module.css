@@ -1543,3 +1543,17 @@
   background: var(--color-viewport-bg);
   pointer-events: none;
 }
+
+.galleryEditor { --gallery-side-width: 45px; }
+.galleryEditor.sidePanelOpen { --gallery-side-width: 301px; }
+.galleryEditor .gallerySidePanel {
+  inset-inline: 0 auto;
+  z-index: 6;
+  opacity: 1;
+  pointer-events: auto;
+}
+.galleryEditor .toolRail { display: none; }
+
+@media (max-width: 660px) {
+  .galleryEditor.sidePanelOpen { --gallery-side-width: 45px; }
+}

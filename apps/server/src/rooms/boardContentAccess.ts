@@ -1,3 +1,4 @@
+import { hasBoardInvitationAccess } from './classroom.js'
 import { prisma } from '../db/prisma.js'
 import { canSeeBoard, canDrawOnBoard, lessonOf } from './lessons.js'
 import { passwordGrant } from './roomPersistence.js'
@@ -22,7 +23,7 @@ export async function mayReadBoardContent(roomId: string, userId: string): Promi
     where: { id: lessonId },
     select: { ownerId: true, passwordHash: true, classVisibility: true, spotlightBoardId: true },
   })
-  if (!lesson || !canSeeBoard(userId, { board, lesson })) return false
+  if (!lesson || (!canSeeBoard(userId, { board, lesson }) && !hasBoardInvitationAccess(lessonId, roomId, userId))) return false
   if (lesson.ownerId === userId) return true
   const [blocked, membership] = await Promise.all([
     prisma.roomBlock.findUnique({ where: { roomId_userId: { roomId: lessonId, userId } }, select: { id: true } }),

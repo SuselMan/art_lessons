@@ -194,7 +194,7 @@ describe('connectRoomSocket (#493)', () => {
     const { deps, listeners } = setup()
     connectRoomSocket(deps)
     expect([...listeners.keys()].sort()).toEqual([
-      'active_board_changed', 'board_created', 'board_deleted', 'board_renamed', 'board_thumbnail_updated',
+      'active_board_changed', 'assignment_presence', 'board_created', 'board_deleted', 'board_renamed', 'board_thumbnail_updated',
       'boards_reordered', 'connect', 'connect_error', 'disconnect', 'join_request_created', 'join_request_resolved',
       'kicked', 'lesson_state', 'operation_confirmed', 'palette_updated', 'participant_frozen_changed',
       'participant_hand_changed', 'peer_board_changed', 'peer_joined', 'peer_left', 'peer_stroke_live',

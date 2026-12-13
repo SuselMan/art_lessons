@@ -408,7 +408,9 @@ export type ServerToClientEvents = {
 
   // Someone in the lesson moved to another board (a `join_room` on their live
   // socket). Sent to everyone else in the lesson; the mover already knows.
-  peer_board_changed: (data: { userId: string; boardId: string }) => void
+  class_board_invitation: (data: { lessonId: string; id: string; name: string; personal: boolean }) => void
+  assignment_presence: (data: { userId: string; assignmentId: string | null }) => void
+  peer_board_changed: (data: { userId: string; boardId: string; assignmentId?: string | null }) => void
   // The owner moved (`set_active_board`) — or the active board was deleted,
   // in which case `boardId` is null and means the lesson's own first board.
   // A following student switches on this; the owner never follows.
@@ -584,6 +586,10 @@ export type ClientToServerEvents = {
   set_class_location: (data: { assignmentId: string | null }) => void
   // Shows one student's personal board to the whole class, or (null) stops
   // showing it. Any assignment's, wherever the class is.
+  invite_class_to_board: (data: { boardId: string }) => void
+  accept_class_board_invitation: (data: { id: string }, ack: (result:
+    { ok: true; boardId: string; lesson: LessonState } | { ok: false }) => void) => void
+  view_assignment_canvas: (data: { folderId: string | null }) => void
   set_spotlight: (data: { boardId: string | null }) => void
   // A student's own hand; the teacher may lower (or raise) anyone's by
   // naming them. Ignored for anyone else naming someone else.
