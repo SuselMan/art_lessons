@@ -67,6 +67,7 @@ export function CanvasOverlays({
 }: CanvasOverlaysProps) {
   const t = useT()
   const boardId = useRoomStore(s => s.boardId)
+  const showingAssignment = useRoomStore(s => s.assignmentCanvasId !== null)
   const participants = useRoomStore(s => s.participants)
   const transformActive = useRoomStore(s => s.tool === 'transform')
   // Construction grid (#89, #405) — visibility is a setting on the grid tool
@@ -124,13 +125,15 @@ export function CanvasOverlays({
     <>
       {reviewImage && <img alt={t('room.reviewImage')} src={reviewImage.url} draggable={false}
         style={{ position: 'absolute', left: reviewImage.bounds.x, top: reviewImage.bounds.y, width: reviewImage.bounds.width, height: reviewImage.bounds.height }} />}
-      <PeerCursors
-        key={boardId ?? ''}
-        socket={socket}
-        participants={participants}
-        zoom={vp.zoom}
-        angle={vp.angle}
-      />
+      {!showingAssignment && (
+        <PeerCursors
+          key={boardId ?? ''}
+          socket={socket}
+          participants={participants}
+          zoom={vp.zoom}
+          angle={vp.angle}
+        />
+      )}
       {/* (#393) Mounted exactly while the cursor controller says a dab
           preview belongs on screen — with the hand on, or with any of
           the four non-painting tools selected, nothing is going to be

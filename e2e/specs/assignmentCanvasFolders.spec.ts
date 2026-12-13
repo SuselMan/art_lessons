@@ -39,7 +39,16 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
   const context = await browser.newContext()
   try {
     const student = await context.newPage()
+    let studentCursorPackets = 0
+    student.on('websocket', socket => socket.on('framesent', ({ payload }) => {
+      if (typeof payload === 'string' && payload.includes('"cursor_move"')) studentCursorPackets++
+    }))
     await joinRoom(student, lesson, 'Alice')
+    await student.mouse.move(600, 400, { steps: 4 })
+    await expect(teacher.getByTestId('peer-cursor')).toHaveCount(1)
+    await expect.poll(() => studentCursorPackets).toBeGreaterThan(0)
+    await teacher.mouse.move(650, 400, { steps: 4 })
+    await expect(student.getByTestId('peer-cursor')).toHaveCount(1)
     const places = teacher.getByRole('region', { name: 'Where the class is' })
     if (!await places.isVisible()) await teacher.getByRole('button', { name: /^Open Class/ }).click()
     await places.getByRole('button', { name: 'New assignment', exact: true }).click()
@@ -51,6 +60,12 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
     })).toEqual([lesson, true])
     const folder = await student.evaluate(() => window.__roomStore!.getState().assignmentCanvasId)
     await student.getByRole('button', { name: 'Close viewer' }).click()
+    await expect(student.getByTestId('peer-cursor')).toHaveCount(0)
+    const packetsBeforeAssignmentHover = studentCursorPackets
+    await student.mouse.move(650, 450, { steps: 8 })
+    await teacher.mouse.move(650, 450, { steps: 8 })
+    await expect(student.getByTestId('peer-cursor')).toHaveCount(0)
+    expect(studentCursorPackets).toBe(packetsBeforeAssignmentHover)
     await places.getByRole('button', { name: 'All works: Assignment 1' }).click()
     const tile = teacher.getByRole('dialog', { name: 'Class' }).getByRole('button', { name: 'Alice', exact: true })
     const image = tile.locator('img[src^="blob:"]')

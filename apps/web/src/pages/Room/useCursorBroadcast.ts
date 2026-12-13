@@ -59,6 +59,9 @@ export function useCursorBroadcast({ vpRef, socketRef, strokeActiveRef }: Cursor
       // question already answered — and the two could disagree, which is the
       // whole failure that change exists to remove.
       if (strokeActiveRef.current) return
+      const { assignmentCanvasId, viewport } = useRoomStore.getState()
+      // The room cursor channel only describes the shared board.
+      if (assignmentCanvasId !== null) return
       const now = Date.now()
       if (!shouldEmitCursor(lastSentRef.current, now)) return
       lastSentRef.current = now
@@ -68,7 +71,7 @@ export function useCursorBroadcast({ vpRef, socketRef, strokeActiveRef }: Cursor
       // PeerCursors marker (rendered through the same camera conversion) lands
       // on the actual world point the cursor is over, not wherever it happened
       // to be relative to an arbitrary placeholder canvas size.
-      const { x, y } = clientToRoomPoint(e.clientX, e.clientY, rect, useRoomStore.getState().viewport, config)
+      const { x, y } = clientToRoomPoint(e.clientX, e.clientY, rect, viewport, config)
       socketRef.current?.emit('cursor_move', { x, y })
     }
 
