@@ -17,6 +17,7 @@ interface OptionSelectProps {
   label: string
   /** Include the field name inside compact standalone filters. */
   showLabel?: boolean
+  compact?: boolean
   disabled?: boolean
 }
 
@@ -28,10 +29,10 @@ interface OptionSelectProps {
  *  every option was a bare notation ("HB", "2B") in a fixed order, but it
  *  never showed *what the choice does* — and for pencil grade, charcoal type
  *  and marker nib that's the whole decision. */
-export function OptionSelect({ options, value, onChange, label, showLabel = false, disabled = false }: OptionSelectProps) {
+export function OptionSelect({ options, value, onChange, label, showLabel = false, compact = false, disabled = false }: OptionSelectProps) {
   const [open, setOpen] = useState(false)
   const { triggerRef, popupRef, style } = usePopupAnchor<HTMLButtonElement, HTMLDivElement>(
-    open, () => setOpen(false), { align: 'left', matchTriggerWidth: true, remeasureKey: options.length },
+    open, () => setOpen(false), { align: compact ? 'right' : 'left', matchTriggerWidth: !compact, remeasureKey: options.length },
   )
   const selected = options.find(o => o.value === value)
 
@@ -40,16 +41,21 @@ export function OptionSelect({ options, value, onChange, label, showLabel = fals
       <button
         ref={triggerRef}
         type="button"
-        className={styles.select}
+        className={compact ? `${styles.select} ${styles.selectCompact}` : styles.select}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
+        title={compact ? `${label} · ${selected?.label ?? value}` : undefined}
         onClick={() => setOpen(o => !o)}
       >
         {showLabel && <span className={styles.fieldLabel}>{label}</span>}
-        {selected && <OptionPreview option={selected} shape="strip" />}
-        <span className={styles.selectLabel}>{selected?.label ?? value}</span>
+        {compact ? <Icon name={selected?.icon ?? 'expand_more'} /> : (
+          <>
+            {selected && <OptionPreview option={selected} shape="strip" />}
+            <span className={styles.selectLabel}>{selected?.label ?? value}</span>
+          </>
+        )}
         <Icon name="expand_more" />
       </button>
       {open && (
@@ -59,6 +65,7 @@ export function OptionSelect({ options, value, onChange, label, showLabel = fals
           onSelect={onChange}
           onDismiss={() => { setOpen(false); triggerRef.current?.focus() }}
           label={label}
+          showHeading={compact}
           popupRef={popupRef}
           style={style}
         />

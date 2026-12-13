@@ -127,6 +127,12 @@
   transition: border-color var(--duration-fast), background var(--duration-fast);
 }
 
+.selectCompact {
+  width: auto;
+  padding-inline: var(--space-8);
+  gap: var(--space-4);
+}
+
 .select:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .select:hover:not(:disabled) {
@@ -184,6 +190,24 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
+}
+
+.popupWithHeading {
+  width: min(216px, calc(100vw - 24px));
+}
+
+.popupHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-inline-start: var(--space-8);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.popupWithHeading .itemSelected {
+  background: color-mix(in srgb, var(--color-accent) 24%, var(--color-surface-raised));
 }
 
 .item {

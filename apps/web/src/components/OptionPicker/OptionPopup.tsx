@@ -17,13 +17,14 @@ interface OptionPopupProps {
   onSelect: (value: string) => void
   onDismiss: () => void
   label: string
+  showHeading?: boolean
   /** From `usePopupAnchor`, owned by whichever trigger opened this list. */
   popupRef: React.RefObject<HTMLDivElement | null>
   style: React.CSSProperties
 }
 
 export function OptionPopup({
-  options, value, onSelect, onDismiss, label, popupRef, style,
+  options, value, onSelect, onDismiss, label, showHeading = false, popupRef, style,
 }: OptionPopupProps) {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -148,7 +149,7 @@ export function OptionPopup({
   return createPortal(
     <div
       ref={popupRef}
-      className={clsx(styles.popup, grouped && styles.popupGrouped)}
+      className={clsx(styles.popup, grouped && styles.popupGrouped, showHeading && styles.popupWithHeading)}
       role={hasFavorites ? 'dialog' : 'listbox'}
       aria-label={label}
       style={style}
@@ -162,6 +163,12 @@ export function OptionPopup({
         else if (e.key === 'Tab' && !hasFavorites) { onDismiss(); e.stopPropagation() }
       }}
     >
+      {showHeading && (
+        <div className={styles.popupHeading}>
+          <span>{label}</span>
+          <IconButton icon="close" size="sm" variant="ghost" aria-label={t('common.close')} onClick={onDismiss} />
+        </div>
+      )}
       {favoriteError && <p role="alert">{favoriteError}</p>}
       {grouped
         ? sections.map(section => (

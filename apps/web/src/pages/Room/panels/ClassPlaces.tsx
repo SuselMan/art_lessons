@@ -59,32 +59,16 @@ export function ClassPlaces({
         )}
         {count(null, onTeacherBoard)}
       </div>
-      <h3 className={styles.heading}>{t('class.assignments')}</h3>
-      <ul className={styles.list}>
-        {assignments.map(assignment => (
-          <li key={assignment.id} className={clsx(styles.row, assignment.id === activeAssignmentId && styles.rowActive)}>
-            <button type="button" className={styles.label}
-              aria-current={assignment.id === activeAssignmentId ? 'true' : undefined}
-              onClick={() => onAssignment(assignment.id)}>
-              <Icon name="draw" />
-              <span className={styles.name} title={assignment.name}>{assignment.name}</span>
-            </button>
-            {count(assignment.id, () => onAssignment(assignment.id))}
-          </li>
-        ))}
-      </ul>
-
-      {isTeacher && (draft === null ? (
-        <div className={styles.addRow}>
-          <button type="button" className={styles.add} onClick={() => setDraft(defaultName)}>
-            <Icon name="add" />
-            {t('class.newAssignment')}
-          </button>
+      <div className={styles.headingRow}>
+        <h3 className={styles.heading}>{t('class.assignments')}</h3>
+        {isTeacher && (
           <Tooltip content={t('class.startHint')}>
-            <IconButton icon="info" variant="ghost" size="sm" aria-label={`${t('class.newAssignment')} — ${t('common.moreInfo')}`} />
+            <IconButton icon="add" variant="ghost" size="sm" aria-label={t('class.newAssignment')}
+              aria-expanded={draft !== null} onClick={() => setDraft(value => value === null ? defaultName : null)} />
           </Tooltip>
-        </div>
-      ) : (
+        )}
+      </div>
+      {isTeacher && draft !== null && (
         <form
           className={styles.form}
           onSubmit={e => {
@@ -110,7 +94,20 @@ export function ClassPlaces({
             <button type="button" className={styles.cancel} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
           </div>
         </form>
-      ))}
+      )}
+      <ul className={styles.list}>
+        {assignments.map(assignment => (
+          <li key={assignment.id} className={clsx(styles.row, assignment.id === activeAssignmentId && styles.rowActive)}>
+            <button type="button" className={styles.label}
+              aria-current={assignment.id === activeAssignmentId ? 'true' : undefined}
+              onClick={() => onAssignment(assignment.id)}>
+              <Icon name="draw" />
+              <span className={styles.name} title={assignment.name}>{assignment.name}</span>
+            </button>
+            {count(assignment.id, () => onAssignment(assignment.id))}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

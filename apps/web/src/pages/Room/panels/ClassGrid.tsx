@@ -100,8 +100,12 @@ export function ClassGrid({
             <h2 className={styles.title}>{assignment.name}</h2>
             <p className={styles.presence}>{t('class.assignmentPresence', { here: onAssignment, total: tiles.length })}</p>
           </div>
-          <OptionSelect label={t('class.gridSize')} value={size}
-            options={gridSizes.map(value => ({ value, label: t(`class.gridSize.${value}` as const) }))}
+          <OptionSelect compact label={t('class.gridSize')} value={size}
+            options={gridSizes.map(value => ({
+              value,
+              label: t(`class.gridSize.${value}` as const),
+              icon: value === 'small' ? 'grid_on' : 'grid_view',
+            }))}
             onChange={value => {
               const next = gridSizes.find(option => option === value)
               if (!next) return
@@ -160,13 +164,19 @@ export function ClassGrid({
                     )}
                     {own && <span className={styles.own}>{t('class.yourBoard')}</span>}
                   </div>
-                  <div className={styles.meta}>
-                    <span
-                      className={clsx(styles.dot, present && styles.dotHere)}
-                      title={t(present ? 'class.present' : 'class.absent')}
-                    />
-                    <span className={styles.name} title={board.name}>{board.name}</span>
-                    <span className={styles.location} title={location}>{location}</span>
+                  <div className={styles.footer}>
+                    <span className={styles.avatar} style={{ backgroundColor: participant?.color }} aria-hidden="true">
+                      {Array.from(board.name)[0]?.toUpperCase()}
+                    </span>
+                    <div className={styles.identity}>
+                      <div className={styles.meta}>
+                        <span className={styles.name} title={board.name}>{board.name}</span>
+                        <span className={clsx(styles.location, locationId === assignment.id && present && styles.locationHere)} title={location}>
+                          {location}
+                        </span>
+                      </div>
+                      <span className={styles.updated}>{updatedAgo(live ? preview.updatedAt : board.thumbnailUpdatedAt, now, t)}</span>
+                    </div>
                     {isTeacher && handRaised && (
                       <button type="button" className={styles.tileAction}
                         onClick={event => { event.stopPropagation(); onLowerHand(board.ownerId!) }}
@@ -176,7 +186,6 @@ export function ClassGrid({
                       </button>
                     )}
                   </div>
-                  <span className={styles.updated}>{updatedAgo(live ? preview.updatedAt : board.thumbnailUpdatedAt, now, t)}</span>
                 </div>
               )
             })}
