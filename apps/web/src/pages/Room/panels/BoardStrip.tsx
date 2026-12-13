@@ -179,29 +179,3 @@ export function BoardStrip({
     </section>
   )
 }
-
-interface TeacherChipProps {
-  /** What the chip says — where following would take this student (#595:
-   *  the teacher's board, their own work, or a work being shown to all). */
-  text: string
-  onReturn: () => void
-}
-
-/** (#176, ADR 014 §3) "Teacher is on …" — shown to a student who picked
- *  another board by hand. One tap goes to the teacher's board and switches
- *  following back on; the chip is the only way back into following, which is
- *  why it is a chip and not a line in a panel. */
-export function TeacherChip({ text, onReturn }: TeacherChipProps) {
-  const t = useT()
-  return (
-    <button
-      type="button"
-      className={styles.chip}
-      onClick={onReturn}
-      title={t('boards.returnToTeacher')}
-    >
-      <Icon name="school" />
-      <span className={styles.chipText}>{text}</span>
-    </button>
-  )
-}

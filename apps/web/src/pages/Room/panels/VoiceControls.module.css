@@ -110,12 +110,25 @@
   padding-inline-start: var(--space-4);
 }
 
-.voiceGroup:has(+ .invite) {
+.voiceGroup:has(+ :is(.invite, .returnAction)) {
   border-inline-end: 1px solid var(--color-border);
   padding-inline-end: var(--space-4);
 }
 
-.pill .invite { border-radius: 999px; }
+.pill .invite,
+.pill .returnAction { border-radius: 999px; }
+
+.pill .returnAction {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-text);
+}
+.returnAction :global(.material-symbols-outlined) { color: var(--color-accent); flex-shrink: 0; }
+.returnAction span:not(:global(.material-symbols-outlined)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .workName {
   max-width: min(120px, 22vw);

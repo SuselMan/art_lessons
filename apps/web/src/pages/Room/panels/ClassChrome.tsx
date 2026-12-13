@@ -1,14 +1,10 @@
-import clsx from 'clsx'
-
 import { useRoomStore } from '../../../stores/roomStore'
 import type { BoardPreview } from '../useBoardPreviews'
 import type { useBoardActions } from '../useBoardActions'
 import type { useClassView } from '../useClassView'
-import { TeacherChip } from './BoardStrip'
 import { ClassGrid } from './ClassGrid'
 import { FloatingPill } from './VoiceControls'
 import type { useRoomVoice } from '../useRoomVoice'
-import styles from '../Room.module.css'
 
 interface ClassChromeProps {
   uiHidden: boolean
@@ -64,17 +60,13 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
     )
   }
 
+  const returnAction = !uiHidden && showTeacherChip && chipText !== null
+    ? { label: chipText, onReturn: returnToTeacher }
+    : undefined
+  if (!voiceJoined && !canInvite && !navigation && !returnAction) return null
+
   return (
-    <>
-      {showTeacherChip && chipText !== null && (
-        <div className={clsx(uiHidden && styles.uiHidden)}>
-          <TeacherChip text={chipText} onReturn={returnToTeacher} />
-        </div>
-      )}
-      {(voiceJoined || canInvite || navigation) && (
-        <FloatingPill voice={voice} openSoundSettings={openSoundSettings}
-          onInvite={canInvite ? inviteClass : undefined} navigation={navigation} />
-      )}
-    </>
+    <FloatingPill voice={voice} openSoundSettings={openSoundSettings}
+      onInvite={canInvite ? inviteClass : undefined} navigation={navigation} returnAction={returnAction} />
   )
 }

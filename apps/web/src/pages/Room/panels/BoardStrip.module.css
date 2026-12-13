@@ -161,35 +161,3 @@
 .add:hover { color: var(--color-text); border-color: var(--color-accent-border); background: var(--color-surface-hover); }
 .add:disabled { opacity: 0.5; cursor: default; }
 .add :global(.material-symbols-outlined) { font-size: 28px; }
-
-/* (#176) The chip a student who stepped away sees: "the teacher is on …".
-   Under the header, centred. One tap goes
-   back and switches following on again. */
-.chip {
-  position: absolute;
-  top: calc(var(--header-h) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  height: var(--touch-target-sm);
-  padding: 0 var(--space-14) 0 var(--space-10);
-  border-radius: 20px;
-  border: 1px solid var(--color-accent-border);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  font-size: 13px;
-  box-shadow: var(--shadow-md);
-  white-space: nowrap;
-  max-width: calc(100% - 32px);
-  cursor: pointer;
-  transition: opacity var(--duration-normal) ease, background var(--duration-fast);
-}
-.chip:hover { background: var(--color-surface-hover); }
-.chip :global(.material-symbols-outlined) { font-size: 18px; color: var(--color-accent); }
-.chipText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}

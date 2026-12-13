@@ -50,10 +50,11 @@ function initialPillPosition() {
 interface FloatingPillProps extends VoiceProps {
   openSoundSettings: () => void
   onInvite?: () => void
+  returnAction?: { label: string; onReturn: () => void }
   navigation?: { name: string; canStep: boolean; onGrid: () => void; onStep: (step: -1 | 1) => void }
 }
 
-export function FloatingPill({ voice, openSoundSettings, onInvite, navigation }: FloatingPillProps) {
+export function FloatingPill({ voice, openSoundSettings, onInvite, navigation, returnAction }: FloatingPillProps) {
   const t = useT()
   const pill = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState(initialPillPosition)
@@ -128,6 +129,13 @@ export function FloatingPill({ voice, openSoundSettings, onInvite, navigation }:
             aria-label={t('class.next')} title={t('class.next')} disabled={!navigation.canStep}
             onClick={() => navigation.onStep(1)} />
         </div>
+      )}
+      {returnAction && (
+        <Button className={styles.returnAction} variant="ghost" size="sm"
+          title={returnAction.label} onClick={returnAction.onReturn}>
+          <Icon name="school" />
+          <span>{returnAction.label}</span>
+        </Button>
       )}
       {onInvite && (
         <Button className={styles.invite} variant="primary" size="sm"

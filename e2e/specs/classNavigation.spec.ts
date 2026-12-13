@@ -139,6 +139,9 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect(pill).toBeInViewport({ ratio: 1 })
     await bob.setViewportSize({ width: 844, height: 390 })
     await expect(pill).toBeInViewport({ ratio: 1 })
+    await pill.getByRole('button', { name: 'Back to your work', exact: true }).click()
+    await expect.poll(() => currentBoard(bob)).toBe(bobsBoard)
+    await expect(pill.getByRole('button', { name: 'Back to your work', exact: true })).toHaveCount(0)
   } finally {
     await Promise.all([aliceContext.close(), bobContext.close()])
   }

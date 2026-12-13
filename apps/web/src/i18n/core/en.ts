@@ -591,7 +591,6 @@ export const en = {
   'boards.teacherHere': 'The teacher is on this board',
   'boards.youAreHere': 'You are on this board',
   'boards.teacherOn': 'Teacher is on “{name}”',
-  'boards.returnToTeacher': 'Go to the teacher\'s board',
   'boards.rename': 'Rename',
   'boards.moveUp': 'Move up',
   'boards.moveDown': 'Move down',

@@ -492,7 +492,6 @@ export const ru: Dictionary = {
   'boards.teacherHere': 'Учитель на этой доске',
   'boards.youAreHere': 'Вы на этой доске',
   'boards.teacherOn': 'Учитель на доске «{name}»',
-  'boards.returnToTeacher': 'Перейти на доску учителя',
   'boards.rename': 'Переименовать',
   'boards.moveUp': 'Сдвинуть вверх',
   'boards.moveDown': 'Сдвинуть вниз',
