@@ -1,7 +1,6 @@
 .panel {
   position: fixed;
   z-index: 80;
-  width: min(360px, 100vw);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -19,11 +18,17 @@
   color: var(--color-text);
   font-size: 14px;
 }
-.header > span { flex: 1; }
+.header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .frame {
   display: block;
   width: 100%;
-  height: min(260px, 60vh);
+  height: auto;
   border: 0;
   pointer-events: none;
 }

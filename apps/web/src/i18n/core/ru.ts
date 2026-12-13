@@ -533,8 +533,6 @@ export const ru: Dictionary = {
   'class.atTeacher': 'Все у меня',
   'class.returnToOwnCanvas': 'Вернуться на мой холст',
   'class.monitor.open': 'Смотреть холст учителя',
-  'class.monitor.minimize': 'Свернуть',
-  'class.monitor.restore': 'Развернуть',
   'class.monitor.close': 'Закрыть просмотр',
   'class.teacherBoard': 'Доска учителя',
   'class.gather': 'Все ко мне',

@@ -1,12 +1,12 @@
 /* (#595, ADR 015 §11) "Where the class is", above the participants list in the
-   Class tab. Same 256px column and the same row inset as the participants
-   list below it (ParticipantsPanel.module.css), so the two read as one panel. */
+   Class tab. The row inset aligns labels with the participants list below. */
 
 .places {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6) var(--space-5) var(--space-10);
+  gap: var(--space-6);
+  margin-inline: var(--space-12);
+  padding-block: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--color-border-soft);
   flex-shrink: 0;
 }
@@ -16,7 +16,8 @@
   align-items: center;
   justify-content: space-between;
   min-height: 36px;
-  padding-inline: var(--space-9) var(--space-4);
+  margin-block-start: var(--space-6);
+  padding-inline: var(--space-8) var(--space-4);
 }
 
 .heading {
@@ -31,7 +32,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-6);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -42,8 +43,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 40px;
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-5);
+  min-height: 44px;
+  padding: var(--space-4);
   border-radius: var(--radius-md);
 }
 

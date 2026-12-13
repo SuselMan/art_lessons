@@ -3,6 +3,7 @@ import type { RefObject, Dispatch, SetStateAction } from 'react'
 import { clamp } from 'lodash-es'
 
 import { ZOOM_MAX, deviceNativeZoom, fitZoom, holdAngle, minZoom, pinchViewport, rotateViewportAround, clampToPage } from './cameraMath'
+import { isBoardObserver } from '../observerMode'
 import { PinchTracker } from './pinchTracker'
 import { diagLog } from '../../../lib/observability/diagLog'
 import { useRoomStore } from '../../../stores/roomStore'
@@ -212,14 +213,23 @@ export function useViewport(
   useLayoutEffect(() => {
     const el = vpEl
     if (!canvas || !el) return
-    const v = infinite
-      ? { cx: el.clientWidth / 2, cy: el.clientHeight / 2, zoom: deviceNativeZoom(), angle: 0 }
-      : {
-          cx: el.clientWidth / 2, cy: el.clientHeight / 2, angle: 0,
-          zoom: fitZoom(el.clientWidth, el.clientHeight, canvas, 0),
-        }
-    vpState.current = v
-    useRoomStore.getState().setViewport(v)
+    const observing = isBoardObserver()
+    const fit = () => {
+      const { clientWidth: width, clientHeight: height } = el
+      const zoom = infinite ? deviceNativeZoom() : fitZoom(width, height, canvas, 0, observing ? 1 : undefined)
+      const v = { cx: width / 2, cy: height / 2, zoom, angle: 0 }
+      vpState.current = v
+      useRoomStore.getState().setViewport(v)
+    }
+    fit()
+    if (!observing) return
+
+    if (!infinite) {
+      window.parent.postMessage({ type: 'teacher-monitor-aspect', ratio: canvas.width / canvas.height }, window.location.origin)
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [canvas, infinite, vpEl])
 
   // Wheel zoom toward cursor

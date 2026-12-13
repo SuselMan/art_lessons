@@ -205,13 +205,13 @@ const FIT_MARGIN = 0.88
  *  width and height of an upright one, so fitting the upright numbers pushes
  *  its corners off-screen and calls it a fit. */
 export function fitZoom(
-  viewW: number, viewH: number, canvas: CanvasSize, angle: number,
+  viewW: number, viewH: number, canvas: CanvasSize, angle: number, margin = FIT_MARGIN,
 ): number {
   const cos = Math.abs(Math.cos(angle))
   const sin = Math.abs(Math.sin(angle))
   const w = canvas.width * cos + canvas.height * sin
   const h = canvas.width * sin + canvas.height * cos
-  return Math.min(viewW / w, viewH / h) * FIT_MARGIN
+  return Math.min(viewW / w, viewH / h) * margin
 }
 
 export function worldToScreen(worldX: number, worldY: number, vp: Viewport): { x: number; y: number } {

@@ -20,7 +20,7 @@ export function VoiceControls({ voice }: VoiceProps) {
     <div className={styles.controls}>
       {voice.status === 'joined' ? (
         <>
-          <Button variant="secondary" size="sm" onClick={voice.leave}>
+          <Button className={styles.callButton} variant="secondary" size="sm" onClick={voice.leave}>
             <Icon name="call_end" />{t('voice.leave')}
           </Button>
           {voice.playbackBlocked && (
@@ -28,7 +28,7 @@ export function VoiceControls({ voice }: VoiceProps) {
           )}
         </>
       ) : (
-        <Button variant="secondary" size="sm" disabled={voice.status === 'joining'} onClick={() => void voice.join()}>
+        <Button className={styles.callButton} variant="secondary" size="sm" disabled={voice.status === 'joining'} onClick={() => void voice.join()}>
           <Icon name="call" />{t(voice.status === 'joining' ? 'voice.joining' : 'voice.join')}
         </Button>
       )}

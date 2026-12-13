@@ -210,7 +210,13 @@ export function RoomSidePanel({
   return (
     <div className={clsx(styles.layerPanelWrap, gridAssignmentId && canOpenGrid && styles.gallerySidePanel, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
       {!isOwner && knownLessonId && teacherBoard && (
-        <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen} onClose={() => setMonitorOpen(false)} />
+        <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen}
+          onClose={() => setMonitorOpen(false)}
+          onOpenBoard={() => {
+            openClassBoard(teacherBoard)
+            setMonitorOpen(false)
+          }}
+        />
       )}
       <SidePanel
         side={(gridAssignmentId && canOpenGrid) || handedness === 'left' ? 'left' : 'right'}
