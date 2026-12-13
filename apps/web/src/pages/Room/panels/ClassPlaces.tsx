@@ -30,12 +30,12 @@ export function ClassPlaces({
   const t = useT()
   const [draft, setDraft] = useState<string | null>(null)
 
-  const count = (id: string | null) => {
+  const count = (id: string | null, onSelect: () => void) => {
     const names = presence.get(id) ?? []
     const label = names.join(', ') || t('class.noPresence')
     return (
       <Tooltip content={label}>
-        <button type="button" className={styles.presence} aria-label={label}>
+        <button type="button" className={styles.presence} aria-label={label} onClick={onSelect}>
           <Icon name="group" />
           <span>{names.length}</span>
         </button>
@@ -46,30 +46,30 @@ export function ClassPlaces({
   return (
     <section className={styles.places} aria-label={t('class.title')}>
       <div className={clsx(styles.row, activeAssignmentId === null && styles.rowActive)}>
-        <button type="button" className={clsx(styles.label, styles.labelBtn)} onClick={onTeacherBoard}
+        <button type="button" className={styles.label} onClick={onTeacherBoard}
           aria-current={activeAssignmentId === null ? 'true' : undefined}>
           <Icon name="school" />
           <span className={styles.name}>{t('class.teacherBoard')}</span>
         </button>
         {onMonitor && (
           <Tooltip content={t('class.monitor.open')}>
-            <IconButton icon="picture_in_picture_alt" variant="ghost" size="sm"
+            <IconButton className={styles.monitor} icon="picture_in_picture_alt" variant="ghost" size="sm"
               aria-label={t('class.monitor.open')} onClick={onMonitor} />
           </Tooltip>
         )}
-        {count(null)}
+        {count(null, onTeacherBoard)}
       </div>
       <h3 className={styles.heading}>{t('class.assignments')}</h3>
       <ul className={styles.list}>
         {assignments.map(assignment => (
           <li key={assignment.id} className={clsx(styles.row, assignment.id === activeAssignmentId && styles.rowActive)}>
-            <button type="button" className={clsx(styles.label, styles.labelBtn)}
+            <button type="button" className={styles.label}
               aria-current={assignment.id === activeAssignmentId ? 'true' : undefined}
               onClick={() => onAssignment(assignment.id)}>
               <Icon name="draw" />
               <span className={styles.name} title={assignment.name}>{assignment.name}</span>
             </button>
-            {count(assignment.id)}
+            {count(assignment.id, () => onAssignment(assignment.id))}
           </li>
         ))}
       </ul>

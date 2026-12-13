@@ -12,8 +12,9 @@
 
 .head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding-inline-end: var(--touch-target-sm);
   gap: var(--space-10);
   color: var(--color-text);
 }
@@ -34,6 +35,9 @@
 }
 
 .close {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
   width: var(--touch-target-sm);
   height: var(--touch-target-sm);
   display: flex;
