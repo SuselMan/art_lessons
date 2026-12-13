@@ -611,7 +611,7 @@ export const en = {
   'class.assignments': "Assignments",
   'class.noPresence': "No one here",
   'class.assignmentPresence': "{here} of {total} on the assignment",
-  'class.onAssignment': "On this assignment",
+  'class.onAssignment': "On task",
   'class.yourBoard': "Your board",
   'class.gridSize': "Thumbnail size",
   'class.gridSize.large': "Large",
