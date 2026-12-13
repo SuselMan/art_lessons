@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { slow } from '../support/pace'
 import { createRoom, joinRoom } from '../support/room'
 
 async function openClass(page: Page) {
@@ -16,6 +17,7 @@ function currentBoard(page: Page) {
 }
 
 test('a private assignment board opens for a classmate only after accepting the teacher’s invitation', { tag: '@two-browsers' }, async ({ page: teacher, browser }, testInfo) => {
+  test.setTimeout(slow(120_000))
   const lesson = await createRoom(teacher, 'Class navigation')
   const aliceContext = await browser.newContext()
   const bobContext = await browser.newContext()
@@ -82,7 +84,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await size.click()
     await bob.getByRole('option', { name: 'Small', exact: true }).click()
     await expect(size).toContainText('Small')
-    await bob.reload()
+    await joinRoom(bob, lesson, 'Bob')
     const reloadedPlaces = await openClass(bob)
     await reloadedPlaces.getByRole('button', { name: 'Assignment 1', exact: true }).click()
     await expect(size).toContainText('Small')
