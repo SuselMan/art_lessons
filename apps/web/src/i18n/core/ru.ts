@@ -463,6 +463,7 @@ export const ru: Dictionary = {
   'room.participants.you': '(вы)',
   'room.participants.empty': 'Пока никого больше нет.',
   'room.participants.freeze': 'Заморозить рисование',
+  'room.participants.visit': 'Перейти к участнику',
   'room.participants.unfreeze': 'Разморозить рисование',
   'room.participants.ban': 'Заблокировать',
   'room.participants.banUnavailable': 'Управление доступом к проекту ещё не реализовано',

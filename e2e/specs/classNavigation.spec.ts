@@ -30,6 +30,12 @@ test('a private assignment board opens for a classmate only after accepting the 
     await joinRoom(bob, lesson, 'Bob')
 
     const places = await openClass(teacher)
+    const aliceMenu = teacher.locator('li').filter({ has: teacher.getByText('Alice', { exact: true }) })
+      .getByRole('button', { name: 'More actions', exact: true })
+    const visitAlice = teacher.getByRole('menuitem', { name: 'Go to participant', exact: true })
+    await aliceMenu.click({ timeout: slow(5_000) })
+    await expect(visitAlice).toHaveCount(0)
+    await teacher.keyboard.press('Escape')
     await places.getByRole('button', { name: 'New assignment', exact: true }).click()
     await places.getByRole('button', { name: 'Hand out', exact: true }).click()
     await expect.poll(async () => {
@@ -43,6 +49,11 @@ test('a private assignment board opens for a classmate only after accepting the 
     }).toBe(true)
     const alicesBoard = await currentBoard(alice)
     expect(alicesBoard).not.toBe(bobsBoard)
+    await aliceMenu.click({ timeout: slow(5_000) })
+    await visitAlice.click({ timeout: slow(5_000) })
+    await expect.poll(() => currentBoard(teacher)).toBe(alicesBoard)
+    await places.getByRole('button', { name: "Teacher's board", exact: true }).click()
+    await expect.poll(() => currentBoard(teacher)).toBe(lesson)
 
     const assignment = places.getByRole('button', { name: 'Assignment 1', exact: true })
     const assignmentIcon = assignment.locator('.material-symbols-outlined')

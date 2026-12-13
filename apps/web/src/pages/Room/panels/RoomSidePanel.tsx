@@ -86,6 +86,7 @@ export function RoomSidePanel({
   const boardId = useRoomStore(s => s.boardId)
   const boards = useRoomStore(s => s.boards)
   const assignments = useRoomStore(s => s.assignments)
+  const activeAssignmentId = useRoomStore(s => s.activeAssignmentId)
   const handsRaised = useRoomStore(s => s.handsRaised)
   const {
     stripList, teacherBoard, ownBoards, canOpenGrid, assignmentBusy, handsUp, workOf, startAssignment,
@@ -200,6 +201,7 @@ export function RoomSidePanel({
           onLowerHand={whose => setHandRaised(false, whose)}
           previews={previews}
           selectedAssignmentId={selectedAssignmentId}
+          activeAssignmentId={activeAssignmentId}
           workOf={userId => selectedAssignmentId ? boards.find(board => board.assignmentId === selectedAssignmentId && board.ownerId === userId)?.id : workOf(userId)}
           onOpenWork={openClassBoard}
         />

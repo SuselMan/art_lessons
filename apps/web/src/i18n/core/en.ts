@@ -543,6 +543,7 @@ export const en = {
   'room.participants.you': '(you)',
   'room.participants.empty': 'Nobody else is here yet.',
   'room.participants.freeze': 'Freeze drawing',
+  'room.participants.visit': 'Go to participant',
   'room.participants.unfreeze': 'Unfreeze drawing',
   'room.participants.ban': 'Block',
   'room.participants.banUnavailable': 'Project access control is not built yet',

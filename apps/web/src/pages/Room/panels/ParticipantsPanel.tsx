@@ -15,6 +15,7 @@ interface ParticipantsPanelProps {
   participants: Participant[]
   previews?: ReadonlyMap<string, BoardPreview>
   selectedAssignmentId?: string | null
+  activeAssignmentId?: string | null
   boards: readonly BoardSummary[]
   assignments: readonly AssignmentSummary[]
   teacherBoardId?: string
@@ -130,7 +131,7 @@ function JoinQueueSection({ requests, resolvingId, onResolve }: JoinQueueSection
 export const ParticipantsPanel = memo(function ParticipantsPanel({
   participants, boards, assignments, teacherBoardId, myUserId, isOwner, onToggleFreeze,
   joinRequests, resolvingRequestId = null, onResolveJoinRequest,
-  previews, selectedAssignmentId, handsRaised = [], onLowerHand, workOf, onOpenWork, voiceMembers, voiceSpeakers,
+  previews, selectedAssignmentId, activeAssignmentId, handsRaised = [], onLowerHand, workOf, onOpenWork, voiceMembers, voiceSpeakers,
 }: ParticipantsPanelProps) {
   const t = useT()
 
@@ -175,6 +176,9 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
             // including the viewer's own row when the viewer is the owner. The
             // room-wide freeze in the panel header is the owner's own control.
             const canModerate = isOwner && p.role !== 'owner' && !isSelf
+            const visitBoardId = canModerate && activeAssignmentId
+              ? boards.find(b => b.assignmentId === (selectedAssignmentId ?? activeAssignmentId) && b.ownerId === p.userId)?.id
+              : undefined
 
             // Use the actual board, not the class destination. Unknown private
             // boards stay unnamed rather than showing an incorrect location.
@@ -256,6 +260,10 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                     triggerLabel={t('common.moreActions')}
                     trigger={<Icon name="more_vert" />}
                     actions={[
+                      ...(visitBoardId && onOpenWork ? [{
+                        label: t('room.participants.visit'),
+                        onClick: () => onOpenWork(visitBoardId),
+                      }] : []),
                       {
                         label: t(p.frozen ? 'room.participants.unfreeze' : 'room.participants.freeze'),
                         onClick: () => onToggleFreeze?.(p.userId, !p.frozen),
