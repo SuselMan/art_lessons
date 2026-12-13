@@ -8,6 +8,8 @@ import { snapshotBase64 } from './snapshotBase64'
 import { compressSnapshot } from './snapshotCompression'
 
 const SNAPSHOT_INDEX_TIMEOUT_MS = 5000
+// Leaves room for base64 overhead under the 2 MiB upload cap even with PNG fallback.
+export const BOARD_PREVIEW_MAX_SIDE = 600
 
 /** Optional reconciliation must not keep bootstrap admission locked forever.
  * Race the whole response/body read, even if a transport ignores its abort.
@@ -121,7 +123,7 @@ async function uploadSnapshot(
 export async function uploadThumbnail(roomId: string, engine: PencilEngineAPI): Promise<boolean> {
   if (isBoardObserver()) return false
   try {
-    const preview = await engine.bakePreview()
+    const preview = await engine.bakePreview(BOARD_PREVIEW_MAX_SIDE)
     if (!preview) return false
     const bytes = new Uint8Array(await preview.arrayBuffer())
     await api('POST /api/rooms/:roomId/thumbnail', { params: { roomId }, body: { data: await snapshotBase64(bytes) } })

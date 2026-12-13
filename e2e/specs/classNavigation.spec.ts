@@ -82,7 +82,11 @@ test('a private assignment board opens for a classmate only after accepting the 
     await presence.hover({ timeout: slow(5_000) })
     await expect(teacher.getByRole('tooltip')).toContainText('Alice')
     await presence.click({ timeout: slow(5_000) })
-    await expect(gallery.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
+    const bobCard = gallery.getByRole('button', { name: 'Bob', exact: true })
+    await expect(bobCard).toBeVisible()
+    await expect.poll(() => bobCard.locator('img').evaluateAll(images =>
+      images.some(image => image instanceof HTMLImageElement && Math.max(image.naturalWidth, image.naturalHeight) === 600),
+    ), { timeout: slow(5_000) }).toBe(true)
     expect(await classDock()).toBe('left')
     await teacher.screenshot({ path: testInfo.outputPath('desktop-gallery.png') })
     await gallery.getByRole('button', { name: 'Thumbnail size' }).click()

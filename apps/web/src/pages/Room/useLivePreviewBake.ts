@@ -5,7 +5,10 @@ import type { PencilEngineAPI } from '../../engine'
 import { useRoomStore } from '../../stores/roomStore'
 import { createPreviewSchedule } from './net/previewSchedule'
 import type { RoomSocket } from './net/roomSocket'
-import { uploadThumbnail } from './net/snapshotSync'
+import { BOARD_PREVIEW_MAX_SIDE, uploadThumbnail } from './net/snapshotSync'
+
+const LIVE_PREVIEW_MAX_BYTES = 64 * 1024
+const DRAWING_PREVIEW_MAX_SIDE = 320
 
 export interface LivePreviewBakeDeps {
   engineRef: RefObject<PencilEngineAPI | null>
@@ -58,12 +61,17 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, socket
         !canBakeRef.current()) return
       inFlight = true
       const commit = engine.getOperations().length
-      void engine.bakePreview(160).then(async preview => {
+      const maxSide = drawing ? DRAWING_PREVIEW_MAX_SIDE : BOARD_PREVIEW_MAX_SIDE
+      void engine.bakePreview(maxSide).then(async result => {
+        let preview = result
+        if (preview?.type === 'image/webp' && preview.size > LIVE_PREVIEW_MAX_BYTES) {
+          preview = await engine.bakePreview(160)
+        }
         if (preview?.type !== 'image/webp') return
         const bytes = await preview.arrayBuffer()
         if (previewScheduleRef.current !== schedule || socketRef.current !== socket || !canBakeRef.current()
           || (assignmentCanvas && useRoomStore.getState().assignmentCanvasId !== boardId)) return
-        if (bytes.byteLength > 64 * 1024) return
+        if (bytes.byteLength > LIVE_PREVIEW_MAX_BYTES) return
         socket.volatile.emit('publish_class_preview', boardId, bytes)
         publishedWhileDrawing = drawing
         lastCommit = commit
