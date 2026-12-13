@@ -101,21 +101,23 @@ export function ClassGrid({
             <h2 className={styles.title}>{assignment.name}</h2>
             <p className={styles.presence}>{t('class.assignmentPresence', { here: onAssignment, total: tiles.length })}</p>
           </div>
-          <OptionSelect compact label={t('class.gridSize')} value={size}
-            options={gridSizes.map(value => ({
-              value,
-              label: t(`class.gridSize.${value}` as const),
-              icon: value === 'small' ? 'grid_on' : 'grid_view',
-            }))}
-            onChange={value => {
-              const next = gridSizes.find(option => option === value)
-              if (!next) return
-              setSize(next)
-              try { localStorage.setItem(sizeKey, next) } catch { /* Storage is optional. */ }
-            }} />
-          <button type="button" className={styles.close} onClick={onClose} title={t('common.close')} aria-label={t('common.close')}>
-            <Icon name="close" />
-          </button>
+          <div className={styles.headerActions}>
+            <OptionSelect compact label={t('class.gridSize')} value={size}
+              options={gridSizes.map(value => ({
+                value,
+                label: t(`class.gridSize.${value}` as const),
+                icon: value === 'small' ? 'grid_on' : 'grid_view',
+              }))}
+              onChange={value => {
+                const next = gridSizes.find(option => option === value)
+                if (!next) return
+                setSize(next)
+                try { localStorage.setItem(sizeKey, next) } catch { /* Storage is optional. */ }
+              }} />
+            <button type="button" className={styles.close} onClick={onClose} title={t('common.close')} aria-label={t('common.close')}>
+              <Icon name="close" />
+            </button>
+          </div>
         </header>
 
         {tiles.length === 0 && <p className={styles.empty}>{t('class.noStudents')}</p>}

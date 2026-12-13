@@ -6,7 +6,7 @@
 }
 
 .controls .callButton {
-  padding-inline-start: var(--space-7);
+  inline-size: 100%;
 }
 
 .devices {

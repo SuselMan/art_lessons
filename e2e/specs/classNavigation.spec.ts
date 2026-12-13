@@ -92,7 +92,20 @@ test('a private assignment board opens for a classmate only after accepting the 
     ), { timeout: slow(5_000) }).toBe(true)
     expect(await classDock()).toBe('left')
     await teacher.screenshot({ path: testInfo.outputPath('desktop-gallery.png') })
-    await gallery.getByRole('button', { name: 'Thumbnail size' }).click()
+    const gridSize = gallery.getByRole('button', { name: 'Thumbnail size' })
+    const closeGallery = gallery.getByRole('button', { name: 'Close', exact: true })
+    const centerY = (button: typeof gridSize) =>
+      button.evaluate(element => {
+        const { top, height } = element.getBoundingClientRect()
+        return top + height / 2
+      })
+    const teacherViewport = teacher.viewportSize()!
+    await expect.poll(async () => Math.abs(await centerY(gridSize) - await centerY(closeGallery))).toBeLessThan(1)
+    await teacher.setViewportSize({ width: 390, height: 800 })
+    await expect.poll(async () => Math.abs(await centerY(gridSize) - await centerY(closeGallery))).toBeLessThan(1)
+    await teacher.screenshot({ path: testInfo.outputPath('narrow-gallery-header.png') })
+    await teacher.setViewportSize(teacherViewport)
+    await gridSize.click()
     await expect(teacher.getByRole('option', { selected: true })).toHaveAccessibleName('Medium')
     await teacher.screenshot({ path: testInfo.outputPath('desktop-gallery-picker.png') })
     await teacher.keyboard.press('Escape')
