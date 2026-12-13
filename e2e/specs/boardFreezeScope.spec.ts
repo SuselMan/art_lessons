@@ -40,7 +40,7 @@ test('a frozen teacher board leaves personal work usable; personal freeze still 
     await student.locator('form button[type="submit"]').click()
     await student.waitForFunction(() => !!window.__roomStore?.getState().lessonId)
     if (await student.evaluate(() => window.__roomStore!.getState().boardId) !== personal) {
-      const mine = student.getByRole('region', { name: 'My boards' })
+      const mine = student.getByRole('region', { name: 'Class', exact: true })
       if (!await mine.isVisible()) await student.getByRole('button', { name: /^Open Class/ }).click()
       await mine.getByRole('button', { name: 'Assignment 1', exact: true }).click()
     }
