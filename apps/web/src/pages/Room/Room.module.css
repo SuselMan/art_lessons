@@ -1544,10 +1544,16 @@
   pointer-events: none;
 }
 
-.galleryEditor { --gallery-side-width: 45px; }
+.galleryEditor {
+  --gallery-side-width: 45px;
+  --gallery-right-inset: var(--gallery-side-width);
+}
+.galleryEditor.leftHanded {
+  --gallery-left-inset: var(--gallery-side-width);
+  --gallery-right-inset: 0px;
+}
 .galleryEditor.sidePanelOpen { --gallery-side-width: 301px; }
 .galleryEditor .gallerySidePanel {
-  inset-inline: 0 auto;
   z-index: 6;
   opacity: 1;
   pointer-events: auto;

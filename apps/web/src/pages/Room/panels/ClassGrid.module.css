@@ -1,6 +1,6 @@
 .panel {
   position: absolute;
-  inset: var(--header-h) 0 0 var(--gallery-side-width, 0px);
+  inset: var(--header-h) var(--gallery-right-inset, 0px) 0 var(--gallery-left-inset, 0px);
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -88,7 +88,7 @@
 .picture {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
   background: var(--color-paper-tint);
   display: flex;
@@ -150,6 +150,7 @@
 
 .name {
   min-width: 0;
+  max-inline-size: 58%;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -209,7 +210,7 @@
 }
 
 .location {
-  max-inline-size: 50%;
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
