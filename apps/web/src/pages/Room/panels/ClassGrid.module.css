@@ -1,5 +1,5 @@
 .panel {
-  --gallery-padding: var(--gallery-padding);
+  --gallery-padding: clamp(12px, 2vw, 24px);
   position: absolute;
   inset: var(--header-h) var(--gallery-right-inset, 0px) 0 var(--gallery-left-inset, 0px);
   z-index: 5;

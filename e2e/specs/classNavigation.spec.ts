@@ -68,6 +68,18 @@ test('a private assignment board opens for a classmate only after accepting the 
     await assignmentIcon.click({ timeout: slow(5_000) })
     const gallery = teacher.getByRole('region', { name: 'Assignment 1' })
     await expect(gallery).toBeVisible()
+    const expectGalleryPadding = async (padding: number) => {
+      const insets = await gallery.getByRole('heading', { name: 'Assignment 1' }).evaluate((heading) => {
+        const panel = heading.closest('section')!.getBoundingClientRect()
+        const title = heading.getBoundingClientRect()
+        const thumbnail = heading.closest('section')!.getElementsByTagName('img')[0]?.getBoundingClientRect()
+        return { top: title.top - panel.top, left: title.left - panel.left, thumbnail: thumbnail && thumbnail.left - panel.left }
+      })
+      expect(insets.top).toBeCloseTo(padding, 0)
+      expect(insets.left).toBeCloseTo(padding, 0)
+      if (insets.thumbnail !== undefined) expect(insets.thumbnail).toBeGreaterThanOrEqual(padding)
+    }
+    await expectGalleryPadding(24)
     const classDock = () => places.evaluate(panel => panel.getBoundingClientRect().left < window.innerWidth / 2 ? 'left' : 'right')
     expect(await classDock()).toBe('right')
 
@@ -91,6 +103,7 @@ test('a private assignment board opens for a classmate only after accepting the 
       images.some(image => image instanceof HTMLImageElement && Math.max(image.naturalWidth, image.naturalHeight) === 600),
     ), { timeout: slow(5_000) }).toBe(true)
     expect(await classDock()).toBe('left')
+    await expectGalleryPadding(24)
     await teacher.screenshot({ path: testInfo.outputPath('desktop-gallery.png') })
     const gridSize = gallery.getByRole('button', { name: 'Thumbnail size' })
     const closeGallery = gallery.getByRole('button', { name: 'Close', exact: true })
@@ -103,6 +116,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect.poll(async () => Math.abs(await centerY(gridSize) - await centerY(closeGallery))).toBeLessThan(1)
     await teacher.setViewportSize({ width: 390, height: 800 })
     await expect.poll(async () => Math.abs(await centerY(gridSize) - await centerY(closeGallery))).toBeLessThan(1)
+    await expectGalleryPadding(12)
     await teacher.screenshot({ path: testInfo.outputPath('narrow-gallery-header.png') })
     await teacher.setViewportSize(teacherViewport)
     await gridSize.click()
