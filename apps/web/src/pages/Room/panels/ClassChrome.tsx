@@ -1,4 +1,5 @@
 import { useRoomStore } from '../../../stores/roomStore'
+import { useT } from '../../../i18n'
 import type { BoardPreview } from '../useBoardPreviews'
 import type { useBoardActions } from '../useBoardActions'
 import type { useClassView } from '../useClassView'
@@ -18,6 +19,7 @@ interface ClassChromeProps {
 }
 
 export function ClassChrome({ uiHidden, isOwner, connected, classView, previews, returnToTeacher, voice, openSoundSettings }: ClassChromeProps) {
+  const t = useT()
   const boardId = useRoomStore(s => s.assignmentCanvasId ?? s.boardId)
   const lessonId = useRoomStore(s => s.lessonId)
   const participants = useRoomStore(s => s.participants)
@@ -25,7 +27,7 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
   const assignments = useRoomStore(s => s.assignments)
   const myUserId = useRoomStore(s => s.userId)
   const { showTeacherChip, chipText, setGridAssignmentId, gridAssignment, canOpenGrid, gridTiles,
-    openClassBoard, setHandRaised, inviteClass, currentBoardSummary, onPersonalBoard, barTiles, stepInGrid } = classView
+    openClassBoard, teacherBoard, setHandRaised, inviteClass, currentBoardSummary, onPersonalBoard, barTiles, stepInGrid } = classView
   const voiceJoined = voice.enabled && voice.status === 'joined'
   const canInvite = Boolean(lessonId && isOwner && connected)
   const assignmentId = currentBoardSummary?.assignmentId
@@ -60,9 +62,12 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
     )
   }
 
-  const returnAction = !uiHidden && showTeacherChip && chipText !== null
-    ? { label: chipText, onReturn: returnToTeacher }
-    : undefined
+  const returnAction = uiHidden ? undefined
+    : isOwner && boardId && teacherBoard && boardId !== teacherBoard
+      ? { label: t('class.returnToTeacherBoard'), onReturn: () => openClassBoard(teacherBoard) }
+      : showTeacherChip && chipText !== null
+        ? { label: chipText, onReturn: returnToTeacher }
+        : undefined
   if (!voiceJoined && !canInvite && !navigation && !returnAction) return null
 
   return (

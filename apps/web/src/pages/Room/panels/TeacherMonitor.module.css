@@ -32,3 +32,46 @@
   border: 0;
   pointer-events: none;
 }
+
+.preview,
+.resize {
+  touch-action: none;
+}
+
+.resize {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: nwse-resize;
+}
+
+.resize::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: 5px;
+  bottom: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.resize::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 9px;
+  bottom: 9px;
+  width: 7px;
+  height: 7px;
+  border-inline-end: 2px solid var(--color-text-dim);
+  border-bottom: 2px solid var(--color-text-dim);
+}
+
+.resize:focus-visible {
+  outline-offset: -3px;
+}

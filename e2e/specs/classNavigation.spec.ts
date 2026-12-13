@@ -52,8 +52,11 @@ test('a private assignment board opens for a classmate only after accepting the 
     await aliceMenu.click({ timeout: slow(5_000) })
     await visitAlice.click({ timeout: slow(5_000) })
     await expect.poll(() => currentBoard(teacher)).toBe(alicesBoard)
-    await places.getByRole('button', { name: "Teacher's board", exact: true }).click()
+    const teacherReturn = teacher.getByRole('group', { name: 'Class and voice controls' })
+      .getByRole('button', { name: 'Back to the teacher’s board', exact: true })
+    await teacherReturn.click()
     await expect.poll(() => currentBoard(teacher)).toBe(lesson)
+    await expect(teacherReturn).toHaveCount(0)
 
     const assignment = places.getByRole('button', { name: 'Assignment 1', exact: true })
     const assignmentIcon = assignment.locator('.material-symbols-outlined')
@@ -115,6 +118,32 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect(bob.getByRole('button', { name: 'Close viewer', exact: true })).toBeVisible()
     const viewer = bob.getByRole('region', { name: 'Watch teacher’s board', exact: true })
     await viewer.locator('iframe').contentFrame().locator('html[data-board-observer]').waitFor()
+    const handle = viewer.getByRole('button', { name: 'Resize teacher’s board viewer' })
+    const widthOfViewer = () => viewer.evaluate(element => element.getBoundingClientRect().width)
+    const initialWidth = await widthOfViewer()
+    const corner = (await handle.boundingBox())!
+    await bob.mouse.move(corner.x + 16, corner.y + 16)
+    await bob.mouse.down()
+    await bob.mouse.move(corner.x - 64, corner.y - 36, { steps: 4 })
+    await bob.mouse.up()
+    await expect.poll(widthOfViewer).toBeLessThan(initialWidth)
+    if (browser.browserType().name() === 'chromium') {
+      const session = await bobContext.newCDPSession(bob)
+      const box = (await viewer.locator('iframe').boundingBox())!
+      const x = Math.round(box.x + box.width / 2)
+      const y = Math.round(box.y + box.height / 2)
+      const touchPoints = (distance: number) => [{ x: x - distance, y, id: 1 }, { x: x + distance, y, id: 2 }]
+      const shrunkWidth = await widthOfViewer()
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touchPoints(40) })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touchPoints(70) })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await session.detach()
+      await expect.poll(widthOfViewer).toBeGreaterThan(shrunkWidth)
+    }
+    const desktop = bob.viewportSize()!
+    await bob.setViewportSize({ width: 390, height: 360 })
+    await expect(viewer).toBeInViewport({ ratio: 1 })
+    await bob.setViewportSize(desktop)
     await expect(viewer.getByRole('button', { name: 'Minimize', exact: true })).toHaveCount(0)
     await bob.getByRole('button', { name: 'Close viewer', exact: true }).click()
     await bobsPlaces.getByRole('button', { name: 'Watch teacher’s board', exact: true }).click()
