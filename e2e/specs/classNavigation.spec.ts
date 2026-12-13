@@ -98,6 +98,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect(bob.getByRole('button', { name: 'Close viewer', exact: true })).toHaveCount(0)
     await bobsPlaces.getByRole('button', { name: 'Watch teacher’s board', exact: true }).click()
     await expect(bob.getByRole('button', { name: 'Close viewer', exact: true })).toBeVisible()
+    await bob.getByRole('button', { name: 'Close viewer', exact: true }).click()
 
     await teacher.getByRole('button', { name: 'Menu', exact: true }).click()
     await teacher.getByRole('menuitem', { name: 'Settings', exact: true }).click()
