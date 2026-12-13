@@ -100,7 +100,6 @@ export function ClassGrid({
             <h2 className={styles.title}>{assignment.name}</h2>
             <p className={styles.presence}>{t('class.assignmentPresence', { here: onAssignment, total: tiles.length })}</p>
           </div>
-          <span className={styles.spacer} />
           <OptionSelect label={t('class.gridSize')} value={size}
             options={gridSizes.map(value => ({ value, label: t(`class.gridSize.${value}` as const) }))}
             onChange={value => {

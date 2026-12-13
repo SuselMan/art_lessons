@@ -11,10 +11,10 @@
 }
 
 .head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-10);
-  flex-wrap: wrap;
   color: var(--color-text);
 }
 .heading { min-width: 0; }
@@ -32,8 +32,6 @@
   color: var(--color-text-dim);
   font-size: 13px;
 }
-
-.spacer { flex: 1; }
 
 .close {
   width: var(--touch-target-sm);
