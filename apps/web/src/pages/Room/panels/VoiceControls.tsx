@@ -95,6 +95,27 @@ export function FloatingPill({ voice, openSoundSettings, onInvite, navigation }:
       onPointerDown={onPointerDown}
     >
       <span className={styles.grip}><Icon name="drag_indicator" /></span>
+      {voiceJoined && (
+        <div className={`${styles.pillGroup} ${styles.voiceGroup}`}>
+          <IconButton
+            className={styles.pillButton} icon={voice.mic ? 'mic' : 'mic_off'} variant="ghost"
+            aria-label={micLabel} title={micLabel} aria-pressed={voice.mic}
+            onClick={() => void voice.toggleMic()} disabled={voice.busy}
+          />
+          <IconButton
+            className={styles.pillButton} icon="call_end" variant="danger"
+            aria-label={leaveLabel} title={leaveLabel} onClick={voice.leave}
+          />
+          <Menu
+            trigger={<Icon name="more_horiz" />} triggerLabel={t('voice.soundSettings')}
+            triggerClassName={buttonClassName({ variant: 'ghost', iconOnly: true, className: styles.pillButton })}
+            actions={[
+              { label: t('voice.soundSettings'), icon: 'settings', onClick: openSoundSettings },
+              ...(voice.playbackBlocked ? [{ label: t('voice.playback'), icon: 'volume_up' as const, onClick: voice.startAudio }] : []),
+            ]}
+          />
+        </div>
+      )}
       {navigation && (
         <div className={styles.pillGroup}>
           <IconButton icon="grid_view" variant="ghost" className={styles.pillButton}
@@ -115,25 +136,6 @@ export function FloatingPill({ voice, openSoundSettings, onInvite, navigation }:
           <span>{t('class.invite')}</span>
         </Button>
       )}
-      {voiceJoined && <div className={styles.pillGroup}>
-      <IconButton
-        className={styles.pillButton} icon={voice.mic ? 'mic' : 'mic_off'} variant="ghost"
-        aria-label={micLabel} title={micLabel} aria-pressed={voice.mic}
-        onClick={() => void voice.toggleMic()} disabled={voice.busy}
-      />
-      <IconButton
-        className={styles.pillButton} icon="call_end" variant="danger"
-        aria-label={leaveLabel} title={leaveLabel} onClick={voice.leave}
-      />
-      <Menu
-        trigger={<Icon name="more_horiz" />} triggerLabel={t('voice.soundSettings')}
-        triggerClassName={buttonClassName({ variant: 'ghost', iconOnly: true, className: styles.pillButton })}
-        actions={[
-          { label: t('voice.soundSettings'), icon: 'settings', onClick: openSoundSettings },
-          ...(voice.playbackBlocked ? [{ label: t('voice.playback'), icon: 'volume_up' as const, onClick: voice.startAudio }] : []),
-        ]}
-      />
-      </div>}
       {voiceJoined && voice.error && <p className={styles.pillMessage} role="status">{t('voice.error')}</p>}
     </div>
   )

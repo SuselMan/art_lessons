@@ -120,7 +120,7 @@ export function ClassGrid({
         {tiles.length === 0 && <p className={styles.empty}>{t('class.noStudents')}</p>}
 
         {tiles.length > 0 && (
-          <div className={clsx(styles.grid, styles[size])}>
+          <div className={clsx(styles.grid, size === 'large' && styles.threeColumns)}>
             {tiles.map(({ board, present, handRaised }) => {
               const participant = roster.get(board.ownerId!)
               const locationId = participant?.assignmentId ?? locations.get(participant?.boardId ?? '')

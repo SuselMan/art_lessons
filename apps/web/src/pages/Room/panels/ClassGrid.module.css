@@ -57,20 +57,16 @@
   line-height: 1.45;
 }
 
-/* The tiles: as large as the width allows, down to a size a tablet can still
-   tell one drawing from another at. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min)), 1fr));
+  grid-template-columns: repeat(var(--gallery-columns, 5), minmax(0, 1fr));
   gap: var(--space-12);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
 }
 
-.large { --tile-min: 280px; }
-.medium { --tile-min: 205px; }
-.small { --tile-min: 140px; }
+.threeColumns { --gallery-columns: 3; }
 
 .tile {
   display: flex;
