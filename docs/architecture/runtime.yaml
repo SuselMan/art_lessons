@@ -242,6 +242,9 @@ links:
       - { dir: '→', name: set_participant_frozen, type: 'userId, frozen' }
       - { dir: '→', name: set_active_board, type: 'boardId' }
       - { dir: '→', name: assignment_start, type: 'AssignmentStartResult' }
+      - { dir: '→', name: invite_class_to_board, type: 'boardId', note: 'учитель приглашает класс на выбранную доску' }
+      - { dir: '→', name: accept_class_board_invitation, type: 'id, boardId, LessonState', note: 'ученик подтверждает переход и получает доступ к этой доске' }
+      - { dir: '→', name: view_assignment_canvas, type: 'folderId', note: 'присутствие на учебном холсте' }
       - { dir: '→', name: set_class_location, type: 'assignmentId' }
       - { dir: '→', name: set_spotlight, type: 'boardId' }
       - { dir: '→', name: set_hand_raised, type: 'raised' }
@@ -273,7 +276,9 @@ links:
       - { dir: '←', name: join_request_created, type: 'RoomJoinRequest' }
       - { dir: '←', name: join_request_resolved, type: 'requestId, approved' }
       - { dir: '←', name: kicked, type: 'roomId' }
-      - { dir: '←', name: peer_board_changed, type: 'userId, boardId' }
+      - { dir: '←', name: peer_board_changed, type: 'userId, boardId, assignmentId' }
+      - { dir: '←', name: assignment_presence, type: 'userId, assignmentId' }
+      - { dir: '←', name: class_board_invitation, type: 'lessonId, id, name, personal' }
       - { dir: '←', name: active_board_changed, type: 'boardId' }
       - { dir: '←', name: board_created, type: 'BoardSummary' }
       - { dir: '←', name: board_renamed, type: 'boardId, name' }

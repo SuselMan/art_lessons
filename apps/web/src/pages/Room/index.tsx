@@ -18,7 +18,7 @@ import {
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
 import { useRoomVoice } from './useRoomVoice'
-import { FloatingPill, VoiceSettings } from './panels/VoiceControls'
+import { VoiceSettings } from './panels/VoiceControls'
 import { ClassChrome } from './panels/ClassChrome'
 import { SettingsPanel } from '../../components/SettingsPanel'
 import { FloatingToolPanel, type PanelFlyout } from '../../components/FloatingToolPanel'
@@ -1579,24 +1579,9 @@ function RoomEditor() {
         openSettings={() => setSettingsTab('general')}
       />
 
-      <ClassChrome uiHidden={uiHidden} isOwner={isOwner} classView={classView}
-        returnToTeacher={returnToTeacher} previews={boardPreviews} />
-
-      {((voice.enabled && voice.status === 'joined') || (!galleryOpenInClass && (
-        (knownLessonId && isOwner && connected) || (classView.canOpenGrid && onPersonalBoard)
-      ))) && (
-        <FloatingPill voice={voice} openSoundSettings={() => setSettingsTab('sound')}
-          onInvite={!galleryOpenInClass && isOwner && connected ? classView.inviteClass : undefined}
-          navigation={!galleryOpenInClass && classView.canOpenGrid && classView.currentBoardSummary?.assignmentId
-            ? {
-                name: classView.currentBoardSummary.name,
-                canStep: classView.barTiles.length > 1,
-                onGrid: () => classView.setGridAssignmentId(classView.currentBoardSummary?.assignmentId ?? null),
-                onStep: classView.stepInGrid,
-              }
-            : undefined}
-        />
-      )}
+      <ClassChrome uiHidden={uiHidden} isOwner={isOwner} connected={connected} classView={classView}
+        returnToTeacher={returnToTeacher} previews={boardPreviews} voice={voice}
+        openSoundSettings={() => setSettingsTab('sound')} />
 
       {/* (#230) roomId/isOwner are what the Access tab needs; the panel shows
           it only when both are present. */}

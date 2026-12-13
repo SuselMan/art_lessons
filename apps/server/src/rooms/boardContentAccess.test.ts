@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   flushRoomWrites: vi.fn(),
 }))
 vi.mock('../db/prisma.js', () => ({ prisma: mocks }))
-vi.mock('./roomRegistry.js', () => ({ flushRoomWrites: mocks.flushRoomWrites, enqueueWrite: vi.fn() }))
+vi.mock('./roomRegistry.js', () => ({ flushRoomWrites: mocks.flushRoomWrites, enqueueWrite: vi.fn(), socialRecord: () => undefined }))
 const board = { id: 'board', lessonId: 'lesson', boardOwnerId: null as string | null }
 const lesson = { ownerId: 'teacher', passwordHash: 'password-revision-1' as string | null,
   classVisibility: 'teacher_only' as const, spotlightBoardId: null as string | null }
