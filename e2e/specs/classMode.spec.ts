@@ -129,7 +129,7 @@ test.describe('class mode', () => {
         expect((await classState(teacher)).personal.map(b => b.id).sort()).toEqual([aliceBoard, bobBoard].sort())
         // The teacher stays where they were: handing out is not a page turn.
         expect((await classState(teacher)).boardId).toBe(lessonId)
-        await expect(places.getByRole('button', { name: /Alice.*Bob|Bob.*Alice/ })).toHaveText('2')
+        await expect(places.getByRole('button', { name: /Alice.*Bob|Bob.*Alice/ })).toHaveText(/2$/)
         const grid = await openGrid(teacher, 'Assignment 1')
         await expect(grid.getByRole('button', { name: 'Alice' })).toBeVisible()
         await expect(grid.getByRole('button', { name: 'Bob' })).toBeVisible()

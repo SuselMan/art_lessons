@@ -15,7 +15,7 @@ function currentBoard(page: Page) {
   })
 }
 
-test('a private assignment board opens for a classmate only after accepting the teacher’s invitation', async ({ page: teacher, browser }) => {
+test('a private assignment board opens for a classmate only after accepting the teacher’s invitation', { tag: '@two-browsers' }, async ({ page: teacher, browser }, testInfo) => {
   const lesson = await createRoom(teacher, 'Class navigation')
   const aliceContext = await browser.newContext()
   const bobContext = await browser.newContext()
@@ -77,6 +77,24 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect.poll(() => currentBoard(bob)).toBe(alicesBoard)
     await bob.getByRole('button', { name: 'Back to works' }).click()
     await expect(studentGallery).toBeVisible()
+
+    const size = studentGallery.getByRole('button', { name: 'Thumbnail size' })
+    await size.click()
+    await bob.getByRole('option', { name: 'Small', exact: true }).click()
+    await expect(size).toContainText('Small')
+    await bob.reload()
+    const reloadedPlaces = await openClass(bob)
+    await reloadedPlaces.getByRole('button', { name: 'Assignment 1', exact: true }).click()
+    await expect(size).toContainText('Small')
+
+    await bob.setViewportSize({ width: 390, height: 844 })
+    await expect(studentGallery).toBeVisible()
+    await bob.screenshot({ path: testInfo.outputPath('narrow-gallery.png') })
+    await studentGallery.getByRole('button', { name: 'Alice', exact: true }).click()
+    const pill = bob.getByRole('group', { name: 'Class and voice controls' })
+    await expect(pill).toBeInViewport({ ratio: 1 })
+    await bob.setViewportSize({ width: 844, height: 390 })
+    await expect(pill).toBeInViewport({ ratio: 1 })
   } finally {
     await Promise.all([aliceContext.close(), bobContext.close()])
   }
