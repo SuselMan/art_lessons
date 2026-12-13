@@ -165,7 +165,8 @@ export function ClassGrid({
                       className={clsx(styles.dot, present && styles.dotHere)}
                       title={t(present ? 'class.present' : 'class.absent')}
                     />
-                    <span className={styles.name}>{board.name}</span>
+                    <span className={styles.name} title={board.name}>{board.name}</span>
+                    <span className={styles.location} title={location}>{location}</span>
                     {isTeacher && handRaised && (
                       <button type="button" className={styles.tileAction}
                         onClick={event => { event.stopPropagation(); onLowerHand(board.ownerId!) }}
@@ -175,7 +176,6 @@ export function ClassGrid({
                       </button>
                     )}
                   </div>
-                  <span className={styles.location}>{location}</span>
                   <span className={styles.updated}>{updatedAgo(live ? preview.updatedAt : board.thumbnailUpdatedAt, now, t)}</span>
                 </div>
               )
