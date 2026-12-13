@@ -127,7 +127,9 @@
   transition: border-color var(--duration-fast), background var(--duration-fast);
 }
 
-.select:hover {
+.select:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.select:hover:not(:disabled) {
   border-color: var(--color-accent);
   color: var(--color-text-bright);
 }

@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Button } from '../../../components/Button'
+import { Button, IconButton } from '../../../components/Button'
+import { buttonClassName } from '../../../components/Button/buttonStyles'
+import { Icon } from '../../../components/Icon'
+import { Menu } from '../../../components/Menu'
+import { OptionSelect } from '../../../components/OptionPicker'
 import { useT } from '../../../i18n'
+import { useDraggablePosition } from '../../../lib/input/useDraggablePosition'
 import { supportsAudioOutput, type useRoomVoice } from '../useRoomVoice'
 import styles from './VoiceControls.module.css'
 
@@ -15,17 +20,16 @@ export function VoiceControls({ voice }: VoiceProps) {
     <div className={styles.controls}>
       {voice.status === 'joined' ? (
         <>
-          <Button variant="secondary" disabled={voice.busy} onClick={() => void voice.toggleMic()}>
-            {t(voice.mic ? 'voice.mute' : 'voice.unmute')}
+          <Button variant="secondary" size="sm" onClick={voice.leave}>
+            <Icon name="call_end" />{t('voice.leave')}
           </Button>
-          <Button variant="secondary" onClick={voice.leave}>{t('voice.leave')}</Button>
           {voice.playbackBlocked && (
-            <Button variant="secondary" onClick={voice.startAudio}>{t('voice.playback')}</Button>
+            <Button variant="secondary" size="sm" onClick={voice.startAudio}>{t('voice.playback')}</Button>
           )}
         </>
       ) : (
-        <Button variant="secondary" disabled={voice.status === 'joining'} onClick={() => void voice.join()}>
-          {t(voice.status === 'joining' ? 'voice.joining' : 'voice.join')}
+        <Button variant="secondary" size="sm" disabled={voice.status === 'joining'} onClick={() => void voice.join()}>
+          <Icon name="call" />{t(voice.status === 'joining' ? 'voice.joining' : 'voice.join')}
         </Button>
       )}
       {voice.error && <p className={styles.message} role="status">{t('voice.error')}</p>}
@@ -33,10 +37,72 @@ export function VoiceControls({ voice }: VoiceProps) {
   )
 }
 
+export function VoicePill({ voice, openSoundSettings }: VoiceProps & { openSoundSettings: () => void }) {
+  const t = useT()
+  const pill = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const clamp = useCallback(({ x, y }: { x: number; y: number }) => {
+    const element = pill.current
+    const editor = element?.offsetParent
+    if (!element || !editor) return { x, y }
+    // offsetLeft/Top are the undragged anchor. CSS transforms move only the pill.
+    const inset = 4
+    return {
+      x: Math.max(inset - element.offsetLeft, Math.min(x, editor.clientWidth - element.offsetLeft - element.offsetWidth - inset)),
+      y: Math.max(inset - element.offsetTop, Math.min(y, editor.clientHeight - element.offsetTop - element.offsetHeight - inset)),
+    }
+  }, [])
+  const { onPointerDown } = useDraggablePosition(offset, { onChange: setOffset, clamp })
+  useEffect(() => {
+    const editor = pill.current?.offsetParent
+    if (!editor) return
+    const observer = new ResizeObserver(() => setOffset(clamp))
+    observer.observe(editor)
+    return () => observer.disconnect()
+  }, [clamp])
+
+  const micLabel = t(voice.mic ? 'voice.mute' : 'voice.unmute')
+  const leaveLabel = t('voice.leave')
+  return (
+    <div
+      ref={pill}
+      className={styles.pill}
+      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      role="group"
+      aria-label={t('voice.title')}
+      onPointerDown={onPointerDown}
+    >
+      <span className={styles.grip}><Icon name="drag_indicator" /></span>
+      <IconButton
+        className={styles.pillButton} icon={voice.mic ? 'mic' : 'mic_off'} variant="ghost"
+        aria-label={micLabel} title={micLabel} aria-pressed={voice.mic}
+        onClick={() => void voice.toggleMic()} disabled={voice.busy}
+      />
+      <IconButton
+        className={styles.pillButton} icon="call_end" variant="danger"
+        aria-label={leaveLabel} title={leaveLabel} onClick={voice.leave}
+      />
+      <Menu
+        trigger={<Icon name="more_horiz" />} triggerLabel={t('voice.soundSettings')}
+        triggerClassName={buttonClassName({ variant: 'ghost', iconOnly: true, className: styles.pillButton })}
+        actions={[
+          { label: t('voice.soundSettings'), icon: 'settings', onClick: openSoundSettings },
+          ...(voice.playbackBlocked ? [{ label: t('voice.playback'), icon: 'volume_up' as const, onClick: voice.startAudio }] : []),
+        ]}
+      />
+      {voice.error && <p className={styles.pillMessage} role="status">{t('voice.error')}</p>}
+    </div>
+  )
+}
+
 export function VoiceSettings({ voice, enabled, onEnable }: VoiceProps & { enabled: boolean; onEnable?: () => void }) {
   const t = useT()
   if (enabled) return <VoiceDeviceSettings voice={voice} />
-  return onEnable ? <Button variant="secondary" onClick={onEnable}>{t('voice.enable')}</Button> : null
+  return onEnable ? (
+    <div className={styles.devices}>
+      <Button variant="secondary" size="sm" onClick={onEnable}><Icon name="call" />{t('voice.enable')}</Button>
+    </div>
+  ) : null
 }
 
 function VoiceDeviceSettings({ voice }: VoiceProps) {
@@ -61,22 +127,28 @@ function VoiceDeviceSettings({ voice }: VoiceProps) {
 
   return (
     <div className={styles.devices}>
+      <h3 className={styles.devicesTitle}>{t('voice.title')}</h3>
       {(['audioinput', 'audiooutput'] as const).map(kind => {
         const supported = kind === 'audioinput' ? Boolean(navigator.mediaDevices) : supportsAudioOutput()
-        const options = supported ? devices.filter(device => device.kind === kind && device.deviceId && device.deviceId !== 'default') : []
-        const value = options.some(device => device.deviceId === voice.devices[kind]) ? voice.devices[kind] : 'default'
+        const devicesOfKind = supported
+          ? devices.filter(device => device.kind === kind && device.deviceId && device.deviceId !== 'default')
+          : []
+        const options = [
+          { value: 'default', label: t('voice.defaultDevice') },
+          ...devicesOfKind.map((device, index) => ({
+            value: device.deviceId,
+            label: device.label || t('voice.deviceNumber', { n: index + 1 }),
+          })),
+        ]
+        const selected = voice.devices[kind]
+        const value = options.some(option => option.value === selected) ? selected : 'default'
+        const label = t(kind === 'audioinput' ? 'voice.microphone' : 'voice.output')
         return (
-          <label key={kind}>
-            {t(kind === 'audioinput' ? 'voice.microphone' : 'voice.output')}
-            <select value={value} disabled={!supported} onChange={event => void voice.selectDevice(kind, event.target.value)}>
-              <option value="default">{t('voice.defaultDevice')}</option>
-              {options.map((device, index) => (
-                <option key={device.deviceId} value={device.deviceId}>
-                  {device.label || t('voice.deviceNumber', { n: index + 1 })}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.deviceRow} key={kind}>
+            <span>{label}</span>
+            <OptionSelect label={label} options={options} value={value}
+              disabled={!supported} onChange={device => void voice.selectDevice(kind, device)} />
+          </div>
         )
       })}
       {voice.error && <p className={styles.message} role="status">{t('voice.error')}</p>}

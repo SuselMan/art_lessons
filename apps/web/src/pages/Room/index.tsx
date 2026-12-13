@@ -18,7 +18,7 @@ import {
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
 import { useRoomVoice } from './useRoomVoice'
-import { VoiceSettings } from './panels/VoiceControls'
+import { VoicePill, VoiceSettings } from './panels/VoiceControls'
 import { ClassChrome } from './panels/ClassChrome'
 import { SettingsPanel } from '../../components/SettingsPanel'
 import { FloatingToolPanel, type PanelFlyout } from '../../components/FloatingToolPanel'
@@ -281,7 +281,7 @@ function RoomEditor() {
   const {
     engineDevOptions, debugEnabled, strokeStats, hapticGrainEnabled, hapticStats, pencilSoundTuningEnabled,
   } = useEngineDevOptions()
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<'general' | 'sound' | null>(null)
 
   // The editor root — the stroke-active attribute goes on it, and the panels
   // measure against it. What goes fullscreen is `document.documentElement`,
@@ -1555,14 +1555,7 @@ function RoomEditor() {
     <div
       ref={editorRef}
       className={clsx(styles.editor, handedness === 'left' && styles.leftHanded)}
-      // #102: on a pen+touch tablet, a hand resting on the screen while
-      // slowly dragging a slider/stroke can be read by the OS as "press and
-      // hold" and synthesized into a right click — with nothing here
-      // calling preventDefault(), that surfaces the browser's native
-      // context menu (save/share/print) over the whole editor. Nothing in
-      // this page uses a real contextmenu, so suppressing it outright is
-      // safe; scoped to the editor root rather than `document` so it never
-      // touches other pages (e.g. CreateRoom).
+      // #102: suppress the native context menu during pen and touch gestures.
       onContextMenu={e => e.preventDefault()}
     >
 
@@ -1578,7 +1571,7 @@ function RoomEditor() {
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
         handleAnnotationsToggle={handleAnnotationsToggle}
         knownLessonId={knownLessonId} myHandRaised={myHandRaised} setHandRaised={setHandRaised}
-        setSettingsOpen={setSettingsOpen}
+        openSettings={() => setSettingsTab('general')}
       />
 
       {/* (#176, #595) The teacher chip, the teacher's bar
@@ -1588,11 +1581,16 @@ function RoomEditor() {
         toggleAnnotationMode={toggleAnnotationMode} previews={boardPreviews}
       />
 
+      {voice.enabled && voice.status === 'joined' && (
+        <VoicePill voice={voice} openSoundSettings={() => setSettingsTab('sound')} />
+      )}
+
       {/* (#230) roomId/isOwner are what the Access tab needs; the panel shows
           it only when both are present. */}
-      {settingsOpen && (
+      {settingsTab && (
         <SettingsPanel
-          onClose={() => setSettingsOpen(false)}
+          initialTab={settingsTab}
+          onClose={() => setSettingsTab(null)}
           roomId={lessonId}
           soundContent={(isOwner || config?.voiceEnabled) && <VoiceSettings voice={voice} enabled={config?.voiceEnabled === true} onEnable={isOwner && connected ? () => socketRef.current?.emit('enable_room_voice') : undefined} />}
           isOwner={isOwner}

@@ -13,11 +13,13 @@ import { ClassVisibilityField } from '../ClassVisibilityField'
 import { DebugTab } from './DebugTab'
 import { GeneralTab } from './GeneralTab'
 import { HotkeysTab } from './HotkeysTab'
+import { SoundTab } from './SoundTab'
 import { StylusTab } from './StylusTab'
 import styles from './SettingsPanel.module.css'
 
 interface SettingsPanelProps {
   soundContent?: React.ReactNode
+  initialTab?: SettingsTabId
   toolsContent?: React.ReactNode
   onClose: () => void
   /** The room this panel was opened from. Absent means it isn't one — the
@@ -55,12 +57,12 @@ type SettingsTabId = 'general' | 'sound' | 'stylus' | 'access' | 'tools' | 'hotk
  *  read-only mode). Those are still fixed at creation — #321 keeps that part
  *  open. */
 export function SettingsPanel({
-  toolsContent, soundContent,
+  toolsContent, soundContent, initialTab = 'general',
   onClose, roomId, isOwner, enabledTools, onEnabledToolsChange, classVisibility, onClassVisibilityChange,
 }: SettingsPanelProps) {
   const t = useT()
   const hasAssignments = useRoomStore(s => s.assignments.length > 0)
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab)
   // Read once per open, not subscribed: the key is set by a URL parameter at
   // startup (see lib/observability/debugTools), so it cannot change while this is mounted.
   const [debugAvailable] = useState(() => isDebugToolsEnabled())
@@ -81,7 +83,7 @@ export function SettingsPanel({
 
   const tabs = [
     { id: 'general' as const, label: t('editorSettings.tab.general'), icon: 'settings' as const, content: <GeneralTab /> },
-    ...(soundContent ? [{ id: 'sound' as const, label: t('voice.sound'), icon: 'tune' as const, content: soundContent }] : []),
+    { id: 'sound' as const, label: t('voice.sound'), icon: 'volume_up' as const, content: <SoundTab voiceSettings={soundContent} /> },
     { id: 'stylus' as const, label: t('editorSettings.tab.stylus'), icon: 'stylus' as const, content: <StylusTab onWideChange={onWideChange} /> },
     ...(accessAvailable
       ? [{ id: 'access' as const, label: t('editorSettings.tab.access'), icon: 'lock' as const, content: <RoomAccessControl roomId={roomId} /> }]

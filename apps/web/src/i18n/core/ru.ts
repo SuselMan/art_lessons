@@ -74,6 +74,7 @@ export const ru: Dictionary = {
   'voice.enable': 'Включить голосовой чат',
   'voice.title': 'Голосовой чат',
   'voice.sound': 'Звук',
+  'voice.soundSettings': 'Настройки звука',
   'voice.microphone': 'Микрофон',
   'voice.output': 'Устройство вывода',
   'voice.defaultDevice': 'Системное устройство',
@@ -918,7 +919,7 @@ export const ru: Dictionary = {
   'editorSettings.resetHotkeys': 'Сбросить горячие клавиши',
 
   'editorSettings.soundSection': 'Звук',
-  'editorSettings.soundEnabled': 'Звук',
+  'editorSettings.soundEnabled': 'Звуки интерфейса',
   'editorSettings.soundEnabledHint': 'Шорох графита по бумаге во время рисования и щелчки самого интерфейса.',
   'editorSettings.soundVolume': 'Громкость',
   'editorSettings.interfaceSection': 'Интерфейс',

@@ -57,7 +57,7 @@ export interface RoomHeaderProps {
   knownLessonId: string | null
   myHandRaised: boolean
   setHandRaised: (raised: boolean) => void
-  setSettingsOpen: (open: boolean) => void
+  openSettings: () => void
 }
 
 /** (#493) The editor's header: the way out, the lesson's name (renamed in
@@ -75,7 +75,7 @@ export function RoomHeader({
   handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
   knownLessonId, myHandRaised, setHandRaised,
-  setSettingsOpen,
+  openSettings,
 }: RoomHeaderProps): React.JSX.Element | null {
   const t = useT()
   const { alert: showAlert } = useConfirmDialog()
@@ -491,7 +491,7 @@ export function RoomHeader({
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
-            { label: t('room.settings'), icon: 'settings', onClick: () => setSettingsOpen(true) },
+            { label: t('room.settings'), icon: 'settings', onClick: openSettings },
             // The same exit as the wordmark, confirmation dialog included —
             // the logo only reads as "leave" once you already know it does.
             { label: t('room.leave'), icon: 'logout', onClick: () => void leaveRoom() },

@@ -85,6 +85,7 @@ export const en = {
   'voice.enable': 'Enable voice chat',
   'voice.title': 'Voice chat',
   'voice.sound': 'Sound',
+  'voice.soundSettings': 'Sound settings',
   'voice.microphone': 'Microphone',
   'voice.output': 'Output device',
   'voice.defaultDevice': 'System default',
@@ -1083,7 +1084,7 @@ export const en = {
   'editorSettings.resetHotkeys': 'Reset hotkeys to defaults',
 
   'editorSettings.soundSection': 'Sound',
-  'editorSettings.soundEnabled': 'Sound',
+  'editorSettings.soundEnabled': 'Interface sounds',
   'editorSettings.soundEnabledHint': 'Graphite on paper while you draw, and the interface\'s own clicks.',
   'editorSettings.soundVolume': 'Volume',
   'editorSettings.interfaceSection': 'Interface',

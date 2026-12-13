@@ -17,6 +17,7 @@ interface OptionSelectProps {
   label: string
   /** Include the field name inside compact standalone filters. */
   showLabel?: boolean
+  disabled?: boolean
 }
 
 /** The full settings panel's tool-type control (#335): a `<select>`-shaped
@@ -27,7 +28,7 @@ interface OptionSelectProps {
  *  every option was a bare notation ("HB", "2B") in a fixed order, but it
  *  never showed *what the choice does* — and for pencil grade, charcoal type
  *  and marker nib that's the whole decision. */
-export function OptionSelect({ options, value, onChange, label, showLabel = false }: OptionSelectProps) {
+export function OptionSelect({ options, value, onChange, label, showLabel = false, disabled = false }: OptionSelectProps) {
   const [open, setOpen] = useState(false)
   const { triggerRef, popupRef, style } = usePopupAnchor<HTMLButtonElement, HTMLDivElement>(
     open, () => setOpen(false), { align: 'left', matchTriggerWidth: true, remeasureKey: options.length },
@@ -40,6 +41,7 @@ export function OptionSelect({ options, value, onChange, label, showLabel = fals
         ref={triggerRef}
         type="button"
         className={styles.select}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}

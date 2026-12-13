@@ -1,0 +1,30 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-16);
+}
+
+.interfaceSounds {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.interfaceSounds [role="switch"] { padding: 0; color: var(--color-text); }
+.volume { display: grid; gap: var(--space-4); }
+.label { color: var(--color-text); font-size: 12px; line-height: 1.4; }
+
+.volumeControl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.value {
+  min-width: 32px;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
