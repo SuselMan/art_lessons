@@ -11,6 +11,7 @@ import { useT } from '../../i18n'
 import { Icon } from '../Icon'
 import { ErrorState } from '../ListState'
 import { OptionGroup } from '../OptionGroup'
+import { Avatar } from '../Avatar'
 import { Badge } from '../Badge'
 import { TextInput } from '../TextInput'
 import { useRoomAccessSource, type RoomAccessDraft } from './useRoomAccessSource'
@@ -256,7 +257,7 @@ export function RoomAccessControl({ roomId, draft }: RoomAccessControlProps) {
                 const confirming = confirmingRevoke === participant.userId
                 return (
                   <li key={participant.userId} className={styles.listRow}>
-                    <span className={styles.avatar} aria-hidden="true">{(participant.name ?? '?').slice(0, 2).toUpperCase()}</span>
+                    <Avatar name={participant.name} userId={participant.userId} size="md" />
                     <span className={styles.person}>
                       <span className={styles.personName}>
                         {participant.name ?? t('access.unnamedParticipant')}

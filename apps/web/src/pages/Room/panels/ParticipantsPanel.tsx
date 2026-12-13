@@ -4,6 +4,7 @@ import { memo } from 'react'
 import clsx from 'clsx'
 import type { AssignmentSummary, BoardSummary, Participant, RoomJoinRequest } from '@grafetto/shared'
 import { useT } from '../../../i18n'
+import { Avatar } from '../../../components/Avatar'
 import { Icon } from '../../../components/Icon'
 import { Menu } from '../../../components/Menu'
 import styles from './ParticipantsPanel.module.css'
@@ -194,16 +195,11 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                   <span className={styles.workPreview} aria-hidden="true">
                     {thumbnail ? <img src={thumbnail} alt="" draggable={false} /> : <Icon name="draw" />}
                   </span>
-                ) : <span
-                  className={clsx(
-                    styles.dot,
-                    frozen && styles.dotFrozen,
-                  )}
-                  style={{ backgroundColor: p.color }}
-                  aria-hidden="true"
-                >
-                  {frozen ? <Icon name="ac_unit" /> : p.name.slice(0, 1).toUpperCase()}
-                </span>}
+                ) : (
+                  <Avatar name={p.name} userId={p.userId} className={frozen ? styles.dotFrozen : undefined}>
+                    {frozen ? <Icon name="ac_unit" /> : undefined}
+                  </Avatar>
+                )}
 
                 <span className={styles.identity}>
                   <span className={styles.name} title={p.name}>

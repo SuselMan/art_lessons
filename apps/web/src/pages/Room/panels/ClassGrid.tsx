@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import type { AssignmentSummary, Participant, BoardSummary } from '@grafetto/shared'
 
 import { useT, type TFunction } from '../../../i18n'
+import { Avatar } from '../../../components/Avatar'
 import { Icon } from '../../../components/Icon'
 import { OptionSelect } from '../../../components/OptionPicker'
 import type { GridTile } from '../../../lib/boards/classMode'
@@ -165,9 +166,7 @@ export function ClassGrid({
                     {own && <span className={styles.own}>{t('class.yourBoard')}</span>}
                   </div>
                   <div className={styles.footer}>
-                    <span className={styles.avatar} style={{ backgroundColor: participant?.color }} aria-hidden="true">
-                      {Array.from(board.name)[0]?.toUpperCase()}
-                    </span>
+                    <Avatar name={participant?.name ?? board.name} userId={board.ownerId} />
                     <div className={styles.identity}>
                       <div className={styles.meta}>
                         <span className={styles.name} title={board.name}>{board.name}</span>

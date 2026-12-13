@@ -30,26 +30,6 @@
   background: var(--color-surface-hover);
 }
 
-/* Identity dot — same visual language as the peer cursor's own color, which is
-   what makes "who is this row" answerable without reading the name.
-   The 2px ring below has to be the panel's own background (both panels are
-   --color-surface now): it exists to punch a gap between the dot and the
-   accent/warning ring outside it, so it is a hole, not a colour. */
-.dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-on-peer);
-  flex-shrink: 0;
-  box-shadow: 0 0 0 2px var(--color-surface);
-  transition: box-shadow var(--duration-fast);
-}
-
 /* (#254/#257) Frozen — dimmed, with a snowflake in place of the initial and a
    warning-colored ring. */
 .dotFrozen {

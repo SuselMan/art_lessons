@@ -127,11 +127,6 @@
   padding: var(--space-8) var(--space-10);
 }
 
-.avatar {
-  composes: dot from './ParticipantsPanel.module.css';
-  background: var(--color-text-dim);
-}
-
 .identity {
   flex: 1;
   min-width: 0;
