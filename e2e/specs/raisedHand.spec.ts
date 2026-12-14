@@ -15,13 +15,14 @@ test('raised hands reach the teacher independently of voice', { tag: '@two-brows
     }
   })
   const lesson = await createRoom(teacher, 'Raised hands')
-  const aliceContext = await browser.newContext({ viewport: { width: 390, height: 800 } })
+  const aliceContext = await browser.newContext()
   const bobContext = await browser.newContext()
   try {
     const alice = await aliceContext.newPage()
     const bob = await bobContext.newPage()
     await joinRoom(alice, lesson, 'Alice')
     await joinRoom(bob, lesson, 'Bob')
+    await alice.setViewportSize({ width: 390, height: 800 })
 
     const classTab = teacher.getByRole('button', { name: /^(Open|Collapse) Class/ })
     if (await classTab.getAttribute('aria-expanded') === 'true') await classTab.click()
