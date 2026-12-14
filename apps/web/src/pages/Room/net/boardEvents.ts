@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import type { ServerToClientEvents } from '@grafetto/shared'
 
 import { isTeacherIn } from '../../../lib/boards/classMode'
+import { playRaisedHandChime } from '../../../lib/sound/raisedHandChime'
 import { useRoomStore } from '../../../stores/roomStore'
 
 export type BoardEventHandlers = Pick<ServerToClientEvents,
@@ -106,7 +107,11 @@ export function createBoardEventHandlers({
       maybeFollow()
     },
     participant_hand_changed: ({ userId: whose, raised }) => {
-      useRoomStore.getState().setHandRaised(whose, raised)
+      const s = useRoomStore.getState()
+      const notify = raised && whose !== s.userId && !s.handsRaised.includes(whose)
+        && (isOwnerRef.current || isTeacherIn(s))
+      s.setHandRaised(whose, raised)
+      if (notify) playRaisedHandChime()
     },
     // Somebody's board has a new picture — the strip and the grid re-fetch it.
     board_thumbnail_updated: ({ boardId: baked, updatedAt }) => {

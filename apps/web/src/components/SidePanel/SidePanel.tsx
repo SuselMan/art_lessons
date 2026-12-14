@@ -21,6 +21,8 @@ export interface SidePanelTab<Id extends string = string> {
    *  "somebody needs you now" signal can live and still be seen with the panel
    *  collapsed. 0 or undefined draws nothing. */
   badge?: number
+  /** Accent dot for a tab with an active notification. */
+  notification?: boolean
   /** What the badge means, already translated — appended to the button's
    *  accessible name while the badge is showing. A bare number read out on its
    *  own says nothing. */
@@ -54,7 +56,7 @@ export function SidePanel<Id extends string>({ tabs, active, onSelect, side = 'r
           // meaning belongs to whoever set it, and gluing the two with a
           // separator (as ParticipantsPanel does for its status tags) keeps
           // both halves translatable on their own.
-          const label = tab.badge && tab.badgeLabel ? `${action} · ${tab.badgeLabel}` : action
+          const label = (tab.badge || tab.notification) && tab.badgeLabel ? `${action} · ${tab.badgeLabel}` : action
           return (
             <button
               key={tab.id}
@@ -67,6 +69,7 @@ export function SidePanel<Id extends string>({ tabs, active, onSelect, side = 'r
               <Icon name={tab.icon} />
               {/* aria-hidden: the count is already in the button's own label
                   above, and a digit announced after it just repeats it. */}
+              {tab.notification && <span className={styles.notificationDot} aria-hidden="true" />}
               {!!tab.badge && (
                 <Badge tone="warning" size="sm" className={styles.stripBadge} aria-hidden="true">
                   {tab.badge > 9 ? '9+' : tab.badge}

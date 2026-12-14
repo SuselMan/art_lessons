@@ -144,12 +144,8 @@ export function RoomSidePanel({
     // (#595, ADR 015 §11) The Class tab: where the class is, the
     // lesson's assignments, and the people in it.
     id: 'participants', icon: 'group', title: t('room.panel.class'),
-    // (#380) The one thing in this panel that needs an answer
-    // *now*. Without it on the strip, the waiting section below
-    // only reaches an owner who was already looking at this tab —
-    // which, mid-lesson, is nobody. (#595) Raised hands are the
-    // other one, counted with it — like unread messages.
-    badge: isOwner ? joinQueue.requests.length + handsUp : 0,
+    badge: isOwner ? joinQueue.requests.length : 0,
+    notification: isOwner && handsUp > 0,
     badgeLabel: [
       joinQueue.requests.length > 0 ? t('room.joinQueue.badge', { n: joinQueue.requests.length }) : null,
       handsUp > 0 && isOwner ? t('class.handsBadge', { n: handsUp }) : null,

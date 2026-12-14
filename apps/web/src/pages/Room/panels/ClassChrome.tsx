@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+
+import { listenForChimeActivation } from '../../../lib/sound/raisedHandChime'
 import { useRoomStore } from '../../../stores/roomStore'
 import { useT } from '../../../i18n'
 import type { BoardPreview } from '../useBoardPreviews'
@@ -27,7 +30,13 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
   const assignments = useRoomStore(s => s.assignments)
   const myUserId = useRoomStore(s => s.userId)
   const { showTeacherChip, chipText, setGridAssignmentId, gridAssignment, canOpenGrid, gridTiles,
-    openClassBoard, teacherBoard, setHandRaised, inviteClass, currentBoardSummary, onPersonalBoard, barTiles, stepInGrid } = classView
+    openClassBoard, teacherBoard, setHandRaised, inviteClass, currentBoardSummary, onPersonalBoard, barTiles, stepInGrid, myHandRaised } = classView
+  useEffect(() => {
+    if (isOwner && lessonId) return listenForChimeActivation()
+  }, [isOwner, lessonId])
+  const handAction = lessonId && connected && !isOwner
+    ? { raised: myHandRaised, toggle: () => setHandRaised(!myHandRaised) }
+    : undefined
   const voiceJoined = voice.enabled && voice.status === 'joined'
   const canInvite = Boolean(lessonId && isOwner && connected)
   const assignmentId = currentBoardSummary?.assignmentId
@@ -57,7 +66,7 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
           onClose={() => setGridAssignmentId(null)}
           onLowerHand={whose => setHandRaised(false, whose)}
         />
-        {voiceJoined && <FloatingPill voice={voice} openSoundSettings={openSoundSettings} />}
+        {(voiceJoined || handAction) && <FloatingPill voice={voice} openSoundSettings={openSoundSettings} handAction={handAction} />}
       </>
     )
   }
@@ -68,10 +77,10 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
       : showTeacherChip && chipText !== null
         ? { label: chipText, onReturn: returnToTeacher }
         : undefined
-  if (!voiceJoined && !canInvite && !navigation && !returnAction) return null
+  if (!voiceJoined && !canInvite && !navigation && !returnAction && !handAction) return null
 
   return (
     <FloatingPill voice={voice} openSoundSettings={openSoundSettings}
-      onInvite={canInvite ? inviteClass : undefined} navigation={navigation} returnAction={returnAction} />
+      handAction={handAction} onInvite={canInvite ? inviteClass : undefined} navigation={navigation} returnAction={returnAction} />
   )
 }

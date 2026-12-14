@@ -49,12 +49,13 @@ function initialPillPosition() {
 
 interface FloatingPillProps extends VoiceProps {
   openSoundSettings: () => void
+  handAction?: { raised: boolean; toggle: () => void }
   onInvite?: () => void
   returnAction?: { label: string; onReturn: () => void }
   navigation?: { name: string; canStep: boolean; onGrid: () => void; onStep: (step: -1 | 1) => void }
 }
 
-export function FloatingPill({ voice, openSoundSettings, onInvite, navigation, returnAction }: FloatingPillProps) {
+export function FloatingPill({ voice, openSoundSettings, handAction, onInvite, navigation, returnAction }: FloatingPillProps) {
   const t = useT()
   const pill = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState(initialPillPosition)
@@ -85,6 +86,7 @@ export function FloatingPill({ voice, openSoundSettings, onInvite, navigation, r
 
   const micLabel = t(voice.mic ? 'voice.mute' : 'voice.unmute')
   const leaveLabel = t('voice.leave')
+  const handLabel = t(handAction?.raised ? 'class.lowerHand' : 'class.raiseHand')
   const voiceJoined = voice.enabled && voice.status === 'joined'
   return (
     <div
@@ -115,6 +117,17 @@ export function FloatingPill({ voice, openSoundSettings, onInvite, navigation, r
               ...(voice.playbackBlocked ? [{ label: t('voice.playback'), icon: 'volume_up' as const, onClick: voice.startAudio }] : []),
             ]}
           />
+        </div>
+      )}
+      {handAction && (
+        <div className={styles.pillGroup}>
+          <IconButton icon="front_hand" className={styles.pillButton}
+            variant={handAction.raised ? 'primary' : 'ghost'}
+            aria-label={handLabel} title={handLabel} aria-pressed={handAction.raised} onClick={handAction.toggle}
+            onKeyDown={event => {
+              // Reserve Space for the focused button instead of canvas panning.
+              if (event.code === 'Space') event.stopPropagation()
+            }} />
         </div>
       )}
       {navigation && (

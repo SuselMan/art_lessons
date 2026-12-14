@@ -231,11 +231,11 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
                     title={t('class.lowerHandOf', { name: p.name })}
                     aria-label={t('class.lowerHandOf', { name: p.name })}
                   >
-                    <Icon name="pan_tool" />
+                    <Icon name="front_hand" />
                   </button>
                 ) : (
                   <span className={clsx(styles.rowIconBtn, styles.hand)} title={t('class.handRaised')} role="img" aria-label={t('class.handRaised')}>
-                    <Icon name="pan_tool" />
+                    <Icon name="front_hand" />
                   </span>
                 ))}
 

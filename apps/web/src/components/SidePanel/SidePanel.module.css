@@ -58,6 +58,20 @@
   animation: side-panel-badge-pulse 1.8s ease-in-out infinite;
 }
 
+.notificationDot {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  pointer-events: none;
+}
+
+.notificationDot:has(+ .stripBadge) { inset-inline: 4px auto; }
+
 @keyframes side-panel-badge-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }

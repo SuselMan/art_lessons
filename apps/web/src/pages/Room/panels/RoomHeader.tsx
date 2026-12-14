@@ -216,7 +216,7 @@ export function RoomHeader({
     }] : []),
     ...(!isOwner && knownLessonId ? [{
       label: t(myHandRaised ? 'class.lowerHand' : 'class.raiseHand'),
-      icon: 'pan_tool' as const,
+      icon: 'front_hand' as const,
       checked: myHandRaised,
       onClick: () => setHandRaised(!myHandRaised),
     }] : []),
@@ -438,21 +438,6 @@ export function RoomHeader({
             offering it to someone who hasn't asked for the mode would be a
             button that makes the interface vanish with no visible way to
             return. */}
-        {/* (#595) A student's raised hand — done *during* a lesson, between
-            strokes, the test this panel holds every control to (#320). There
-            for the whole lesson, not only an assignment: a question is not an
-            assignment-only thing. The teacher sees it in the Class tab. */}
-        {!narrowHeader && !isOwner && knownLessonId && (
-          <button
-            className={clsx(styles.headerIconBtn, myHandRaised && styles.headerIconBtnActive)}
-            onClick={() => setHandRaised(!myHandRaised)}
-            title={t(myHandRaised ? 'class.lowerHand' : 'class.raiseHand')}
-            aria-label={t(myHandRaised ? 'class.lowerHand' : 'class.raiseHand')}
-            aria-pressed={myHandRaised}
-          >
-            <Icon name="pan_tool" />
-          </button>
-        )}
 
         <div className={styles.headerDivider} />
 

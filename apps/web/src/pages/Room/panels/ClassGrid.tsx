@@ -162,7 +162,7 @@ export function ClassGrid({
                     )}
                     {handRaised && (
                       <span className={styles.hand} title={t('class.handRaised')}>
-                        <Icon name="pan_tool" />
+                        <Icon name="front_hand" />
                       </span>
                     )}
                     {own && <span className={styles.own}>{t('class.yourBoard')}</span>}
@@ -183,7 +183,7 @@ export function ClassGrid({
                         onClick={event => { event.stopPropagation(); onLowerHand(board.ownerId!) }}
                         onKeyDown={event => event.stopPropagation()}
                         aria-label={t('class.lowerHand')} title={t('class.lowerHand')}>
-                        <Icon name="pan_tool" />
+                        <Icon name="front_hand" />
                       </button>
                     )}
                   </div>

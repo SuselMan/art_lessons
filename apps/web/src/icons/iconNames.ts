@@ -108,6 +108,7 @@ export const MATERIAL_ICON_NAMES = [
   // painter actually reaches for, the sun is the glyph that reads as drying.
   'sunny',
   'pan_tool',
+  'front_hand',
   'person_add',
   'pinch',
   'rectangle',
