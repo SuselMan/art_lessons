@@ -422,12 +422,34 @@ svg {
   transform: rotate(-0.7deg);
 }
 .brushgrid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brushgrid {
+    overflow: clip;
+  }
+  .brushgrid.is-fully-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 31%, rgb(255 255 255 / 27%) 50%, transparent 69%);
+    animation: brush-grid-glint 850ms linear both;
+  }
+}
+@keyframes brush-grid-glint {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 .brushgrid img {
   display: block;
@@ -469,8 +491,11 @@ svg {
   background: var(--material-art);
 }
 .material img {
+  display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 25 / 14;
+  object-fit: cover;
 }
 .matbottom {
   padding: 12px 14px;
