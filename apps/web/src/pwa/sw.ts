@@ -51,7 +51,9 @@ declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<PrecacheEntry | string>
 }
 
-precacheAndRoute(self.__WB_MANIFEST)
+// Workbox otherwise aliases "/" to the cached app shell before our
+// navigation handler can fetch the public home page from the server.
+precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: '' })
 
 // `generateSW` did this by default; hand-written workers have to ask. Without
 // it every deploy leaves its predecessor's precache bucket behind forever.
