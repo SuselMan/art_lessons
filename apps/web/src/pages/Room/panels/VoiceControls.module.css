@@ -73,6 +73,11 @@
 
 .pill .pillButton { border-radius: 50%; }
 
+.pill .handButton[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
 .message,
 .pillMessage {
   flex-basis: 100%;

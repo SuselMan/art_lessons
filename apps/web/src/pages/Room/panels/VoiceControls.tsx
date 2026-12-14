@@ -121,8 +121,7 @@ export function FloatingPill({ voice, openSoundSettings, handAction, onInvite, n
       )}
       {handAction && (
         <div className={styles.pillGroup}>
-          <IconButton icon="front_hand" className={styles.pillButton}
-            variant={handAction.raised ? 'primary' : 'ghost'}
+          <IconButton icon="front_hand" className={`${styles.pillButton} ${styles.handButton}`} variant="ghost"
             aria-label={handLabel} title={handLabel} aria-pressed={handAction.raised} onClick={handAction.toggle}
             onKeyDown={event => {
               // Reserve Space for the focused button instead of canvas panning.
