@@ -3472,7 +3472,13 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _releaseDrawingFolder(folder: DrawingFolder): void {
-    for (const buffer of folder.layers.values()) buffer.destroy()
+    for (const buffer of folder.layers.values()) {
+      for (const [key, chunk] of this._replayRibbonChunks) {
+        if (chunk.target === buffer) this._evictChunk(key, false)
+      }
+      this._forgetWashesOf(buffer)
+      buffer.destroy()
+    }
     folder.layers.clear()
     folder.checkpoints.clear()
   }
@@ -3493,7 +3499,7 @@ export class PencilEngine implements PencilEngineAPI {
       && !this._strokeId && !this._settle && !this._generatorTransfer264
       && !this._rebuildJobs.size && !this._pendingRebuilds.size && !this._deferredSnapshotInstalls.size
       && !this._unsettledLayers.size && !this._peerLiveStrokes.size && !this._peerPreviews.size
-      && !this._wash && !this._washReveals.size && !this._replayRibbonChunks.size
+      && !this._wash && !this._washReveals.size
       && !this._snapshotDependentLayers.size && !this._snapshotRepairRebuilds.size
       && !this._displaySuspendDepth && !this._opQueue.length && !this._historicalSourceDepth
       && !this._wcCanonical.pending && !this._gridAuthor
@@ -3515,6 +3521,7 @@ export class PencilEngine implements PencilEngineAPI {
     const folder = this._drawingFolders.get(id)
     if (!reset && !folder) return false
     this._drawingFolders.delete(id)
+    this._parkReplayRibbons()
     const active = this._captureDrawingFolder()
     this._installDrawingFolder(folder ?? this._emptyDrawingFolder(assignmentId))
     this._displaySuspendDepth++
@@ -3522,6 +3529,7 @@ export class PencilEngine implements PencilEngineAPI {
     try {
       draw()
       this._flushPendingRebuilds()
+      this._parkReplayRibbons()
       this._drawingFolders.set(id, this._captureDrawingFolder())
       return true
     } catch (error) {
@@ -3538,6 +3546,7 @@ export class PencilEngine implements PencilEngineAPI {
   activateDrawingFolder(activeId: string, folderId: string): boolean {
     const folder = this._drawingFolders.get(folderId)
     if (!folder || activeId === folderId || !this._canChangeDrawingFolder()) return false
+    this._parkReplayRibbons()
     this.discardDrawingFolder(activeId)
     this._drawingFolders.delete(folderId)
     this._drawingFolders.set(activeId, this._captureDrawingFolder())
@@ -3691,10 +3700,17 @@ export class PencilEngine implements PencilEngineAPI {
     if (this._settle) this._completeSettle() // (§17.52) before its scratch goes
     // (§17.68) ...except the ones still open: spilled, so a peer who goes on
     // painting into one is painted here as everywhere else.
-    const open = new Set(this._openWashes(this._log.doneOperations(), Date.now()).open)
-    for (const key of [...this._replayRibbonChunks.keys()]) this._evictChunk(key, open.has(key))
+    this._parkReplayRibbons()
     this._ribbonScratchPool.trimFree()
     this._display()
+  }
+
+  /** Release replay scratch before leaving a settled layer tree. Continuing
+   * washes retain their cached state or the existing journal-rebuild fallback. */
+  private _parkReplayRibbons(): void {
+    if (!this._replayRibbonChunks.size) return
+    const open = new Set(this._openWashes(this._log.doneOperations(), Date.now()).open)
+    for (const key of this._replayRibbonChunks.keys()) this._evictChunk(key, open.has(key))
   }
 
   /** See PencilEngineAPI's doc comment. */

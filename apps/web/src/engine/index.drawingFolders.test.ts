@@ -83,3 +83,23 @@ it('keeps namespaced layers resident while switching assignment folders', () => 
   expect(readTilePixels(engine, alice, 0, 0, 8, 8)).toEqual(alicePixels)
   engine.destroy()
 })
+
+it('opens an assignment after a restored ribbon leaves replay scratch on the lesson', () => {
+  const { engine } = createTestEngine({ userId: 'teacher' }, { width: 32, height: 32 })
+  engine.setBaseLayers(['L'])
+  const stroke = makeStroke('teacher', 'L', [dab(5, 5), dab(14, 14)], {
+    tool: 'watercolor', preset: 'normal:100:40:PB29:round', strokeId: 'restored-gesture',
+  })
+  engine.appendOperation(stroke, 'remote')
+  engine['_completeSettle']()
+  expect(engine['_replayRibbonChunks'].size).toBe(1)
+  const pixels = readTilePixels(engine, 'L', 0, 0, 32, 32)?.slice()
+
+  expect(engine.prepareAssignmentDrawingFolder('student', () => {
+    engine.setBaseLayers([assignmentLayerId('student', 'layer-1')])
+  })).toBe(true)
+  expect(engine.activateDrawingFolder('lesson', 'student')).toBe(true)
+  expect(engine.activateDrawingFolder('student', 'lesson')).toBe(true)
+  expect(readTilePixels(engine, 'L', 0, 0, 32, 32)).toEqual(pixels)
+  engine.destroy()
+})
