@@ -258,6 +258,7 @@ links:
       - { dir: '←', name: class_folder_state, type: 'boardId, SnapshotIndex, watermark, Operation[]' }
       - { dir: '←', name: class_folder_operation, type: 'boardId, Operation' }
       - { dir: '←', name: class_preview, type: 'boardId, updatedAt, bytes', runtime: 'только получателям с доступом к работе' }
+      - { dir: '←', name: room_state_tail, type: 'string', note: 'фрагмент JSON-истории для клиентов с roomStateChunks; завершает передачу room_state' }
       - { dir: '←', name: room_state, type: 'Room, Operation[], Participant[], LessonState', note: 'всё для входа: комната, хвост лога, участники' }
       - { dir: '←', name: room_voice_enabled, type: 'lessonId' }
       - { dir: '←', name: voice_presence, type: 'participants', note: 'голосовой статус участников урока' }
