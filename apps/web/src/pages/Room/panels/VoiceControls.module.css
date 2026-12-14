@@ -45,7 +45,7 @@
 
 .pill {
   --pill-control-size: 44px;
-  --pill-padding: var(--space-8);
+  --pill-padding-block: var(--space-4);
   --pill-border: 1px;
 
   position: absolute;
@@ -57,10 +57,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-6) var(--space-8);
-  padding: var(--pill-padding);
+  padding: var(--pill-padding-block) var(--space-8);
   background: var(--color-surface-raised);
   border: var(--pill-border) solid var(--color-border-strong);
-  border-radius: calc(var(--pill-control-size) / 2 + var(--pill-padding) + var(--pill-border));
+  border-radius: calc(var(--pill-control-size) / 2 + var(--pill-padding-block) + var(--pill-border));
   box-shadow: var(--shadow-md);
   touch-action: none;
   cursor: grab;
