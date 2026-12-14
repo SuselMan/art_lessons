@@ -45,6 +45,9 @@ describe('computed snapshot dependency loader', () => {
     expect(p.coverage.get('L')).toBe(2)
     expect(p.historicalIds.has('colour3')).toBe(true)
     expect(p.historicalIds.has('undo5')).toBe(true)
+    expect(mocks.operations).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ OR: expect.arrayContaining([{ layerId: { in: ['L'] }, seq: { gt: 2 } }]) }),
+    }))
   })
   it('keeps normal acceleration without reading heavy covered operation history', async () => {
     mocks.rooms.get('room').operations = []

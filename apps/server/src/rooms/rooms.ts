@@ -590,7 +590,13 @@ export function getRoomSnapshot(
     (op.seq ?? 0) > floor
     && (replay?.historicalIds.has(op.id) || !isCoveredBySnapshot(
       replay?.coverage ?? record.coveredSeqByLayer, op, record.layerStateSeq, record.layerStateIds, undefined,
-      id => availableById.get(id))))
+      id => availableById.get(id)))).map(op => {
+    // When a replay plan is supplied its index already chose the correct
+    // bitmap. A previously confirmed live repair may refer to a retired one.
+    if (!replay || (op.type !== 'operation_undo' && op.type !== 'operation_redo') || !op.strokeHistoryBases) return op
+    const { strokeHistoryBases: _liveBases, ...historical } = op
+    return historical
+  })
   const lesson = lessonRecordOf(record)
   return {
     room: wireRoomOf(record, lesson),

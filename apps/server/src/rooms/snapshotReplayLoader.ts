@@ -94,7 +94,8 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     }
     await resolveHistoryTargets()
     let plan = planSnapshotReplay(candidates, [...byId.values()], record?.aliveIds, stored.seq)
-    const loadedLayers = new Set<string>()
+    const loadedLayers = new Map<string, number>()
+    let loadedControlsAfter = Infinity
     const historicalIds = new Set<string>()
     let loadedStructure = false
     while (true) {
@@ -132,11 +133,31 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
 
       const needed = new Set(plan.historyLayers)
       for (const row of candidates) if (plan.coverage.get(row.layerId) !== latestStored.get(row.layerId)) needed.add(row.layerId)
-      const next = [...needed].filter(id => !loadedLayers.has(id))
+      const next = [...needed].flatMap(layerId => {
+        const after = plan.coverage.get(layerId) ?? 0
+        return after < (loadedLayers.get(layerId) ?? Infinity) ? [{ layerId, after }] : []
+      })
       if (!next.length) break
-      for (const id of next) loadedLayers.add(id)
+      const controlsAfter = Math.min(...next.map(layer => layer.after))
+      // A selected bitmap is the lower bound for its pixel history. If a
+      // newly discovered dependency changes that selection, widen the read.
+      const byFloor = new Map<number, string[]>()
+      for (const { layerId, after } of next) {
+        const ids = byFloor.get(after) ?? []
+        ids.push(layerId)
+        byFloor.set(after, ids)
+        loadedLayers.set(layerId, after)
+      }
+      const reads = [...byFloor].map(([after, ids]) => ({
+        layerId: { in: ids }, ...(after > 0 ? { seq: { gt: after } } : {}),
+      }))
+      const controls = controlsAfter < loadedControlsAfter
+        ? [{ type: { in: [...HISTORY_TYPES, ...STRUCTURE_TYPES, 'paper_dry'] },
+            ...(controlsAfter > 0 ? { seq: { gt: controlsAfter } } : {}) }]
+        : []
+      loadedControlsAfter = Math.min(controlsAfter, loadedControlsAfter)
       const history = await prisma.operation.findMany({
-        where: { roomId, OR: [{ layerId: { in: next } }, { type: { in: [...HISTORY_TYPES, ...STRUCTURE_TYPES, 'paper_dry'] } }] },
+        where: { roomId, OR: [...reads, ...controls] },
         orderBy: { seq: 'asc' }, select: { data: true },
       })
       for (const { data } of history) {

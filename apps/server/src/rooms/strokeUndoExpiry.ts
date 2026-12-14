@@ -1,0 +1,117 @@
+import { dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, type Operation, type RejectReason, type StrokeHistoryBase } from '@grafetto/shared'
+
+import { prisma } from '../db/prisma.js'
+import { flushRoomWrites, rooms } from './roomRegistry.js'
+import { planSnapshotReplay, type SnapshotCandidate } from './snapshotReplayPlan.js'
+
+type HistoryChange = Extract<Operation, { type: 'operation_undo' | 'operation_redo' }>
+type Stroke = Extract<Operation, { type: 'stroke' }>
+type StoredCandidate = SnapshotCandidate & { verification?: string }
+export const MAX_STROKE_HISTORY_OPS = 2 * SNAPSHOT_SEQ_INTERVAL
+
+export function selectStrokeUndoBases(
+  snapshots: readonly StoredCandidate[], recent: readonly Operation[],
+  gesture: readonly Stroke[], change: HistoryChange, head: number,
+  liveLayers: ReadonlySet<string>, structuralSeq?: number,
+): StrokeHistoryBase[] | null {
+  const oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
+  const affected = new Map<string, number>()
+  for (const op of [...gesture, ...dependentReadOperations(recent, gesture)]) {
+    if (!('layerId' in op) || typeof op.layerId !== 'string') continue
+    affected.set(op.layerId, Math.min(affected.get(op.layerId) ?? Infinity, op.seq!))
+  }
+  for (const [layerId, first] of affected) {
+    if (snapshots.filter(s => s.layerId === layerId && s.seq >= first).length >= 2) return null
+  }
+
+  const usable = snapshots.filter(snapshot => snapshot.verification !== 'disputed')
+    .map(({ layerId, seq, hash }) => ({ layerId, seq, hash }))
+  const current = planSnapshotReplay(usable, recent, liveLayers, structuralSeq)
+  const next = planSnapshotReplay(usable, [...recent, { ...change, seq: head + 1 }], liveLayers, structuralSeq)
+  if (next.unresolvedTargets.size || (next.replayStructure && !current.replayStructure)) return null
+  const created = new Set(recent.flatMap(op =>
+    op.type === 'layer_add' || op.type === 'layer_merge' || op.type === 'layer_duplicate' ? [op.layerId] : []))
+  for (const layer of next.historyLayers) {
+    if (!current.historyLayers.has(layer)) affected.set(layer, affected.get(layer) ?? Infinity)
+  }
+  // A replayed copy, merge or projection also needs its sources at the
+  // historical read, even when another read already required that source.
+  let discovered = true
+  while (discovered) {
+    discovered = false
+    for (const op of recent) {
+      if (!('layerId' in op) || typeof op.layerId !== 'string' || !affected.has(op.layerId)) continue
+      if ((op.seq ?? 0) <= (next.coverage.get(op.layerId) ?? 0)) continue
+      for (const source of operationReadLayerIds(op)) if (!affected.has(source)) {
+        affected.set(source, Infinity)
+        discovered = true
+      }
+    }
+  }
+  for (const [layer, first] of affected) {
+    const base = next.coverage.get(layer)
+    if (base !== undefined && oldestBase <= base && base < first) continue
+    if (base === undefined && (oldestBase === 0 || created.has(layer))) continue
+    return null
+  }
+  return next.snapshots.filter(snapshot => affected.has(snapshot.layerId))
+}
+
+export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChange): Promise<RejectReason | StrokeHistoryBase[]> {
+  const record = rooms.get(roomId)
+  if (!record) return 'not_joined'
+  const head = record.nextSeq - 1
+  const coverage = [...record.coveredSeqByLayer]
+  const structuralSeq = record.layerStateSeq ?? undefined
+  await flushRoomWrites(roomId)
+  const resident = record.operationsById.get(change.targetOpId)
+  const stored = resident ? null : await prisma.operation.findFirst({
+    where: { id: change.targetOpId, roomId }, select: { data: true },
+  })
+  const target = resident ?? (stored?.data as Operation | undefined)
+  if (!target || target.userId !== change.userId) return 'invalid_operation'
+  if (target.type !== 'stroke') return []
+
+  const oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
+  if ((target.seq ?? 0) <= oldestBase) return 'history_expired'
+  const [rows, snapshots, earlier] = await Promise.all([
+    prisma.operation.findMany({
+      where: { roomId, seq: { gt: oldestBase, lte: head } }, select: { data: true },
+    }),
+    prisma.roomLayerSnapshot.findMany({
+      where: { roomId, seq: { gte: oldestBase, lte: head } },
+      orderBy: { seq: 'desc' },
+      select: { layerId: true, seq: true, hash: true, verification: true },
+    }),
+    oldestBase > 0 && target.strokeId ? prisma.$queryRaw<{ seq: number }[]>`
+      SELECT seq FROM "Operation"
+      WHERE "roomId" = ${roomId} AND "userId" = ${target.userId} AND type = 'stroke'
+        AND seq <= ${oldestBase} AND data #> '{strokeId}' = to_jsonb(${target.strokeId}::text)
+      LIMIT 1
+    ` : [],
+  ])
+  if (rooms.get(roomId) !== record || record.nextSeq !== head + 1
+    || (record.layerStateSeq ?? undefined) !== structuralSeq
+    || coverage.length !== record.coveredSeqByLayer.size
+    || coverage.some(([layer, seq]) => record.coveredSeqByLayer.get(layer) !== seq)) return 'server_error'
+  if (earlier.length) return 'history_expired'
+  const recentById = new Map(rows.map(({ data }) => [(data as Operation).id, data as Operation]))
+  // Include accepted operations if a queued database write failed.
+  for (let i = record.operations.length - 1; i >= 0; i--) {
+    const op = record.operations[i]
+    if ((op.seq ?? 0) <= oldestBase) break
+    recentById.set(op.id, op)
+  }
+  const recent = [...recentById.values()]
+  const gesture = target.strokeId ? recent.filter((op): op is Stroke =>
+    op.type === 'stroke' && op.userId === target.userId && op.strokeId === target.strokeId) : [target]
+  if (!gesture.length || recent.length !== head - oldestBase) return 'server_error'
+  const perLayer = new Map<string, number>()
+  const eligible = snapshots.filter(snapshot => {
+    const count = (perLayer.get(snapshot.layerId) ?? 0) + 1
+    perLayer.set(snapshot.layerId, count)
+    return count <= 2
+  })
+  return selectStrokeUndoBases(eligible, recent, gesture, change, head, record.aliveIds, structuralSeq)
+    ?? 'history_expired'
+}

@@ -19,7 +19,7 @@ import {LayerTilesNotReady} from '../buffers/TiledLayerBuffer'
 // No GL names are owned here: every buffer this touches is a layer's or a
 // throwaway scratch destroyed in the same call, so there is no forget().
 
-import type { Operation } from '@grafetto/shared'
+import type { Operation, StrokeHistoryBase } from '@grafetto/shared'
 import type { ILayerBuffer } from '../buffers/ILayerBuffer'
 import { packTilePixels } from '../buffers/pinnedTiles'
 import {packColorSmudge} from './materialCheckpoint'
@@ -69,6 +69,10 @@ export interface SnapshotIOContext {
   applyPixelOp(buf: ILayerBuffer, layerId: string, op: PixelOperation): void
   /** Starts decoding the images `ops` import; never awaited. */
   preloadImages(ops: Operation[]): void
+}
+
+export interface StrokeSnapshotRepair extends StrokeHistoryBase {
+  throughSeq: number
 }
 
 export class SnapshotIO {
@@ -474,21 +478,47 @@ export class SnapshotIO {
   /** A covered history mutation cannot be subtracted from a baked tile.
    *  Discard that base only when every original server operation up to it is
    *  available, so rebuilding from empty cannot discard an unknown prefix. */
+  private readonly strokeRepairs = new Map<string, StrokeSnapshotRepair>()
+
+  requireStrokeBase(base: StrokeHistoryBase, throughSeq: number): void {
+    const current = this.ctx.checkpoints().all()
+      .find(cp => cp.layerId === base.layerId && cp.fromSnapshot)?.coveredSeq
+    if (current !== undefined && (current === base.seq || current >= throughSeq)) return
+    const old = this.strokeRepairs.get(base.layerId)
+    if (old && old.throughSeq >= throughSeq) return
+    this.strokeRepairs.set(base.layerId, { ...base, throughSeq })
+    this.ctx.ledger.markDirty(base.layerId)
+    this.ctx.ledger.refusePublishing(base.layerId)
+  }
+
+  installStrokeBase(repair: StrokeSnapshotRepair, tiles: SnapshotTile[]): boolean {
+    if (this.strokeRepairs.get(repair.layerId) !== repair) return false
+    for (const cp of [...this.ctx.checkpoints().all()]) {
+      if (cp.layerId === repair.layerId && !cp.fromSnapshot) this.ctx.checkpoints().remove(cp)
+    }
+    this.historyRepairs.delete(repair.layerId)
+    this.restore(repair.layerId, tiles, repair.seq, true)
+    this.strokeRepairs.delete(repair.layerId)
+    return true
+  }
+
   private readonly historyRepairs = new Map<string, number>()
   // Metadata-only authority checks share the existing backfill queue. Unlike
   // repairs, completing these must not discard an otherwise valid pixel base.
   private readonly historyProofs = new Map<string, number>()
 
-  pendingHistoryRepairs(): Array<{ layerId: string; beforeSeq: number }> {
-    if (!this.historyRepairs.size && !this.historyProofs.size) return []
+  pendingHistoryRepairs(): Array<{ layerId: string; beforeSeq: number; stroke?: StrokeSnapshotRepair }> {
+    if (!this.historyRepairs.size && !this.historyProofs.size && !this.strokeRepairs.size) return []
     const sequences = new Set(this.ctx.log().entries.map(e => e.serverSeq))
     const pending = new Map(this.historyProofs)
     for (const [id, seq] of this.historyRepairs) pending.set(id, Math.max(seq, pending.get(id) ?? 0))
-    return [...pending].flatMap(([layerId, coveredSeq]) => {
+    for (const layer of this.strokeRepairs.keys()) pending.delete(layer)
+    const bounded = [...this.strokeRepairs.values()].map(stroke => ({ layerId: stroke.layerId, beforeSeq: stroke.throughSeq, stroke }))
+    return [...bounded, ...[...pending].flatMap(([layerId, coveredSeq]) => {
       let missing = coveredSeq
       while (missing > 0 && sequences.has(missing)) missing--
       return missing > 0 ? [{ layerId, beforeSeq: missing + 1 }] : []
-    })
+    })]
   }
 
   /** An explicit BEGIN dependency cannot be reconstructed from a pixel-only pinned base. */
@@ -497,7 +527,7 @@ export class SnapshotIO {
     this.historyRepairs.set(layerId,Math.max(coveredSeq,this.historyRepairs.get(layerId)??0))
     this.ctx.ledger.markDirty(layerId);this.ctx.ledger.refusePublishing(layerId)
   }
-  historyRepairPending(layerId: string): boolean { return this.historyRepairs.has(layerId) || this.historyProofs.has(layerId) }
+  historyRepairPending(layerId: string): boolean { return this.strokeRepairs.has(layerId) || this.historyRepairs.has(layerId) || this.historyProofs.has(layerId) }
 
   requireHistoryProof(layerId: string, throughSeq: number): void {
     if (!Number.isSafeInteger(throughSeq) || throughSeq < 1) throw Error('Invalid BEGIN history proof')
@@ -510,7 +540,7 @@ export class SnapshotIO {
     const sequences = new Set(this.ctx.log().entries.map(e => e.serverSeq))
     const ready: string[] = []
     for (const [id, through] of this.historyProofs) {
-      if (this.historyRepairs.has(id)) continue
+      if (this.historyRepairs.has(id) || this.strokeRepairs.has(id)) continue
       let complete = true
       for (let seq = 1; seq <= through; seq++) if (!sequences.has(seq)) { complete = false; break }
       if (complete) { this.historyProofs.delete(id); ready.push(id) }
@@ -568,7 +598,7 @@ export class SnapshotIO {
     const sequences = new Set(this.ctx.log().entries.map(e => e.serverSeq).filter((n): n is number => n !== undefined && n > 0))
     const ready: string[] = []
     for (const [layerId, coveredSeq] of this.historyRepairs) {
-      if (!canRebuild(layerId)) continue
+      if (this.strokeRepairs.has(layerId) || !canRebuild(layerId)) continue
       if (sequences.size < coveredSeq) continue
       let complete = true
       for (let seq = 1; seq <= coveredSeq; seq++) if (!sequences.has(seq)) { complete = false; break }

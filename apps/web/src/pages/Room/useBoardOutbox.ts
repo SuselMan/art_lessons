@@ -1,6 +1,9 @@
 import { isBoardObserver } from './observerMode'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
+import { translate } from '../../i18n'
+import { notifyError } from '../../stores/noticeStore'
+import { useSettingsStore } from '../../stores/settingsStore'
 import { Outbox } from './net/outbox'
 import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
@@ -74,6 +77,9 @@ export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRe
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
       resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+      onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
+        key: 'history-expired',
+      }),
     }),
     // (#201) The counter the ConnectionBanner reports. Passing a plain
     // setState is safe from any callsite: React batches, and the Outbox

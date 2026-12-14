@@ -245,6 +245,7 @@ export type RejectReason =
   // but a log line. See socketHandlers.ts's 'operation' handler.
   | 'server_error'
   | 'invalid_operation'
+  | 'history_expired'
   /** A preceding generator-input chunk has not reached this room yet. */
   | 'generator_waiting'
   /** The server finalized the durable prefix; the saved late input needs recovery. */

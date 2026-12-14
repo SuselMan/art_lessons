@@ -264,6 +264,11 @@ async function fetchBlobs(
   return blobs
 }
 
+export async function fetchStrokeHistorySnapshot(roomId: string, layer: SnapshotIndex['layers'][number]): Promise<SnapshotTile[]> {
+  const [blob] = await fetchBlobs(roomId, [layer], realSleep)
+  return decodeLayerTiles(await decompressLayerTiles(blob), 0).tiles
+}
+
 /** Warm the browser cache for the immutable layers on the board the
  * teacher is about to open. Restore still obtains the current index. */
 export async function prefetchSnapshotLayers(roomId: string, signal: AbortSignal): Promise<void> {

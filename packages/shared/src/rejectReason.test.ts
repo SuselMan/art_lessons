@@ -9,7 +9,7 @@ import { isTransientReject, TRANSIENT_REJECT_REASONS, type RejectReason } from '
 describe('RejectReason: transient vs final', () => {
   const FINAL: RejectReason[] = [
     'room_frozen', 'participant_frozen', 'layer_owner_locked', 'layer_locked',
-    'not_owner', 'room_closed', 'board_not_yours', 'target_gone', 'invalid_operation',
+    'not_owner', 'room_closed', 'board_not_yours', 'target_gone', 'invalid_operation', 'history_expired', 'generator_closed',
   ]
 
   it.each(FINAL)('%s is a verdict — the sender drops the work', reason => {
@@ -28,7 +28,7 @@ describe('RejectReason: transient vs final', () => {
     const expected: Record<RejectReason, true> = {
       room_frozen: true, participant_frozen: true, layer_owner_locked: true,
       layer_locked: true, not_owner: true, room_closed: true, board_not_yours: true, target_gone: true,
-      not_joined: true, server_error: true, generator_waiting: true, invalid_operation: true,
+      not_joined: true, server_error: true, generator_waiting: true, invalid_operation: true, history_expired: true, generator_closed: true,
     }
     expect([...all].sort()).toEqual(Object.keys(expected).sort())
   })

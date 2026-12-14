@@ -5,6 +5,7 @@ import type { Operation, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp, type LostContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
+  onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
   /** The highest seq this client knows of anywhere, sent on every rejoin. */
@@ -33,7 +34,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+  resolveTransformCommit, scheduleLostWorkRecovery, setLostWork, onHistoryExpired,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -50,7 +51,8 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
-        console.error('operation rejected by server', op.type, op.id, result.reason)
+        if (result.reason === 'history_expired') onHistoryExpired?.()
+        else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user
           // that this part could not be included in the shared stroke.

@@ -76,7 +76,7 @@ import { RibbonReplayCache, type ReplayRibbonChunk } from './src/buffers/RibbonR
 import { RibbonScratchPool } from './src/buffers/RibbonScratchPool'
 import { RibbonStrokeScratch, scratchSnapshotBytes, freeScratchSnapshot, type RibbonTileScratch, type ScratchSnapshot, type RibbonCanonicalFinish } from './src/buffers/RibbonStrokeScratch'
 import { SnapshotLedger } from './src/oplog/snapshotLedger'
-import { SnapshotIO } from './src/oplog/SnapshotIO'
+import { SnapshotIO, type StrokeSnapshotRepair } from './src/oplog/SnapshotIO'
 import { StructuralOps } from './src/oplog/structuralOps'
 import { BlitPasses } from './src/raster/blitPasses'
 import { AreaOps, asImportRecord, type AreaImage, type AreaFillRequest, type AreaFillRaster } from './src/raster/AreaOps'
@@ -817,7 +817,8 @@ export interface PencilEngineAPI {
   // start, one page at a time — see Room's backfill orchestration). Safe to
   // call repeatedly, once per page.
   isSnapshotHistoryRepairPending(layerId: string): boolean
-  pendingSnapshotHistoryRepairs(): Array<{ layerId: string; beforeSeq: number }>
+  installStrokeHistoryBase(repair: StrokeSnapshotRepair, tiles: SnapshotTile[]): void
+  pendingSnapshotHistoryRepairs(): Array<{ layerId: string; beforeSeq: number; stroke?: StrokeSnapshotRepair }>
   absorbHistoricalOperations(ops: Operation[]): void
   /** Inclusive snapshot prefix plus dependency source history; seeds the log
    * before tail meta-ops and rebuilds only live layers not covered by restored pixels. */
@@ -873,6 +874,7 @@ export interface PencilEngineAPI {
   // redo() call, the same shape as the existing Clear-layer confirm (#171)
   // — never mutates the log itself, same contract as OperationLog's own
   // undoTarget/redoTarget it wraps.
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
   clear(): void
@@ -4203,6 +4205,7 @@ export class PencilEngine implements PencilEngineAPI {
         // (§17.49) A target this batch never painted has nothing to take out.
         // Only one it actually skipped: on a reconnect the tail can repeat a
         // stroke this engine painted before the drop, and that one must go.
+        if (source === 'remote' && target?.type === 'stroke' && op.userId === this._userId) this._paperWet.forgetLayer(target.layerId)
         const paintedSibling = target?.type === 'stroke' && target.strokeId && this._log.entries.some(entry =>
           entry.op.type === 'stroke' && entry.op.userId === target.userId && entry.op.strokeId === target.strokeId
           && entry.state === 'undone' && !this._skippedInBatch.has(entry.op.id))
@@ -4398,6 +4401,12 @@ export class PencilEngine implements PencilEngineAPI {
 
   isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean {
     return this._snapshots.isCovered(layerId, seq)
+  }
+
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null {
+    if (this._wcAsyncFinish && this._strokeLayerId) return null
+    const op = direction === 'undo' ? this._log.undoTarget(this._userId) : this._log.redoTarget(this._userId)
+    return op ? { op, pending: this._log.isPending(op.id) } : null
   }
 
   /** Undoes this user's own latest done operation — and, unlike before #103,
@@ -7418,6 +7427,11 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _noteSnapshotHistoryMutation(op: Operation, cause?: Operation, historicalCause = false): void {
+    if (!historicalCause && (cause?.type === 'operation_undo' || cause?.type === 'operation_redo') && cause.seq !== undefined) {
+      for (const base of cause.strokeHistoryBases ?? []) {
+        if (this._layers.has(base.layerId)) this._snapshotIO.requireStrokeBase(base, cause.seq)
+      }
+    }
     this._wakeGridResources()
     const entries = this._log.entries
     const targetEntry = entries.find(entry => entry.op.id === op.id)
@@ -7449,7 +7463,15 @@ export class PencilEngine implements PencilEngineAPI {
     return this._historyDependencyPending(layerId)
   }
 
-  pendingSnapshotHistoryRepairs(): Array<{ layerId: string; beforeSeq: number }> {
+  installStrokeHistoryBase(repair: StrokeSnapshotRepair, tiles: SnapshotTile[]): void {
+    if (this._destroyed || this._contextLost || this.gl.isContextLost()) throw new Error('Stroke history restore unavailable')
+    if (!this._snapshotIO.installStrokeBase(repair, tiles)) return
+    this._cancelRebuildJob(repair.layerId)
+    this._unsettledLayers.add(repair.layerId)
+    this._settleLayers()
+  }
+
+  pendingSnapshotHistoryRepairs(): Array<{ layerId: string; beforeSeq: number; stroke?: StrokeSnapshotRepair }> {
     return this._snapshotIO.pendingHistoryRepairs()
   }
 

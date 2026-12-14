@@ -78,7 +78,7 @@ export function useOperationDispatch({
   // closed for editing (#222), so without this the sender could still see
   // their own stroke/undo/redo apply locally before silently failing to ever
   // reach anyone else — "drawing into the void" (see its own doc comment).
-  const dispatchOp = useCallback((draft: OperationDraft): DispatchedOp | null => {
+  const dispatchOp = useCallback((draft: OperationDraft, waitForServer = false): DispatchedOp | null => {
     const review = useRoomStore.getState().reviewAnnotationHistory
     const earlyAnnotation = !roomContentReady && review !== null && isReviewAnnotationDraft(draft, review)
     if ((!roomContentReady && !earlyAnnotation) || editingBlocked) return null
@@ -118,7 +118,7 @@ export function useOperationDispatch({
       return { op, applied: false }
     }
 
-    if (isLocalIslandSafe(op, pendingIdsRef.current)) {
+    if (!waitForServer && isLocalIslandSafe(op, pendingIdsRef.current)) {
       engineRef.current?.appendOperation(op) // source defaults to 'local' → broadcast via onLocalOperation
       syncFromLog()
       return { op, applied: true }
@@ -151,6 +151,14 @@ export function useOperationDispatch({
     return { op, applied: false }
   }, [syncFromLog, roomContentReady, editingBlocked, outbox, connected, t, showAlert,
       engineRef, pendingIdsRef, isOwnerRef])
+
+  const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
+    if (useRoomStore.getState().assignmentCanvasId) return false
+    const entry = engineRef.current?.historyTarget(direction)
+    if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
+    dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
+    return true
+  }, [connected, dispatchOp, engineRef])
 
   // (#263) A structural undo/redo (layer_add/layer_delete/layer_merge) can
   // silently wipe a layer's content on the canvas even though nothing is
@@ -195,10 +203,11 @@ export function useOperationDispatch({
     // the gizmo bounds from the layer, and doing that first would read the
     // pixels the undo is about to change. Both happen in this one task, so
     // nothing is painted in between.
+    if (requestStrokeHistory('undo')) return
     const undone = engineRef.current?.undo()
     resetTransformSessionRef.current()
     if (undone) syncFromLog()
-  }, [dispatchOp, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, transformSessionRef, resetTransformSessionRef])
 
   const handleRedo = useCallback(async () => {
@@ -217,10 +226,11 @@ export function useOperationDispatch({
       danger: true,
     })) return
     // Same ordering as handleUndo above.
+    if (requestStrokeHistory('redo')) return
     const redone = engineRef.current?.redo()
     resetTransformSessionRef.current()
     if (redone) syncFromLog()
-  }, [dispatchOp, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, resetTransformSessionRef])
 
   return { dispatchOp, handleUndo, handleRedo }

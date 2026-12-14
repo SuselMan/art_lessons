@@ -21,7 +21,8 @@ import {
 } from './rooms.js'
 import { revokeVoiceAccess, voiceCredentials } from './voice.js'
 import { getRoomBacklog } from './roomStats.js'
-import { finalizeGenerator264, findDuplicateOperation, findStoredGeneratorDuplicate264, generatorAdmission264, generatorAlreadyClosed264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
+import { checkStrokeUndoExpiry } from './strokeUndoExpiry.js'
+import { finalizeGenerator264, findDuplicateOperation, findStoredDuplicateOperation, generatorAdmission264, generatorAlreadyClosed264, getOperationRejectReason, recordOperation, updateAliveIds } from './operationLog.js'
 import { ensureRoomLoaded, retainRoomLoadIntent } from './roomLoader.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
 import {
@@ -908,9 +909,14 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       }
 
       try {
+        if ((op.type === 'operation_undo' || op.type === 'operation_redo') && op.userId !== userId) {
+          ack?.({ ok: false, reason: 'invalid_operation' })
+          return
+        }
         let existing = findDuplicateOperation(roomId, op.id)
-        if (!existing && op.type === 'stroke' && op.generatorInput264 !== undefined) {
-          existing = await findStoredGeneratorDuplicate264(roomId, op.id)
+        if (!existing && ((op.type === 'stroke' && op.generatorInput264 !== undefined)
+          || op.type === 'operation_undo' || op.type === 'operation_redo')) {
+          existing = await findStoredDuplicateOperation(roomId, op.id)
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
             ack?.({ ok: false, reason: 'not_joined' })
             return
@@ -943,6 +949,29 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
             socket.to(roomId).emit('peer_stroke_live_end', { userId, strokeId: op.strokeId, cancelled: true })
           }
           return
+        }
+
+        if (op.type === 'operation_undo' || op.type === 'operation_redo') {
+          const record = rooms.get(roomId)
+          const nextSeq = record?.nextSeq
+          const history = await checkStrokeUndoExpiry(roomId, op)
+          if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
+            ack?.({ ok: false, reason: 'not_joined' })
+            return
+          }
+          const duplicate = findDuplicateOperation(roomId, op.id)
+          if (duplicate) {
+            ack?.({ ok: true, seq: duplicate.seq!, duplicate: true })
+            return
+          }
+          const rejection = getOperationRejectReason(roomId, userId, op)
+          if (rejection) { ack?.({ ok: false, reason: rejection }); return }
+          if (typeof history === 'string') { ack?.({ ok: false, reason: history }); return }
+          if (rooms.get(roomId) !== record || record?.nextSeq !== nextSeq) {
+            ack?.({ ok: false, reason: 'server_error' })
+            return
+          }
+          op = { ...op, strokeHistoryBases: history.length ? history : undefined }
         }
 
         // Normalize new finite-F64 inputs before any pin, room mutation or relay.

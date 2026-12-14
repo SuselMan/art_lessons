@@ -83,3 +83,70 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
   await Promise.all(expectedHttp)
   expect(errors).toEqual([])
 })
+
+test('one covered snapshot uses its predecessor and two covered snapshots expire the stroke', async ({ page }) => {
+  test.setTimeout(240_000)
+  const source = await createRoom(page)
+  await waitForRoomReady(page)
+  const layer = await activeLayerId(page)
+  await drawStroke(page, [[500, 250], [580, 280]])
+  await waitForOperations(page, 'stroke')
+  const stroke = (await operations(page)).find(op => op.type === 'stroke')!
+  const fixture = await page.evaluate(id => {
+    const raw = window.__engine!.bakeNetworkSnapshot(id)
+    if (!raw) throw new Error('fixture stroke did not paint')
+    const blank = new Uint8Array(4)
+    return { raw: Array.from(raw), blank: Array.from(blank), state: window.__roomStore!.getState().layerState }
+  }, layer)
+  await page.goto('/')
+  const sqlString = (value: string) => "'" + value.replaceAll("'", "''") + "'"
+  const json = (value: unknown) => sqlString(JSON.stringify(value)) + '::jsonb'
+  const painted = () => page.evaluate(async id => {
+    const url = '/src/engine/snapshots.ts'
+    const { decodeLayerTiles } = await import(url) as typeof import('../../apps/web/src/engine/snapshots')
+    const raw = window.__engine!.bakeNetworkSnapshot(id)
+    return raw !== null && decodeLayerTiles(raw, 0).tiles.some(tile => tile.pixels.some((value, index) => index % 4 === 3 && value > 0))
+  }, layer)
+
+  for (const strokeSeq of [150, 100]) {
+    const room = randomUUID()
+    const gesture = randomUUID()
+    const rows = Array.from({ length: 220 }, (_, index) => {
+      const seq = index + 1
+      const op = seq === strokeSeq || (strokeSeq === 100 && seq === 101)
+        ? { ...stroke, id: randomUUID(), strokeId: gesture, seq }
+        : { type: 'paper_dry', userId: 'fixture-peer', layerId: layer, id: randomUUID(), timestamp: seq, seq }
+      return `(${sqlString(op.id)},${seq},${sqlString(op.type)},${sqlString(room)},${sqlString(op.userId)},${sqlString(layer)},${json(op)})`
+    })
+    const bitmaps = [100, 200].map(seq => {
+      const raw = Buffer.from(seq >= strokeSeq ? fixture.raw : fixture.blank)
+      const hash = createHash('sha256').update(raw).digest('hex')
+      return `(${sqlString(randomUUID())},${sqlString(room)},${sqlString(layer)},${seq},decode(${sqlString(gzipSync(raw).toString('hex'))},'hex'),${sqlString(hash)})`
+    })
+    const sql = [
+      `INSERT INTO "Room" (id,name,paper,"ownerId",infinite,"canvasWidth","canvasHeight","enabledTools") SELECT ${sqlString(room)},'Undo expiry',paper,"ownerId",infinite,"canvasWidth","canvasHeight",'{}' FROM "Room" WHERE id=${sqlString(source)};`,
+      `INSERT INTO "Operation" (id,seq,type,"roomId","userId","layerId",data) VALUES ${rows.join(',')};`,
+      `INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt") VALUES (${sqlString(randomUUID())},${sqlString(room)},200,${json(fixture.state)},NOW());`,
+      `INSERT INTO "RoomLayerSnapshot" (id,"roomId","layerId",seq,data,hash) VALUES ${bitmaps.join(',')};`,
+    ].join('\n')
+    execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1'], { input: sql, stdio: ['pipe', 'pipe', 'pipe'] })
+    await joinRoom(page, room, 'Teacher')
+    await waitForOperations(page, 'stroke')
+    await expect.poll(painted).toBe(true)
+    if (strokeSeq === 150) {
+      const previousBitmap = page.waitForResponse(response => response.url().endsWith(`/snapshots/${layer}/100`) && response.ok())
+      await page.keyboard.press('Control+z')
+      await waitForOperations(page, 'operation_undo')
+      await previousBitmap
+      await expect.poll(painted).toBe(false)
+      await page.keyboard.press('Control+Shift+z')
+      await waitForOperations(page, 'operation_redo')
+      await expect.poll(painted).toBe(true)
+    } else {
+      await page.keyboard.press('Control+z')
+      await expect(page.getByText('This stroke is too old to undo or redo.')).toBeVisible()
+      expect((await operations(page)).some(op => op.type === 'operation_undo')).toBe(false)
+      expect(await painted()).toBe(true)
+    }
+  }
+})

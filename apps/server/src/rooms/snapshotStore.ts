@@ -11,6 +11,7 @@ import { permitsSnapshotWatermark } from './firstSnapshotPolicy.js'
 import { isCoveredBySnapshot, layerStateIdsOf } from './snapshotCoverage.js'
 import { deriveLayerIds } from './structuralLog.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
+import { MAX_STROKE_HISTORY_OPS } from './strokeUndoExpiry.js'
 import {projectionReadMetadata} from './projectionReadMetadata.js'
 
 /** (#612) Where a room's client-baked snapshots live (#149 epic, per layer
@@ -110,14 +111,38 @@ const SNAPSHOT_RETENTION_PER_LAYER = 2
  *  triggered it. */
 async function deleteSupersededSnapshots(roomId: string, layerIds: readonly string[]): Promise<void> {
   try {
-    for (const layerId of layerIds) {
+    const bounds = await Promise.all(layerIds.map(async layerId => {
       const keep = await prisma.roomLayerSnapshot.findMany({
         where: { roomId, layerId },
         orderBy: { seq: 'desc' }, take: SNAPSHOT_RETENTION_PER_LAYER, select: { seq: true },
       })
-      if (keep.length < SNAPSHOT_RETENTION_PER_LAYER) continue
-      const oldestKept = keep[keep.length - 1].seq
-      await prisma.roomLayerSnapshot.deleteMany({ where: { roomId, layerId, seq: { lt: oldestKept } } })
+      return { layerId, oldest: keep[SNAPSHOT_RETENTION_PER_LAYER - 1]?.seq }
+    }))
+    if (bounds.every(bound => bound.oldest === undefined)) return
+    // A newer upload can arrive while a confirmed undo is fetching its
+    // previous bitmap. Keep that named bitmap for the same bounded window.
+    await flushRoomWrites(roomId)
+    const floor = Math.max(0, (rooms.get(roomId)?.nextSeq ?? 1) - 1 - MAX_STROKE_HISTORY_OPS)
+    const pins = await prisma.operation.findMany({
+      where: { roomId, seq: { gt: floor }, type: { in: ['operation_undo', 'operation_redo'] } },
+      select: { data: true },
+    })
+    const protectedByLayer = new Map<string, Set<number>>()
+    for (const { data } of pins) {
+      const op = data as Operation
+      if (op.type !== 'operation_undo' && op.type !== 'operation_redo') continue
+      for (const base of op.strokeHistoryBases ?? []) {
+        const protectedSeqs = protectedByLayer.get(base.layerId) ?? new Set<number>()
+        protectedSeqs.add(base.seq)
+        protectedByLayer.set(base.layerId, protectedSeqs)
+      }
+    }
+    for (const { layerId, oldest } of bounds) {
+      if (oldest === undefined) continue
+      const protectedSeqs = protectedByLayer.get(layerId)
+      await prisma.roomLayerSnapshot.deleteMany({
+        where: { roomId, layerId, seq: { lt: oldest, ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
+      })
     }
   } catch (err) {
     console.error(`failed to prune superseded snapshots for room ${roomId}`, err)

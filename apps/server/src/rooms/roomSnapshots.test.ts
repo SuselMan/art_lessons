@@ -836,6 +836,7 @@ describe('deletableOperations', () => {
 // *layers*, discarding every other layer's only copy.
 describe('snapshot retention', () => {
   beforeEach(() => {
+    mockPrisma.operation.findMany.mockReset().mockResolvedValue([])
     mockPrisma.roomLayerSnapshot.findMany.mockReset()
     mockPrisma.roomLayerSnapshot.deleteMany.mockReset().mockResolvedValue({ count: 0 })
   })
@@ -854,6 +855,19 @@ describe('snapshot retention', () => {
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
       where: { roomId, layerId: 'layer-1', seq: { lt: 200 } },
+    })
+  })
+
+  it('keeps the previous bitmap while a recent confirmed stroke undo can still request it', async () => {
+    const roomId = makeRoom()
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 300 }, { seq: 200 }])
+    mockPrisma.operation.findMany.mockResolvedValueOnce([{
+      data: { type: 'operation_undo', strokeHistoryBases: [{ layerId: 'layer-1', seq: 100, hash: 'sha' }] },
+    }])
+    await saveAt(roomId, 300)
+
+    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
+      where: { roomId, layerId: 'layer-1', seq: { lt: 200, notIn: [100] } },
     })
   })
 

@@ -26,6 +26,13 @@ export type OperationRevokeOperation = OperationBase & {
   targetOpId: string
 }
 
+/** Bitmap bases selected by the server for a confirmed stroke history change. */
+export type StrokeHistoryBase = {
+  layerId: string
+  seq: number
+  hash: string
+}
+
 /** A user's own undo, broadcast so every participant sees it — not just the
  *  author (#103). `targetOpId` is the specific entry to flip done → undone,
  *  decided once by the author's own client (the latest done op of theirs
@@ -38,6 +45,7 @@ export type OperationRevokeOperation = OperationBase & {
 export type OperationUndoOperation = OperationBase & {
   type: 'operation_undo'
   targetOpId: string
+  strokeHistoryBases?: StrokeHistoryBase[]
 }
 
 /** Symmetric with `OperationUndoOperation`: flips a specific undone entry
@@ -45,6 +53,7 @@ export type OperationUndoOperation = OperationBase & {
 export type OperationRedoOperation = OperationBase & {
   type: 'operation_redo'
   targetOpId: string
+  strokeHistoryBases?: StrokeHistoryBase[]
 }
 
 /** (#536, ADR 011 §17.48) "Высушить всё" - the watercolour paper is dry, for
