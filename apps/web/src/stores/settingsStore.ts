@@ -23,7 +23,7 @@ import {
   DEFAULT_FLOATING_PANEL_MODE, DEFAULT_MINIMAL_UI_TAP_MODE, DEFAULT_SOUND_VOLUME, clampSoundVolume,
   isFloatingPanelMode, isHandedness, isMinimalUiTapMode, type Handedness, type FloatingPanelMode, type MinimalUiTapMode,
 } from '../lib/browser/uiPreferences'
-import { detectTheme, isTheme, type Theme } from '../lib/browser/theme'
+import { applyTheme, initialTheme, THEME_STORAGE_KEY, type Theme } from '../lib/browser/theme'
 import { DEFAULT_LOCALE, detectLocale, isLocale, type Locale } from '../i18n/core/locale'
 
 // App-wide user preferences (#208) — settings that belong to the person, not
@@ -50,7 +50,6 @@ const MINIMAL_UI_TAP_STORAGE_KEY = 'al_minimal_ui_tap'
 const FLOATING_PANEL_STORAGE_KEY = 'al_floating_panel'
 const FLOATING_PANEL_LAYOUT_STORAGE_KEY = 'al_floating_panel_layout'
 const HANDEDNESS_STORAGE_KEY = 'al_handedness'
-const THEME_STORAGE_KEY = 'al_theme'
 const PRESSURE_CALIBRATION_STORAGE_KEY = 'al_pressure_calibration'
 
 function readStoredLocale(): Locale | null {
@@ -116,20 +115,6 @@ function initialCompactPreference(): CompactPreference {
 function initialLocale(): Locale {
   if (typeof window === 'undefined') return DEFAULT_LOCALE
   return readStoredLocale() ?? detectLocale(navigator.languages ?? [navigator.language])
-}
-
-/** Which palette to start in (#426). Same rule as the language and the device
- *  type: the OS preference decides the *first* visit, a stored choice decides
- *  every one after it.
- *
- *  Per browser rather than per account, for the reason the device type gives
- *  in full: the same teacher runs a lesson from a tablet in a lit room and
- *  reviews the work from a PC in the evening, and which palette is readable is
- *  a property of the screen in front of you, not of the person. */
-function initialTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark'
-  const raw = localStorage.getItem(THEME_STORAGE_KEY)
-  return isTheme(raw) ? raw : detectTheme()
 }
 
 /** Which shape the color picker takes (#337). A habit built over years in
@@ -407,28 +392,6 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
  *  writes. */
 export function syncDocumentLanguage(): void {
   document.documentElement.lang = useSettingsStore.getState().locale
-}
-
-/** (#426) Writes the palette onto `<html data-theme>`, which is what every
- *  stylesheet actually branches on, and brings the browser's own UI along
- *  with it.
- *
- *  The `theme-color` meta matters more here than it looks: on an installed PWA
- *  it colours the status bar and the task-switcher card, so leaving it at
- *  index.html's static dark value would frame a light app in a dark bar — on
- *  a tablet, which is the device this app is used on. It is read back out of
- *  the stylesheet rather than repeated as a literal, so the bar cannot drift
- *  away from `--color-bg` the next time the palette is tuned.
- *
- *  Reading it back can legitimately come up empty (a stylesheet not yet
- *  applied when this runs on first load), and the fallback for that is to
- *  leave the meta alone: index.html already carries the dark default, which is
- *  the right answer whenever the question can't be asked. */
-function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()
-  if (bg === '') return
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
 }
 
 /** Puts the starting palette on `<html>` before the first paint, so nothing

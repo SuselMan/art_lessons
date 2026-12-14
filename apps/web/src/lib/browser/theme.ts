@@ -15,6 +15,9 @@
  *  behaviour we want rather than an accident. */
 export type Theme = 'dark' | 'light'
 
+export const THEME_STORAGE_KEY = 'al_theme'
+export const SYSTEM_THEME_QUERY = '(prefers-color-scheme: light)'
+
 export const THEMES: readonly Theme[] = ['dark', 'light']
 
 export function isTheme(value: unknown): value is Theme {
@@ -47,5 +50,27 @@ export function isTheme(value: unknown): value is Theme {
  *  in the platform distinguishes them. */
 export function detectTheme(): Theme {
   if (typeof window === 'undefined') return 'dark'
-  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  return window.matchMedia(SYSTEM_THEME_QUERY).matches ? 'light' : 'dark'
+}
+
+/** The choice is stored per browser and takes precedence over the system palette. */
+export function initialTheme(): Theme {
+  if (typeof window === 'undefined') return 'dark'
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (isTheme(saved)) return saved
+  } catch {
+    // Storage can be blocked by browser privacy settings.
+  }
+  return detectTheme()
+}
+
+/** Apply the palette to both the document and the browser's status bar. */
+export function applyTheme(theme: Theme, backgroundToken = '--color-bg'): void {
+  const root = document.documentElement
+  root.dataset.theme = theme
+  const background = getComputedStyle(root).getPropertyValue(backgroundToken).trim()
+  if (background) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
+  }
 }

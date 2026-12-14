@@ -170,12 +170,18 @@ export default defineConfig(({ mode }) => {
     define: { __SENTRY_DEBUG__: false, __SENTRY_TRACING__: false },
     plugins: [
       {
-        name: 'grafetto-static-logo',
-        transformIndexHtml(html) {
-          // Static pages use the same artwork without loading React.
-          if (!html.includes('<!-- grafetto-logo -->')) return html
-          const logo = readFileSync(new URL('./src/assets/logo.svg', import.meta.url), 'utf8')
-          return html.replace('<!-- grafetto-logo -->', logo.replace('<svg ', '<svg aria-hidden="true" '))
+        name: 'grafetto-static-pages',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html, { bundle }) {
+            // Static pages use the same artwork without loading React.
+            if (!html.includes('<!-- grafetto-logo -->')) return html
+            const logo = readFileSync(new URL('./src/assets/logo.svg', import.meta.url), 'utf8')
+            const page = html.replace('<!-- grafetto-logo -->', logo.replace('<svg ', '<svg aria-hidden="true" '))
+            // Vite replaces the source module tags with bundled entries. Keep
+            // those entries render-blocking so the theme is set on first paint.
+            return bundle ? page.replaceAll('<script type="module" crossorigin', '<script type="module" blocking="render" crossorigin') : page
+          },
         },
       },
       publicHome(),
