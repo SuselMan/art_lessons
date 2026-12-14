@@ -45,7 +45,7 @@
 
 .pill {
   --pill-control-size: 44px;
-  --pill-padding: var(--space-6);
+  --pill-padding: var(--space-8);
   --pill-border: 1px;
 
   position: absolute;
