@@ -331,6 +331,7 @@ links:
       - { dir: '→', name: 'GET /api/rooms/:id/brush-library/export', type: 'portable JSON bytes', note: 'потоковый перенос точных версий вместе с ресурсами; ACL доски' }
       - { dir: '→', name: 'POST /api/me/environment', type: 'ClientEnvironment', runtime: 'сервер прогоняет тело через sanitizeClientEnvironment' }
       - { dir: '→', name: 'POST /api/me/room-open', type: 'RoomOpenMeasurement', runtime: 'parseRoomOpenMeasurement проверяет тело; один итог на попытку, хранение 90 дней' }
+      - { dir: '→', name: 'GET /api/auth/session', type: '{ signedIn: boolean }', runtime: 'лендинг проверяет действующую сессию без создания гостя' }
       - { dir: '→', name: 'POST /api/auth/code/request', type: 'RequestedLoginCode' }
       - { dir: '→', name: 'POST /api/auth/code/verify', type: 'Me' }
       - { dir: '→', name: 'POST /api/auth/logout', type: 'Me' }
