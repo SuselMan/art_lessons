@@ -57,6 +57,8 @@ interface FloatingPillProps extends VoiceProps {
 
 export function FloatingPill({ voice, openSoundSettings, handAction, onInvite, navigation, returnAction }: FloatingPillProps) {
   const t = useT()
+  const voiceJoined = voice.enabled && voice.status === 'joined'
+  const hasControls = Boolean(voiceJoined || handAction || navigation || returnAction || onInvite)
   const pill = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState(initialPillPosition)
   const clamp = useCallback(({ x, y }: { x: number; y: number }) => {
@@ -82,12 +84,12 @@ export function FloatingPill({ voice, openSoundSettings, handAction, onInvite, n
     observer.observe(editor)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [clamp])
+  }, [clamp, hasControls])
 
   const micLabel = t(voice.mic ? 'voice.mute' : 'voice.unmute')
   const leaveLabel = t('voice.leave')
   const handLabel = t(handAction?.raised ? 'class.lowerHand' : 'class.raiseHand')
-  const voiceJoined = voice.enabled && voice.status === 'joined'
+  if (!hasControls) return null
   return (
     <div
       ref={pill}

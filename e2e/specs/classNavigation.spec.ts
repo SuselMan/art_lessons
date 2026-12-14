@@ -20,6 +20,8 @@ test('a private assignment board opens for a classmate only after accepting the 
   test.setTimeout(slow(120_000))
   await teacher.addInitScript(() => localStorage.setItem('al_theme', 'dark'))
   const lesson = await createRoom(teacher, 'Class navigation')
+  const controls = teacher.getByRole('group', { name: 'Class and voice controls' })
+  const invite = controls.getByRole('button', { name: 'Invite everyone', exact: true })
   const aliceContext = await browser.newContext()
   const bobContext = await browser.newContext()
   try {
@@ -30,6 +32,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await joinRoom(bob, lesson, 'Bob')
 
     const places = await openClass(teacher)
+    await expect(controls).toHaveCount(0)
     const aliceMenu = teacher.locator('li').filter({ has: teacher.getByText('Alice', { exact: true }) })
       .getByRole('button', { name: 'More actions', exact: true })
     const visitAlice = teacher.getByRole('menuitem', { name: 'Go to participant', exact: true })
@@ -52,8 +55,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await aliceMenu.click({ timeout: slow(5_000) })
     await visitAlice.click({ timeout: slow(5_000) })
     await expect.poll(() => currentBoard(teacher)).toBe(alicesBoard)
-    const teacherReturn = teacher.getByRole('group', { name: 'Class and voice controls' })
-      .getByRole('button', { name: 'Back to the teacher’s board', exact: true })
+    const teacherReturn = controls.getByRole('button', { name: 'Back to the teacher’s board', exact: true })
     await teacherReturn.click()
     await expect.poll(() => currentBoard(teacher)).toBe(lesson)
     await expect(teacherReturn).toHaveCount(0)
@@ -127,7 +129,7 @@ test('a private assignment board opens for a classmate only after accepting the 
     await gallery.getByRole('button', { name: 'Alice', exact: true }).click()
     await expect.poll(() => currentBoard(teacher)).toBe(alicesBoard)
 
-    await teacher.getByRole('button', { name: 'Invite everyone', exact: true }).click()
+    await invite.click()
     const go = bob.getByRole('button', { name: 'Go to board', exact: true })
     await expect(go).toBeVisible()
     expect(await currentBoard(bob)).toBe(bobsBoard)

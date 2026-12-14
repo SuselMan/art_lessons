@@ -28,6 +28,7 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
   const participants = useRoomStore(s => s.participants)
   const boards = useRoomStore(s => s.boards)
   const assignments = useRoomStore(s => s.assignments)
+  const activeAssignmentId = useRoomStore(s => s.activeAssignmentId)
   const myUserId = useRoomStore(s => s.userId)
   const { showTeacherChip, chipText, setGridAssignmentId, gridAssignment, canOpenGrid, gridTiles,
     openClassBoard, teacherBoard, setHandRaised, inviteClass, currentBoardSummary, onPersonalBoard, barTiles, stepInGrid, myHandRaised } = classView
@@ -37,8 +38,7 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
   const handAction = lessonId && connected && !isOwner
     ? { raised: myHandRaised, toggle: () => setHandRaised(!myHandRaised) }
     : undefined
-  const voiceJoined = voice.enabled && voice.status === 'joined'
-  const canInvite = Boolean(lessonId && isOwner && connected)
+  const canInvite = Boolean(lessonId && isOwner && connected && activeAssignmentId)
   const assignmentId = currentBoardSummary?.assignmentId
   const navigation = canOpenGrid && onPersonalBoard && currentBoardSummary && assignmentId
     ? {
@@ -66,7 +66,7 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
           onClose={() => setGridAssignmentId(null)}
           onLowerHand={whose => setHandRaised(false, whose)}
         />
-        {(voiceJoined || handAction) && <FloatingPill voice={voice} openSoundSettings={openSoundSettings} handAction={handAction} />}
+        <FloatingPill voice={voice} openSoundSettings={openSoundSettings} handAction={handAction} />
       </>
     )
   }
@@ -77,7 +77,6 @@ export function ClassChrome({ uiHidden, isOwner, connected, classView, previews,
       : showTeacherChip && chipText !== null
         ? { label: chipText, onReturn: returnToTeacher }
         : undefined
-  if (!voiceJoined && !canInvite && !navigation && !returnAction && !handAction) return null
 
   return (
     <FloatingPill voice={voice} openSoundSettings={openSoundSettings}
