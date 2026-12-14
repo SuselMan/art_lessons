@@ -37,6 +37,22 @@ export function planSnapshotReplay(
   liveLayers?: ReadonlySet<string>, structuralSeq?: number,
 ): SnapshotReplayPlan {
   const byId = new Map(operations.map(op => [op.id, op]))
+  const firstCandidateSeq = candidates.reduce((seq, candidate) => Math.min(seq, candidate.seq), Infinity)
+  // Index once. Each undo only needs its gesture and the operations that
+  // can propagate a change by reading earlier layer pixels.
+  const strokeGestures = new Map<string, Map<string, Operation[]>>()
+  const readOperations = operations.filter(op => operationReadLayerIds(op).length > 0)
+  for (const op of operations) {
+    if (op.type !== 'stroke' || !op.strokeId) continue
+    let gestures = strokeGestures.get(op.userId)
+    if (!gestures) {
+      gestures = new Map()
+      strokeGestures.set(op.userId, gestures)
+    }
+    const chunks = gestures.get(op.strokeId)
+    if (chunks) chunks.push(op)
+    else gestures.set(op.strokeId, [op])
+  }
   const cutoff = new Map<string, number>()
   const historyLayers = new Set<string>()
   const unresolvedTargets = new Set<string>()
@@ -56,7 +72,7 @@ export function planSnapshotReplay(
   }
   for (const change of operations) {
     if (!isHistoryChange(change)) continue
-    if (candidates.length && (change.seq ?? 0) <= Math.min(...candidates.map(s => s.seq))
+    if (candidates.length && (change.seq ?? 0) <= firstCandidateSeq
       && (structuralSeq === undefined || (change.seq ?? 0) <= structuralSeq)) continue
     const target = resolve(change.targetOpId, new Set())
     if (!target) continue
@@ -72,10 +88,10 @@ export function planSnapshotReplay(
     // Undo/redo apply to the author's whole gesture, including chunks baked
     // before the named tail chunk. Revoke intentionally names only one op.
     const targets = change.type !== 'operation_revoke' && target.type === 'stroke' && target.strokeId
-      ? operations.filter(op => op.type === 'stroke' && op.userId === target.userId
-        && op.strokeId === target.strokeId && (op.seq ?? 0) < (change.seq ?? Infinity))
+      ? (strokeGestures.get(target.userId)?.get(target.strokeId) ?? [])
+        .filter(op => (op.seq ?? 0) < (change.seq ?? Infinity))
       : [target]
-    for(const read of dependentReadOperations(operations,targets))for(const layerId of pixelLayers(read)){
+    for(const read of dependentReadOperations(readOperations,targets))for(const layerId of pixelLayers(read)){
       if(candidates.some(s=>s.layerId===layerId&&(read.seq??0)<=s.seq&&s.seq<(change.seq??0)))before(layerId,read.seq??0)
     }
     for (const materialTarget of targets) for (const layerId of pixelLayers(materialTarget)) {

@@ -36,6 +36,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
       .sort((a, b) => a.layerId.localeCompare(b.layerId))
     const live = stored ? layerStateIdsOf(stored.state) : null
     const candidates = rows.filter(row => live === null || live.has(row.layerId))
+    const firstCandidateSeq = candidates.reduce((seq, candidate) => Math.min(seq, candidate.seq), Infinity)
     const byId = new Map((record?.operations ?? []).map(op => [op.id, op]))
     if (!stored) {
       if (record && ((rooms.get(roomId)?.nextSeq ?? 1) - 1 !== watermark)) continue
@@ -48,7 +49,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     const resolveHistoryTargets = async (): Promise<void> => {
       while (true) {
         const changes = [...byId.values()].filter(op => HISTORY_TYPES.includes(op.type)
-          && ((op.seq ?? 0) > stored.seq || !candidates.length || (op.seq ?? 0) > Math.min(...candidates.map(s => s.seq))))
+          && ((op.seq ?? 0) > stored.seq || !candidates.length || (op.seq ?? 0) > firstCandidateSeq))
         const missing = changes.flatMap(op => 'targetOpId' in op && !byId.has(op.targetOpId)
           && !queried.has(op.targetOpId) ? [op.targetOpId] : [])
         if (missing.length) {
@@ -130,7 +131,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
       }
 
       const needed = new Set(plan.historyLayers)
-      for (const row of candidates) if (plan.coverage.get(row.layerId) !== Math.max(...candidates.filter(s => s.layerId === row.layerId).map(s => s.seq))) needed.add(row.layerId)
+      for (const row of candidates) if (plan.coverage.get(row.layerId) !== latestStored.get(row.layerId)) needed.add(row.layerId)
       const next = [...needed].filter(id => !loadedLayers.has(id))
       if (!next.length) break
       for (const id of next) loadedLayers.add(id)
