@@ -54,6 +54,8 @@ export function useJoinGate({
   // attempt that carried none comes back refused — see joinAttemptOutcome.
   const [joinPasswordAsked, setJoinPasswordAsked] = useState(false)
 
+  const pendingJoinRef = useRef<{ roomId: string; send: () => void } | null>(null)
+
   // Submits the join gate (joiner path only): connects/join_room's with the
   // entered name + optional password. Kept separate from the socket-wiring
   // effect so it can run any time after the socket exists, in response to a
@@ -66,38 +68,53 @@ export function useJoinGate({
     // (#487) Отсюда, а не с отправки в сокет: замеряем ожидание человека.
     startOpenTimer()
     lastJoinAttemptRef.current = { name, password }
-    socketRef.current?.emit(
-      'join_room',
-      { roomId: id, name, password, lastKnownSeq: latestKnownSeqRef.current || undefined },
-      result => {
-        const outcome = joinAttemptOutcome(result, password !== undefined)
-        // The socket acknowledges access before the room state can mount the editor.
-        if (outcome.kind !== 'joined') setJoinSubmitting(false)
-        switch (outcome.kind) {
-          // `joinError` was cleared at the top of this call, so what they see
-          // is the field and the note explaining it, and nothing red.
-          case 'askPassword':
-            setJoinPasswordAsked(true)
-            setJoinState('form')
-            return
-          case 'screen':
-            setJoinState(outcome.state)
-            return
-          case 'error':
-            setJoinState('form')
-            setJoinError(describeJoinError(outcome.reason, t))
-            return
-          case 'joined':
-            hasJoinedRef.current = true
-            applyIdentity(outcome.userId)
-            // (#298) Only now may the outbox drain — see its canSend gate.
-            void outbox.resendAll()
-            // room_state (already wired in the socket effect) populates
-            // `config` from here, which unmounts the gate in favor of the
-            // editor.
-        }
-      },
-    )
+    let sentSocket: JoinGateDeps['socketRef']['current'] = null
+    let sentSocketId: string | undefined
+    const send = () => {
+      const socket = socketRef.current
+      if (!socket?.connected || (sentSocket === socket && sentSocketId === socket.id)) return
+      sentSocket = socket
+      const socketId = socket.id
+      sentSocketId = socketId
+      socket.emit(
+        'join_room',
+        { roomId: id, name, password, lastKnownSeq: latestKnownSeqRef.current || undefined },
+        result => {
+          if (pendingJoinRef.current?.send !== send || socketRef.current !== socket || !socket.connected || socket.id !== socketId) return
+          pendingJoinRef.current = null
+          const outcome = joinAttemptOutcome(result, password !== undefined)
+          // The socket acknowledges access before the room state can mount the editor.
+          if (outcome.kind !== 'joined') setJoinSubmitting(false)
+          switch (outcome.kind) {
+            // `joinError` was cleared at the top of this call, so what they see
+            // is the field and the note explaining it, and nothing red.
+            case 'askPassword':
+              setJoinPasswordAsked(true)
+              setJoinState('form')
+              return
+            case 'screen':
+              setJoinState(outcome.state)
+              return
+            case 'error':
+              setJoinState('form')
+              setJoinError(describeJoinError(outcome.reason, t))
+              return
+            case 'joined':
+              hasJoinedRef.current = true
+              applyIdentity(outcome.userId)
+              // (#298) Only now may the outbox drain — see its canSend gate.
+              void outbox.resendAll()
+              // room_state (already wired in the socket effect) populates
+              // `config` from here, which unmounts the gate in favor of the
+              // editor.
+          }
+        },
+      )
+    }
+    // A disconnected socket cannot deliver the old acknowledgement. Keep the
+    // pending submit until a live connection returns a verdict.
+    pendingJoinRef.current = { roomId: id, send }
+    send()
   }, [id, applyIdentity, outbox, t, startOpenTimer, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef])
 
   // Submits the join gate's form. The name is validated here rather than in
@@ -130,6 +147,6 @@ export function useJoinGate({
 
   return {
     joinName, setJoinName, joinPassword, setJoinPassword, joinError, joinSubmitting,
-    joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef,
+    joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef, pendingJoinRef,
   }
 }

@@ -1,3 +1,4 @@
+import { emitRoomState } from './emitRoomState.js'
 import type { Socket, DefaultEventsMap } from 'socket.io'
 import type { FastifyBaseLogger } from 'fastify'
 import type { ClientToServerEvents, ServerToClientEvents } from '@grafetto/shared'
@@ -50,7 +51,7 @@ export function registerBoardObserver(socket: ObserverSocket, log: FastifyBaseLo
       // No await between subscription and snapshot: no live operation gap.
       void socket.join(lessonChannel(lessonId as string))
       void socket.join(roomId)
-      socket.emit('room_state', getRoomSnapshot(roomId, lastKnownSeq, socket.data.userId!, replay)!)
+      emitRoomState(socket, getRoomSnapshot(roomId, lastKnownSeq, socket.data.userId!, replay)!)
       ack({ ok: true, userId: socket.data.userId! })
     } catch (err) {
       log.error({ err, roomId }, 'board observer admission failed')

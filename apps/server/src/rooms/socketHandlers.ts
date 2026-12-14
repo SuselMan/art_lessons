@@ -1,3 +1,4 @@
+import { emitRoomState } from './emitRoomState.js'
 import { randomUUID } from 'node:crypto'
 import { acceptBoardInvitation, inviteToBoard } from './classroom.js'
 import { registerAssignmentCanvasHistory } from './assignmentCanvasHistory.js'
@@ -229,7 +230,7 @@ export async function evacuateBoard(io: AppServer, lessonId: string, boardId: st
     if (!result.ok) continue
     socket.join(lessonId)
     const snapshot = getRoomSnapshot(lessonId, undefined, userId, replay)
-    if (snapshot) socket.emit('room_state', snapshot)
+    if (snapshot) emitRoomState(socket, snapshot)
     io.to(lessonChannel(lessonId)).except(socket.id).emit('peer_board_changed', { userId, boardId: lessonId, assignmentId: null })
   }
 }
@@ -641,7 +642,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         socket.join(room.id)
         socket.join(lessonChannel(room.id))
         const snapshot = getRoomSnapshot(room.id, lastKnownSeq, userId)
-        if (snapshot) socket.emit('room_state', snapshot)
+        if (snapshot) emitRoomState(socket, snapshot)
         if (snapshot?.room.voiceEnabled) socket.emit('voice_presence', voicePresence(io, room.id))
 
         log.info({ socketId: socket.id, roomId: room.id, userId }, 'socket created room')
@@ -775,7 +776,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // order, before yielding back to the event loop (#36). Socket.io/Node
         // run all of this on one thread with no `await` in between, so no
         // 'operation' from another socket can be relayed to the room between
-        // `socket.join` and `socket.emit('room_state', ...)` — this socket is
+        // `socket.join` and `emitRoomState` — this socket is
         // already a member by the time any such relay could happen, and the
         // snapshot read happens before that relay's write, so nothing is
         // double-delivered or lost.
@@ -786,7 +787,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         socket.join(roomId)
         socket.join(lessonChannel(lessonId))
         const snapshot = getRoomSnapshot(roomId, lastKnownSeq, userId, replay)
-        if (snapshot) socket.emit('room_state', snapshot)
+        if (snapshot) emitRoomState(socket, snapshot)
         if (snapshot?.room.voiceEnabled) socket.emit('voice_presence', voicePresence(io, lessonId))
         // (#176) Someone the lesson already had, now on a different board, is
         // announced as having moved; everyone else — first join or a reconnect

@@ -26,7 +26,7 @@ export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>
  *  listed here on its own is what this function adds around them. */
 export type RoomSocketDeps =
   & Pick<JoinFlowDeps,
-    | 'routeAssignmentCanvas' | 'shownAssignmentCanvas' | 'isCreator' | 'creatorDraft' | 'applyIdentity' | 'setRoomContentReady' | 'hasJoinedRef' | 'lastJoinAttemptRef'
+    | 'routeAssignmentCanvas' | 'shownAssignmentCanvas' | 'isCreator' | 'creatorDraft' | 'applyIdentity' | 'setRoomContentReady' | 'hasJoinedRef' | 'lastJoinAttemptRef' | 'pendingJoinRef'
     | 'myDisplayNameRef' | 'outboxRef' | 'wantedBoardRef' | 'boardIdRef' | 'socketBoardRef' | 'isOwnerRef' | 'tRef'>
   & Pick<RoomStateDeps<PencilEngineAPI>,
     | 'holdReviewArrivals' | 'replaceUrl' | 'enterBoard' | 'awaitPaper' | 'markJoinRestoreDone' | 'clearRestoreFailure' | 'restoreCatchup'
@@ -40,7 +40,7 @@ export type RoomSocketDeps =
      *  without the socket being rebuilt, so the first join uses this one. */
     sessionId: string
     /** Makes the socket. A parameter so a test can hand in a fake. */
-    openSocket: () => RoomSocket
+    openSocket: (auth: { roomStateChunks: true; observeLessonId?: string }) => RoomSocket
     engineRef: RefObject<PencilEngineAPI | null>
     /** Published: the live socket, for every hook that emits over it. */
     socketRef: RefObject<RoomSocket | null>
@@ -83,10 +83,11 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   firstRoomStateReceivedRef.current = false
   setBrushRoomScope(id)
 
-  const socket = openSocket()
   const observing = observerLessonId()
+  const socket = openSocket(observing === null
+    ? { roomStateChunks: true }
+    : { roomStateChunks: true, observeLessonId: observing })
   if (observing !== null) {
-    socket.auth = { observeLessonId: observing }
     document.documentElement.dataset.boardObserver = ''
   }
   socketRef.current = socket
@@ -221,7 +222,9 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('boards_reordered',           ordered(board.boards_reordered))
   socket.on('board_deleted',              ordered(board.board_deleted))
   socket.on('connect',                    handleConnect)
-  socket.on('room_state',                 ordered(async state => {
+  let tailOperations: Operation[] = []
+  let partialOperation = ''
+  const dispatchRoomState = ordered(async (state: Parameters<ServerToClientEvents['room_state']>[0]) => {
     if (deps.shownAssignmentCanvas?.()) await deps.beforeTransportRestore?.()
     return handleRoomState(state)
   }, state => {
@@ -237,7 +240,18 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
       void loadBrushLibrary().catch(error => console.warn('Room brush metadata unavailable', error))
     }
     return state.tailOperations.map(presetFor)
-  },state=>state.tailOperations.map(op=>op.type==='stroke'?op.brushSource:undefined)))
+  },state=>state.tailOperations.map(op=>op.type==='stroke'?op.brushSource:undefined))
+  socket.on('room_state_tail', fragment => {
+    const lines = (partialOperation + fragment).split('\n')
+    partialOperation = lines.pop()!
+    for (const line of lines) tailOperations.push(JSON.parse(line) as Operation)
+  })
+  socket.on('room_state', state => {
+    const operations = tailOperations
+    tailOperations = []
+    partialOperation = ''
+    dispatchRoomState(operations.length ? { ...state, tailOperations: operations } : state)
+  })
   socket.on('operation_confirmed',        ordered(message => {
     const apply = () => handleOperationConfirmed(message)
     if (deps.deferTransportConfirmation) deps.deferTransportConfirmation(apply)
@@ -257,7 +271,11 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('join_request_created',       ordered(control.join_request_created))
   socket.on('join_request_resolved',      ordered(control.join_request_resolved))
   socket.on('kicked',                     ordered(control.kicked))
-  socket.on('disconnect',                 handleDisconnect)
+  socket.on('disconnect', reason => {
+    tailOperations = []
+    partialOperation = ''
+    handleDisconnect(reason)
+  })
   socket.on('connect_error',              handleConnectError)
 
   return () => {

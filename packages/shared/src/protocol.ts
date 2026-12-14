@@ -270,6 +270,8 @@ export function isTransientReject(reason: RejectReason): boolean {
 }
 
 export type ServerToClientEvents = {
+  // Newline-delimited replay JSON, complete when room_state arrives.
+  room_state_tail: (fragment: string) => void;
   // `latestSnapshotSeq` is null until anyone has stored a snapshot for this
   // room (short rooms) — `tailOperations` is then simply the room's entire
   // history, same shape/behavior as before the #149 epic. Once non-null the

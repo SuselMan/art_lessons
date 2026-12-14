@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { createRoom, joinRoom, PASSWORD_INPUT, waitForRoomReady } from '../support/room'
+import { createRoom, drawStroke, joinRoom, operations, PASSWORD_INPUT, waitForOperations, waitForRoomReady } from '../support/room'
 
 const NAME_INPUT = 'form input[type="text"]'
 const SUBMIT = 'form button[type="submit"]'
@@ -46,6 +46,43 @@ test.describe('the join gate', () => {
       releaseState()
       await waitForRoomReady(guest)
       await expect(joining).toHaveCount(0)
+    } finally {
+      await student.close()
+    }
+  })
+
+  test('retries the first join when the transport closes before the reply', async ({ page, browser }) => {
+    const roomId = await createRoom(page)
+    await waitForRoomReady(page)
+    await drawStroke(page, [[180, 160], [240, 190]])
+    await waitForOperations(page, 'stroke')
+    const student = await browser.newContext()
+    try {
+      const guest = await student.newPage()
+      let dropped = false
+      let sawTail = false
+      await guest.routeWebSocket(/socket\.io/, ws => {
+        const server = ws.connectToServer()
+        let interrupted = false
+        server.onMessage(message => {
+          if (interrupted) return
+          if (String(message).startsWith('42["room_state_tail",')) sawTail = true
+          if (!dropped && String(message).startsWith('42["room_state",')) {
+            dropped = interrupted = true
+            void ws.close({ code: 1011, reason: 'E2E transport failure' })
+            void server.close()
+            return
+          }
+          ws.send(message)
+        })
+      })
+      await guest.goto(`/room/${roomId}`)
+      await guest.locator(NAME_INPUT).first().fill('Reconnecting guest')
+      await guest.locator(SUBMIT).click()
+      await expect.poll(() => dropped).toBe(true)
+      expect(sawTail).toBe(true)
+      await waitForRoomReady(guest)
+      await expect.poll(async () => (await operations(guest)).filter(op => op.type === 'stroke').length).toBe(1)
     } finally {
       await student.close()
     }

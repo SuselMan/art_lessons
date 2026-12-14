@@ -57,6 +57,7 @@ function setup() {
     roomContentReadyRef: { current: false },
     hasJoinedRef: { current: false },
     lastJoinAttemptRef: { current: null },
+    pendingJoinRef: { current: null },
     myDisplayNameRef: { current: 'Ann' },
     tRef: { current: (key: string) => key },
     retryJoinRef: { current: () => {} },
@@ -198,7 +199,7 @@ describe('connectRoomSocket (#493)', () => {
       'boards_reordered', 'connect', 'connect_error', 'disconnect', 'join_request_created', 'join_request_resolved',
       'kicked', 'lesson_state', 'operation_confirmed', 'palette_updated', 'participant_frozen_changed',
       'participant_hand_changed', 'peer_board_changed', 'peer_joined', 'peer_left', 'peer_stroke_live',
-      'peer_stroke_live_end', 'room_brush_selection_changed', 'room_closed_changed', 'room_frozen_changed', 'room_state', 'room_tools_changed', 'room_voice_enabled',
+      'peer_stroke_live_end', 'room_brush_selection_changed', 'room_closed_changed', 'room_frozen_changed', 'room_state', 'room_state_tail', 'room_tools_changed', 'room_voice_enabled',
     ])
   })
 

@@ -59,6 +59,7 @@ export interface JoinFlowDeps {
   applyIdentity: (userId: string) => void
   setRoomContentReady: (ready: boolean) => void
   hasJoinedRef: RefObject<boolean>
+  pendingJoinRef: RefObject<{ roomId: string; send: () => void } | null>
   lastJoinAttemptRef: RefObject<{ name: string; password?: string } | null>
   myDisplayNameRef: RefObject<string>
   latestKnownSeqRef: RefObject<number>
@@ -87,7 +88,7 @@ export function createJoinFlow({
   routeAssignmentCanvas, shownAssignmentCanvas, beforeTransportRestore,
   id, isCreator, creatorDraft, joinRoom, createRoom, isCurrentSocket, noteConnected,
   applyIdentity, setRoomContentReady,
-  hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, latestKnownSeqRef, lastConfirmedSeqRef, outboxRef,
+  hasJoinedRef, lastJoinAttemptRef, pendingJoinRef, myDisplayNameRef, latestKnownSeqRef, lastConfirmedSeqRef, outboxRef,
   wantedBoardRef, boardIdRef, socketBoardRef, isOwnerRef, engineRef, streamedStrokeIdsRef, tRef,
 }: JoinFlowDeps) {
   /** The board a reconnect or a resync re-joins: the one this client is on
@@ -237,10 +238,13 @@ export function createJoinFlow({
       return
     }
 
-    // Joiner path: the first connect waits for the join-gate form to submit
-    // (see handleJoinSubmit). A later reconnect replays the same
-    // credentials automatically so an already-joined user isn't dropped
-    // back to the gate.
+    // A gate submit can be waiting for its first connection or an ack lost
+    // during a disconnect. Its callback owns the access verdict.
+    if (pendingJoinRef.current?.roomId === id) {
+      pendingJoinRef.current.send()
+      return
+    }
+    // Established participants rejoin their current board after a drop.
     if (hasJoinedRef.current && lastJoinAttemptRef.current) {
       joinRoom(
           { roomId: currentBoard(), ...lastJoinAttemptRef.current, lastKnownSeq: latestKnownSeqRef.current || undefined },

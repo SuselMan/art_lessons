@@ -1380,7 +1380,7 @@ function RoomEditor() {
   // (#493) The form, its screens and the attempt — see useJoinGate.
   const {
     joinName, setJoinName, joinPassword, setJoinPassword, joinError, joinSubmitting,
-    joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef,
+    joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef, pendingJoinRef,
   } = useJoinGate({
     id, myDisplayName, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef,
     applyIdentity, outbox, startOpenTimer,
@@ -1408,7 +1408,7 @@ function RoomEditor() {
       // Same-origin: the Vite dev server proxies /socket.io to apps/server
       // (see vite.config.ts) — works under both `npm run dev` (https, needed
       // for AudioWorklet-based sound experiments) and `npm run dev:http`.
-      openSocket: () => io({ withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io` }),
+      openSocket: auth => io({ auth, withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io` }),
       onConnectionChange: next => {
         setConnected(next)
         if (next) setEverConnected(true)
@@ -1425,7 +1425,7 @@ function RoomEditor() {
       deferTransportConfirmation: deferTransport,
       ...stream, engineRef, socketRef, switchBoardRef, requestFullResyncRef, outboxRef,
       boardIdRef, wantedBoardRef, socketBoardRef, isOwnerRef, roomContentReadyRef,
-      hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, tRef, retryJoinRef, setJoinState, queryClient,
+      hasJoinedRef, lastJoinAttemptRef, myDisplayNameRef, tRef, retryJoinRef, pendingJoinRef, setJoinState, queryClient,
       firstRoomStateReceivedRef, awaitingSeededBoardStateRef, pendingSnapshotRef, snapshotGateRef, previewScheduleRef,
       replaceUrl: path => navigateRef.current(path, { replace: true }),
       holdReviewArrivals: () => replayGateRef.current.begin(),
@@ -1466,7 +1466,7 @@ function RoomEditor() {
     // useBoardOutbox and useBoardStream now, so the lint rule asks for them: a
     // useState setter, useRef objects and an object of refs, all stable for
     // the component's life — naming them can never tear the socket down.
-    setJoinState, retryJoinRef, previewScheduleRef, snapshotGateRef, snapshotUploaderRef, outboxRef, stream,
+    setJoinState, retryJoinRef, pendingJoinRef, previewScheduleRef, snapshotGateRef, snapshotUploaderRef, outboxRef, stream,
     // (#176) Deliberately absent: `outbox` and `snapshotUploader` (per board,
     // read through refs), `navigate` (changes with the URL this effect itself
     // rewrites) and `boardId` (a page turn is not a new socket).

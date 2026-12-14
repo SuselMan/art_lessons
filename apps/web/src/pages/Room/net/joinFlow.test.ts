@@ -41,6 +41,7 @@ function setup(patch: Partial<JoinFlowDeps> = {}) {
     setRoomContentReady: vi.fn(),
     hasJoinedRef: { current: false },
     lastJoinAttemptRef: { current: null },
+    pendingJoinRef: { current: null },
     myDisplayNameRef: { current: 'Ann' },
     latestKnownSeqRef: { current: 0 },
     lastConfirmedSeqRef: { current: 0 },
