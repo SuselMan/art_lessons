@@ -54,6 +54,23 @@ export function planSnapshotReplay(
     else gestures.set(op.strokeId, [op])
   }
   const cutoff = new Map<string, number>()
+  const candidatesByLayer = new Map<string, SnapshotCandidate[]>()
+  for (const candidate of candidates) {
+    const layer = candidatesByLayer.get(candidate.layerId)
+    if (layer) layer.push(candidate)
+    else candidatesByLayer.set(candidate.layerId, [candidate])
+  }
+  const invalidCandidates = new Set<SnapshotCandidate>()
+  const invalidLayers = new Set<string>()
+  const invalidateBetween = (layerId: string, from: number, until: number) => {
+    // At or after the mutation, the bitmap already includes its effect.
+    for (const candidate of candidatesByLayer.get(layerId) ?? []) {
+      if (from <= candidate.seq && candidate.seq < until) {
+        invalidCandidates.add(candidate)
+        invalidLayers.add(layerId)
+      }
+    }
+  }
   const historyLayers = new Set<string>()
   const unresolvedTargets = new Set<string>()
   let replayStructure = false
@@ -91,21 +108,19 @@ export function planSnapshotReplay(
       ? (strokeGestures.get(target.userId)?.get(target.strokeId) ?? [])
         .filter(op => (op.seq ?? 0) < (change.seq ?? Infinity))
       : [target]
-    for(const read of dependentReadOperations(readOperations,targets))for(const layerId of pixelLayers(read)){
-      if(candidates.some(s=>s.layerId===layerId&&(read.seq??0)<=s.seq&&s.seq<(change.seq??0)))before(layerId,read.seq??0)
+    for (const read of dependentReadOperations(readOperations, targets)) {
+      for (const layerId of pixelLayers(read)) invalidateBetween(layerId, read.seq ?? 0, change.seq ?? 0)
     }
-    for (const materialTarget of targets) for (const layerId of pixelLayers(materialTarget)) {
-      // Controls already represented in the candidate do not invalidate it.
-      if (candidates.some(s => s.layerId === layerId
-        && (materialTarget.seq ?? 0) <= s.seq && s.seq < (change.seq ?? 0))) {
-        before(layerId, materialTarget.seq ?? 0)
+    for (const materialTarget of targets) {
+      for (const layerId of pixelLayers(materialTarget)) {
+        invalidateBetween(layerId, materialTarget.seq ?? 0, change.seq ?? 0)
       }
     }
   }
   const select = (): SnapshotCandidate[] => {
     const selected = new Map<string, SnapshotCandidate>()
     for (const s of candidates) {
-      if (historyLayers.has(s.layerId)) continue
+      if (historyLayers.has(s.layerId) || invalidCandidates.has(s)) continue
       if (s.seq >= (cutoff.get(s.layerId) ?? Infinity)) continue
       if (!selected.has(s.layerId) || selected.get(s.layerId)!.seq < s.seq) selected.set(s.layerId, s)
     }
@@ -131,6 +146,8 @@ export function planSnapshotReplay(
   }
   const snapshots = select()
   const coverage = new Map(snapshots.map(s => [s.layerId, s.seq]))
-  for (const [layerId] of cutoff) if (!coverage.has(layerId)) historyLayers.add(layerId)
+  for (const layerId of [...cutoff.keys(), ...invalidLayers]) {
+    if (!coverage.has(layerId)) historyLayers.add(layerId)
+  }
   return { snapshots, coverage, historyLayers, unresolvedTargets, ...(replayStructure ? { replayStructure: true as const } : {}) }
 }

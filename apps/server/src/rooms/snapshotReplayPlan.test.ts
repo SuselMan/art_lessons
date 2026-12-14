@@ -23,6 +23,24 @@ describe('snapshot history dependency selection', () => {
   it('includes the boundary mutation in snapshot state and uses it until a later change', () => {
     expect(planSnapshotReplay([snapshot(5)], [stroke('s', 3), change('u', 5, 's')]).coverage.get('L')).toBe(5)
   })
+  it('keeps the newest snapshot if a superseded snapshot predates the undo', () => {
+    const p = planSnapshotReplay([snapshot(8), snapshot(5), snapshot(2)], [
+      stroke('s', 3), change('u', 6, 's'),
+    ])
+    expect(p.snapshots).toEqual([snapshot(8)])
+    expect(p.historyLayers.size).toBe(0)
+  })
+  it('keeps the bitmap of a projected reader baked after its source undo', () => {
+    const read: Operation = {
+      ...stroke('read', 4, 'T'), type: 'stroke',
+      brushSource: { version: 1, projection: [{ id: 'L', opacity: 1 }] },
+    }
+    const p = planSnapshotReplay([snapshot(5), snapshot(5, 'T'), snapshot(8), snapshot(8, 'T')], [
+      stroke('s', 3), read, change('u', 6, 's'),
+    ])
+    expect(p.coverage).toEqual(new Map([['L', 8], ['T', 8]]))
+    expect(p.historyLayers.size).toBe(0)
+  })
   it('selects a retained snapshot before target instead of discarding all acceleration', () => {
     const p = planSnapshotReplay([snapshot(5), snapshot(2)], [stroke('s', 3), change('u', 6, 's')])
     expect(p.coverage.get('L')).toBe(2)
