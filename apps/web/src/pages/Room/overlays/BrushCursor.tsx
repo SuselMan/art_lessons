@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import type { ToolType } from '@grafetto/shared'
 
-import { DEFAULT_NIB_ANCHOR, previewDabShape, type NibAnchor, type TiltResponse } from '../../../engine'
+import { brushTipOutline, DEFAULT_NIB_ANCHOR, previewDabShape, TIP_OUTLINE_GRID, type NibAnchor, type TiltResponse } from '../../../engine'
 import { diagLog } from '../../../lib/observability/diagLog'
 import { clientToRoomPoint } from '../viewport/cameraMath'
 import type { ViewportTransform, CanvasSize } from '../viewport/pointerTransform'
@@ -17,6 +17,7 @@ interface BrushCursorProps {
    *  liner size label, or the pencil grade) — only marker's own bullet/
    *  chisel dispatch actually reads it. */
   presetName: string
+  brushResourcesReady: boolean
   /** Physical px, same value fed to engine.setSize (Room's own `sizePx`). */
   baseSize: number
   vp: ViewportTransform
@@ -45,9 +46,8 @@ const TILT_SMOOTHING = 0.2
 
 /** A brush-footprint preview that follows the pointer: an outline of the dab
  *  the current tool would lay down right now — a circle for a round nib, an
- *  ellipse at the dab's own angle for an elongated one (a chisel marker, a
- *  heavily tilted pencil/liner). It is drawn as a light stroke fenced by dark
- *  halos (see .brushCursorOutline) so it stays legible over blank paper and
+ *  ellipse for an elongated nib, a rectangle, or the contour of a bitmap
+ *  mask. It is drawn as a light stroke fenced by dark halos (see .brushCursorOutline) so it stays legible over blank paper and
  *  dark graphite alike. That used to be a solid white fill with
  *  `mix-blend-mode: difference` instead; it flickered on every stroke on
  *  Android because the blend has to re-read a WebGL backdrop that is actively
@@ -94,11 +94,14 @@ const TILT_SMOOTHING = 0.2
  *  instead of showing continuously the way mouse/pen hover does. */
 export function BrushCursor({
   vpRef, tool, presetName, baseSize, vp, config, nibAngleRadians = 0, nibAnchor = DEFAULT_NIB_ANCHOR,
-  tiltResponse,
+  tiltResponse, brushResourcesReady,
 }: BrushCursorProps) {
   const layerRef = useRef<HTMLDivElement>(null)
   const circleRef = useRef<HTMLDivElement>(null)
   const touchActiveRef = useRef(false)
+  const tipOutline = useMemo(() => tool === 'digitalBrush' && brushResourcesReady
+    ? brushTipOutline(presetName)
+    : '', [tool, presetName, brushResourcesReady])
 
   // One screen pixel, said in the world units this layer is drawn in — the
   // unit `.brushCursorOutline` builds its whole ring out of. See that rule for
@@ -119,10 +122,10 @@ export function BrushCursor({
   // also throw away the cached bounding-rect below. Same reasoning as
   // Room's own #37 cursor-broadcast effect.
   const stateRef = useRef({
-    tool, presetName, baseSize, vp, config, nibAngleRadians, nibAnchor, tiltResponse,
+    tool, presetName, baseSize, vp, config, nibAngleRadians, nibAnchor, tiltResponse, tipOutline,
   })
   stateRef.current = {
-    tool, presetName, baseSize, vp, config, nibAngleRadians, nibAnchor, tiltResponse,
+    tool, presetName, baseSize, vp, config, nibAngleRadians, nibAnchor, tiltResponse, tipOutline,
   }
 
   useEffect(() => {
@@ -199,7 +202,7 @@ export function BrushCursor({
       const {
         tool: curTool, presetName: curPreset, baseSize: curBaseSize, vp: curVp, config: curConfig,
         nibAngleRadians: curMarkerAngle, nibAnchor: curMarkerAnchor,
-        tiltResponse: curTiltResponse,
+        tiltResponse: curTiltResponse, tipOutline: curTipOutline,
       } = stateRef.current
 
       const rect = rectCache ??= el.getBoundingClientRect()
@@ -223,6 +226,7 @@ export function BrushCursor({
       const longAxis = size * Math.max(aspectRatio, 1)
       const shortAxis = size
 
+      circle.toggleAttribute('data-tip-outline', !!curTipOutline && Math.min(longAxis, shortAxis) * curVp.zoom >= 8)
       circle.style.display = 'block'
       circle.style.width = `${longAxis}px`
       circle.style.height = `${shortAxis}px`
@@ -269,7 +273,15 @@ export function BrushCursor({
 
   return (
     <div ref={layerRef} className={styles.brushCursorLayer}>
-      <div ref={circleRef} className={styles.brushCursorOutline} />
+      <div ref={circleRef} className={styles.brushCursorOutline}>
+        {tipOutline && (
+          <svg aria-hidden="true" className={styles.brushCursorTip}
+            viewBox={`0 0 ${TIP_OUTLINE_GRID} ${TIP_OUTLINE_GRID}`} preserveAspectRatio="none">
+            <path d={tipOutline} vectorEffect="non-scaling-stroke" />
+            <path d={tipOutline} vectorEffect="non-scaling-stroke" />
+          </svg>
+        )}
+      </div>
     </div>
   )
 }

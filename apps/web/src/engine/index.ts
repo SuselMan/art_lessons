@@ -258,6 +258,8 @@ export {
 } from './src/presets/watercolorPigments'
 export { PRESSURE_RESPONSES, DEFAULT_PRESSURE_RESPONSE, isPressureResponse, brushPenWidth, type PressureResponse }
 
+export { brushTipOutline, TIP_OUTLINE_GRID } from './src/presets/brushTipOutline'
+
 /** Pure dab-shape query for UI overlays (brush cursor) — mirrors
  *  DabSystem._makeDab's own geometry formula (tiltMag/tiltNorm ->
  *  size/aspect/angle) exactly, but as a standalone function so a hover

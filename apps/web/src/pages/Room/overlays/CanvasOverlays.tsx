@@ -31,7 +31,7 @@ export interface CanvasOverlaysProps {
    *  screen, and what it looks like. */
   dabPreview: boolean
   brush: Pick<ComponentProps<typeof BrushCursor>,
-    'tool' | 'presetName' | 'baseSize' | 'nibAngleRadians' | 'nibAnchor' | 'tiltResponse'>
+    'tool' | 'presetName' | 'brushResourcesReady' | 'baseSize' | 'nibAngleRadians' | 'nibAnchor' | 'tiltResponse'>
   rulerVisible: boolean
   rulerMeasuring: boolean
   /** (#530) The open shape's frame and its handle gesture, or null. */

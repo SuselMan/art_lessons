@@ -1539,7 +1539,7 @@ function RoomEditor() {
       config={config} vp={vp} vpRef={vpRef} socket={socketRef.current}
       dabPreview={cursor.dabPreview}
       brush={{
-        tool: renderTool, presetName: cursorPresetName, baseSize: sizePx, nibAngleRadians: nibCanvasAngleRadians, nibAnchor,
+        tool: renderTool, presetName: cursorPresetName, brushResourcesReady, baseSize: sizePx, nibAngleRadians: nibCanvasAngleRadians, nibAnchor,
         tiltResponse,
       }}
       rulerVisible={rulerVisible} rulerMeasuring={rulerMeasuring}
