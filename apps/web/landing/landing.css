@@ -200,6 +200,18 @@ svg {
   gap: 12px;
   flex-wrap: wrap;
 }
+.hero-screenshot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #3c3740;
+  border-radius: 14px;
+  box-shadow: 0 25px 65px var(--studio-shadow);
+}
+#playground {
+  max-width: 720px;
+  margin: 32px auto 0;
+}
 .editor {
   background: #262428;
   color: #e9e6ec;
