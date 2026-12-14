@@ -1,9 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { createRoom, joinRoom } from '../support/room'
+import { createRoom } from '../support/room'
 
 const handControl = (page: Page) => page.getByRole('group', { name: 'Class and voice controls' })
   .getByRole('button', { name: /^(Raise|Lower) hand$/ })
+
+async function joinClass(page: Page, lesson: string, name: string) {
+  await page.goto(`/room/${lesson}`)
+  await page.locator('form input[type="text"]').first().fill(name)
+  await page.locator('form button[type="submit"]').click()
+  await expect(handControl(page)).toBeVisible()
+}
 
 test('raised hands reach the teacher independently of voice', { tag: '@two-browsers' }, async ({ page: teacher, browser }, testInfo) => {
   await teacher.addInitScript(() => {
@@ -20,14 +27,14 @@ test('raised hands reach the teacher independently of voice', { tag: '@two-brows
   try {
     const alice = await aliceContext.newPage()
     const bob = await bobContext.newPage()
-    await joinRoom(alice, lesson, 'Alice')
-    await joinRoom(bob, lesson, 'Bob')
+    await joinClass(alice, lesson, 'Alice')
+    await joinClass(bob, lesson, 'Bob')
     await alice.setViewportSize({ width: 390, height: 800 })
 
     const classTab = teacher.getByRole('button', { name: /^(Open|Collapse) Class/ })
-    if (await classTab.getAttribute('aria-expanded') === 'true') await classTab.click()
     // A real gesture unlocks audio under the browser's autoplay policy.
-    await teacher.keyboard.press('Tab')
+    if (await classTab.getAttribute('aria-expanded') === 'false') await classTab.click()
+    await classTab.click()
     const notes = () => teacher.evaluate(() => Number(document.documentElement.dataset.chimeNotes ?? '0'))
 
     const aliceHand = handControl(alice)
