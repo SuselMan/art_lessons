@@ -78,6 +78,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
         views.remove(id)
         outbox.dispose()
         outboxes.delete(id)
+        loading.delete(id)
         dirty.delete(id)
       }
       const id = dirty.values().next().value
@@ -106,48 +107,70 @@ export function useAssignmentCanvases(deps: Dependencies) {
       }).catch(error => console.error('Assignment canvas brush preparation failed', error))
     })
 
-    const syncRoster = () => {
-      for (const board of useRoomStore.getState().boards) {
-        if (!board.canvasFolder || loading.has(board.id) || outboxes.has(board.id)) continue
-        const id = board.id
-        views.add(id, board.name)
-        loading.add(id)
-        const outbox = createAssignmentCanvasOutbox(lessonId, id,
-          () => socketRef.current === socket ? socket : null,
-          (op, result) => {
-            if (views.activeId === id) resolveTransform(op.id)
-            if (!result.ok) console.warn('Assignment operation refused', result.reason)
-          })
-        outboxes.set(id, outbox)
-        void stream.prepare(id).then(async allowed => {
-          await brushWork
-          if (disposed || outboxes.get(id) !== outbox) return
-          if (!allowed) {
-            if (wanted.current === id) wanted.current = null
-            return
+    const loadBoard = (id: string, name: string, retry = true) => {
+      if (outboxes.has(id)) return
+      views.add(id, name)
+      loading.add(id)
+      const outbox = createAssignmentCanvasOutbox(lessonId, id,
+        () => socketRef.current === socket ? socket : null,
+        (op, result) => {
+          if (views.activeId === id) resolveTransform(op.id)
+          if (!result.ok) console.warn('Assignment operation refused', result.reason)
+        })
+      outboxes.set(id, outbox)
+
+      const load = async () => {
+        const allowed = await stream.prepare(id).catch(error => {
+          console.warn('Assignment canvas history unavailable', error)
+          return false
+        })
+        await brushWork
+        if (disposed || outboxes.get(id) !== outbox) return
+        loading.delete(id)
+        if (!allowed) {
+          stream.discard(id)
+          views.remove(id)
+          outbox.dispose()
+          outboxes.delete(id)
+          dirty.delete(id)
+          if (wanted.current === id) {
+            // A click can race a failed preload. Start with a clean history
+            // so a partially read page cannot be applied twice.
+            if (retry) loadBoard(id, name, false)
+            else wanted.current = views.activeId
           }
-          views.markLoaded(id)
-          dirty.add(id)
-          schedule()
-          await outbox.hydrate()
-          await outbox.resendAll()
-        }).catch(error => console.error('Assignment canvas history unavailable', error))
-          .finally(() => loading.delete(id))
+          return
+        }
+        views.markLoaded(id)
+        dirty.add(id)
+        schedule()
+        await outbox.hydrate()
+        await outbox.resendAll()
+      }
+      void load().catch(error => console.error('Assignment canvas outbox unavailable', error))
+    }
+
+    const syncRoster = (previous: ReturnType<typeof useRoomStore.getState>['boards'] = []) => {
+      for (const board of useRoomStore.getState().boards) {
+        if (board.canvasFolder && !previous.some(old => old.id === board.id && old.canvasFolder)) {
+          loadBoard(board.id, board.name)
+        }
       }
       schedule()
     }
     const unsubscribe = useRoomStore.subscribe((state, prev) => {
-      if (state.boards !== prev.boards) syncRoster()
+      if (state.boards !== prev.boards) syncRoster(prev.boards)
     })
     syncRoster()
 
     runtime.current = {
       active: () => views.activeId,
       route(id) {
-        const scope = useRoomStore.getState().boards.some(board => board.id === id && board.canvasFolder)
+        const scope = useRoomStore.getState().boards.find(board => board.id === id && board.canvasFolder)
         wanted.current = scope ? id : null
+        if (scope) loadBoard(scope.id, scope.name)
         if (!select(wanted.current)) schedule()
-        return scope || id === boardId
+        return Boolean(scope) || id === boardId
       },
       async restoreTransport() {
         restoringTransport = true
