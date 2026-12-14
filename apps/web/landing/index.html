@@ -341,10 +341,11 @@
           <div class="materials">
             <div class="material">
               <img
+                class="material-graphite"
                 src="./assets/material-graphite.png"
                 alt="Graphite study of a shaded egg"
-                width="484"
-                height="271"
+                width="1672"
+                height="941"
                 loading="lazy"
               />
               <div class="matbottom">
@@ -575,86 +576,28 @@
           -->
         </section>
         <section class="section collab" id="collaboration">
-          <div class="collabvisual">
-            <div class="collabtop">
-              <b>Perspective study</b
-              ><span>● 2 artists · illustrative preview</span>
-            </div>
-            <div class="collabpaper" id="collabpaper">
-              <svg
-                viewBox="0 0 340 220"
-                role="img"
-                aria-label="Perspective exercise with teacher feedback"
-              >
-                <defs>
-                  <filter id="rough">
-                    <feTurbulence
-                      type="fractalNoise"
-                      baseFrequency=".65"
-                      numOctaves="3"
-                    />
-                    <feDisplacementMap in="SourceGraphic" scale="1.3" />
-                  </filter>
-                </defs>
-                <g
-                  stroke="#56514d"
-                  stroke-width="1.8"
-                  fill="none"
-                  filter="url(#rough)"
-                >
-                  <path
-                    d="M62 65l77-31 74 31-73 34zM62 65v80l78 42 73-42V65M140 99v88"
-                  />
-                  <path
-                    d="M151 98v78m9-82v77m10-82v76m10-80v74m10-79v75m10-79v73"
-                    stroke-width=".7"
-                  />
-                </g>
-                <g
-                  class="correction"
-                  stroke="#752ae1"
-                  fill="none"
-                  stroke-width="1.4"
-                >
-                  <path
-                    d="M139 99L320 24M140 187L320 24M213 145L320 24M23 127H325"
-                  />
-                  <path d="M248 152L220 118l2 13m-2-13 13 3" />
-                  <circle cx="320" cy="24" r="3" />
-                </g>
-                <text
-                  class="correction"
-                  x="241"
-                  y="169"
-                  font-size="12"
-                  fill="#752ae1"
-                >
-                  Vanishing point
-                </text>
-              </svg>
-              <div class="cursor a"><span>Alex</span></div>
-              <div class="cursor b"><span>Sam</span></div>
-            </div>
-            <div class="collabfoot">
-              <span>Separate feedback layer</span
-              ><button
-                type="button"
-                class="smallbtn"
-                id="feedback"
-                aria-pressed="true"
-              >
-                Hide feedback
-              </button>
-            </div>
-          </div>
           <div class="sectioncopy">
-            <h2>Make art <em>together.</em></h2>
+            <div class="eyebrow">Real-time collaboration</div>
+            <h2>Draw together.<br /><em>Talk as you create.</em></h2>
             <p>
-              See each other's strokes and cursors in real time. Share a canvas,
-              not your screen. Zoom and rotate independently.
+              Share a canvas, see each other's strokes in real time, and talk with
+              built-in voice chat. Just like working side by side in an art studio.
             </p>
+            <ul class="collab-features">
+              <li>Shared canvas</li>
+              <li>Live cursors</li>
+              <li>Voice chat</li>
+            </ul>
             <a class="textlink" href="/create">Create a shared canvas ↗</a>
           </div>
+          <img
+            class="collab-image"
+            src="./assets/voice-chat.jpg"
+            alt="Three participants in voice chat, with two speaking and one muted"
+            width="1024"
+            height="1280"
+            loading="lazy"
+          />
         </section>
         <section class="section teaching" id="teaching">
           <div class="sectioncopy">
