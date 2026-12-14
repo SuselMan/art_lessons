@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 230" aria-hidden="true">
+<defs>
+<filter id="washgrain">
+<feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="noise"/>
+<feComposite in="noise" in2="SourceGraphic" operator="in" result="texture"/>
+<feBlend in="SourceGraphic" in2="texture" mode="multiply"/>
+</filter>
+</defs>
+<g opacity=".8" filter="url(#washgrain)">
+<path d="M33 53 Q56 18 94 37 T158 53 Q182 88 146 106 T76 118 Q34 112 33 53Z" fill="#b7a3d8" opacity=".65"/>
+<path d="M65 49Q100 30 144 54T160 100Q125 128 91 103T65 49Z" fill="#8b6fbd" opacity=".55"/>
+<path d="M106 75Q136 49 175 78T174 130Q135 149 108 122T106 75Z" fill="#6e8fa7" opacity=".55"/>
+</g>
+<path d="M44 177C63 150 78 146 99 161S121 200 142 175 161 145 185 157" fill="none" stroke="#29282c" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M44 178C70 148 79 150 99 164S119 199 142 176" fill="none" stroke="#29282c" stroke-width="8" stroke-linecap="round" opacity=".9"/>
+<text x="43" y="137" font-family="Georgia" font-size="10" font-style="italic" fill="#857b6b">pigment &amp; ink</text>
+</svg>

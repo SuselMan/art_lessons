@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 140" aria-hidden="true">
+<rect fill="#f3efe6" width="250" height="140"/>
+<g fill="none" stroke-linecap="round" stroke="#61507a">
+<path d="M30 85.0Q90 20.0 142 65.0T220 57.0" stroke-width="0.5" opacity="0.18"/>
+<path d="M30 85.8Q90 21.1 142 65.8T220 57.5" stroke-width="0.85" opacity="0.28"/>
+<path d="M30 86.6Q90 22.2 142 66.6T220 58.0" stroke-width="1.2" opacity="0.38"/>
+<path d="M30 87.4Q90 23.3 142 67.4T220 58.5" stroke-width="1.5499999999999998" opacity="0.48000000000000004"/>
+<path d="M30 88.2Q90 24.4 142 68.2T220 59.0" stroke-width="0.5" opacity="0.5800000000000001"/>
+<path d="M30 89.0Q90 25.5 142 69.0T220 59.5" stroke-width="0.85" opacity="0.6799999999999999"/>
+<path d="M30 89.8Q90 26.6 142 69.8T220 60.0" stroke-width="1.2" opacity="0.18"/>
+<path d="M30 90.6Q90 27.700000000000003 142 70.6T220 60.5" stroke-width="1.5499999999999998" opacity="0.28"/>
+<path d="M30 91.4Q90 28.8 142 71.4T220 61.0" stroke-width="0.5" opacity="0.38"/>
+<path d="M30 92.2Q90 29.9 142 72.2T220 61.5" stroke-width="0.85" opacity="0.48000000000000004"/>
+<path d="M30 93.0Q90 31.0 142 73.0T220 62.0" stroke-width="1.2" opacity="0.5800000000000001"/>
+<path d="M30 93.8Q90 32.1 142 73.8T220 62.5" stroke-width="1.5499999999999998" opacity="0.6799999999999999"/>
+<path d="M30 94.6Q90 33.2 142 74.6T220 63.0" stroke-width="0.5" opacity="0.18"/>
+<path d="M30 95.4Q90 34.3 142 75.4T220 63.5" stroke-width="0.85" opacity="0.28"/>
+<path d="M30 96.2Q90 35.400000000000006 142 76.2T220 64.0" stroke-width="1.2" opacity="0.38"/>
+<path d="M30 97.0Q90 36.5 142 77.0T220 64.5" stroke-width="1.5499999999999998" opacity="0.48000000000000004"/>
+<path d="M30 97.8Q90 37.6 142 77.8T220 65.0" stroke-width="0.5" opacity="0.5800000000000001"/>
+<path d="M30 98.6Q90 38.7 142 78.6T220 65.5" stroke-width="0.85" opacity="0.6799999999999999"/>
+<path d="M30 99.4Q90 39.8 142 79.4T220 66.0" stroke-width="1.2" opacity="0.18"/>
+<path d="M30 100.2Q90 40.900000000000006 142 80.2T220 66.5" stroke-width="1.5499999999999998" opacity="0.28"/>
+<path d="M30 101.0Q90 42.0 142 81.0T220 67.0" stroke-width="0.5" opacity="0.38"/>
+<path d="M30 101.8Q90 43.1 142 81.8T220 67.5" stroke-width="0.85" opacity="0.48000000000000004"/>
+<path d="M30 102.6Q90 44.2 142 82.6T220 68.0" stroke-width="1.2" opacity="0.5800000000000001"/>
+<path d="M30 103.4Q90 45.3 142 83.4T220 68.5" stroke-width="1.5499999999999998" opacity="0.6799999999999999"/>
+<path d="M30 104.2Q90 46.400000000000006 142 84.2T220 69.0" stroke-width="0.5" opacity="0.18"/>
+<path d="M30 105.0Q90 47.5 142 85.0T220 69.5" stroke-width="0.85" opacity="0.28"/>
+<path d="M30 105.8Q90 48.6 142 85.8T220 70.0" stroke-width="1.2" opacity="0.38"/>
+<path d="M30 106.6Q90 49.7 142 86.6T220 70.5" stroke-width="1.5499999999999998" opacity="0.48000000000000004"/>
+<path d="M30 107.4Q90 50.800000000000004 142 87.4T220 71.0" stroke-width="0.5" opacity="0.5800000000000001"/>
+<path d="M30 108.2Q90 51.900000000000006 142 88.2T220 71.5" stroke-width="0.85" opacity="0.6799999999999999"/>
+<path d="M30 109.0Q90 53.0 142 89.0T220 72.0" stroke-width="1.2" opacity="0.18"/>
+<path d="M30 109.8Q90 54.1 142 89.8T220 72.5" stroke-width="1.5499999999999998" opacity="0.28"/>
+</g>
+</svg>

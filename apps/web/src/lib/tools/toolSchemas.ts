@@ -1,5 +1,5 @@
 import { importedBrushes } from '../../engine/brushLibrary'
-import { hasBristleInitializationScope, MYPAINT_SCHEMA, myPaintKritaOpacityScale } from '@grafetto/shared'
+import { DEFAULT_ANNOTATION_COLOR, hasBristleInitializationScope, MYPAINT_SCHEMA, myPaintKritaOpacityScale } from '@grafetto/shared'
 import { pickerImportedBrushes } from './brushCatalog'
 
 import {
@@ -18,6 +18,7 @@ import {
 } from '@grafetto/shared'
 import { parseNumberInput } from './numberInput'
 import { expScale, type SliderScale } from './sliderScale'
+import { hexToRgb } from '../browser/color'
 import { readRoomSettings, writeRoomSettings, type KeyValueStorage } from '../browser/roomStorage'
 import { CHARCOAL_TYPE_IMAGES, MARKER_NIB_ICONS, PENCIL_GRADE_IMAGES } from './toolTypeImages'
 import { CHARCOAL_TILT_CURVES, GRAPHITE_TILT_CURVES } from './tiltResponseCurves'
@@ -845,15 +846,13 @@ const markerSchema = (): ToolSchema => ({
   // One independent color slot (own tool, not shared with pencil/color
   // pencil/liner — ADR 004 §7: "один инструмент-слот", switched via
   // ColorPicker + palette swatches, not several parallel marker slots the
-  // way pencil/color pencil are #188). Defaults to a warm marker-ish orange
-  // so it reads as visibly distinct from pencil's graphite and liner's
-  // black at a glance — not calibrated to any real Copic swatch.
+  // way pencil/color pencil are #188). The default is Grafetto's accent.
   color: {
     nameKey: 'tool.field.color',
     valueType: { kind: 'color' },
     uiControls: ['swatch'],
     quickAccess: true,
-    default: [0.95, 0.55, 0.12],
+    default: hexToRgb('#752ae1'),
   },
   // #278: chisel's nib angle used to be a hardcoded ~45° engine constant
   // (ADR 004 §1) — now a real user setting. `visibleWhen` hides both this
@@ -1550,10 +1549,7 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       valueType: { kind: 'color' },
       uiControls: ['swatch'],
       quickAccess: true,
-      // Red by default, and this is the one place a tool's default colour is
-      // chosen to *not* look like the drawing: a remark that reads as graphite
-      // is a remark the student mistakes for their own line.
-      default: [0.9, 0.28, 0.30],
+      default: hexToRgb(DEFAULT_ANNOTATION_COLOR),
     },
     // Font size in canvas units, so a note keeps its size relative to the
     // drawing rather than to the screen — the same rule the note's position
@@ -1585,7 +1581,7 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       valueType: { kind: 'color' },
       uiControls: ['swatch'],
       quickAccess: true,
-      default: [0.9, 0.28, 0.30],
+      default: hexToRgb(DEFAULT_ANNOTATION_COLOR),
     },
     size: {
       nameKey: 'tool.field.size',

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { defineConfig, type ProxyOptions } from 'vite'
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import mkcert from 'vite-plugin-mkcert'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -120,6 +120,24 @@ function apiProxy(e2e = false) {
   }
 }
 
+function publicHome(): Plugin {
+  const aliases = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const url = req.url ?? ''
+    if (url === '/' || url.startsWith('/?')) req.url = '/landing/index.html' + url.slice(1)
+    next()
+  }
+  return {
+    name: 'grafetto-public-home',
+    configureServer(server) {
+      // The editor harness uses the app entry to initialize its fixtures.
+      if (process.env.GRAFETTO_E2E_DEVICE_IP !== '1') server.middlewares.use(aliases)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(aliases)
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const useHttps = mode !== 'http'
@@ -127,8 +145,8 @@ export default defineConfig(({ mode }) => {
     build: {
       ...(sentryAuthToken ? { sourcemap: 'hidden' as const } : {}),
       // (#246) The landing is its own page, not a route of the app: it must
-      // not load the app's bundle (paper prefetch, Sentry, service worker)
-      // nor call /api. Built alongside so its try-it sheet can share the
+      // not load the app's bundle (paper prefetch, Sentry, service worker).
+      // Built alongside so its try-it sheet can share the
       // engine chunk instead of shipping a second copy.
       rollupOptions: {
         // Keep required notices from source-defined math and bundled libraries.
@@ -160,6 +178,7 @@ export default defineConfig(({ mode }) => {
           return html.replace('<!-- grafetto-logo -->', logo.replace('<svg ', '<svg aria-hidden="true" '))
         },
       },
+      publicHome(),
       react(),
       pwa,
       ...(useHttps ? [mkcert()] : []),

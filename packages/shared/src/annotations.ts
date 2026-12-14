@@ -70,7 +70,7 @@ export const MAX_ANNOTATION_TEXT_LENGTH = 500
  *  low zoom. Points, not coordinates: the flat array holds twice this. */
 export const MAX_ANNOTATION_INK_POINTS = 2000
 
-export const DEFAULT_ANNOTATION_COLOR = '#e5484d'
+export const DEFAULT_ANNOTATION_COLOR = '#752ae1'
 /** Screen pixels — see AnnotationShape on why text is measured differently
  *  from ink. Sized like the interface's own body text, because that is what a
  *  remark is: a sentence, not a heading. */

@@ -149,6 +149,7 @@ export interface ApiRoutes {
 
   // ── identity (authRoutes.ts, sessions.ts) ──────────────────────────────
   'GET /api/me': { response: Me }
+  'GET /api/auth/session': { response: { signedIn: boolean } }
   'POST /api/auth/code/request': { body: { email: string; locale?: string }; response: RequestedLoginCode }
   'POST /api/auth/code/verify': { body: { email: string; code: string }; response: Me }
   'POST /api/auth/logout': { response: Me }

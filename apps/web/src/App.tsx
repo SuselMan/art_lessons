@@ -11,6 +11,7 @@ import { queryClient } from './lib/api/queryClient'
 import { importRoomPage } from './pages/Room/roomChunk'
 import { useSettingsStore } from './stores/settingsStore'
 import { useT } from './i18n'
+import { isLoggedIn, useAuth } from './lib/api/authState'
 import { useBanned } from './lib/api/banned'
 
 // Route-level code splitting (#130): Room alone pulls in the WebGL pencil
@@ -74,6 +75,12 @@ function Banned() {
   )
 }
 
+function AppHome() {
+  const { me, loading } = useAuth()
+  if (loading) return <RouteFallback />
+  return <Navigate to={isLoggedIn(me) ? '/my-lessons' : '/create'} replace />
+}
+
 export function App() {
   usePaperPrefetch()
   const banned = useBanned()
@@ -95,7 +102,7 @@ export function App() {
             <Suspense fallback={<RouteFallback />}>
               {banned ? <Banned /> : <Routes>
               <Route path="/brush-preview-renderer" element={<BrushPreviewRenderer />} />
-                <Route path="/" element={<Navigate to="/create" replace />} />
+                <Route path="/" element={<AppHome />} />
                 <Route path="/create" element={<CreateRoom />} />
                 <Route path="/room/:id" element={<Room />} />
                 <Route path="/login" element={<Auth />} />

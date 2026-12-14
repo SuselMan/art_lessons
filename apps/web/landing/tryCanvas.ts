@@ -1,7 +1,7 @@
 import { BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, type LayerState, type ToolType } from '@grafetto/shared'
 
 import {
-  PencilEngine, charcoalPresetString, DEFAULT_CHARCOAL_TYPE, isCharcoalNib, isCharcoalType, watercolorPresetString,
+  PencilEngine, charcoalPresetString, DEFAULT_CHARCOAL_TYPE, isCharcoalNib, isCharcoalType,
 } from '../src/engine'
 import { computeCompositeOrder } from '../src/lib/layers/layers'
 import {
@@ -21,7 +21,7 @@ import {
  *  preset string the same way Room does it (pages/Room/index.tsx, "sync tool →
  *  engine"). Only the tools offered here are covered. */
 
-export type TryTool = Extract<ToolType, 'pencil' | 'charcoal' | 'liner' | 'brushPen' | 'marker' | 'watercolor' | 'eraser'>
+export type TryTool = Extract<ToolType, 'pencil' | 'charcoal' | 'liner' | 'brushPen' | 'marker' | 'eraser'>
 
 export interface TryCanvas {
   setTool(tool: TryTool): void
@@ -43,9 +43,6 @@ function presetFor(tool: TryTool, s: ToolSettingsMap): string {
       )
     }
     case 'brushPen': return s.brushPen.pressureResponse as string
-    case 'watercolor': return watercolorPresetString(
-      'normal', { water: s.watercolor.water as number, pigment: s.watercolor.pigment as number },
-    )
     default: return s.pencil.grade as string
   }
 }

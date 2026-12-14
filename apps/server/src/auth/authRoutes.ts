@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify'
 import { apiRoute } from '../http/apiRoute.js'
 import { asString } from '../http/input.js'
 import { prisma } from '../db/prisma.js'
-import { isEmailBanned } from './bans.js'
-import { IDENTITY_COOKIE, identityCookieOptions, signIdentityToken } from './identity.js'
+import { isBanned, isEmailBanned } from './bans.js'
+import { IDENTITY_COOKIE, identityCookieOptions, signIdentityToken, verifyIdentityToken } from './identity.js'
 import { isEmailConfigured, sendEmail } from './email.js'
 import { buildLoginCodeEmail, isEmailLocale } from './loginCodeEmail.js'
 import {
@@ -49,6 +49,18 @@ function loginNonceCookieOptions() {
 export function registerAuthRoutes(app: FastifyInstance): void {
   const failedCodes = createFailedLoginLimiter(app)
   const codeRequests = createCodeRequestLimiter(app)
+
+  // The public home page can recognize a signed-in browser without creating
+  // a guest account or setting any cookies.
+  apiRoute(app, 'GET /api/auth/session', { config: { skipIdentity: true } }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const token = request.cookies[IDENTITY_COOKIE]
+    const userId = token && verifyIdentityToken(token)
+    if (!userId || isBanned(userId)) return { signedIn: false }
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+    return { signedIn: user != null && user.email !== null }
+  })
 
   // Unthrottled on purpose: a plain read, and every page load makes exactly
   // one of them (main.tsx) — a limit here would fire on people, not attackers.

@@ -21,6 +21,7 @@ function wire(root: HTMLElement): void {
   const toolbar = root.querySelector<HTMLElement>('.try-tools')
   if (!start || !stage || !canvasEl || !status || !toolbar) return
 
+  const actions = toolbar.querySelectorAll<HTMLButtonElement>('[data-action]')
   let sheet: TryCanvas | null = null
   let opening: Promise<TryCanvas | null> | null = null
   let tool: TryTool = 'pencil'
@@ -46,6 +47,7 @@ function wire(root: HTMLElement): void {
       sheet.setTool(tool)
       root.dataset.state = 'live'
       status.hidden = true
+      for (const action of actions) action.disabled = false
       return sheet
     } catch {
       // No WebGL, or the paper didn't arrive. Say so plainly and point to the
@@ -67,6 +69,16 @@ function wire(root: HTMLElement): void {
   stage.addEventListener('pointerdown', e => {
     if (e.target === stage) start.click()
   })
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-preview-tool]')) {
+    button.addEventListener('click', () => {
+      const match = toolbar.querySelector<HTMLButtonElement>(`[data-tool="${button.dataset.previewTool}"]`)
+      if (!match) return
+      match.click()
+      root.scrollIntoView()
+      match.focus({ preventScroll: true })
+    })
+  }
 
   toolbar.addEventListener('click', e => {
     const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
