@@ -85,9 +85,9 @@ export async function ensureDatabase(log: (msg: string) => void = () => {}): Pro
   }
 
   log(`e2e: recreating ${DB_CONTAINER} on port ${DB_PORT}`)
-  try { run('docker', ['rm', '-f', DB_CONTAINER]) } catch { /* nothing to remove */ }
+  try { run('docker', ['rm', '-fv', DB_CONTAINER]) } catch { /* nothing to remove */ }
   run('docker', [
-    'run', '-d', '--name', DB_CONTAINER,
+    'run', '-d', '--rm', '--name', DB_CONTAINER,
     '-e', `POSTGRES_USER=${DB_USER}`,
     '-e', `POSTGRES_PASSWORD=${DB_PASSWORD}`,
     '-e', `POSTGRES_DB=${DB_NAME}`,
@@ -118,7 +118,7 @@ export async function ensureDatabase(log: (msg: string) => void = () => {}): Pro
 
 export function removeDatabase(): void {
   try {
-    execFileSync('docker', ['rm', '-f', DB_CONTAINER], { stdio: 'ignore' })
+    execFileSync('docker', ['rm', '-fv', DB_CONTAINER], { stdio: 'ignore' })
   } catch {
     // Nothing to remove, or docker went away underneath us. Neither is worth
     // turning a green run red over.
