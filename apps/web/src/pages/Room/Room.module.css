@@ -181,7 +181,8 @@
   flex-shrink: 0;
   transition: color var(--duration-fast), background var(--duration-fast);
 }
-.headerIconBtn:hover { color: var(--color-text); background: var(--color-surface-2); }
+.headerIconBtn:disabled { opacity: 0.5; cursor: default; }
+.headerIconBtn:enabled:hover { color: var(--color-text); background: var(--color-surface-2); }
 
 /* (#509 v4) A header button that is a *mode*, not an action — lit while it is
    on, the way the toolbar lights the tool in hand. The two controls it exists

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { slow } from '../support/pace'
-import { createRoom, joinRoom } from '../support/room'
+import { createRoom, drawStroke, joinRoom, operations, waitForOperations, waitForRoomReady } from '../support/room'
 
 async function openClass(page: Page) {
   const panel = page.getByRole('region', { name: 'Class', exact: true })
@@ -60,6 +60,10 @@ test('a private assignment board opens for a classmate only after accepting the 
     await expect.poll(() => currentBoard(teacher)).toBe(lesson)
     await expect(teacherReturn).toHaveCount(0)
 
+    await waitForRoomReady(teacher)
+    await drawStroke(teacher, [[320, 300], [520, 300]])
+    await waitForOperations(teacher, 'stroke')
+
     const assignment = places.getByRole('button', { name: 'Assignment 1', exact: true })
     const assignmentIcon = assignment.locator('.material-symbols-outlined')
     const rowBackground = () => assignment.evaluate(button => getComputedStyle(button.parentElement!).backgroundColor)
@@ -70,6 +74,12 @@ test('a private assignment board opens for a classmate only after accepting the 
     await assignmentIcon.click({ timeout: slow(5_000) })
     const gallery = teacher.getByRole('region', { name: 'Assignment 1' })
     await expect(gallery).toBeVisible()
+    const undo = teacher.getByRole('button', { name: 'Undo', exact: true })
+    const redo = teacher.getByRole('button', { name: 'Redo', exact: true })
+    await expect(undo).toBeDisabled()
+    await expect(redo).toBeDisabled()
+    await teacher.keyboard.press('Control+z')
+    await teacher.keyboard.press('Control+Shift+z')
     const expectGalleryPadding = async (padding: number) => {
       const insets = await gallery.getByRole('heading', { name: 'Assignment 1' }).evaluate((heading) => {
         const panel = heading.closest('section')!.getBoundingClientRect()
@@ -87,6 +97,9 @@ test('a private assignment board opens for a classmate only after accepting the 
 
     await places.getByRole('button', { name: "Teacher's board", exact: true }).locator('.material-symbols-outlined').click({ timeout: slow(5_000) })
     await expect(gallery).toHaveCount(0)
+    await expect(undo).toBeEnabled()
+    await expect(redo).toBeEnabled()
+    expect((await operations(teacher)).filter(op => op.type === 'operation_undo' || op.type === 'operation_redo')).toHaveLength(0)
     expect(await classDock()).toBe('right')
     await teacher.getByRole('button', { name: 'Menu', exact: true }).click()
     await teacher.getByRole('menuitem', { name: 'Settings', exact: true }).click()

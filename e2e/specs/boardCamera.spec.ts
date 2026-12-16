@@ -22,6 +22,12 @@ test('zoom and rotation redraw the canvas after creating and switching boards (#
   await waitForOperations(page, 'stroke')
   const first = await page.evaluate(() => window.__roomStore!.getState().boardId)
   await page.getByRole('button', { name: /^(Open|Collapse) Boards$/ }).click()
+  const portrait = page.getByRole('region', { name: 'Boards' }).locator('img').first()
+  await expect.poll(() => portrait.evaluate(img => {
+    const { naturalWidth, naturalHeight } = img as HTMLImageElement
+    return naturalWidth > 0 && naturalHeight > naturalWidth
+  })).toBe(true)
+  await expect(portrait).toHaveCSS('object-fit', 'contain')
   await page.getByRole('button', { name: 'New board', exact: true }).click()
   await page.waitForFunction(id => window.__roomStore!.getState().boardId !== id, first)
   await waitForRoomReady(page)
@@ -45,4 +51,28 @@ test('zoom and rotation redraw the canvas after creating and switching boards (#
     await expect.poll(() => frame(page), { message: 'rotation must change the rendered sheet' }).not.toBe(beforeRotation)
   }
   expect(glErrors).toEqual([])
+})
+
+test('Fit canvas leaves the entire sheet clear of the open side panel at tablet width', async ({ page }) => {
+  await page.goto('/create')
+  await page.locator('form input[type="text"]').first().fill('Wide sheet')
+  await page.getByRole('button', { name: /rotate to landscape/i }).click()
+  await page.locator('form button[type="submit"]').click()
+  await waitForRoomReady(page)
+  await page.setViewportSize({ width: 1024, height: 768 })
+
+  const layers = page.getByRole('region', { name: 'Layers', exact: true })
+  await expect(layers).toBeVisible()
+  await page.getByRole('button', { name: 'Fit canvas', exact: true }).click()
+  const panel = await layers.boundingBox()
+  expect(panel).not.toBeNull()
+  const edges = await page.evaluate(() => {
+    const { viewport, room } = window.__roomStore!.getState()
+    const halfWidth = room!.width * viewport.zoom / 2
+    return { left: viewport.cx - halfWidth, right: viewport.cx + halfWidth }
+  })
+  const rail = await page.locator('[class*="_quickSettingsBar_"]').first().boundingBox()
+  expect(rail).not.toBeNull()
+  expect(edges.left).toBeGreaterThan(rail!.x + rail!.width)
+  expect(edges.right).toBeLessThan(panel!.x)
 })

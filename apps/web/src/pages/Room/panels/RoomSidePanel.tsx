@@ -1,7 +1,7 @@
 import type { BoardPreview } from '../useBoardPreviews'
 import { DEFAULT_PAPER_COLORS } from '@grafetto/shared'
 import { TeacherMonitor } from './TeacherMonitor'
-import { useMemo, useState, type ComponentProps } from 'react'
+import { useMemo, useState, type ComponentProps, type RefObject } from 'react'
 import clsx from 'clsx'
 
 import type { OperationDraft } from '@grafetto/shared'
@@ -29,6 +29,7 @@ export type SidePanelId = 'layers' | 'color' | 'participants' | 'boards' | 'tool
 type ClassView = ReturnType<typeof useClassView>
 
 export interface RoomSidePanelProps {
+  panelRef: RefObject<HTMLDivElement | null>
   voice: ReturnType<typeof useRoomVoice>
   /** Minimal UI's hidden chrome (#99). */
   uiHidden: boolean
@@ -65,7 +66,7 @@ export interface RoomSidePanelProps {
  *  What the store owns — the layer state and solo, the roster, the lesson's
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
-  voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
+  panelRef, voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
   classView, previews, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
@@ -206,7 +207,7 @@ export function RoomSidePanel({
   }
 
   return (
-    <div className={clsx(styles.layerPanelWrap, gridAssignmentId && canOpenGrid && styles.gallerySidePanel, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
+    <div ref={uiHidden ? undefined : panelRef} className={clsx(styles.layerPanelWrap, gridAssignmentId && canOpenGrid && styles.gallerySidePanel, uiHidden && styles.uiHidden, styles.strokeBlockable)}>
       {!isOwner && knownLessonId && teacherBoard && (
         <TeacherMonitor lessonId={knownLessonId} boardId={teacherBoard} open={monitorOpen}
           onClose={() => setMonitorOpen(false)}

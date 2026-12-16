@@ -110,6 +110,7 @@ export type PinchPhaseListener = (active: boolean) => void
 export function useViewport(
   canvas: CanvasSize | null, toolActive: RefObject<boolean>, infinite = false,
   onPinchPhase?: PinchPhaseListener,
+  sidePanelRef?: RefObject<HTMLDivElement | null>, toolRailRef?: RefObject<HTMLDivElement | null>,
 ): UseViewportResult {
   // (#22) Backed by the store now — internal architecture (rAF-throttled
   // updates, vpState ref for hot gesture math, direct DOM transform writes
@@ -509,15 +510,39 @@ export function useViewport(
     // So it keeps the locked angle and fits the page *as turned* — see
     // fitZoom, which is why the fit is computed from a bounding box now.
     const angle = useRoomStore.getState().rotationLocked ? vpState.current.angle : 0
-    const v = infinite
-      ? { cx: el.clientWidth / 2, cy: el.clientHeight / 2, zoom: deviceNativeZoom(), angle, mirror: vpState.current.mirror }
-      : {
-          cx: el.clientWidth / 2, cy: el.clientHeight / 2, angle,
-          zoom: fitZoom(el.clientWidth, el.clientHeight, c, angle), mirror: vpState.current.mirror,
+    const width = el.clientWidth
+    const height = el.clientHeight
+    if (!width || !height) return
+
+    let left = 0
+    let right = width
+    if (!infinite) {
+      // The editor panels float over the viewport. Fit between them, with
+      // camera coordinates still relative to the full drawing surface.
+      const bounds = el.getBoundingClientRect()
+      const rail = toolRailRef?.current
+      const panel = sidePanelRef?.current
+      const docks = rail ? [rail, ...Array.from(rail.children)] : []
+      if (panel) docks.push(panel)
+      for (const element of docks) {
+        const dock = element.getBoundingClientRect()
+        if (!dock.width) continue
+        if (dock.left - bounds.left < bounds.right - dock.right) {
+          left = Math.max(left, dock.right - bounds.left)
+        } else {
+          right = Math.min(right, dock.left - bounds.left)
         }
+      }
+      if (right <= left) return
+    }
+    const v = {
+      cx: (left + right) / 2, cy: height / 2, angle,
+      zoom: infinite ? deviceNativeZoom() : fitZoom(right - left, height, c, angle),
+      mirror: vpState.current.mirror,
+    }
     vpState.current = v
     useRoomStore.getState().setViewport(v)
-  }, [infinite])
+  }, [infinite, sidePanelRef, toolRailRef])
 
   // Room also calls `setVp` directly for one-off, non-gesture updates (zoom%
   // reset click, angle +/-15° buttons, 'r' key, useDragToAdjust on the zoom

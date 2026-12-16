@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from 'react'
+import { useCallback, useRef, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
 
 import type { Operation, OperationDraft } from '@grafetto/shared'
@@ -28,6 +28,8 @@ export interface OperationDispatchDeps {
   roomContentReady: boolean
   /** Frozen, closed for editing, or a board this user may only look at. */
   editingBlocked: boolean
+  /** The assignment overview covers the drawing and its history. */
+  historyBlocked: boolean
   connected: boolean
   outbox: Pick<Outbox, 'enqueue'>
   engineRef: RefObject<PencilEngineAPI | null>
@@ -57,9 +59,11 @@ export interface OperationDispatchDeps {
  *  identity, so naming it costs nothing. Their `.current` is read at call
  *  time, on purpose, and never listed. */
 export function useOperationDispatch({
-  roomContentReady, editingBlocked, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
+  roomContentReady, editingBlocked, historyBlocked, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
   syncFromLog, transformSessionRef, resetTransformSessionRef,
 }: OperationDispatchDeps) {
+  const historyBlockedRef = useRef(historyBlocked)
+  historyBlockedRef.current = historyBlocked
   const t = useT()
   const { confirm, alert: showAlert } = useConfirmDialog()
 
@@ -174,6 +178,7 @@ export function useOperationDispatch({
   // only decides whether to *ask*: undo()/redo() re-resolve their own target
   // when they actually run, so a confirmed undo still acts on current state.
   const handleUndo = useCallback(async () => {
+    if (historyBlockedRef.current) return
     const store = useRoomStore.getState()
     if (!roomContentReady && store.reviewAnnotationHistory !== null && store.annotationMode) {
       const target = reviewEntries(store.reviewAnnotationHistory).filter(entry => entry.state === 'done' && entry.op.userId === store.userId).at(-1)
@@ -199,6 +204,7 @@ export function useOperationDispatch({
       confirmLabel: t('room.undo'),
       danger: true,
     })) return
+    if (historyBlockedRef.current) return
     // Reset *after* the undo, not before: re-opening the session re-derives
     // the gizmo bounds from the layer, and doing that first would read the
     // pixels the undo is about to change. Both happen in this one task, so
@@ -211,6 +217,7 @@ export function useOperationDispatch({
       engineRef, transformSessionRef, resetTransformSessionRef])
 
   const handleRedo = useCallback(async () => {
+    if (historyBlockedRef.current) return
     const store = useRoomStore.getState()
     if (!roomContentReady && store.reviewAnnotationHistory !== null && store.annotationMode) {
       const target = reviewEntries(store.reviewAnnotationHistory).filter(entry => entry.state === 'undone' && entry.op.userId === store.userId).at(-1)
@@ -225,6 +232,7 @@ export function useOperationDispatch({
       confirmLabel: t('room.redo'),
       danger: true,
     })) return
+    if (historyBlockedRef.current) return
     // Same ordering as handleUndo above.
     if (requestStrokeHistory('redo')) return
     const redone = engineRef.current?.redo()

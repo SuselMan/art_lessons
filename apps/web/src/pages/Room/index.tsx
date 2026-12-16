@@ -785,8 +785,10 @@ function RoomEditor() {
   // gesture handlers.
   const { toastVisible: viewportToastVisible, onPinchPhase, hide: hideViewportToast } = useViewportToast()
 
+  const sidePanelRef = useRef<HTMLDivElement>(null)
+  const toolRailRef = useRef<HTMLDivElement>(null)
   const { vp, setVp, vpRef, setVpNode, vpEl, canvasWrapRef, fitCanvas, zoomBy, angleDeg, canvasTransform } =
-    useViewport(config, toolActiveRef, config?.infinite ?? false, onPinchPhase)
+    useViewport(config, toolActiveRef, config?.infinite ?? false, onPinchPhase, sidePanelRef, toolRailRef)
 
   // (#493) What "100%" means, the resets, and the drag gestures on the zoom
   // and angle readouts — see useZoomControls.
@@ -1188,7 +1190,7 @@ function RoomEditor() {
   // topics: #470 replaced a bounded room's CSS transform with a camera, and
   // these are the two halves of keeping that camera honest.
   useCanvasViewport({
-    engineRef, engineEpoch, vp, vpRef, vpEl,
+    engineRef, engineEpoch, vp, vpEl,
     infinite: config?.infinite ?? false,
     pageW: enginePageW, pageH: enginePageH,
   })
@@ -1202,7 +1204,7 @@ function RoomEditor() {
   // (#493) How an operation leaves this client — optimistic, through the
   // outbox, or refused — and undo/redo, in useOperationDispatch.
   const { dispatchOp, handleUndo, handleRedo } = useOperationDispatch({
-    roomContentReady, editingBlocked, connected, outbox: {
+    roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
       enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
@@ -1571,6 +1573,7 @@ function RoomEditor() {
         leaveRoom={leaveRoom} connected={connected} pending={outboxState.pending}
         angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} setVp={setVp} mirrorView={mirrorView}
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
+        historyBlocked={galleryOpenInClass}
         handleUndo={() => { void handleUndo() }} handleRedo={() => { void handleRedo() }}
         toggleAnnotationMode={toggleAnnotationMode}
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
@@ -1610,7 +1613,7 @@ function RoomEditor() {
             for two nearly empty columns, so the wrapper stacks them into one
             instead. Everywhere else it is `display: contents` and changes
             nothing at all: both bars keep their own absolute positioning. */}
-        <div hidden={galleryOpenInClass} className={clsx(
+        <div ref={uiHidden || galleryOpenInClass ? undefined : toolRailRef} hidden={galleryOpenInClass} className={clsx(
           styles.toolRail,
           compact && styles.toolRailCompact,
           // (#512) The wrapper carries the rail's surface in the compact shell,
@@ -1780,7 +1783,7 @@ function RoomEditor() {
 
         {/* ── Side panel (layers, color, …) ── */}
         <RoomSidePanel
-          uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
+          panelRef={sidePanelRef} uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
           voice={voice}

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffectEvent, useLayoutEffect, type RefObject } from 'react'
 
 import type { PencilEngineAPI } from '../../engine'
 import { backingStoreZoom, viewCentreWorld } from './viewport/cameraMath'
@@ -10,9 +10,7 @@ export interface CanvasViewportInput {
   engineEpoch: number
   /** The gesture layer's live viewport — see useViewport. */
   vp: Viewport
-  /** The same element the gestures are measured against. */
-  vpRef: RefObject<HTMLDivElement | null>
-  /** …and as state, which is what the size observer has to key on. */
+  /** The element the gestures and overlays are measured against. */
   vpEl: HTMLDivElement | null
   infinite: boolean
   /** The sheet's size in world units; `undefined` for an infinite room. */
@@ -20,95 +18,34 @@ export interface CanvasViewportInput {
   pageH: number | undefined
 }
 
-/** (#493) The two effects that keep the engine's camera and backing store in
- *  step with the element the gestures happen on.
- *
- *  They belong together and nowhere else: both exist because #470 stopped
- *  moving a bounded room's canvas with a CSS transform and started moving a
- *  camera inside the engine instead. One tells the engine where to look, the
- *  other how big the surface it is looking through is, and getting the two
- *  out of step is exactly the bug where the camera and the canvas disagree
- *  about how big a world unit is.
- *
- *  Takes an options object rather than seven arguments because that is what it
- *  honestly needs: this is a join between the gesture layer, the room's
- *  configuration and the engine, and pretending otherwise would only hide the
- *  seam it is being pulled through.
- *
- *  The engine is created after the first board paint. Its ref alone is not
- *  reactive: engineEpoch must trigger both synchronizations when that deferred
- *  instance arrives, even if the viewport has not moved or resized.
- */
 export function useCanvasViewport(
-  { engineRef, engineEpoch, vp, vpRef, vpEl, infinite, pageW, pageH }: CanvasViewportInput,
+  { engineRef, engineEpoch, vp, vpEl, infinite, pageW, pageH }: CanvasViewportInput,
 ): void {
-  useEffect(() => {
-    const el = vpRef.current; if (!el) return
-    {
-      // (#470) Both kinds of room take this path now — a bounded room is
-      // drawn through the same camera, so the CSS transform that used to move
-      // its canvas element is gone and the engine is told where to look
-      // instead. (vp.cx, vp.cy) is the gesture
-      // layer's own convention — screen position (relative to the
-      // viewport's own top-left, not window-absolute) of whatever world
-      // point currently sits under it — same tracked-by-delta state
-      // useViewport already produces for the bounded/CSS-pan path, just
-      // reinterpreted rather than fed through transformFor's CSS string
-      // (see useViewport's own comment). setInfiniteCamera wants the
-      // inverse: the world point at screen CENTER — see cameraMath.ts's
-      // screenToWorld (#143 factored this out of an inline hand-solved
-      // version so the overlay components below could share the exact
-      // same conversion instead of re-deriving it).
-      // (#521) `viewCentreWorld` now owns the half-a-sheet correction that
-      // used to sit here as a hand-written addition after `screenToWorld`:
-      // a paste carried in from another room aims at the same world point the
-      // camera does, and two hand-rolled copies of that correction is how the
-      // two come to disagree.
-      const { x, y } = viewCentreWorld(el.clientWidth, el.clientHeight, vp, pageW, pageH)
-      const nz = backingStoreZoom(infinite, el.clientWidth, el.clientHeight)
-      // Input history uses the authored CSS zoom, independently of rounded backing pixels.
-      engineRef.current?.setInfiniteCamera(x, y, vp.zoom / nz, vp.angle, vp.zoom, vp.mirror)
-    }
-  }, [vp, vpRef, engineEpoch])
+  // Overlays use a viewport-relative origin, whereas the engine camera
+  // needs the world point at the centre of its current drawing surface.
+  const syncCamera = useEffectEvent((width: number, height: number) => {
+    const { x, y } = viewCentreWorld(width, height, vp, pageW, pageH)
+    const nz = backingStoreZoom(infinite, width, height)
+    engineRef.current?.setInfiniteCamera(x, y, vp.zoom / nz, vp.angle, vp.zoom, vp.mirror)
+  })
 
-  // The canvas element tracks the viewport container's own size (#133 Phase 1
-  // for infinite rooms, every room since #470: a bounded room's canvas used to
-  // be its sheet, fixed for the room's lifetime, and that is exactly what made
-  // a big sheet unaffordable).
-  useEffect(() => {
-    // (#470) `vpEl` (state), not `vpRef.current`: the ref is still empty when
-    // this runs on mount, and the deps below no longer change when the room's
-    // config arrives, so a ref read here would early-return once and never be
-    // retried — leaving the backing store at the element's default 300x150
-    // while CSS stretched it across the viewport.
-    const el = vpEl
-    if (!el) return
-    // Read through the ref inside the callback rather than captured at
-    // attach time: this effect now runs on mount for every room, and the
-    // engine is created by a later effect, so a captured null would leave the
-    // backing store at the element's default 300x150 forever — the canvas
-    // stretched by CSS over a viewport it never actually rendered.
-    const applySize = (width: number, height: number): void => {
+  useLayoutEffect(() => {
+    if (!vpEl) return
+    const resize = () => {
+      const { clientWidth: width, clientHeight: height } = vpEl
       const engine = engineRef.current
-      if (!engine) return
-      // Backing store at physical-device resolution (contentRect is CSS px),
-      // so at the device-native zoom the UI calls 100% one tile texel lands
-      // on exactly one physical pixel — see deviceNativeZoom's doc comment.
-      // The element's own CSS size is set separately (width/height: 100%).
+      if (!engine || !width || !height) return
       const nz = backingStoreZoom(infinite, width, height)
-      if (width > 0 && height > 0) {
-        engine.resizeCanvas(Math.round(width / nz), Math.round(height / nz))
-      }
+      engine.resizeCanvas(Math.round(width / nz), Math.round(height / nz))
+      syncCamera(width, height)
     }
-    const observer = new ResizeObserver(entries => {
-      const entry = entries[0]
-      if (!entry) return
-      applySize(entry.contentRect.width, entry.contentRect.height)
-    })
-    observer.observe(el)
-    // The observer may already have fired while the deferred engine was absent.
-    // Also apply immediately for each new engine at the unchanged viewport size.
-    applySize(el.clientWidth, el.clientHeight)
+    const observer = new ResizeObserver(resize)
+    observer.observe(vpEl)
+    resize()
     return () => observer.disconnect()
-  }, [vpEl, engineEpoch])
+  }, [vpEl, engineEpoch, engineRef, infinite])
+
+  useLayoutEffect(() => {
+    if (vpEl?.clientWidth && vpEl.clientHeight) syncCamera(vpEl.clientWidth, vpEl.clientHeight)
+  }, [vpEl, vp, pageW, pageH])
 }

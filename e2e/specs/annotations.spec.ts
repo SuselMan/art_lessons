@@ -104,3 +104,33 @@ test.describe('annotations', () => {
     await expect.poll(() => annotations(page)).toEqual([])
   })
 })
+
+test('a pinned note stays on the same ink when the viewport resizes', async ({ page }) => {
+  await createRoom(page)
+  await waitForRoomReady(page)
+  await drawStroke(page, [[340, 300], [460, 300]], { size: 96 })
+  await waitForOperations(page, 'stroke')
+  await pickTool(page, 'annotateText')
+  await page.mouse.click(400, 300)
+  await page.keyboard.type('On the stroke')
+  await page.keyboard.press('Control+Enter')
+  await waitForOperations(page, 'annotation_add')
+
+  const pin = page.locator('[data-annotation-part="pin"]')
+  const redUnderPin = () => pin.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    const canvas = document.querySelector('canvas')!
+    const bounds = canvas.getBoundingClientRect()
+    const x = Math.floor((rect.left + rect.width / 2 - bounds.left) * canvas.width / bounds.width)
+    const y = Math.floor((rect.top + rect.height / 2 - bounds.top) * canvas.height / bounds.height)
+    const gl = canvas.getContext('webgl')!
+    const pixel = new Uint8Array(4)
+    gl.readPixels(x, canvas.height - y - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    return pixel[0]
+  })
+  const before = await redUnderPin()
+  expect(before).toBeGreaterThan(0)
+  expect(before).toBeLessThan(225)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect.poll(redUnderPin).toBeCloseTo(before, -1)
+})
