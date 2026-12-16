@@ -55,7 +55,7 @@ import { useOpenTimer } from './useOpenTimer'
 import { useLeaveGuard } from './useLeaveGuard'
 import { useToolSync } from './useToolSync'
 import { useToolColor } from './useToolColor'
-import { useToolChoice } from './useToolChoice'
+import { blockStrokeStart, useToolChoice } from './useToolChoice'
 import { useZoomControls } from './useZoomControls'
 import { useRemoteOperations } from './useRemoteOperations'
 import { useSnapshotPublishing } from './useSnapshotPublishing'
@@ -1509,10 +1509,6 @@ function RoomEditor() {
   // ── Space = hold to pan (#319, ADR 007 §4) ────────────────────────────────
   useSpaceToPan()
 
-  // ── callbacks ─────────────────────────────────────────────────────────────────
-
-  // ─────────────────────────────────────────────────────────────────────────────
-
   if (!config) {
     if (isCreator) return null
     if (copyingRoom && !joinError && joinState === 'form' && !joinPasswordAsked) return <CopyRoomGate offline={notOpen === 'offline'} pending={outboxState.pending} />
@@ -1530,8 +1526,6 @@ function RoomEditor() {
         submitting={joinSubmitting}
         onSubmit={handleJoinSubmit}
         onRetry={retryJoin}
-        // Back to this room after signing in — the link they arrived with is
-        // the only thing they have, and the lesson list would not contain it.
         returnTo={`/room/${id ?? ''}`}
       />
     )
@@ -1691,12 +1685,7 @@ function RoomEditor() {
               // .viewport's own drag handlers, so the view moves and nothing
               // paints — no second "is the hand on?" check inside the engine's
               // pointer path, which is where the two would drift apart.
-              onPointerDownCapture={e => {
-                if (brushPreparing && e.button === 0) {
-                  e.preventDefault()
-                  e.stopPropagation()
-                }
-              }}
+              onPointerDownCapture={brushPreparing ? blockStrokeStart : undefined}
               style={{
                 width: '100%', height: '100%',
                 pointerEvents: (roomContentReady && !editingBlocked && !handActive && !shapeActive) ? undefined : 'none',

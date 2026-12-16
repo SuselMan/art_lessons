@@ -3,7 +3,7 @@ import { useBrushPreviewRefresh } from './useBrushPreviewRefresh'
 import { prefetchBrushTextures, prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from '../../engine'
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
 
 import { hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
 
@@ -21,6 +21,14 @@ import {
 } from '../../stores/slices/toolSlice'
 import { drawingGroupToolFor, toggledTool } from './tools/toolChoice'
 import { useRememberedTool } from './useRememberedTool'
+
+// Keep a press that began during preparation out of the engine, even if the
+// brush becomes ready before the pointer is released.
+export function blockStrokeStart(event: PointerEvent<HTMLCanvasElement>) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  event.stopPropagation()
+}
 
 /** (#493) Which tools this room offers, every way a tool gets into a hand, and
  *  the two groups (materials, shapes) the rail and the floating panel show.
