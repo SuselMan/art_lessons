@@ -153,10 +153,11 @@ function SizeIcon({ width, height }: { width: number; height: number }) {
   )
 }
 
-export function CreateRoom() {
+export function CreateRoom({ infinitePreview = false }: { infinitePreview?: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
+  const allowInfinite = infinitePreview || new URLSearchParams(location.search).get('infinite') === '1'
   const { folderId } = (location.state as CreateRoomNavState | undefined) ?? {}
   const [brushReferences, setBrushReferences] = useState<string[]>([...DEFAULT_BRUSH_SELECTION])
   const [roomName,    setRoomName]    = useState('')
@@ -260,16 +261,12 @@ export function CreateRoom() {
       invites: access.accessMode === 'invite_only' ? access.invites : [],
     }
 
-    // (#436) Unreachable while the infinite card is disabled below, and kept
-    // deliberately: the mode still exists end to end, only its entrance is
-    // shut. Deleting this would make re-opening it a rebuild instead of a
-    // one-line revert.
     if (sizePreset === 'infinite') {
       setEntering(true)
       navigate(`/room/${id}`, {
         state: {
           room: { id, name, paper, paperColor: resolvedPaperColorHex, infinite: true, enabledTools, classVisibility, voiceEnabled },
-          password: pw, folderId, brushReferences, ...accessPayload,
+          password: pw, folderId, brushReferences: DEFAULT_BRUSH_SELECTION, ...accessPayload,
         },
       })
       return
@@ -430,18 +427,13 @@ export function CreateRoom() {
             </div>
             )
           })}
-          {/* (#436) The infinite canvas isn't part of the first release, so
-              the only way into the mode is closed here — the card stays on
-              screen, unselectable, as an announcement rather than a hole in
-              the grid. Everything downstream of it (the `infinite` preset,
-              the engine's tiled mode, rooms already created that way) is
-              untouched: re-opening it is deleting this block's disabled
-              state, not rebuilding a feature. */}
-          <div
-            key="infinite"
-            className={clsx(styles.sizeCard, styles.sizeCardDisabled)}
-            aria-disabled="true"
-            title={t('create.size.comingSoon')}
+          <button
+            type="button"
+            disabled={!allowInfinite}
+            aria-pressed={sizePreset === 'infinite'}
+            className={clsx(styles.sizeCard, !allowInfinite && styles.sizeCardDisabled, sizePreset === 'infinite' && styles.selected)}
+            title={allowInfinite ? undefined : t('create.size.comingSoon')}
+            onClick={() => setSizePreset('infinite')}
           >
             <div className={styles.sizeIconWrap}>
               <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -452,8 +444,8 @@ export function CreateRoom() {
               </svg>
             </div>
             <div className={styles.sizeName}>{t('create.size.infinite')}</div>
-            <div className={styles.comingSoon}>{t('create.size.comingSoon')}</div>
-          </div>
+            {!allowInfinite && <div className={styles.comingSoon}>{t('create.size.comingSoon')}</div>}
+          </button>
         </div>
 
         {sizePreset === 'custom' && (
@@ -528,7 +520,7 @@ export function CreateRoom() {
               label: t('create.tab.tools'),
               content: (
                 <div className={clsx(styles.tabBody, styles.panelTab)}>
-                  <BrushSetPicker value={brushReferences} onChange={setBrushReferences} />
+                  {sizePreset !== 'infinite' && <BrushSetPicker value={brushReferences} onChange={setBrushReferences} />}
                   <ToolSetPicker utilitiesOnly value={enabledTools} onChange={setEnabledTools} />
                   <Switch checked={voiceEnabled} onChange={setVoiceEnabled} label={t('voice.title')} />
                   <ClassVisibilityField value={classVisibility} onChange={setClassVisibility} />

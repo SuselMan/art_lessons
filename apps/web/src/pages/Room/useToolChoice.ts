@@ -5,7 +5,7 @@ import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
 
-import { hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
+import { DEFAULT_BRUSH_SELECTION, hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
 
 import { isFloatingPanelTool, TOOL_DISPLAY } from '../../components/FloatingToolPanel/tools'
 import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/slots'
@@ -52,8 +52,9 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // it — reads `tool`.
   useRememberedTool(roomId)
   const t = useT()
+  const infinite = useRoomStore(s => s.room?.infinite === true)
   const [galleryOpen, setGalleryOpen] = useState(false)
-  const moreBrushes = useMemo<PickerOption>(() => ({ value: 'more-brushes', icon: 'add', label: t('gallery.more'), action: () => setGalleryOpen(true) }), [t])
+  const moreBrushes = useMemo<PickerOption[]>(() => infinite ? [] : [{ value: 'more-brushes', icon: 'add', label: t('gallery.more'), action: () => setGalleryOpen(true) }], [infinite, t])
   // (#548) `undefined` for all tools, which is what every room says until
   // someone restricts it. Read straight off the room rather than mirrored into
   // a field of its own: it arrives inside `room_state` and is patched by
@@ -68,14 +69,17 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   const toolSettings = useRoomStore(s => s.toolSettings)
   const brushRevision = useRoomStore(s => s.brushLibraryRevision)
   useBrushPreviewRefresh(roomId, brushRevision)
-  const brushSelection = currentBrushSelection()
+  const brushSelection = infinite ? DEFAULT_BRUSH_SELECTION : currentBrushSelection()
   // Polling may replace these arrays with equal copies while assets are downloading.
   // Cancel only when the actual room permissions or selection change.
   const enabledToolsKey = JSON.stringify(enabledTools)
   const brushSelectionKey = JSON.stringify(brushSelection)
   useEffect(() => () => { choiceAbort.current?.abort() }, [enabledToolsKey, brushSelectionKey])
   const nativeOffered = useCallback((id: string) => !brushSelection || brushSelection.includes(`native:${id}`), [brushSelection])
-  const brushes = useMemo(() => ({ revision: brushRevision, selection: brushSelection, drawing: pickerImportedBrushes(), eraser: pickerImportedBrushes('eraser'), smudge: pickerImportedBrushes('smudge') }), [brushRevision, brushSelection])
+  const brushes = useMemo(() => ({ revision: brushRevision, selection: brushSelection, drawing: infinite ? [] : pickerImportedBrushes(),
+    eraser: infinite ? [] : pickerImportedBrushes('eraser'),
+    smudge: infinite ? [] : pickerImportedBrushes('smudge'),
+  }), [brushRevision, brushSelection, infinite])
 
   // Native digital presets are replay-only. A fresh selection uses the
   // standard Krita basic brush when available, otherwise the first paint preset.
@@ -284,16 +288,16 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     const native = PRIMARY_DRAWING_TOOLS.filter(id => id !== 'digitalBrush' && toolOffered(id)).map(id => ({
       value: id, favoriteReference: `native:${id}`, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
     }))
-    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...native, moreBrushes]
+    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...native, ...moreBrushes]
     return [...native, ...brushes.drawing.map(b => ({
       value: 'digital:' + b.descriptor.id, label: b.name,
       favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview,
-    })), moreBrushes]
+    })), ...moreBrushes]
   }, [toolOffered, t, moreBrushes, brushes, enabledTools, brushSelection])
   const roleOptions = (role: 'eraser' | 'smudge'): PickerOption[] => toolOffered(role) ? [
     ...(nativeOffered(role) ? [{ value: role, favoriteReference: `native:${role}`, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),
     ...((brushSelection || isToolEnabledInRoom(enabledTools, 'digitalBrush')) ? brushes[role] : []).map(b => ({ value: b.descriptor.id, label: b.name,
-      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview })), moreBrushes,
+      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview })), ...moreBrushes,
   ] : []
   const eraserGroupOptions = roleOptions('eraser')
   const smudgeGroupOptions = roleOptions('smudge')

@@ -1595,7 +1595,7 @@ function RoomEditor() {
           roomId={lessonId}
           soundContent={(isOwner || config?.voiceEnabled) && <VoiceSettings voice={voice} enabled={config?.voiceEnabled === true} onEnable={isOwner && connected ? () => socketRef.current?.emit('enable_room_voice') : undefined} />}
           isOwner={isOwner}
-          toolsContent={<Button size="md" variant="secondary" onClick={openGallery}><Icon name="add" />{t('gallery.more')}</Button>}
+          toolsContent={!config?.infinite && <Button size="md" variant="secondary" onClick={openGallery}><Icon name="add" />{t('gallery.more')}</Button>}
           enabledTools={enabledTools}
           onEnabledToolsChange={setRoomTools}
           classVisibility={classVisibility}
@@ -1899,7 +1899,7 @@ function RoomEditor() {
         strokeStats={strokeStats} hapticStats={hapticStats} tapDebug={tapDebug}
         engineRef={engineRef} pencilSoundRef={pencilSoundRef} tool={tool} drawingTool={drawingTool}
       />
-      <RoomBrushGallery key={boardId} open={galleryOpen} onClose={closeGallery} />
+      {!config?.infinite && <RoomBrushGallery key={boardId} open={galleryOpen} onClose={closeGallery} />}
     </div>
   )
 }

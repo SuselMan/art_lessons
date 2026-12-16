@@ -3,8 +3,7 @@ import { useCallback, type RefObject } from 'react'
 import type { PencilEngineAPI } from '../../engine'
 import { rgbToHex } from '../../lib/browser/color'
 import { useRoomStore } from '../../stores/roomStore'
-import { deviceNativeZoom } from './viewport/cameraMath'
-import { clientToCanvas } from './viewport/pointerTransform'
+import { clientToRoomPoint } from './viewport/cameraMath'
 import type { ColorCapableTool } from '../../lib/tools/toolSchemas'
 import type { Viewport } from './viewport/useViewport'
 
@@ -34,19 +33,8 @@ export function useEyedropper({
   const drawingTool = useRoomStore(s => s.drawingTool)
   const addToPalette = useRoomStore(s => s.toolSettings.eyedropper.addToPalette) as boolean
 
-  // Eyedropper (#82): consumes the next pointerdown on the canvas catcher
-  // (armed only while eyedropperActive) instead of letting it reach the
-  // canvas as a stroke. Deliberately NOT switched to clientToRoomPoint/
-  // world-space for infinite rooms like the #143 overlays below —
-  // engine.pickColor reads whatever's currently on *screen* (a
-  // gl.readPixels off the real, already-camera-composited framebuffer, see
-  // its own doc comment), not a layer's world-space content, so it needs
-  // plain canvas-backing-pixel coordinates in both modes, not world ones.
-  // For infinite rooms that's just the pointer's viewport offset scaled to
-  // the DPR-sized backing store (the canvas fills the viewport with no CSS
-  // pan transform of its own) — this used to go through clientToCanvas with
-  // the PLACEHOLDER_INFINITE_CANVAS_SIZE placeholder config, a pre-existing
-  // inaccuracy #143 explicitly left alone.
+  // The engine projects world coordinates into the composited framebuffer
+  // itself, including when the infinite camera is panned or zoomed.
   const handleEyedropperPick = useCallback((e: React.PointerEvent) => {
     // (#405) The hand outranks the tool underneath it — the same precedence
     // resolveCursor states (rule 1) and the gizmo handles follow. With it up, a
@@ -57,14 +45,7 @@ export function useEyedropper({
     const el = vpRef.current
     if (!el || !config) return
     const rect = el.getBoundingClientRect()
-    const nz = deviceNativeZoom()
-    const { x, y } = config.infinite
-      ? { x: (e.clientX - rect.left) / nz, y: (e.clientY - rect.top) / nz }
-      : clientToCanvas(
-          e.clientX, e.clientY,
-          { ...vp, cx: rect.left + vp.cx, cy: rect.top + vp.cy },
-          config,
-        )
+    const { x, y } = clientToRoomPoint(e.clientX, e.clientY, rect, vp, config)
     const engine = engineRef.current
     const picked = engine?.pickColor(x, y)
     if (picked) {

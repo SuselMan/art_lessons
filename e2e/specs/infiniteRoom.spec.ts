@@ -1,36 +1,41 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { drawStroke, waitForOperations, waitForRoomReady } from '../support/room'
+import { activeLayerId, drawStroke, hasLayerContent, operations, waitForOperations, waitForRoomReady } from '../support/room'
 
-/** (#493) An infinite room — the mode #436 took off the create screen but
- *  kept end to end, and that rooms made before it still use in production.
- *  Nothing in the suite had ever opened one.
- *
- *  Written when the canvas overlays were folded into one fragment: they used
- *  to be the same hundred lines twice, one copy for a bounded room and one,
- *  camera-transformed, for an infinite room — so only this spec says the
- *  second placement still works.
- *
- *  The room is entered the way CreateRoom enters it: navigation state
- *  carrying the creator's draft. Its card is disabled, so the state is put
- *  in place directly and handed to the router with a popstate. */
-async function createInfiniteRoom(page: Page): Promise<string> {
-  await page.goto('/create')
-  const id = `e2einf${Date.now().toString(36)}`
-  await page.evaluate(roomId => {
-    const draft = { room: { id: roomId, name: 'Infinite', paper: 'flat', infinite: true } }
-    history.pushState({ usr: draft, key: 'e2e-infinite', idx: 1 }, '', `/room/${roomId}`)
-    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
-  }, id)
-  await page.waitForURL(new RegExp(`/room/${id}$`))
-  return id
+async function createInfiniteRoom(page: Page) {
+  await page.goto('/create?infinite=1')
+  const card = page.getByRole('button', { name: 'Infinite', exact: true })
+  await card.click()
+  await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('form button[type="submit"]').click()
+  await page.waitForURL(/\/room\/[^/]+$/)
+  await waitForRoomReady(page)
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('al_locale', 'en') })
+})
+
+test('infinite creation requires an explicit preview link', async ({ page }) => {
+  for (const url of ['/create', '/create?infinite=0']) {
+    await page.goto(url)
+    await expect(page.getByRole('button', { name: /Infinite/ })).toBeDisabled()
+  }
+  await page.goto('/create?infinite=1')
+  const card = page.getByRole('button', { name: 'Infinite', exact: true })
+  await card.focus()
+  await page.keyboard.press('Enter')
+  await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await card.scrollIntoViewIfNeeded()
+  await expect(card).toBeInViewport()
+  await page.getByRole('tab', { name: 'Tools' }).click()
+  await expect(page.getByText('More brushes')).toHaveCount(0)
+})
 
 test.describe('an infinite room', () => {
   test('opens, takes a stroke, and draws its overlays over the world', async ({ page }) => {
-    await page.addInitScript(() => { localStorage.setItem('al_locale', 'en') })
     await createInfiniteRoom(page)
-    await waitForRoomReady(page)
     expect(await page.evaluate(() => window.__roomStore!.getState().room?.infinite)).toBe(true)
 
     await drawStroke(page, [[500, 400], [700, 420]])
@@ -49,6 +54,84 @@ test.describe('an infinite room', () => {
 
     // And another: the transform gizmo over the stroke.
     await page.evaluate(() => window.__roomStore!.getState().setTool('transform'))
-    await expect(page.locator('[data-transform-gizmo] polygon').first()).toBeVisible()
+    const frame = page.locator('[data-transform-gizmo] polygon').first()
+    await expect(frame).toBeVisible()
+    const bounds = await frame.boundingBox()
+    if (!bounds) throw new Error('Missing transform frame')
+    const x = bounds.x + bounds.width * 0.2
+    const y = bounds.y + bounds.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 120, y + 80, { steps: 8 })
+    await page.mouse.up()
+    await page.keyboard.press('Enter')
+    await waitForOperations(page, 'layer_transform')
   })
+})
+
+test('native strokes, undo, redo and rejoining an infinite room', async ({ page }) => {
+  await createInfiniteRoom(page)
+  const layer = await activeLayerId(page)
+  const tools = ['pencil', 'liner', 'marker', 'charcoal', 'brushPen', 'smudge', 'eraser'] as const
+  for (const [i, tool] of tools.entries()) {
+    await test.step(tool, async () => {
+      await page.evaluate(id => window.__roomStore!.getState().setTool(id), tool)
+      const y = 250 + (i % 5) * 55
+      await drawStroke(page, [[360, y], [620, y + 15]])
+      await waitForOperations(page, 'stroke', i + 1)
+      expect((await operations(page)).filter(op => op.type === 'stroke').at(-1)?.tool).toBe(tool)
+      if (i === 0) {
+        await page.keyboard.press('Control+z')
+        await expect.poll(() => hasLayerContent(page, layer)).toBe(false)
+        await page.keyboard.press('Control+Shift+z')
+        await expect.poll(() => hasLayerContent(page, layer)).toBe(true)
+      }
+    })
+  }
+  await page.reload()
+  await waitForRoomReady(page)
+  expect(await page.evaluate(() => window.__roomStore!.getState().room?.infinite)).toBe(true)
+  await expect.poll(() => hasLayerContent(page, layer)).toBe(true)
+})
+
+test('infinite canvas utilities work in world coordinates', async ({ page }) => {
+  await createInfiniteRoom(page)
+  const box = await page.locator('canvas').first().boundingBox()
+  if (!box) throw new Error('Missing canvas')
+  const select = async (tool: 'hand' | 'selection' | 'shape' | 'eyedropper' | 'fill' | 'grid') => {
+    await page.evaluate(id => window.__roomStore!.getState().setTool(id), tool)
+  }
+  const drag = async () => {
+    await page.mouse.move(box.x + 350, box.y + 250)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 520, box.y + 410, { steps: 8 })
+    await page.mouse.up()
+  }
+  await drawStroke(page, [[400, 300], [600, 300], [600, 500], [400, 500], [400, 300]])
+  await waitForOperations(page, 'stroke')
+  await page.evaluate(() => window.__roomStore!.getState().setToolSetting('pencil', 'color', [1, 1, 1]))
+  await select('eyedropper')
+  await page.mouse.click(box.x + 500, box.y + 300)
+  await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().tool)).toBe('pencil')
+  const picked = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.color as number[])
+  expect(Math.min(...picked)).toBeLessThan(0.9)
+  await select('fill')
+  await page.mouse.click(box.x + 500, box.y + 400)
+  await waitForOperations(page, 'area_fill')
+  await select('shape')
+  await drag()
+  await page.keyboard.press('Enter')
+  await waitForOperations(page, 'shape')
+  await select('selection')
+  await drag()
+  await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().selection)).not.toBeNull()
+  await page.keyboard.press('Escape')
+  await select('grid')
+  await page.evaluate(() => window.__roomStore!.getState().setToolSetting('grid', 'show', true))
+  await expect(page.locator('svg[class*="gridOverlayInfinite"] pattern')).toHaveCount(1)
+  await select('hand')
+  const camera = () => page.evaluate(() => window.__roomStore!.getState().viewport.cx)
+  const before = await camera()
+  await drag()
+  await expect.poll(camera).not.toBe(before)
 })

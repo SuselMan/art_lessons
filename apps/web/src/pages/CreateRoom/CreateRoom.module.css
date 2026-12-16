@@ -176,6 +176,7 @@
   background: var(--color-surface-2);
   transition: border-color var(--duration-fast);
 }
+.sizeCard:focus-visible,
 .paperCard:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
@@ -219,6 +220,8 @@
 }
 
 .sizeCard {
+  font: inherit;
+  color: inherit;
   position: relative; /* anchors .rotateBadge */
   display: flex;
   flex-direction: column;
