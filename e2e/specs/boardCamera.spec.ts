@@ -61,10 +61,9 @@ test('Fit canvas leaves the entire sheet clear of the open side panel at tablet 
   await waitForRoomReady(page)
   await page.setViewportSize({ width: 1024, height: 768 })
 
-  const layers = page.getByRole('region', { name: 'Layers', exact: true })
-  await expect(layers).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Collapse Layers', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Fit canvas', exact: true }).click()
-  const panel = await layers.boundingBox()
+  const panel = await page.locator('[class*="_layerPanelWrap_"]').boundingBox()
   expect(panel).not.toBeNull()
   const edges = await page.evaluate(() => {
     const { viewport, room } = window.__roomStore!.getState()
