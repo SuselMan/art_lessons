@@ -582,6 +582,7 @@ export function FloatingToolPanel({
       <div
         ref={picker.triggerRef}
         id={PANEL_DOM_ID}
+        inert={hidden}
         className={clsx(
           styles.panel,
           !position && styles.panelDefaultCorner,
