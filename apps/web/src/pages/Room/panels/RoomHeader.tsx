@@ -352,16 +352,6 @@ export function RoomHeader({
           </>
         )}
 
-        {/* Infinite rooms display (and reset to) zoom relative to the
-            device-native 1-world-unit-per-physical-pixel scale, so "100%"
-            means the drawing's actual 1:1 resolution on every screen —
-            see deviceNativeZoom's doc comment. Bounded rooms keep vp.zoom
-            as-is (their canvas backing is the fixed document size, so
-            vp.zoom already is the document scale). Both the number and the
-            reset come from `zoomPercent`/`resetZoom` above, shared with
-            #362's toast — this readout used to compute the same expression
-            twice inline, and a third copy in the toast is how the four
-            notice banners ended up needing #343. */}
         <button
           className={styles.zoomLabel}
           onPointerDown={onZoomDragDown}

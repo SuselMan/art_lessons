@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampToPage, PAGE_KEEP_ON_SCREEN_PX, worldToScreen, screenToWorld, viewCentreWorld, cameraTransformCss, visibleWorldRect, clientToRoomPoint, rotateViewportAround, pinchViewport, minZoom, deviceNativeZoom, holdAngle, fitZoom, ZOOM_MAX } from './cameraMath'
+import { clampToPage, PAGE_KEEP_ON_SCREEN_PX, worldToScreen, screenToWorld, viewCentreWorld, cameraTransformCss, visibleWorldRect, clientToRoomPoint, rotateViewportAround, pinchViewport, minZoom, backingStoreZoom, deviceNativeZoom, holdAngle, fitZoom, ZOOM_MAX } from './cameraMath'
 import type { Viewport } from './useViewport'
 
 describe('worldToScreen / screenToWorld', () => {
@@ -218,7 +218,7 @@ describe('pinchViewport (#442)', () => {
   })
 })
 
-describe('minZoom (#363)', () => {
+describe('camera resolution and minimum zoom (#363)', () => {
   // These tests run under vitest's `node` environment, which has no window —
   // deviceNativeZoom (which the infinite branch scales by) reads
   // window.devicePixelRatio live, so each case installs its own.
@@ -231,6 +231,22 @@ describe('minZoom (#363)', () => {
       else delete (globalThis as { window?: unknown }).window
     }
   }
+
+  it('renders at screen density without changing the framing at 100%', () => {
+    withDpr(2, () => {
+      expect(backingStoreZoom(1080, 810)).toBe(0.5)
+      expect(deviceNativeZoom()).toBe(1)
+      expect(minZoom(true)).toBeCloseTo(0.1)
+    })
+    withDpr(1, () => expect(backingStoreZoom(1080, 810)).toBe(1))
+  })
+
+  it('limits a dense tablet to 4 MP and never undersamples the CSS box', () => {
+    withDpr(2.75, () => {
+      expect(1400 * 900 / backingStoreZoom(1400, 900) ** 2).toBeCloseTo(4_000_000)
+      expect(backingStoreZoom(3000, 2000)).toBe(1)
+    })
+  })
 
   it('lets an infinite room zoom out to exactly the 10% its readout shows', () => {
     // The header shows vp.zoom / deviceNativeZoom() as a percentage, so the

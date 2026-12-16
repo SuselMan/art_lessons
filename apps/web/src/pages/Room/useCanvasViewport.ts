@@ -12,20 +12,19 @@ export interface CanvasViewportInput {
   vp: Viewport
   /** The element the gestures and overlays are measured against. */
   vpEl: HTMLDivElement | null
-  infinite: boolean
   /** The sheet's size in world units; `undefined` for an infinite room. */
   pageW: number | undefined
   pageH: number | undefined
 }
 
 export function useCanvasViewport(
-  { engineRef, engineEpoch, vp, vpEl, infinite, pageW, pageH }: CanvasViewportInput,
+  { engineRef, engineEpoch, vp, vpEl, pageW, pageH }: CanvasViewportInput,
 ): void {
   // Overlays use a viewport-relative origin, whereas the engine camera
   // needs the world point at the centre of its current drawing surface.
   const syncCamera = useEffectEvent((width: number, height: number) => {
     const { x, y } = viewCentreWorld(width, height, vp, pageW, pageH)
-    const nz = backingStoreZoom(infinite, width, height)
+    const nz = backingStoreZoom(width, height)
     engineRef.current?.setInfiniteCamera(x, y, vp.zoom / nz, vp.angle, vp.zoom, vp.mirror)
   })
 
@@ -35,7 +34,7 @@ export function useCanvasViewport(
       const { clientWidth: width, clientHeight: height } = vpEl
       const engine = engineRef.current
       if (!engine || !width || !height) return
-      const nz = backingStoreZoom(infinite, width, height)
+      const nz = backingStoreZoom(width, height)
       engine.resizeCanvas(Math.round(width / nz), Math.round(height / nz))
       syncCamera(width, height)
     }
@@ -43,7 +42,7 @@ export function useCanvasViewport(
     observer.observe(vpEl)
     resize()
     return () => observer.disconnect()
-  }, [vpEl, engineEpoch, engineRef, infinite])
+  }, [vpEl, engineEpoch, engineRef])
 
   useLayoutEffect(() => {
     if (vpEl?.clientWidth && vpEl.clientHeight) syncCamera(vpEl.clientWidth, vpEl.clientHeight)

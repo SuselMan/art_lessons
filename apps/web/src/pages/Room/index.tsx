@@ -1194,7 +1194,6 @@ function RoomEditor() {
   // these are the two halves of keeping that camera honest.
   useCanvasViewport({
     engineRef, engineEpoch, vp, vpEl,
-    infinite: config?.infinite ?? false,
     pageW: enginePageW, pageH: enginePageH,
   })
 

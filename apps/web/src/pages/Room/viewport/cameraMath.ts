@@ -30,57 +30,14 @@ import { clientToCanvas, type CanvasSize } from './pointerTransform'
 // mapping is screen = (vp.cx, vp.cy) + R(vp.angle) * vp.zoom * world, which
 // is exactly what worldToScreen computes.
 
-// Ceiling on the DPR this file will size the infinite canvas's backing
-// store to — see deviceNativeZoom's own comment for why an *uncapped* DPR
-// is a real perf problem, not just a quality knob. Found empirically
-// on-device (Ilya's own tablet, DPR ~2.75): 1.5 and 1.25 both still felt
-// laggy drawing on an infinite canvas; 1 (no DPR upscale at all — the
-// pre-#154 backing-store size) was the first value that felt normal again.
-// Effectively reverts #154's sharpness fix on any DPR>1 device — a
-// deliberate trade Ilya chose after confirming smaller caps didn't recover
-// enough headroom; a real fix that keeps both #154's sharpness *and*
-// tablet performance would need to cut the per-pointermove/composite cost
-// itself (e.g. dirty-rect tip/preview updates) rather than the resolution.
-const MAX_BACKING_STORE_DPR = 1
-
-/** The CSS zoom at which one world unit covers exactly one physical device
- *  pixel — 1 on a classic 96-dpi display, 1/2 on a 2x-scaled tablet, etc.,
- *  clamped to `MAX_BACKING_STORE_DPR` (see its own comment).
- *
- *  Infinite-canvas world units are document pixels (a stroke's world-space
- *  width is device-independent and shared by every peer), and tiles store
- *  content at one texel per world unit — so this zoom, not CSS 1.0, is
- *  where the drawing appears at its native 1:1 resolution. It's what an
- *  infinite room's zoom UI presents as "100%" (see Room's zoom label), what
- *  fit/reset resets to (see useViewport), and the factor between `vp.zoom`
- *  (CSS px per world unit, what all overlay/CSS math wants) and the zoom
- *  the engine renders at (physical canvas px per world unit — Room's
- *  viewport→engine sync divides by this, matching the DPR-sized canvas
- *  backing store its ResizeObserver sets up). Without this distinction,
- *  "100%" on a 2.8x-DPR tablet showed every tile texel blown up across
- *  ~2.8 physical pixels — the whole drawing (most visibly the paper grain
- *  baked into strokes) read ~2.8x coarser than its native resolution.
- *
- *  #154 sized the backing store to the *uncapped* DPR, which fixed that
- *  blur but scales the canvas's pixel count — and therefore the per-
- *  pointermove tip/preview-buffer clear+paint and every _display() full-
- *  canvas composite pass's GPU cost — with DPR². Invisible on a desktop
- *  GPU's huge fill-rate margin; on a real tablet (found on-device: DPR
- *  2.75, an otherwise-modest 1400x900 viewport ballooning to a 9.5-
- *  megapixel backing store, bigger than even an A2 bounded room's fixed
- *  2480x3508) it made drawing on an infinite canvas feel unusably laggy.
- *  Capping here (see MAX_BACKING_STORE_DPR) trades away that sharpness gain
- *  on any DPR>1 device for keeping per-frame cost bounded — confirmed on
- *  the same tablet that only a full revert to DPR-independent sizing
- *  actually fixed the lag (see the constant's own comment).
- *
- *  Read live (not cached) — devicePixelRatio changes with browser zoom and
- *  monitor moves. */
+/** Infinite rooms historically show one world unit per CSS pixel at 100%
+ *  (except when browser zoom makes DPR < 1). Keep that framing independent
+ *  of the resolution the renderer can afford. */
 export function deviceNativeZoom(): number {
-  return 1 / Math.min(window.devicePixelRatio || 1, MAX_BACKING_STORE_DPR)
+  return 1 / Math.min(window.devicePixelRatio || 1, 1)
 }
 
-/** Canvas backing-store megapixels a bounded room may use.
+/** Canvas backing-store megapixels for both room types.
  *
  *  The number comes from what the render path holds per canvas pixel: the
  *  canvas and _compositeFBO at 4 bytes each, plus the three padded squares
@@ -94,40 +51,16 @@ export function deviceNativeZoom(): number {
  *  anyone can see at that physical density. */
 const MAX_BACKING_STORE_MEGAPIXELS = 4
 
-/** The backing-store scale a bounded room renders at, as a `deviceNativeZoom`
- *  style divisor (CSS px per physical px).
- *
- *  MAX_BACKING_STORE_DPR exists for infinite rooms, where #154 found that
- *  sizing the store to an uncapped DPR made drawing unusably laggy on a
- *  2.75x tablet. That trade never applied to a bounded room, because its
- *  canvas *was* its sheet: the page rendered at its own full resolution and
- *  the browser's compositor took it down to the display at real device
- *  pixels. Viewport rendering (#470) put bounded rooms on the same canvas as
- *  infinite ones and so, silently, under the same cap — which on a 2x iPad
- *  meant rendering the whole editor at half the screen's resolution. That is
- *  what "мутно" was, and no amount of filter tuning was ever going to fix it.
- *
- *  The performance argument does not carry over either: a tablet viewport at
- *  2x is ~3.5 MP a frame, where the same room used to redraw its whole
- *  4096x4096 sheet — 16.8 MP — every frame. Full density here is several
- *  times cheaper than what it replaced.
- *
- *  What does need a limit is a very large window, which is why this is a
- *  pixel budget rather than a DPR number: the cost that matters is total
- *  backing-store pixels, not the ratio that produced them. */
-export function boundedBackingStoreZoom(viewW: number, viewH: number): number {
+/** CSS pixels per backing pixel. Both rooms render the viewport since #470.
+ *  Share the pixel budget so high-density screens keep fine detail without
+ *  returning to the uncapped tablet buffers that caused lag in #154. */
+export function backingStoreZoom(viewW: number, viewH: number): number {
   const dpr = window.devicePixelRatio || 1
   const cssPixels = Math.max(1, viewW * viewH)
   const affordable = Math.sqrt((MAX_BACKING_STORE_MEGAPIXELS * 1e6) / cssPixels)
   // Never below 1: a store smaller than the CSS box would be worse than the
   // cap this replaces, and no device benefits from it.
   return 1 / Math.max(1, Math.min(dpr, affordable))
-}
-
-/** The backing-store scale for either kind of room — see the two functions
- *  above for why they differ. */
-export function backingStoreZoom(infinite: boolean, viewW: number, viewH: number): number {
-  return infinite ? deviceNativeZoom() : boundedBackingStoreZoom(viewW, viewH)
 }
 
 /** Upper zoom limit, shared by every gesture and control that can change

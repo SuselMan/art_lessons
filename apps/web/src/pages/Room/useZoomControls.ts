@@ -21,11 +21,7 @@ export interface ZoomControlsDeps {
  *  the drag-to-adjust gestures on the zoom and angle labels. Out of Room; the
  *  camera itself is useViewport's. */
 export function useZoomControls({ vp, setVp, infinite }: ZoomControlsDeps) {
-  // Infinite rooms measure "100%" against the device-native 1-world-unit-per-
-  // physical-pixel scale rather than against `vp.zoom` directly — see
-  // deviceNativeZoom's doc comment. Both the header readout and #362's toast
-  // display and reset through these, so the two cannot drift into disagreeing
-  // about what 100% means.
+  // The header and toast share a logical zoom independent of render density.
   const zoomBase = infinite ? deviceNativeZoom() : 1
   const zoomPercent = Math.round(vp.zoom / zoomBase * 100)
   const resetZoom = useCallback(() => {

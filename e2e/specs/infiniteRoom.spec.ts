@@ -34,9 +34,17 @@ test('infinite creation requires an explicit preview link', async ({ page }) => 
 })
 
 test.describe('an infinite room', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 1000, height: 800 } })
+
   test('opens, takes a stroke, and draws its overlays over the world', async ({ page }) => {
     await createInfiniteRoom(page)
     expect(await page.evaluate(() => window.__roomStore!.getState().room?.infinite)).toBe(true)
+
+    const canvas = page.locator('canvas').first()
+    await expect.poll(() => canvas.evaluate(el =>
+      el instanceof HTMLCanvasElement && el.width === el.clientWidth * 2 && el.height === el.clientHeight * 2 && el.width > 0,
+    )).toBe(true)
+    expect(await page.evaluate(() => window.__roomStore!.getState().viewport.zoom)).toBe(1)
 
     await drawStroke(page, [[500, 400], [700, 420]])
     await waitForOperations(page, 'stroke', 1)
@@ -58,6 +66,9 @@ test.describe('an infinite room', () => {
     await expect(frame).toBeInViewport()
     const bounds = await frame.boundingBox()
     if (!bounds) throw new Error('Missing transform frame')
+    // A denser backing store must not shift the stroke relative to the pointer.
+    expect(Math.abs(bounds.x + bounds.width / 2 - (box.x + 600))).toBeLessThan(30)
+    expect(Math.abs(bounds.y + bounds.height / 2 - (box.y + 410))).toBeLessThan(30)
     const x = bounds.x + bounds.width * 0.2
     const y = bounds.y + bounds.height / 2
     await page.mouse.move(x, y)

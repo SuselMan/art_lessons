@@ -208,9 +208,7 @@ export function useViewport(
 
   // Initial fit when canvas config loads. Infinite canvas (#133 Phase 1)
   // has no fixed extent to fit — "reset to origin" instead: camera centered
-  // on world (0,0) at the device-native zoom (1 world unit = 1 physical
-  // pixel — the zoom the UI presents as 100%, see deviceNativeZoom's doc
-  // comment); see fitCanvas's same branch below.
+  // on world (0,0) at the same 100% as fitCanvas below.
   useLayoutEffect(() => {
     const el = vpEl
     if (!canvas || !el) return
