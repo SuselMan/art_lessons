@@ -262,7 +262,7 @@ export class PaperState implements PaperRead {
   }
 
   /** World-space size the baked paper texture repeats over — see
-   *  paperNoise.ts's PAPER_WORLD_SIZE for the full reasoning (coprimality
+   *  paperConstants.ts's PAPER_WORLD_SIZE for the full reasoning (coprimality
    *  with TILE_SIZE, etc.). Both kinds of room read the exact same
    *  fixed-resolution, offline-baked REPEAT texture (see load); they
    *  differ only in how far it is stretched.
@@ -270,7 +270,7 @@ export class PaperState implements PaperRead {
    *  A bounded room maps the tile across its sheet exactly once, because
    *  that is what DISPLAY_FRAG has always done for the blank-paper tint
    *  (`paperUV = v_uv`, no repeat) and the two must agree: with the tile
-   *  repeating every PAPER_WORLD_SIZE (157) here while the tint spanned the
+   *  repeating every 157 units here while the tint spanned the
    *  whole sheet, the grain a stroke bit into was an order of magnitude
    *  finer than the grain visible underneath it — the same sheet rendered
    *  at two different scales, which is exactly what it looked like.
@@ -327,13 +327,8 @@ export class PaperState implements PaperRead {
   /** (#365) Binds the paper texture to TEXTURE1 for a PAPER_COMPOSE_FRAG
    *  draw, switching it to a mip filter for the duration.
    *
-   *  The baked grain is ~13 texels per world unit (PAPER_BAKE_RESOLUTION over
-   *  PAPER_WORLD_SIZE), and this shader takes one tap per output pixel at
-   *  that pixel's world position — so it reads a single texel out of a
-   *  ~13-wide footprint even at 1 world unit = 1 pixel, and out of a
-   *  hundreds-wide one when the camera is zoomed out. That is the grain
-   *  crawl that makes an infinite room read worse than a bounded one at the
-   *  same on-screen size.
+   *  Both room types use the same viewport renderer. At small scales
+   *  a pixel covers many paper texels; filtering prevents grain crawl.
    *
    *  Switched per draw rather than set once at load because this texture is
    *  shared with the paint path (DAB_FRAG), where mip levels must never be
@@ -344,11 +339,7 @@ export class PaperState implements PaperRead {
    *
    *  Applied to the export path as well as the live one, both of which go
    *  through this shader: filtering only the screen would leave an exported
-   *  image visibly grainier than the room it was exported from.
-   *
-   *  Bounded rooms never reach either path — they display through
-   *  DISPLAY_FRAG (see the engine's _display) and are scaled by the
-   *  browser's compositor, so their paper is untouched by all of this. */
+   *  image visibly grainier than the room it was exported from. */
   bindForCompose(texelsPerPixel: number): void {
     const { gl } = this
     gl.activeTexture(gl.TEXTURE1)

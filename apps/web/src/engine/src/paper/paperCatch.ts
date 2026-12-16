@@ -89,8 +89,8 @@ export function buildPaperCatchLut(gamma: number, gain: number): number[] {
  *  disagree about what they are looking at.
  *
  *  The +1 taps wrap, because the tile is seamless and a clamped edge would put
- *  a one-texel line of wrong tooth along two sides of every repeat — at
- *  PAPER_WORLD_SIZE that is a line every 157 world units across the canvas. */
+ *  a one-texel line of wrong tooth along two sides of every repeat — visible
+ *  across the whole canvas. */
 export function buildPaperCatch(height: Uint8Array, lut: readonly number[]): Uint8Array {
   const res = Math.round(Math.sqrt(height.length))
   if (res * res !== height.length) {

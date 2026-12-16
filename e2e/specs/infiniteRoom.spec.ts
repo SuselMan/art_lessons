@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { activeLayerId, drawStroke, hasLayerContent, operations, waitForOperations, waitForRoomReady } from '../support/room'
+import { activeLayerId, createRoom, drawStroke, hasLayerContent, operations, waitForOperations, waitForRoomReady } from '../support/room'
 
 async function createInfiniteRoom(page: Page) {
   await page.goto('/create?infinite=1')
@@ -145,4 +145,44 @@ test('infinite canvas utilities work in world coordinates', async ({ page }) => 
   const before = await camera()
   await drag()
   await expect.poll(camera).not.toBe(before)
+})
+
+// Compare blank fine paper at identical camera scales, independent of fit-to-page.
+// Read the WebGL canvas directly so chrome, cursors and overlays can't add contrast.
+async function paperContrast(page: Page) {
+  return page.evaluate(async () => {
+    const engine = window.__engine!
+    await engine.paperReady()
+    const room = window.__roomStore!.getState().room!
+    const canvas = document.querySelector('canvas')!
+    const patch = document.createElement('canvas')
+    patch.width = patch.height = 192
+    const ctx = patch.getContext('2d', { willReadFrequently: true })!
+    return [0.5, 1, 2].map(zoom => {
+      engine.setInfiniteCamera(room.infinite ? 0 : room.width / 2, room.infinite ? 0 : room.height / 2, zoom, 0)
+      ctx.drawImage(canvas, (canvas.width - 192) / 2, (canvas.height - 192) / 2, 192, 192, 0, 0, 192, 192)
+      const pixels = ctx.getImageData(0, 0, 192, 192).data
+      let sum = 0, squares = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        sum += pixels[i]
+        squares += pixels[i] ** 2
+      }
+      const n = pixels.length / 4
+      return Math.sqrt(Math.max(0, squares / n - (sum / n) ** 2))
+    })
+  })
+}
+
+test('infinite paper grain stays visible at normal zoom like an A3 sheet', async ({ page }) => {
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const sheet = await paperContrast(page)
+  await createInfiniteRoom(page)
+  const infinite = await paperContrast(page)
+  console.log(JSON.stringify({ sheet, infinite }))
+  for (const [i, reference] of sheet.entries()) {
+    expect(reference).toBeGreaterThan(0)
+    expect(infinite[i]).toBeGreaterThan(reference * 0.6)
+    expect(infinite[i]).toBeLessThan(reference * 1.6)
+  }
 })

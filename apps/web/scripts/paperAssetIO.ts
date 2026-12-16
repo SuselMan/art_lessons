@@ -8,30 +8,12 @@ import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { PAPER_BAKE_RESOLUTION, PAPER_WORLD_SIZE, type PaperAssetEntry } from '../src/engine/paperBake.js'
+import { PAPER_BAKE_RESOLUTION, type PaperAssetEntry } from '../src/engine/paperBake.js'
 
-// The picker has to show paper the way the canvas does, which means sampling
-// it at the same texel-per-pixel ratio the canvas uses — not the whole tile
-// squeezed into a thumbnail. At 100% zoom one tile spans PAPER_WORLD_SIZE
-// (157) screen pixels while holding PAPER_BAKE_RESOLUTION (2048) texels, so
-// one screen pixel covers ~13 texels. Shrinking the tile to fit a thumbnail
-// instead would show a frequency the user never actually sees, and every
-// coarseness would look nearly the same in the picker.
+// Keep the picker framing stable across changes to the infinite canvas.
+// The original preview sampled a 157-unit repeat at 8x magnification.
 const PREVIEW_RESOLUTION = 256
-
-// ...but sampled at true canvas frequency the nine grain types were
-// indistinguishable in a 100px card — tried it, every one of them read as
-// flat beige. At ~13 texels per preview pixel the box filter averages the
-// grain away, which is exactly what the eye sees on a full canvas and
-// exactly what makes a picker useless. Magnifying 4x is the honest
-// compromise every drawing app makes: the *pattern* becomes legible while
-// the *contrast* stays truthful, because the tint formula is unchanged.
-// 8 is close to the practical ceiling: at this magnification one preview
-// pixel covers ~1.6 texels, so pushing further stops revealing detail and
-// starts interpolating texels that aren't there. 4 was legible but still
-// too polite to choose by.
-const PREVIEW_MAGNIFICATION = 8
-const TEXELS_PER_PREVIEW_PIXEL = PAPER_BAKE_RESOLUTION / PAPER_WORLD_SIZE / PREVIEW_MAGNIFICATION
+const TEXELS_PER_PREVIEW_PIXEL = PAPER_BAKE_RESOLUTION / (157 * 8)
 
 /** Box-averages the full-resolution height grid down to preview size. The
  *  averaging is what makes it an honest miniature rather than an aliased

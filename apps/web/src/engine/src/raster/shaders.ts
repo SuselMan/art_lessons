@@ -1,11 +1,4 @@
 import { brushDragEarlyZero } from '../watercolor/brushDragEarlyZero'
-// PAPER_WORLD_SIZE is imported rather than restated as a GLSL literal
-// because the charcoal dropout period below is derived from it: a hand-copied
-// number here would drift the moment that constant is retuned, which is
-// exactly how DAB_FRAG's finite-difference step went wrong once before (it
-// read a world-space size where it needed a texel count). paperNoise is a
-// leaf module — no engine internals come with it.
-import { PAPER_WORLD_SIZE } from '../paper/paperConstants'
 import { PAPER_TONE_AMPLITUDE } from '../paper/paperTone'
 
 // Per-dab varying parameters (pressure/tilt/opacity/aspect ratio) are
@@ -2424,7 +2417,7 @@ ${WC_NOISE_GLSL}
       // the stick, not of the sheet's dimensions, so it keeps its own fixed
       // period. Still built on gl_FragCoord + u_paperOrigin, so it stays
       // world-space and doesn't shift at an infinite canvas's tile boundaries.
-      const float CHARCOAL_BLOTCH_PERIOD = ${(PAPER_WORLD_SIZE / 0.17).toFixed(1)}; // = PAPER_WORLD_SIZE / the old 0.17 magnification
+      const float CHARCOAL_BLOTCH_PERIOD = 923.5; // Legacy 157 / 0.17, independent of paper grain.
       const float CHARCOAL_GATE_BAND = 0.14;    // deliberately wide, so a tiny numeric drift moves an edge rather than flipping a pixel
       vec2 blotchUV = (gl_FragCoord.xy + u_paperOrigin) / CHARCOAL_BLOTCH_PERIOD * u_paperScale;
       float blotch = texture2D(u_paperHeightMap, blotchUV).r;

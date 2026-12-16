@@ -1,12 +1,6 @@
 // (#365) Mip levels for the live paper grain in an infinite room.
 //
-// The grain is baked at ~13 texels per world unit (PAPER_BAKE_RESOLUTION over
-// PAPER_WORLD_SIZE) and PAPER_COMPOSE_FRAG takes one tap per output pixel at
-// that pixel's world position — so it point-samples a footprint 13 texels
-// wide even at 1 world unit = 1 pixel, and hundreds wide when zoomed out.
-// That is why an infinite room's paper crawls where a bounded room's (a
-// different program, scaled by the browser's compositor) does not.
-//
+// Both room types minify the baked paper when zoomed out.
 // The tests that matter here are the *restore* ones. This texture is shared
 // with the paint path, and mip levels must never reach it there: level
 // selection is implementation-defined, graphite deposit depends on the
@@ -58,9 +52,6 @@ describe('paper grain mip levels (#365)', () => {
   })
 
   it('leaves it on a plain filter at 1:1 too, not just when zoomed out', async () => {
-    // The switch is unconditional rather than zoom-gated (see
-    // PaperState.bindForCompose — the grain is minified at every zoom), so the
-    // restore has to hold at every zoom as well.
     const engine = await engineWithPaper(true)
     engine.setInfiniteCamera(0, 0, 1, 0)
     readCompositePixels(engine)
@@ -79,7 +70,7 @@ describe('paper grain mip levels (#365)', () => {
     }
   })
 
-  it('never asks for mips in a bounded room, which displays through another program entirely', async () => {
+  it('restores plain filtering in a bounded room too', async () => {
     const engine = await engineWithPaper(false)
     readCompositePixels(engine)
     expect(paperMipState(engine).askingForMips).toBe(false)
