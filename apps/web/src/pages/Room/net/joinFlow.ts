@@ -60,7 +60,7 @@ export interface JoinFlowDeps {
   setRoomContentReady: (ready: boolean) => void
   hasJoinedRef: RefObject<boolean>
   pendingJoinRef: RefObject<{ roomId: string; send: () => void } | null>
-  lastJoinAttemptRef: RefObject<{ name: string; password?: string } | null>
+  lastJoinAttemptRef: RefObject<{ name: string; password?: string; auto?: boolean } | null>
   myDisplayNameRef: RefObject<string>
   latestKnownSeqRef: RefObject<number>
   lastConfirmedSeqRef: RefObject<number>

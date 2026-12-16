@@ -7,7 +7,7 @@ import { DEFAULT_PALETTE_COLORS, IMPLICIT_LAYER_IDS } from '@grafetto/shared'
 
 import { isCoveredBySnapshot } from './snapshotCoverage.js'
 import { lessonStateFor } from './classroom.js'
-import { persistPalette, persistParticipant, persistRoomCreate } from './roomPersistence.js'
+import { passwordGrant, persistPalette, persistParticipant, persistRoomCreate } from './roomPersistence.js'
 import {
   acquireRoomResidency, isIdle, isRoomPinned, lessonRecordOf, pendingWriteOf, rooms, socialRecord, type RoomRecord,
 } from './roomRegistry.js'
@@ -265,6 +265,14 @@ export function checkRoomPassword(roomId: string, password: string | undefined):
   const { passwordHash } = lessonRecordOf(record)
   if (!passwordHash) return true
   return !!password && bcrypt.compareSync(password, passwordHash)
+}
+
+/** Whether a successful earlier join granted access under the current password. */
+export function acceptsRoomPasswordGrant(roomId: string, grant: string | null | undefined): boolean {
+  const record = rooms.get(roomId)
+  if (!record) return false
+  const { passwordHash } = lessonRecordOf(record)
+  return !passwordHash || grant === passwordGrant(passwordHash)
 }
 
 /** (#226) Hashes a room password. Here rather than in the route that sets one

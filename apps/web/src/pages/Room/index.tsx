@@ -47,6 +47,7 @@ import { createEngineNetworkCallbacks } from './engineNetwork'
 import type { CreatorNavState } from './net/joinFlow'
 import { toRoomConfig } from './net/roomConfig'
 import { useOperationDispatch } from './useOperationDispatch'
+import { isBoardObserver } from './observerMode'
 import { useJoinGate } from './useJoinGate'
 import { useCopyRoomEntry } from './useCopyRoomEntry'
 import { usePaperReadiness } from './usePaperReadiness'
@@ -336,6 +337,7 @@ function RoomEditor() {
   const {
     toolOffered, selectTool, selectGroupMember, toggleTool, drawingGroupOptions, drawingGroupTool, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue,
     galleryOpen, openGallery, closeGallery, drawingGroupActive, shapeKind, shapeKindOptions, panelGroups, floatingSlotTool,
+    brushSelectionPending,
   } = useToolChoice(id, engineRef)
   // (#405) The one selected tool — a drawing tool, or one of the four that
   // paint nothing (eyedropper, ruler, transform, grid). Exactly one at a time:
@@ -747,7 +749,7 @@ function RoomEditor() {
   // The credentials a joiner's gate submission used, replayed verbatim on a
   // later reconnect (a fresh socket id always means a fresh join — see the
   // handleConnect reconnect branch below).
-  const lastJoinAttemptRef = useRef<{ name: string; password?: string } | null>(null)
+  const lastJoinAttemptRef = useRef<{ name: string; password?: string; auto?: boolean } | null>(null)
 
   // #468 v4 — the named mix is a *shortcut* for the two sliders, not a fourth
   // independent setting: choosing one writes water and pigment, and moving
@@ -1164,7 +1166,8 @@ function RoomEditor() {
   // ── sync layer state → engine ─────────────────────────────────────────────────
   // (#493) Active layer, composite order, and the one gate that decides
   // whether a stroke may start at all — see useLayerStateSync.
-  useLayerStateSync(engineRef, isOwner, brushResourcesReady)
+  const brushPreparing = brushSelectionPending || !brushResourcesReady
+  useLayerStateSync(engineRef, isOwner, !brushPreparing)
 
   // (#520) Which layers the eraser goes through, when it is set to go through
   // them at all. Pushed from here rather than decided in the engine because the
@@ -1381,10 +1384,12 @@ function RoomEditor() {
   // ── join gate (joiner path only) ──────────────────────────────────────────
   // (#493) The form, its screens and the attempt — see useJoinGate.
   const {
-    joinName, setJoinName, joinPassword, setJoinPassword, joinError, joinSubmitting,
+    checkingAutoJoin, joinName, setJoinName, joinPassword, setJoinPassword, joinError, joinSubmitting,
     joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef, pendingJoinRef,
   } = useJoinGate({
-    id, myDisplayName, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef,
+    id, myDisplayName, connected,
+    autoJoin: !isCreator && !isBoardObserver() && location.state?.copying !== true,
+    socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef,
     applyIdentity, outbox, startOpenTimer,
   })
 
@@ -1511,6 +1516,7 @@ function RoomEditor() {
   if (!config) {
     if (isCreator) return null
     if (copyingRoom && !joinError && joinState === 'form' && !joinPasswordAsked) return <CopyRoomGate offline={notOpen === 'offline'} pending={outboxState.pending} />
+    if ((checkingAutoJoin && !offlineGraceElapsed) || isBoardObserver()) return <RoomLoadingOverlay fullscreen />
     return (
       <JoinGate
         roomName={null}
@@ -1539,7 +1545,7 @@ function RoomEditor() {
   const canvasOverlays = (
     <CanvasOverlays reviewImage={reviewImage}
       config={config} vp={vp} vpRef={vpRef} socket={socketRef.current}
-      dabPreview={cursor.dabPreview}
+      dabPreview={cursor.dabPreview && !brushPreparing}
       brush={{
         tool: renderTool, presetName: cursorPresetName, brushResourcesReady, baseSize: sizePx, nibAngleRadians: nibCanvasAngleRadians, nibAnchor,
         tiltResponse,
@@ -1652,7 +1658,7 @@ function RoomEditor() {
         {/* (#319) The grab cursor lives on .viewport rather than the canvas
             because the canvas is inert while the hand is on — a cursor set on
             an element that isn't hit-testable never shows. */}
-        <div ref={setVpNode} className={clsx(styles.viewport, VIEWPORT_CURSOR_CLASS[cursor.viewportCursor])}>
+        <div ref={setVpNode} className={clsx(styles.viewport, VIEWPORT_CURSOR_CLASS[cursor.viewportCursor])} style={brushPreparing && !handActive ? { cursor: 'progress' } : undefined}>
           <div
             className={styles.canvasWrap}
             /* (#470) No CSS transform any more: the camera moves the view
@@ -1685,6 +1691,12 @@ function RoomEditor() {
               // .viewport's own drag handlers, so the view moves and nothing
               // paints — no second "is the hand on?" check inside the engine's
               // pointer path, which is where the two would drift apart.
+              onPointerDownCapture={e => {
+                if (brushPreparing && e.button === 0) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                }
+              }}
               style={{
                 width: '100%', height: '100%',
                 pointerEvents: (roomContentReady && !editingBlocked && !handActive && !shapeActive) ? undefined : 'none',

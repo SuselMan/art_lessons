@@ -22,9 +22,10 @@ const mockPrisma = vi.hoisted(() => ({
 }))
 vi.mock('../db/prisma.js', () => ({ prisma: mockPrisma }))
 
-const { _flushPendingWrites, createRoom } = await import('./rooms.js')
+const { _flushPendingWrites, createRoom, hashRoomPassword } = await import('./rooms.js')
+const { passwordGrant } = await import('./roomPersistence.js')
 const { ensureRoomLoaded } = await import('./roomLoader.js')
-const { setRoomAccessMode } = await import('./ownerControls.js')
+const { setRoomAccessMode, setRoomPassword } = await import('./ownerControls.js')
 
 let nextRoomId = 0
 const createdRoomIds: string[] = []
@@ -99,6 +100,54 @@ describe('checkJoinAccess — an open room (#225)', () => {
     expect(await checkJoinAccess(roomId, 'student', 'Alice', undefined))
       .toEqual({ ok: false, error: 'wrong_password' })
     expect(await checkJoinAccess(roomId, 'student', 'Alice', 'secret')).toEqual({ ok: true })
+  })
+})
+
+describe('automatic entry', () => {
+  it('uses the account name in an open room', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ email: 'student@example.com', name: 'Account name' })
+    expect(await checkJoinAccess(makeRoom(), 'student', 'Fallback', undefined, true))
+      .toEqual({ ok: true, name: 'Account name' })
+  })
+
+  it('requires a new guest to choose a name and remembers a returning guest', async () => {
+    const roomId = makeRoom()
+    mockPrisma.user.findUnique.mockResolvedValue({ email: null })
+    expect(await checkJoinAccess(roomId, 'guest', 'Fallback', undefined, true))
+      .toEqual({ ok: false, error: 'manual_required' })
+    mockPrisma.roomParticipant.findUnique.mockResolvedValue({ name: 'Room name' })
+    expect(await checkJoinAccess(roomId, 'guest', 'Fallback', undefined, true))
+      .toEqual({ ok: true, name: 'Room name' })
+    mockPrisma.roomBlock.findUnique.mockResolvedValue({ id: 'block' })
+    expect(await checkJoinAccess(roomId, 'guest', 'Fallback', undefined, true))
+      .toEqual({ ok: false, error: 'access_revoked' })
+  })
+
+  it('reuses a saved grant until the password changes and always admits the owner', async () => {
+    const roomId = makeRoom({ password: 'secret' })
+    mockPrisma.roomParticipant.findUnique.mockResolvedValue({ name: 'Saved' })
+    expect(await checkJoinAccess(roomId, 'student', 'Fallback', undefined, true))
+      .toEqual({ ok: false, error: 'wrong_password' })
+    const currentHash = hashRoomPassword('current')
+    setRoomPassword(roomId, currentHash)
+    mockPrisma.roomParticipant.findUnique.mockResolvedValue({ name: 'Saved', passwordGrant: passwordGrant(currentHash) })
+    expect(await checkJoinAccess(roomId, 'student', 'Fallback', undefined, true))
+      .toEqual({ ok: true, name: 'Saved' })
+    setRoomPassword(roomId, hashRoomPassword('rotated'))
+    expect(await checkJoinAccess(roomId, 'student', 'Fallback', undefined, true))
+      .toEqual({ ok: false, error: 'wrong_password' })
+    expect(await checkJoinAccess(roomId, 'teacher', 'Fallback', undefined, true))
+      .toEqual({ ok: true, name: 'Saved' })
+  })
+
+  it('shows the form without requesting approval for uninvited accounts', async () => {
+    const roomId = makeRoom({ inviteOnly: true })
+    expect(await checkJoinAccess(roomId, 'student', 'Student', undefined, true))
+      .toEqual({ ok: false, error: 'manual_required' })
+    expect(mockPrisma.roomJoinRequest.upsert).not.toHaveBeenCalled()
+    mockPrisma.roomInvite.findUnique.mockResolvedValue({ id: 'invite' })
+    expect(await checkJoinAccess(roomId, 'student', 'Student', undefined, true))
+      .toEqual({ ok: true, name: 'student' })
   })
 })
 

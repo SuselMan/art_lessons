@@ -1,5 +1,6 @@
+import { listBrushFavorites } from '../../lib/api/brushFavorites'
 import { useBrushPreviewRefresh } from './useBrushPreviewRefresh'
-import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
+import { prefetchBrushTextures, prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
 import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from '../../engine'
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -35,6 +36,7 @@ import { useRememberedTool } from './useRememberedTool'
  *  tool was switched off. */
 export function useToolChoice(roomId: string | undefined, engineRef: RefObject<PencilEngineAPI | null>) {
   const choiceAbort = useRef<AbortController | null>(null)
+  const [brushSelectionPending, setBrushSelectionPending] = useState(false)
   const activeBoard = useRoomStore(s => s.boardId)
   useEffect(() => () => { choiceAbort.current?.abort() }, [activeBoard])
   // (#682) First, before the reads below: a remembered tool has to be in the
@@ -147,17 +149,24 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     } else selectTool(value as EditorTool)
   }, [selectTool, setToolSetting])
 
-  // Keep the previous tool usable until both resources and its GPU plan are ready.
+  // Commit only after the textures and the GPU plan are ready.
   const selectGroupMember = useCallback(async (group: SlotGroup, value: string) => {
     choiceAbort.current?.abort()
     const importedId = value.startsWith('digital:') ? value.slice(8) : value
     if (!importedId.startsWith('imported-')) { commitGroupMember(group, value); return }
     const controller = new AbortController()
-    choiceAbort.current = controller
     const state = useRoomStore.getState(), board = state.boardId, engine = engineRef.current
     if (!board || !engine) return
+    choiceAbort.current = controller
+    setBrushSelectionPending(true)
     const notice = pushNotice({ variant: 'neutral', message: t('brushLibrary.preparingSelected'), loading: true, durationMs: null })
-    controller.signal.addEventListener('abort', () => dismissNotice(notice), { once: true })
+    const finish = () => {
+      dismissNotice(notice)
+      if (choiceAbort.current !== controller) return
+      choiceAbort.current = null
+      setBrushSelectionPending(false)
+    }
+    controller.signal.addEventListener('abort', finish, { once: true })
     try {
       const descriptor = digitalBrushFromPreset(importedId)
       const cfg = state.toolSettings.digitalBrush
@@ -188,7 +197,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       commitGroupMember(group, value)
     } catch (error) {
       if (!controller.signal.aborted) { console.error('Brush selection preparation failed', error); notifyError(t('brushLibrary.error')) }
-    } finally { dismissNotice(notice) }
+    } finally { finish() }
   }, [commitGroupMember, engineRef, t])
 
   useEffect(() => {
@@ -227,6 +236,25 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // per room, the one the teacher has since switched off would be announced as
   // taken on every entry.
   const roomKnown = useRoomStore(s => s.room !== null)
+  const prefetchedBoard = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!roomKnown || !activeBoard || !brushRevision || prefetchedBoard.current === activeBoard) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      const favorites = await listBrushFavorites(controller.signal).catch(() => new Set<string>())
+      if (controller.signal.aborted) return
+      const { toolSettings: settings } = useRoomStore.getState()
+      const recent = [settings.digitalBrush.brush, settings.eraser.brush, settings.smudge.brush]
+      const references = (['drawing', 'eraser', 'smudge'] as const).flatMap(role =>
+        brushes[role].map(({ descriptor }) => `brush:${descriptor.id}@${descriptor.version}`))
+      const prioritized = references.filter(reference => recent.some(id => reference.startsWith(`brush:${id}@`)))
+      prioritized.push(...references.filter(reference => favorites.has(reference)).slice(0, 12))
+      await prefetchBrushTextures(prioritized, controller.signal)
+      if (!controller.signal.aborted) prefetchedBoard.current = activeBoard
+    }, 750)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [roomKnown, activeBoard, brushRevision, brushes])
+
   const previousToolset = useRef<{ tool: EditorTool; offered: boolean; brushSelectionKnown: boolean } | null>(null)
   useEffect(() => {
     if (!roomKnown) return
@@ -326,6 +354,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   const floatingSlotTool = isFloatingPanelTool(tool) ? tool : null
 
   return {
+    brushSelectionPending,
     galleryOpen, openGallery: () => setGalleryOpen(true), closeGallery: () => setGalleryOpen(false),
     toolOffered, selectTool, selectGroupMember, toggleTool,
     drawingGroupOptions, drawingGroupTool, drawingGroupValue, drawingGroupActive, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue, shapeKind, shapeKindOptions,

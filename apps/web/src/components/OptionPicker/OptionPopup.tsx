@@ -5,6 +5,7 @@ import clsx from 'clsx'
 
 import { IconButton } from '../Button'
 import { useT } from '../../i18n'
+import { prefetchBrushTextures } from '../../lib/api/brushLibrary'
 import { listBrushFavorites, setBrushFavorite } from '../../lib/api/brushFavorites'
 import { Icon } from '../Icon'
 import { OptionPreview } from './OptionPreview'
@@ -43,6 +44,14 @@ export function OptionPopup({
     })
     return () => controller.abort()
   }, [hasFavorites, t])
+
+  const visibleBrushes = options.flatMap(option => option.favoriteReference?.startsWith('brush:') ? [option.favoriteReference] : []).slice(0, 12).join('|')
+  useEffect(() => {
+    if (!visibleBrushes) return
+    const controller = new AbortController()
+    void prefetchBrushTextures(visibleBrushes.split('|'), controller.signal)
+    return () => controller.abort()
+  }, [visibleBrushes])
 
   const toggleFavorite = async (reference: string) => {
     if (!favorites || saving.has(reference)) return

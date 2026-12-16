@@ -10,7 +10,7 @@ import { cacheBrushManifest, cachedBrushManifest, migrateBrushManifests } from '
 let library: BrushLibrary | null = null
 let roomScope: string | undefined
 const metadataWork = new Map<string | undefined, Promise<void>>()
-const pending = new Map<string, Promise<void>>()
+const pending = new Map<string, Promise<Uint8Array>>()
 let selectedDownloads: Promise<void> | undefined
 const pinned = new Set<string>()
 const listeners = new Set<() => void>()
@@ -91,14 +91,12 @@ async function verified(id: string, data: Uint8Array, size: number): Promise<boo
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice()))
   return [...digest].map(v => v.toString(16).padStart(2, '0')).join('') === id.slice(6)
 }
-async function fetchAsset(id: string, onBytes?: (bytes: number) => void): Promise<void> {
-  if (isBrushAssetReady(id)) return
-  const scope = roomScope
+function readBrushAsset(scope: string | undefined, id: string, onBytes?: (bytes: number) => void): Promise<Uint8Array> {
   const key = `${scope ?? 'personal'}:${id}`
   const existing = pending.get(key)
   if (existing) return existing
   const work = (async () => {
-    const asset = library?.assets.find(a => a.id === id)
+    const asset = scopedLibraries.get(scope)?.assets.find(a => a.id === id)
     if (!asset) throw new Error(`Unknown brush asset: ${id}`)
     const hash = id.slice(6)
     let data = await cachedBrushAsset(hash)
@@ -131,11 +129,36 @@ async function fetchAsset(id: string, onBytes?: (bytes: number) => void): Promis
       if (data.length !== asset.size * asset.size) throw new Error('Brush asset size mismatch')
       if (!await verified(id, data, asset.size)) throw new Error('Brush asset checksum mismatch')
     }
-    if (scopedLibraries.get(scope)?.assets.some(a => a.id === id)) installBrushPixels(id, data)
     void cacheBrushAsset(hash, data)
+    return data
   })().finally(() => pending.delete(key))
   pending.set(key, work)
   return work
+}
+
+async function fetchAsset(id: string, onBytes?: (bytes: number) => void): Promise<void> {
+  if (isBrushAssetReady(id)) return
+  const scope = roomScope
+  const data = await readBrushAsset(scope, id, onBytes)
+  if (scopedLibraries.get(scope)?.assets.some(asset => asset.id === id)) installBrushPixels(id, data)
+}
+
+/** Warm the disk cache for brushes already available under the current manifest. */
+export async function prefetchBrushTextures(references: Iterable<string | undefined>, signal: AbortSignal): Promise<void> {
+  const scope = roomScope
+  if (typeof caches === 'undefined' || !library) return
+  const assets = new Set<string>()
+  for (const reference of references) {
+    if (!reference?.startsWith('brush:imported-')) continue
+    try {
+      for (const id of importedBrushAssets(reference)) assets.add(id)
+    } catch { /* The preset is outside this room's library. */ }
+  }
+  for (const id of assets) {
+    while (selectedDownloads && !signal.aborted && scope === roomScope) await selectedDownloads
+    if (signal.aborted || scope !== roomScope) return
+    if (!isBrushAssetReady(id)) await readBrushAsset(scope, id).catch(() => {})
+  }
 }
 
 interface SelectedBrushDownload {

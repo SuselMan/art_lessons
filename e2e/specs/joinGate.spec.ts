@@ -1,19 +1,14 @@
+import { execFileSync } from 'node:child_process'
+
 import { expect, test } from '@playwright/test'
 
 import { createRoom, drawStroke, joinRoom, operations, PASSWORD_INPUT, waitForOperations, waitForRoomReady } from '../support/room'
 
+import { DB_CONTAINER, DB_NAME, DB_USER } from '../support/stack'
+
 const NAME_INPUT = 'form input[type="text"]'
 const SUBMIT = 'form button[type="submit"]'
 
-/** (#513) The join gate asks for a password only when there is one to ask for.
- *
- *  The gate cannot know that up front — nothing about a room is readable
- *  before joining it — so it finds out by trying: the first submit carries no
- *  password, and only a room that has one refuses it. Both halves are worth a
- *  browser: the passwordless case is the common one and must not gain a field,
- *  and the password case must gain it *and still let the person in*, which is
- *  a second round trip that no unit test covers.
- */
 test.describe('the join gate', () => {
   test('keeps the loading indicator after access is accepted', async ({ page, browser }) => {
     const roomId = await createRoom(page)
@@ -88,6 +83,47 @@ test.describe('the join gate', () => {
     }
   })
 
+  test('reopens for a named guest after reload and direct navigation', async ({ page, browser }) => {
+    const roomId = await createRoom(page)
+    await waitForRoomReady(page)
+    const student = await browser.newContext()
+    try {
+      const guest = await student.newPage()
+      await joinRoom(guest, roomId, 'Returning guest')
+      const returnedName = () => guest.evaluate(() => window.__roomStore!.getState().participants.find(participant => participant.name === 'Returning guest')?.name)
+      await guest.reload()
+      await waitForRoomReady(guest)
+      await expect.poll(returnedName).toBe('Returning guest')
+      await guest.close()
+      const direct = await student.newPage()
+      await direct.goto(`/room/${roomId}`)
+      await waitForRoomReady(direct)
+      await expect(direct.locator(NAME_INPUT)).toHaveCount(0)
+    } finally {
+      await student.close()
+    }
+  })
+
+  test('opens a passwordless room for a signed-in account on its first visit', async ({ page, browser }) => {
+    const roomId = await createRoom(page)
+    await waitForRoomReady(page)
+    const account = await browser.newContext()
+    try {
+      const me = await account.request.get('/api/me')
+      expect(me.ok()).toBe(true)
+      const { userId } = await me.json() as { userId: string }
+      const sql = `UPDATE "User" SET email = id || '@example.test', name = 'Registered student' WHERE id = :'account_id';`
+      execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1', '-v', `account_id=${userId}`], { input: sql })
+      const student = await account.newPage()
+      await student.goto(`/room/${roomId}`)
+      await waitForRoomReady(student)
+      await expect.poll(() => student.evaluate(() => window.__roomStore!.getState().participants.some(participant => participant.name === 'Registered student'))).toBe(true)
+      await expect(student.locator(NAME_INPUT)).toHaveCount(0)
+    } finally {
+      await account.close()
+    }
+  })
+
   test('never shows a password field for a room without one', { tag: '@two-browsers' }, async ({ page, browser }) => {
     const roomId = await createRoom(page)
     await waitForRoomReady(page)
@@ -108,7 +144,7 @@ test.describe('the join gate', () => {
     }
   })
 
-  test('asks for a password only after a passwordless attempt is refused', { tag: '@two-browsers' }, async ({ page, browser }) => {
+  test('remembers a verified password until it changes and opens directly for the owner', { tag: '@two-browsers' }, async ({ page, browser }) => {
     const roomId = await createRoom(page, 'E2E locked lesson', { password: 'open-sesame' })
     await waitForRoomReady(page)
 
@@ -116,14 +152,8 @@ test.describe('the join gate', () => {
     const studentPage = await student.newPage()
     try {
       await studentPage.goto(`/room/${roomId}`)
-      // The name field first, always: an empty page has no password field
-      // either, so "there is none" only means anything once the form is up.
-      await expect(studentPage.locator(NAME_INPUT).first()).toBeVisible()
-      await expect(studentPage.locator(PASSWORD_INPUT)).toHaveCount(0)
-
-      await studentPage.locator(NAME_INPUT).first().fill('Student')
-      await studentPage.locator(SUBMIT).click()
       await expect(studentPage.locator(PASSWORD_INPUT)).toBeVisible()
+      await studentPage.locator(NAME_INPUT).first().fill('Student')
 
       // A wrong one keeps them on the gate rather than letting them through.
       await studentPage.locator(PASSWORD_INPUT).fill('not-it')
@@ -133,6 +163,20 @@ test.describe('the join gate', () => {
       await studentPage.locator(PASSWORD_INPUT).fill('open-sesame')
       await studentPage.locator(SUBMIT).click()
       await waitForRoomReady(studentPage)
+      await studentPage.reload()
+      await waitForRoomReady(studentPage)
+      await expect(studentPage.locator(PASSWORD_INPUT)).toHaveCount(0)
+
+      const updated = await page.request.patch(`/api/rooms/${roomId}/access`, { data: { password: 'new-password' } })
+      expect(updated.ok()).toBe(true)
+      await studentPage.reload()
+      await expect(studentPage.locator(PASSWORD_INPUT)).toBeVisible()
+
+      await page.goto(`/room/${roomId}`)
+      await waitForRoomReady(page)
+      await page.reload()
+      await waitForRoomReady(page)
+      await expect(page.locator(NAME_INPUT)).toHaveCount(0)
     } finally {
       await student.close()
     }

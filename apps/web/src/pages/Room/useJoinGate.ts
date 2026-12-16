@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Socket } from 'socket.io-client'
 
 import type { ClientToServerEvents, ServerToClientEvents } from '@grafetto/shared'
@@ -13,10 +13,12 @@ export interface JoinGateDeps {
   id: string | undefined
   /** Prefills the name field; the joiner can overwrite it. */
   myDisplayName: string
+  autoJoin: boolean
+  connected: boolean
   socketRef: RefObject<Socket<ServerToClientEvents, ClientToServerEvents> | null>
   latestKnownSeqRef: RefObject<number>
   /** The credentials last tried, replayed by a reconnect and by a retry. */
-  lastJoinAttemptRef: RefObject<{ name: string; password?: string } | null>
+  lastJoinAttemptRef: RefObject<{ name: string; password?: string; auto?: boolean } | null>
   hasJoinedRef: RefObject<boolean>
   applyIdentity: (userId: string) => void
   outbox: Pick<Outbox, 'resendAll'>
@@ -34,7 +36,7 @@ export interface JoinGateDeps {
  *  which is registered once per connection and must not re-subscribe every
  *  time the retry's identity changes. */
 export function useJoinGate({
-  id, myDisplayName, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef,
+  id, myDisplayName, autoJoin, connected, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef,
   applyIdentity, outbox, startOpenTimer,
 }: JoinGateDeps) {
   const t = useT()
@@ -54,20 +56,18 @@ export function useJoinGate({
   // attempt that carried none comes back refused — see joinAttemptOutcome.
   const [joinPasswordAsked, setJoinPasswordAsked] = useState(false)
 
+  const [checkedRoom, setCheckedRoom] = useState<string | undefined>(undefined)
   const pendingJoinRef = useRef<{ roomId: string; send: () => void } | null>(null)
 
-  // Submits the join gate (joiner path only): connects/join_room's with the
-  // entered name + optional password. Kept separate from the socket-wiring
-  // effect so it can run any time after the socket exists, in response to a
-  // user action rather than a connection lifecycle event.
-  const attemptJoin = useCallback((name: string, password: string | undefined) => {
+  // Sends the automatic access check or submits the join form.
+  const attemptJoin = useCallback((name: string, password: string | undefined, auto = false) => {
     if (!id) return
 
     setJoinError(null)
     setJoinSubmitting(true)
     // (#487) Отсюда, а не с отправки в сокет: замеряем ожидание человека.
     startOpenTimer()
-    lastJoinAttemptRef.current = { name, password }
+    if (!auto) lastJoinAttemptRef.current = { name, password }
     let sentSocket: JoinGateDeps['socketRef']['current'] = null
     let sentSocketId: string | undefined
     const send = () => {
@@ -78,10 +78,16 @@ export function useJoinGate({
       sentSocketId = socketId
       socket.emit(
         'join_room',
-        { roomId: id, name, password, lastKnownSeq: latestKnownSeqRef.current || undefined },
+        { roomId: id, name, password, auto: auto || undefined, lastKnownSeq: latestKnownSeqRef.current || undefined },
         result => {
           if (pendingJoinRef.current?.send !== send || socketRef.current !== socket || !socket.connected || socket.id !== socketId) return
           pendingJoinRef.current = null
+          setCheckedRoom(id)
+          if (!result.ok && result.error === 'manual_required') {
+            setJoinSubmitting(false)
+            setJoinState('form')
+            return
+          }
           const outcome = joinAttemptOutcome(result, password !== undefined)
           // The socket acknowledges access before the room state can mount the editor.
           if (outcome.kind !== 'joined') setJoinSubmitting(false)
@@ -93,6 +99,7 @@ export function useJoinGate({
               setJoinState('form')
               return
             case 'screen':
+              if (auto && outcome.state === 'pending') lastJoinAttemptRef.current = { name, auto: true }
               setJoinState(outcome.state)
               return
             case 'error':
@@ -100,6 +107,7 @@ export function useJoinGate({
               setJoinError(describeJoinError(outcome.reason, t))
               return
             case 'joined':
+              if (auto && result.ok) lastJoinAttemptRef.current = { name: result.name ?? name, auto: true }
               hasJoinedRef.current = true
               applyIdentity(outcome.userId)
               // (#298) Only now may the outbox drain — see its canSend gate.
@@ -116,6 +124,11 @@ export function useJoinGate({
     pendingJoinRef.current = { roomId: id, send }
     send()
   }, [id, applyIdentity, outbox, t, startOpenTimer, socketRef, latestKnownSeqRef, lastJoinAttemptRef, hasJoinedRef])
+
+  useEffect(() => {
+    if (!autoJoin || !connected || !id || checkedRoom === id || hasJoinedRef.current || pendingJoinRef.current?.roomId === id) return
+    attemptJoin(myDisplayName, undefined, true)
+  }, [autoJoin, connected, id, checkedRoom, hasJoinedRef, attemptJoin, myDisplayName])
 
   // Submits the join gate's form. The name is validated here rather than in
   // `attemptJoin`, which is also called with credentials already known good
@@ -139,13 +152,14 @@ export function useJoinGate({
     const last = lastJoinAttemptRef.current
     const name = last?.name ?? joinName.trim()
     if (!name) { setJoinState('form'); return }
-    attemptJoin(name, last?.password)
+    attemptJoin(name, last?.password, last?.auto)
   }, [joinName, attemptJoin, lastJoinAttemptRef])
 
   const retryJoinRef = useRef(retryJoin)
   retryJoinRef.current = retryJoin
 
   return {
+    checkingAutoJoin: autoJoin && checkedRoom !== id,
     joinName, setJoinName, joinPassword, setJoinPassword, joinError, joinSubmitting,
     joinState, setJoinState, joinPasswordAsked, handleJoinSubmit, retryJoin, retryJoinRef, pendingJoinRef,
   }

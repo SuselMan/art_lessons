@@ -653,7 +653,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       }
     })
 
-    socket.on('join_room', async ({ roomId, name, password, lastKnownSeq }, ack) => {
+    socket.on('join_room', async ({ roomId, name, password, lastKnownSeq, auto }, ack) => {
       if (socket.data.observer) return
       const userId = socket.data.userId!
       const intent = beginSeatIntent(roomId, ack)
@@ -675,7 +675,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (intent.obsolete()) return
         scheduleRoomExpiry264(roomId)
 
-        const displayName = name?.trim() || FALLBACK_PARTICIPANT_NAME
+        const requestedName = name?.trim() || FALLBACK_PARTICIPANT_NAME
 
         // (#225) Access is decided here and only here — blocks, password,
         // access mode, waiting queue. `joinRoom` below does the seating and
@@ -683,7 +683,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         // having come through it first. The `await` sits before `socket.join`
         // and the snapshot emit, leaving #36's ordering guarantee (those two
         // happen with no yield between them) exactly as it was.
-        const access = await checkJoinAccess(roomId, userId, displayName, password)
+        const access = await checkJoinAccess(roomId, userId, requestedName, password, auto === true)
         if (intent.obsolete()) return
         if (!access.ok) {
           // (#227) Someone just joined the queue — tell the owner, wherever they
@@ -727,7 +727,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           return
         }
         if (intent.obsolete()) return
-        const result = joinRoom(roomId, userId, displayName, socket.id, true)
+        const displayName = access.name ?? requestedName
+        const result = joinRoom(roomId, userId, displayName, socket.id, auto !== true)
         if (!result.ok) {
           log.info({ socketId: socket.id, roomId, error: result.error }, 'join_room rejected')
           ack(result)
@@ -798,7 +799,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         else socket.to(lessonChannel(lessonId)).emit('peer_joined', result.participant)
 
         log.info({ socketId: socket.id, roomId, lessonId, userId, role: result.participant.role }, 'socket joined room')
-        ack({ ok: true, userId })
+        ack({ ok: true, userId, ...(auto === true && { name: displayName }) })
 
         // (#595, ADR 015 §4) A student arriving mid-round gets their board now,
         // the same blank one everybody else got when it was handed out. After

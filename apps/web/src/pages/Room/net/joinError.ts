@@ -26,6 +26,7 @@ export function joinGateStateFor(reason: JoinFailureReason): 'login' | 'pending'
     // A wrong password is re-typed; a room that isn't there is a bad link.
     // Both belong next to the form.
     case 'wrong_password':
+    case 'manual_required':
     case 'not_found': return null
     // (#415) `server_busy` тоже остаётся у формы, и по той же причине, по
     // которой там живёт пароль: единственное осмысленное действие —
@@ -54,6 +55,7 @@ export function joinGateStateFor(reason: JoinFailureReason): 'login' | 'pending'
 export function canRetryJoinLater(reason: JoinFailureReason): boolean {
   switch (reason) {
     case 'server_busy': return true
+    case 'manual_required':
     case 'not_found':
     case 'wrong_password':
     case 'access_revoked':
@@ -69,6 +71,7 @@ export function canRetryJoinLater(reason: JoinFailureReason): boolean {
 
 export function describeJoinError(reason: JoinFailureReason, t: TFunction): string {
   switch (reason) {
+    case 'manual_required': return ''
     case 'not_found':
       return t('join.error.notFound')
     case 'wrong_password':

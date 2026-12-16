@@ -1,7 +1,8 @@
 import type { JoinDenial, RoomJoinRequest } from '@grafetto/shared'
 
 import { prisma } from '../db/prisma.js'
-import { checkRoomPassword, getRoomGate } from './rooms.js'
+import { flushRoomWrites } from './roomRegistry.js'
+import { acceptsRoomPasswordGrant, checkRoomPassword, getRoomGate } from './rooms.js'
 
 /** The join gate (#225, release track #314 §6) — the single place that decides
  *  whether someone may enter a room at all. `rooms.ts`'s `joinRoom` seats
@@ -27,7 +28,7 @@ import { checkRoomPassword, getRoomGate } from './rooms.js'
  *  this module knows nothing about socket.io, and the handler that called it
  *  does. */
 export type JoinAccessResult =
-  | { ok: true }
+  | { ok: true; name?: string }
   | { ok: false; error: JoinDenial; queued?: RoomJoinRequest }
 
 /** Decides whether `userId` may join `roomId`, and — in the one case where
@@ -54,7 +55,7 @@ export type JoinAccessResult =
  *     asked of everyone.
  */
 export async function checkJoinAccess(
-  roomId: string, userId: string, name: string, password: string | undefined,
+  roomId: string, userId: string, name: string, password: string | undefined, auto = false,
 ): Promise<JoinAccessResult> {
   const gate = getRoomGate(roomId)
   if (!gate) return { ok: false, error: 'not_found' }
@@ -76,11 +77,30 @@ export async function checkJoinAccess(
     if (blocked) return { ok: false, error: 'access_revoked' }
   }
 
-  if (isOwner) return { ok: true }
+  if (!isOwner && !auto && !checkRoomPassword(roomId, password)) return { ok: false, error: 'wrong_password' }
 
-  if (!checkRoomPassword(roomId, password)) return { ok: false, error: 'wrong_password' }
+  if (auto) {
+    // A reload can follow the join acknowledgement before its name and grant reach Postgres.
+    await flushRoomWrites(lessonId)
+    const [participant, user] = await Promise.all([
+      prisma.roomParticipant.findUnique({
+        where: { roomId_userId: { roomId: lessonId, userId } }, select: { name: true, passwordGrant: true },
+      }),
+      prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+    ])
+    if (!isOwner && !acceptsRoomPasswordGrant(roomId, participant?.passwordGrant)) return { ok: false, error: 'wrong_password' }
+    const savedName = participant?.name?.trim()
+    const accountName = user?.name?.trim() || user?.email?.split('@')[0]?.trim() || name
+    if (isOwner || savedName) return { ok: true, name: savedName || accountName }
+    if (gate.accessMode !== 'anyone_with_link') {
+      const access = await admitToInviteOnlyRoom(lessonId, userId, name, true)
+      if (!access.ok) return access
+    }
+    if (!user?.email) return { ok: false, error: 'manual_required' }
+    return { ok: true, name: accountName }
+  }
 
-  if (gate.accessMode === 'anyone_with_link') return { ok: true }
+  if (isOwner || gate.accessMode === 'anyone_with_link') return { ok: true }
 
   return admitToInviteOnlyRoom(lessonId, userId, name)
 }
@@ -90,7 +110,7 @@ export async function checkJoinAccess(
  *  `roomId` is always the lesson's id here (#176) — see the caller.
  */
 async function admitToInviteOnlyRoom(
-  roomId: string, userId: string, name: string,
+  roomId: string, userId: string, name: string, readOnly = false,
 ): Promise<JoinAccessResult> {
   const [participation, request] = await Promise.all([
     prisma.roomParticipant.findUnique({
@@ -129,6 +149,7 @@ async function admitToInviteOnlyRoom(
     select: { id: true },
   })
   if (invite) return { ok: true }
+  if (readOnly) return { ok: false, error: request?.status === 'pending' ? 'pending_approval' : 'manual_required' }
 
   // Not on the list: ask. Upsert rather than insert — one row per (room, user)
   // is what keeps a denied asker from growing this table, and the owner's

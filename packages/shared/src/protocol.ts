@@ -59,9 +59,10 @@ export type JoinDenial =
   // student nor the teacher, and the lesson does not show work to the class.
   // Only ever the answer for a board of a lesson the caller is already in.
   | 'board_not_visible'
+  | 'manual_required'
 
 export type JoinResult =
-  | { ok: true; userId: string }
+  | { ok: true; userId: string; name?: string }
   | { ok: false; error: JoinDenial }
 
 /** Peer cursor position (#37). Sent only while the sender is *not* drawing.
@@ -499,7 +500,7 @@ export type ClientToServerEvents = {
   enable_room_voice: () => void
   join_voice: (ack: (result: { ok: true; url: string; token: string } | { ok: false }) => void) => void
   join_room: (
-    data: { roomId: string; password?: string; name: string; lastKnownSeq?: number },
+    data: { roomId: string; password?: string; name: string; lastKnownSeq?: number; auto?: boolean },
     ack: (result: JoinResult) => void,
   ) => void
   /** Read-only iframe transport, admitted only for an existing lesson member.

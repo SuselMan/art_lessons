@@ -1,6 +1,6 @@
 /** Verified content-addressed bytes; optional bounded disk cache for offline replay. */
 const NAME = 'grafetto-brush-assets-v1'
-const LIMIT = 192 * 1024 * 1024
+const LIMIT = 1024 ** 3
 const key = (hash: string): string => `${location.origin}/__brush_asset_cache/${hash}`
 let writes: Promise<void> = Promise.resolve()
 export async function cachedBrushAsset(hash: string): Promise<Uint8Array | null> {

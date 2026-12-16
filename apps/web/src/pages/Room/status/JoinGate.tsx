@@ -36,16 +36,7 @@ interface JoinGateProps {
   onNameChange: (name: string) => void
   password: string
   onPasswordChange: (password: string) => void
-  /** (#513) Whether the password field is on screen at all.
-   *
-   *  Nothing about a room is readable before joining it — no name, no
-   *  accessMode, and no "has a password" — so the form cannot know up front
-   *  whether to ask. It therefore asks by *trying*: the first submit carries
-   *  no password, and a room that has one refuses it, which is what turns
-   *  this true (Room/index.tsx). A room without one lets that first submit
-   *  through and never shows the field, which is the point — an empty
-   *  password box on a room that has no password tells the reader something
-   *  untrue about the room they are trying to enter. */
+  /** Shown after the server reports that the room requires a password. */
   passwordAsked: boolean
   error: string | null
   submitting: boolean
