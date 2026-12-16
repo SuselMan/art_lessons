@@ -250,11 +250,8 @@ export function screenToWorld(screenX: number, screenY: number, vp: Viewport): {
  *  this correction is a plain addition at any angle.
  *
  *  `pageW`/`pageH` are the sheet in world units, `undefined` for a room with
- *  no sheet at all. Note that an infinite room is *not* that case today — it
- *  gets a placeholder finite size (see Room's
- *  PLACEHOLDER_INFINITE_CANVAS_SIZE), so both kinds of room take the same
- *  branch, which is precisely why this must be computed in one place rather
- *  than re-derived per call site.
+ *  an infinite room. Its placeholder dimensions would shift the camera
+ *  and pasted images by 4096 units relative to the tools and overlays.
  *
  *  `viewW`/`viewH` are the viewport container's own CSS size. */
 export function viewCentreWorld(

@@ -55,7 +55,7 @@ test.describe('an infinite room', () => {
     // And another: the transform gizmo over the stroke.
     await page.evaluate(() => window.__roomStore!.getState().setTool('transform'))
     const frame = page.locator('[data-transform-gizmo] polygon').first()
-    await expect(frame).toBeVisible()
+    await expect(frame).toBeInViewport()
     const bounds = await frame.boundingBox()
     if (!bounds) throw new Error('Missing transform frame')
     const x = bounds.x + bounds.width * 0.2

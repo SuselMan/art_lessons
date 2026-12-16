@@ -58,8 +58,8 @@ export function useSelection({
   pendingTransformCommitRef, commitTransformSessionRef, resetTransformSessionRef,
 }: SelectionDeps) {
   const config = useRoomStore(s => s.room)
-  const enginePageW = config?.width
-  const enginePageH = config?.height
+  const enginePageW = config?.infinite ? undefined : config?.width
+  const enginePageH = config?.infinite ? undefined : config?.height
   const selectionActive = useRoomStore(s => s.tool) === 'selection'
   // Keep the transform frame and the paste aimed at the same active layer.
   const transformSelectionAvailable = !!paintTargetIdRef.current

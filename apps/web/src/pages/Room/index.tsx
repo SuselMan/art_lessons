@@ -934,8 +934,8 @@ function RoomEditor() {
   // `config` inside the effect: the effect's deps are these primitives, and
   // reaching through a possibly-null config there is what the narrowing above
   // exists to avoid.
-  const enginePageW = config?.width
-  const enginePageH = config?.height
+  const enginePageW = config?.infinite ? undefined : config?.width
+  const enginePageH = config?.infinite ? undefined : config?.height
 
   // (#345) Remember this room's paper so the *next* launch can start
   // downloading the right ~4 MB texture before anything is opened (see
@@ -1050,8 +1050,8 @@ function RoomEditor() {
         infinite: engineInfinite,
         // (#470) The sheet, in world units. The canvas is the viewport now, so
         // the engine can no longer read this off it the way it used to.
-        pageWidth: engineInfinite ? undefined : enginePageW,
-        pageHeight: engineInfinite ? undefined : enginePageH,
+        pageWidth: enginePageW,
+        pageHeight: enginePageH,
         paper: enginePaper,
         gradientFibres: true,
         paperColor: enginePaperColor ? hexToRgb(enginePaperColor) : undefined,
