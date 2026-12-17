@@ -232,6 +232,11 @@ export interface ApiRoutes {
   'GET /api/rooms/:roomId/thumbnail': { params: { roomId: string }; query: { v?: string }; response: ApiBinary }
 
   // ── admin (adminRoutes.ts) ──────────────────────────────────────────────
+  'POST /api/feedback': { body: FeedbackInput; response: { id: number } }
+  'POST /api/growth': { body: { source: string; campaign: string; event: string }; response: ApiOk }
+  'GET /api/admin/feedback': { query: { kind?: string; status?: string; offset?: number }; response: { rows: FeedbackRow[]; total: number; fresh: number } }
+  'POST /api/admin/feedback/:id': { params: { id: string }; body: { status: string }; response: ApiOk }
+  'GET /api/admin/growth': { response: { since: string; rows: { source: string; campaign: string; event: string; count: number }[] } }
   'GET /api/admin/overview': { response: AdminOverview }
   'GET /api/admin/users': {
     query: { filter?: AdminUserFilter; q?: string; offset?: number }; response: AdminUserList
@@ -300,3 +305,6 @@ export function fillRoutePath(
     .join('&')
   return qs ? `${path}?${qs}` : path
 }
+
+export type FeedbackInput = { requestId: string; kind: string; body: string; contact?: string; diagnostics?: string }
+export type FeedbackRow = { id: number; kind: string; body: string; contact: string | null; diagnostics: string | null; status: string; createdAt: string }

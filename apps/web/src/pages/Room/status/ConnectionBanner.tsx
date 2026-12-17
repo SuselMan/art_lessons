@@ -1,3 +1,4 @@
+import { openFeedback } from '../../../components/Feedback/openFeedback'
 import { useT } from '../../../i18n'
 import { Notice } from '../../../components/Notice'
 import { connectionNotice, type ConnectionNoticeInput } from '../net/connectionNotice'
@@ -39,6 +40,7 @@ export function ConnectionBanner(props: ConnectionBannerProps): React.JSX.Elemen
       icon={props.connected ? 'cloud_sync' : 'cloud_off'}
       role="status"
       message={t(notice.key, { n: notice.n })}
+      action={props.connected ? undefined : { label: t('feedback.title'), onClick: () => openFeedback(false) }}
     />
   )
 }

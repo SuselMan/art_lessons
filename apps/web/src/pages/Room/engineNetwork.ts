@@ -82,6 +82,7 @@ export function createEngineNetworkCallbacks({
     // old inline ack callback did — watermark, pendingIds, the seq confirmation (#537).
     onLocalOperation: op => {
       if (isBoardObserver()) return
+      if (op.type === 'stroke' && typeof window !== 'undefined') window.dispatchEvent(new Event('grafetto:draw'))
       if (sendAssignmentOperation?.(op)) { syncFromLog(); return }
       appliedOpIdsRef.current.add(op.id)
       // (#289 §2/§4) A fresh layer/folder is a "local island" member from
@@ -89,7 +90,9 @@ export function createEngineNetworkCallbacks({
       // it yet — until its own SendResult settles one way or the other.
       if (op.type === 'layer_add' || op.type === 'folder_add') pendingIdsRef.current.add(op.layerId)
       void getOutbox().enqueue(op)
-      if (op.type === 'stroke') markActive(useRoomStore.getState().userId)
+      if (op.type === 'stroke') {
+        markActive(useRoomStore.getState().userId)
+      }
     },
     onQueuedOperationApplied: () => {
       // The earlier network callback ran before the deferred log append.

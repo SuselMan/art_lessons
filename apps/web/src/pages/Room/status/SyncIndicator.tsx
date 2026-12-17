@@ -1,3 +1,4 @@
+import { openFeedback } from '../../../components/Feedback/openFeedback'
 import clsx from 'clsx'
 
 import { useT, type TranslationKey } from '../../../i18n'
@@ -36,7 +37,7 @@ export function SyncIndicator({ dotOnly = false, ...input }: SyncStatusInput & {
   const status = useSyncStatus(input)
   const { label, className } = PRESENTATION[status]
 
-  return (
+  const indicator = (
     <span
       className={clsx(styles.syncStatus, dotOnly && styles.syncStatusDotOnly, className)}
       role="status"
@@ -45,5 +46,9 @@ export function SyncIndicator({ dotOnly = false, ...input }: SyncStatusInput & {
       <span className={styles.syncDot} aria-hidden="true" />
       <span className={clsx(dotOnly && styles.visuallyHidden)}>{t(label)}</span>
     </span>
+  )
+  return input.connected ? indicator : (
+    <button type="button" aria-label={t(label) + ' · ' + t('feedback.title')} onClick={() => openFeedback(false)}
+      style={{ display: 'flex', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>{indicator}</button>
   )
 }

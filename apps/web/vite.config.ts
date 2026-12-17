@@ -123,6 +123,7 @@ function apiProxy(e2e = false) {
 function publicHome(): Plugin {
   const aliases = (req: { url?: string }, _res: unknown, next: () => void) => {
     const url = req.url ?? ''
+    if (/^\/(ru\/)?help\/(?:[a-z-]+\/)?(?:\?|$)/.test(url)) req.url = url.replace(/\/(?=\?|$)/, '/index.html')
     if (url === '/' || url.startsWith('/?')) req.url = '/landing/index.html' + url.slice(1)
     next()
   }

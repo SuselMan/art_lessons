@@ -721,3 +721,24 @@ model RoomOpenMeasurement {
   @@index([createdAt])
   @@index([roomId, createdAt])
 }
+
+model Feedback {
+  id Int @id @default(autoincrement())
+  requestId String @unique
+  kind String
+  body String
+  contact String?
+  diagnostics String?
+  status String @default("new")
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+}
+
+model GrowthCount {
+  day DateTime @db.Date
+  source String
+  campaign String
+  event String
+  count Int @default(1)
+  @@id([day, source, campaign, event])
+}

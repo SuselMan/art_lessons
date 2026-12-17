@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 
-export const TABS = ['overview', 'users', 'lessons', 'ips', 'journal'] as const
+export const TABS = ['overview', 'users', 'lessons', 'ips', 'journal', 'feedback', 'growth'] as const
 export type Tab = typeof TABS[number]
 
 /** Navigation state lives in the URL (`?tab=users&user=<id>`,

@@ -1,3 +1,4 @@
+import { registerBetaRoutes } from './betaRoutes.js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Prisma } from '@prisma/client'
 
@@ -167,6 +168,7 @@ async function adminSeenOn(ip: string): Promise<boolean> {
  *  a journal entry in the same transaction as the change itself — an action
  *  that happened without its entry is exactly the one worth asking about. */
 export function registerAdminRoutes(app: FastifyInstance, live: AdminLive): void {
+  registerBetaRoutes(app, requireAdmin)
   const onlineUserIds = () => new Set(live.connectedUserIds())
 
   apiRoute(app, 'GET /api/admin/overview', { preHandler: requireAdmin }, async (): Promise<AdminOverview> => {

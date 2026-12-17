@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Feedback } from './components/Feedback'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { ConfirmDialogProvider } from './components/ConfirmDialog'
 import { NoticeStack } from './components/Notice'
@@ -91,6 +92,7 @@ export function App() {
           its dialog must outlive a route's own render tree — the dialog itself
           portals to <body> regardless. */}
       <ConfirmDialogProvider>
+        <Feedback />
         {/* (#343) Outside the router for the same reason the provider above
             is: a notice pushed by a request that failed on one page has to
             survive navigating away from that page. */}

@@ -309,3 +309,29 @@ describe('lesson thumbnail', () => {
     expect(res.headers['content-type']).toBe('image/webp')
   })
 })
+
+describe('beta feedback and counters', () => {
+  it('keeps reports, status updates and aggregate counts private', async () => {
+    const { app } = buildApp('teacher-1')
+    for (const url of ['/api/admin/feedback', '/api/admin/growth']) {
+      expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404)
+    }
+    expect((await app.inject({ method: 'POST', url: '/api/admin/feedback/1', payload: { status: 'closed' } })).statusCode).toBe(404)
+    await app.close()
+  })
+
+  it('rejects free-form tags and empty or oversized messages before persistence', async () => {
+    const { app } = buildApp('guest')
+    const invalid = await app.inject({ method: 'POST', url: '/api/growth', payload: {
+      source: 'someone@example.invalid', campaign: 'beta_class', event: 'draw',
+    } })
+    expect(invalid.statusCode).toBe(400)
+    for (const body of ['   ', 'x'.repeat(4001)]) {
+      const result = await app.inject({ method: 'POST', url: '/api/feedback', payload: {
+        kind: 'problem', requestId: 'a'.repeat(32), body,
+      } })
+      expect(result.statusCode).toBe(400)
+    }
+    await app.close()
+  })
+})

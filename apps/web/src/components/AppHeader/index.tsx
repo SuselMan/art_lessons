@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom'
 
 import { AccountNav } from '../AccountNav'
+import { useT } from '../../i18n'
+import { Button } from '../Button'
+import { Icon } from '../Icon'
+import { openFeedback } from '../Feedback/openFeedback'
 import { Logo } from '../Logo'
 
 import styles from './AppHeader.module.css'
@@ -14,11 +18,14 @@ import styles from './AppHeader.module.css'
  *  logo sits in exactly the same spot on every screen (see the CSS for why
  *  that stopped being true). */
 export function AppHeader() {
+  const t = useT()
   return (
     <header className={styles.header}>
       <Link className={styles.logo} to="/" aria-label="Grafetto">
         <Logo />
       </Link>
+      <Button variant="ghost" size="sm" iconOnly title={t('feedback.title')} aria-label={t('feedback.title')}
+        style={{ marginLeft: 'auto' }} onClick={() => openFeedback()}><Icon name="info" /></Button>
       <AccountNav />
     </header>
   )

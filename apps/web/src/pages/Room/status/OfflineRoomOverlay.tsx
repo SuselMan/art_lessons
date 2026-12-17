@@ -1,3 +1,5 @@
+import { Button } from '../../../components/Button'
+import { openFeedback } from '../../../components/Feedback/openFeedback'
 import { useT } from '../../../i18n'
 import { Icon } from '../../../components/Icon'
 import styles from './OfflineRoomOverlay.module.css'
@@ -34,6 +36,7 @@ export function OfflineRoomOverlay({ pending }: OfflineRoomOverlayProps): React.
         <div className={styles.reassurance}>{t('room.offline.pending', { n: pending })}</div>
       )}
       <div className={styles.retry}>{t('room.offline.retrying')}</div>
+      <Button style={{ pointerEvents: "auto" }} variant="secondary" onClick={() => openFeedback(false)}>{t('feedback.title')}</Button>
     </div>
   )
 }

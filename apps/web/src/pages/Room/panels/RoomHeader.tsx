@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import clsx from 'clsx'
 
+import { openFeedback } from '../../../components/Feedback/openFeedback'
 import { Icon } from '../../../components/Icon'
 import { Logo } from '../../../components/Logo'
 import { Menu, type MenuAction } from '../../../components/Menu'
@@ -79,6 +80,9 @@ export function RoomHeader({
   openSettings,
 }: RoomHeaderProps): React.JSX.Element | null {
   const t = useT()
+  useEffect(() => {
+    if (roomContentReady) window.dispatchEvent(new Event('grafetto:editor'))
+  }, [roomContentReady])
   const { alert: showAlert } = useConfirmDialog()
   const config = useRoomStore(s => s.room)
   const hotkeys = useSettingsStore(s => s.hotkeys)
@@ -469,6 +473,7 @@ export function RoomHeader({
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
+            { label: t('feedback.title'), icon: 'info', onClick: () => openFeedback(connected) },
             { label: t('room.settings'), icon: 'settings', onClick: openSettings },
             // The same exit as the wordmark, confirmation dialog included —
             // the logo only reads as "leave" once you already know it does.

@@ -1,3 +1,4 @@
+import { FeedbackList, Growth } from './Beta'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
@@ -19,6 +20,8 @@ const TAB_LABELS: Record<Tab, string> = {
   lessons: 'Lessons',
   ips: 'IPs',
   journal: 'Journal',
+  feedback: 'Feedback',
+  growth: 'Growth',
 }
 
 /** (#588) The admin panel. English on purpose, like every internal panel
@@ -76,6 +79,8 @@ export function Admin() {
             : <Ips onOpenIp={nav.openIp} />
         )}
         {nav.tab === 'journal' && <Journal onOpenUser={nav.openUser} onOpenIp={nav.openIp} />}
+        {nav.tab === 'feedback' && <FeedbackList />}
+        {nav.tab === 'growth' && <Growth />}
       </main>
     </div>
   )

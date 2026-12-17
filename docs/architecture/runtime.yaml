@@ -315,6 +315,8 @@ links:
       Переименованное поле роняет typecheck с обеих сторон. Тело запроса сервер получает с
       именами полей из таблицы, но значениями unknown, и проверяет сам.
     messages:
+      - { dir: '→', name: 'POST /api/feedback', type: 'FeedbackInput → id' }
+      - { dir: '→', name: 'POST /api/growth', type: 'ok' }
       - { dir: '→', name: 'GET /api/me', type: 'Me' }
       - { dir: '→', name: 'GET /api/brush-gallery', type: 'BrushGalleryPage', note: 'поиск и страницы публичной/личной библиотеки' }
       - { dir: '→', name: 'POST /api/brush-gallery/resolve', type: 'BrushLibrary', note: 'только выбранные доступные описания' }
@@ -380,6 +382,9 @@ links:
       Через ту же таблицу маршрутов, что и остальной REST (#623): типы из admin.ts, а связь
       «эта ручка отдаёт этот тип» записана один раз, в rest.ts.
     messages:
+      - { dir: '→', name: 'GET /api/admin/feedback', type: 'FeedbackRow[] + total + fresh' }
+      - { dir: '→', name: 'POST /api/admin/feedback/:id', type: 'ok' }
+      - { dir: '→', name: 'GET /api/admin/growth', type: 'счётчики за 30 дней' }
       - { dir: '→', name: 'GET /api/admin/overview', type: 'AdminOverview' }
       - { dir: '→', name: 'GET /api/admin/users', type: 'AdminUserList' }
       - { dir: '→', name: 'GET /api/admin/users/:id', type: 'AdminUserDetail' }

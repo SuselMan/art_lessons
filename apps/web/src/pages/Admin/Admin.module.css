@@ -340,3 +340,12 @@
 .factRow { display: contents; }
 
 .monoTitle { font-family: var(--font-mono); font-size: 18px; }
+
+.report {
+  padding: var(--space-16) 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.report p { margin: var(--space-6) 0; line-height: 1.5; }
