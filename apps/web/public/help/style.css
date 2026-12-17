@@ -9,3 +9,7 @@ li{margin:1rem 0;padding-left:.5rem}li::marker{font-weight:bold;color:var(--acce
 p,aside{color:var(--dim)}aside{border-left:3px solid var(--accent);padding-left:1rem;margin:2rem 0}
 input{box-sizing:border-box;font:inherit;width:100%;padding:.65rem 1rem;border:1px solid var(--rule);border-radius:.7rem;background:transparent;color:inherit}
 article{border-bottom:1px solid var(--rule);padding:1.5rem 0}article p{margin:0}footer{margin-top:2rem;border-top:1px solid var(--rule);border-bottom:0}
+main>h2{margin-top:2.1rem;font-size:1.43rem;letter-spacing:-.02em}
+figure{margin:1.2rem 0 2.4rem}figure a{display:block;cursor:zoom-in}figure img{display:block;width:100%;border-radius:.7rem;box-shadow:0 0 0 1px var(--rule)}
+figcaption{font-size:.84rem;line-height:1.45;color:var(--dim);margin-top:.65rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
