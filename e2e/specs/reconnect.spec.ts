@@ -153,3 +153,32 @@ test.describe('a connection that drops mid-lesson', () => {
     await context.setOffline(false)
   })
 })
+
+test('the room connects without polling when HTTP polls cannot be trusted', async ({ page }) => {
+  let polls = 0
+  await page.route(/\/socket\.io\/.*transport=polling/, route => {
+    polls++
+    return route.abort()
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  expect(polls).toBe(0)
+})
+
+test('the room falls back to polling when WebSocket handshakes fail', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        const target = new URL(url, location.href)
+        // Force a real handshake failure without touching Vite's HMR socket.
+        if (target.pathname.endsWith('/socket.io/')) target.port = '1'
+        super(target, protocols)
+      }
+    }
+  })
+  const poll = page.waitForResponse(response =>
+    response.url().includes('/socket.io/?') && response.url().includes('transport=polling') && response.ok())
+  await createRoom(page)
+  await waitForRoomReady(page)
+  await poll
+})

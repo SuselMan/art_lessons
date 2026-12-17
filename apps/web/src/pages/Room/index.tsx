@@ -1414,7 +1414,13 @@ function RoomEditor() {
       // Same-origin: the Vite dev server proxies /socket.io to apps/server
       // (see vite.config.ts) — works under both `npm run dev` (https, needed
       // for AudioWorklet-based sound experiments) and `npm run dev:http`.
-      openSocket: auth => io({ auth, withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io` }),
+      openSocket: auth => io({
+        auth, withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io`,
+        // Replayed polling GETs can overlap the next poll and kill the session
+        // before upgrade. Keep polling available where WebSocket is blocked.
+        transports: ['websocket', 'polling'],
+        tryAllTransports: true,
+      }),
       onConnectionChange: next => {
         setConnected(next)
         if (next) setEverConnected(true)
