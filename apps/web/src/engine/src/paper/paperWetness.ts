@@ -93,6 +93,10 @@ function key(cx: number, cy: number): number {
 }
 
 export class PaperWetness {
+  private readonly keepWet: boolean
+
+  constructor(keepWet = false) { this.keepWet = keepWet }
+
   private readonly _layers = new Map<string, Map<number, WetCell>>()
   /** (#536) Water the gesture in progress has laid but not yet committed.
    *
@@ -120,7 +124,8 @@ export class PaperWetness {
   /** Linear rather than exponential decay, and it matters: an exponential never
    *  reaches zero, so cells would accumulate forever and "is this dry?" would
    *  never be quite true. */
-  private static _decayed(cell: WetCell, now: number): number {
+  private _decayed(cell: WetCell, now: number): number {
+    if (this.keepWet) return cell.w
     // Clamped at zero, because a cell can legitimately be stamped *ahead* of
     // the moment being asked about: a stroke arriving from a peer carries the
     // clock it was drawn on, and the two need not agree. Without the clamp a
@@ -170,12 +175,41 @@ export class PaperWetness {
         if (dx * dx + dy * dy > r2 && !(cx === homeX && cy === homeY)) continue
         const k = key(cx, cy)
         const prev = cells.get(k)
-        const held = prev ? PaperWetness._decayed(prev, now) : 0
+        const held = prev ? this._decayed(prev, now) : 0
         cells.set(k, { w: Math.max(held, amount), at: now, cx, cy, p: Math.max(held > 0 ? prev?.p ?? 0 : 0, pool) })
         this._grow(cx, cy)
       }
     }
     this._notePeak(amount, now)
+  }
+
+  /** A downsample of the stamp painter's alpha, in bottom-up GL order. */
+  depositStampMask(layerId: string, minCx: number, minCy: number, width: number, height: number,
+    rgba: Uint8Array, opacity: number, water: number, now: number): void {
+    const into = this._layers
+    let cells = into.get(layerId)
+    let peak = 0
+    const fullAlpha = Math.max(0.08 * opacity * 255, 1)
+    for (let row = 0; row < height; row++) {
+      const cy = minCy + height - 1 - row
+      for (let x = 0; x < width; x++) {
+        const alpha = Math.min(1, rgba[(row * width + x) * 4 + 3] / fullAlpha)
+        const amount = water * alpha * alpha * (3 - 2 * alpha)
+        if (amount <= 0.01) continue
+        if (!cells) into.set(layerId, cells = new Map())
+        const cx = minCx + x
+        const k = key(cx, cy)
+        const previous = cells.get(k)
+        const at = Math.max(now, previous?.at ?? now)
+        const held = previous ? this._decayed(previous, at) : 0
+        const fresh = Math.max(0, amount * (1 - (at - now) / wetDryMsFor(amount)))
+        cells.set(k, { w: Math.max(held, fresh), at, cx, cy,
+          p: Math.max(held > 0 ? previous?.p ?? 0 : 0, fresh) })
+        this._grow(cx, cy)
+        peak = Math.max(peak, amount)
+      }
+    }
+    if (peak) this._notePeak(peak, now)
   }
 
   /** Folds one deposit into the O(1) peak.
@@ -270,7 +304,7 @@ export class PaperWetness {
       if (!dst) { dst = new Map(); this._layers.set(layerId, dst) }
       for (const [k, cell] of cells) {
         const prev = dst.get(k)
-        const held = prev ? PaperWetness._decayed(prev, now) : 0
+        const held = prev ? this._decayed(prev, now) : 0
         const w = Math.max(held, cell.w)
         dst.set(k, { w, at: cell.at, cx: cell.cx, cy: cell.cy, p: Math.max(held > 0 ? prev?.p ?? 0 : 0, cell.p ?? 0) })
         // The committed cell can be *wetter than it was* on a clock that has
@@ -297,6 +331,7 @@ export class PaperWetness {
 
   /** The wettest the paper is anywhere, right now. O(1). */
   peak(now: number): number {
+    if (this.keepWet) return this._peak
     const age = Math.max(now - this._peakAt, 0)
     if (age >= WET_DRY_MS) return 0
     return this._peak * (1 - age / WET_DRY_MS)
@@ -307,7 +342,7 @@ export class PaperWetness {
     const cells = this._layers.get(layerId)
     if (!cells) return 0
     const cell = cells.get(key(Math.floor(x / WET_CELL_PX), Math.floor(y / WET_CELL_PX)))
-    return cell ? PaperWetness._decayed(cell, now) : 0
+    return cell ? this._decayed(cell, now) : 0
   }
 
   /** (#536, s17.25) The wettest cell under a nib of `radiusPx` about the
@@ -331,7 +366,7 @@ export class PaperWetness {
         const dy = (cy + 0.5) * WET_CELL_PX - y
         if (dx * dx + dy * dy > r2 && !(cx === homeX && cy === homeY)) continue
         const cell = cells.get(key(cx, cy))
-        if (cell) peak = Math.max(peak, PaperWetness._decayed(cell, now))
+        if (cell) peak = Math.max(peak, this._decayed(cell, now))
       }
     }
     return peak
@@ -350,7 +385,7 @@ export class PaperWetness {
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
         const cell = cells.get(key(cx, cy))
-        if (cell && PaperWetness._decayed(cell, now) >= threshold) return true
+        if (cell && this._decayed(cell, now) >= threshold) return true
       }
     }
     return false
@@ -363,7 +398,7 @@ export class PaperWetness {
     const cells = this._layers.get(layerId)
     if (!cells) return false
     for (const cell of cells.values()) {
-      if (PaperWetness._decayed(cell, now) >= threshold) return true
+      if (this._decayed(cell, now) >= threshold) return true
     }
     return false
   }
@@ -391,6 +426,7 @@ export class PaperWetness {
   }
 
   prune(now: number): void {
+    if (this.keepWet) return
     for (const [layerId, cells] of this._layers) {
       for (const [k, cell] of cells) {
         if (now - cell.at >= WET_DRY_MS) cells.delete(k)
@@ -447,7 +483,7 @@ export class PaperWetness {
       for (const cell of cells.values()) {
         const tx = Math.floor((cell.cx - minCx) / step), ty = Math.floor((cell.cy - minCy) / step)
         if (tx < 0 || ty < 0 || tx >= inW || ty >= inH) continue
-        const w = PaperWetness._decayed(cell, now)
+        const w = this._decayed(cell, now)
         const i = ty * inW + tx
         if (w > out[i]) out[i] = w
       }
@@ -466,7 +502,7 @@ export class PaperWetness {
         if (!cell.p) continue
         const tx = Math.floor((cell.cx - minCx) / step), ty = Math.floor((cell.cy - minCy) / step)
         if (tx < 0 || ty < 0 || tx >= inW || ty >= inH) continue
-        if (PaperWetness._decayed(cell, now) <= 0) continue
+        if (this._decayed(cell, now) <= 0) continue
         const i = ty * inW + tx
         if (cell.p > out[i]) out[i] = cell.p
       }
@@ -484,7 +520,7 @@ export class PaperWetness {
     for (const [, cells] of [...this._layers, ...this._pending]) {
       const cell = cells.get(k)
       if (!cell) continue
-      const w = PaperWetness._decayed(cell, now)
+      const w = this._decayed(cell, now)
       if (w > best) best = w
     }
     return best
@@ -497,7 +533,7 @@ export class PaperWetness {
     const cells = this._layers.get(layerId)
     if (!cells) return 0
     let n = 0
-    for (const cell of cells.values()) if (PaperWetness._decayed(cell, now) > min) n++
+    for (const cell of cells.values()) if (this._decayed(cell, now) > min) n++
     return n
   }
 
@@ -506,7 +542,7 @@ export class PaperWetness {
     if (!cells) return []
     const out: Array<{ cx: number; cy: number; w: number }> = []
     for (const [k, cell] of cells) {
-      const w = PaperWetness._decayed(cell, now)
+      const w = this._decayed(cell, now)
       if (w <= 0.01) continue
       void k
       out.push({ cx: cell.cx, cy: cell.cy, w })

@@ -159,7 +159,8 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
   const location = useLocation()
   const allowInfinite = infinitePreview || new URLSearchParams(location.search).get('infinite') === '1'
   const { folderId } = (location.state as CreateRoomNavState | undefined) ?? {}
-  const [brushReferences, setBrushReferences] = useState<string[]>([...DEFAULT_BRUSH_SELECTION])
+  const [customBrushReferences, setBrushReferences] = useState<string[]>()
+  const brushReferences = customBrushReferences ?? [...DEFAULT_BRUSH_SELECTION]
   const [roomName,    setRoomName]    = useState('')
   // (#426) `fine` rather than `coarse`. Keep this in step with
   // DEFAULT_LAST_PAPER in stores/settingsStore.ts — that constant exists only
@@ -297,7 +298,7 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
           canvasWidth: width, canvasHeight: height, enabledTools, classVisibility, voiceEnabled,
         },
         password: pw,
-        brushReferences,
+        brushReferences: customBrushReferences,
         folderId,
         ...accessPayload,
       },

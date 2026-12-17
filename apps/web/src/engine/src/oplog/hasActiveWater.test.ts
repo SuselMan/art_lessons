@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Operation } from '@grafetto/shared'
 import { makeStroke } from '../../testing/engineTestUtils'
 import { WET_DRY_MS } from '../paper/paperWetness'
+import { DIGITAL_BRUSHES, digitalBrushPreset } from '../presets/digitalBrushPresets'
+import { installBrushLibrary } from '../presets/importedBrushes'
 import { OperationLog } from './OperationLog'
 import { hasActiveWater, wetReplayOperationIds } from './hasActiveWater'
 
@@ -19,6 +21,27 @@ describe('network snapshot active water gate', () => {
   it('protects shallow water too, but not a dry pigment brush', () => {
     expect(hasActiveWater([water('L', 'normal:1:100')], 'L', now)).toBe(true)
     expect(hasActiveWater([water('L', 'normal:0:100')], 'L', now)).toBe(false)
+  })
+  it('respects the recorded water setting of a stamped watercolor brush', () => {
+    const descriptor = {
+      ...DIGITAL_BRUSHES[0], id: 'imported-a805', version: 1,
+      watercolor: { version: 1 as const, water: 0.95, pigment: 1 },
+    }
+    installBrushLibrary({
+      schemaVersion: 1, assets: [], skipped: [],
+      brushes: [{ descriptor, name: 'Watercolor fixture', source: 'fixture.kpp', warnings: [] }],
+    })
+    const stroke = (preset: string) => makeStroke('A', 'L', [], {
+      tool: 'digitalBrush', preset, timestamp: now - 100,
+    })
+    const wet = stroke(digitalBrushPreset(descriptor.id, 1))
+    const dry = stroke(digitalBrushPreset(descriptor.id, 1, true, { water: 0, pigment: 1 }))
+    expect(hasActiveWater([wet], 'L', now)).toBe(true)
+    expect(hasActiveWater([wet], 'L', wet.timestamp + WET_DRY_MS)).toBe(false)
+    expect(hasActiveWater([wet, reset('paper_dry')], 'L', now)).toBe(false)
+    expect(hasActiveWater([dry], 'L', now)).toBe(false)
+    expect(hasActiveWater([stroke('brush:hard-round@1:water-50')], 'L', now)).toBe(false)
+    expect(hasActiveWater([stroke('brush:imported-deadbeef@42')], 'L', now)).toBe(true)
   })
   it('expires at the same maximum water lifetime, retaining future clocks conservatively', () => {
     const op = water()

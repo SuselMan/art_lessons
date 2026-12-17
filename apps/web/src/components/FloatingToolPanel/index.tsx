@@ -1,6 +1,7 @@
+import { isToolEnabledInRoom } from '@grafetto/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { isToolEnabledInRoom, type ToggleableTool } from '@grafetto/shared'
+import { type ToggleableTool } from '@grafetto/shared'
 
 import { BUTTON_DRAG_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 import { useDraggablePosition } from '../../lib/input/useDraggablePosition'

@@ -26,6 +26,27 @@ describe('PaperWetness field (#536)', () => {
     expect(f.sample('L', WET_CELL_PX * 6, 0, 0)).toBe(0)
   })
 
+  it('deposits stamped water only where the bottom-up brush mask has coverage', () => {
+    const f = new PaperWetness()
+    const mask = new Uint8Array(2 * 2 * 4)
+    mask[3] = 255
+    f.depositStampMask('L', 3, 5, 2, 2, mask, 1, 0.8, 1000)
+    expect(f.sample('L', 3 * WET_CELL_PX, 6 * WET_CELL_PX, 1000)).toBeCloseTo(0.8)
+    expect(f.sample('L', 3 * WET_CELL_PX, 5 * WET_CELL_PX, 1000)).toBe(0)
+    expect(f.sample('L', 4 * WET_CELL_PX, 6 * WET_CELL_PX, 1000)).toBe(0)
+    f.clear()
+    expect(f.sample('L', 3 * WET_CELL_PX, 6 * WET_CELL_PX, 1000)).toBe(0)
+  })
+
+  it('keeps a newer stamp wet when an older peer stamp is replayed over it', () => {
+    const f = new PaperWetness()
+    const mask = Uint8Array.of(0, 0, 0, 255)
+    const at = WET_DRY_MS * 0.6
+    f.depositStampMask('L', 0, 0, 1, 1, mask, 1, 0.8, at)
+    f.depositStampMask('L', 0, 0, 1, 1, mask, 1, 1, 0)
+    expect(f.sample('L', 0, 0, at)).toBeCloseTo(0.8)
+  })
+
   it('dries to exactly zero rather than asymptotically', () => {
     const f = new PaperWetness()
     f.deposit('L', 0, 0, 10, 1, 0)

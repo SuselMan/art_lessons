@@ -1,3 +1,7 @@
+import { createProofFlow, flowSteps, type ProofOptions } from '../watercolor/puddle/ProofFlow'
+import { createContrastPhase } from '../watercolor/puddle/ContrastPhase'
+import { createBackgroundMix } from '../watercolor/puddle/BackgroundMix'
+import { APPROVED_M70_PARAMETERS } from '../watercolor/puddle/PuddleParameters'
 import { contactPulseOp, frontStepOp, inheritSettleOpTags, presentationStepOp } from '../watercolor/WatercolorSettleQueue'
 import type { WatercolorPasses } from './WatercolorPasses'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
@@ -31,6 +35,17 @@ export interface WatercolorSettlePlanContext {
   passes(): WatercolorPasses
 }
 
+function watercolorDryMargin(radiusPx: number, groupDry: boolean): number {
+  return groupDry ? Math.max(2, Math.min(WC_RIM_BAND_PX, Math.round(radiusPx / 5))) + Math.ceil(radiusPx) + 4 : 0
+}
+
+export const WATERCOLOR_FIELD_SIDE = 1536
+
+export function watercolorSettlePadding(radiusPx: number, water: number, effectiveWet: number, groupDry: boolean): number {
+  const frontReach = Math.ceil(watercolorSpreadBudget(radiusPx, water, effectiveWet) / WC_FRONT_FLOOR)
+  return Math.max(WET_DIFFUSE_REACH, frontReach) + 1 + watercolorDryMargin(radiusPx, groupDry)
+}
+
 /** Builds the ordered GPU steps and the final tile copy-back of one settle.
  * Working fields and frame scheduling remain separate owners. */
 export class WatercolorSettlePlan {
@@ -47,6 +62,14 @@ export class WatercolorSettlePlan {
   diagnosticPureWaterPlan = false
   /** Diagnostic OFF: proven-zero pigment has no inward rim/tide consumer. */
   diagnosticSkipZeroPigmentRim = false
+  private readonly landedFlow = new WeakMap<RibbonStrokeScratch, { gesture: number; key: string }>()
+  proofFlow?: ProofOptions
+  canvasFlow?: ProofOptions
+  flowFor(version: number): ProofOptions | undefined {
+    return this.proofFlow ?? (version === 5 ? this.canvasFlow : undefined)
+  }
+  onRegions?: (region: { x: number; y: number; width: number; height: number;
+    columns: number; rows: number; contrast: Uint8Array; background: Uint8Array }) => void
   private readonly ctx: WatercolorSettlePlanContext
   /** Scheduling diagnostic only; latched by prepare, default OFF. */
   splitQuanta = false
@@ -122,9 +145,23 @@ export class WatercolorSettlePlan {
     finishMetadata?: RibbonFinishMetadata,
     /** Caller retains immutable canonical scratch ownership through finish/abort. */
     presentationOwnerLocked = false,
+    /** No new film can mutate these tile inputs while this plan is in flight. */
+    isolatedStampMaterial = false,
   ): { ops: Array<() => void>; finish: () => void; dispose: () => void; compositeDomain: { minX: number; minY: number; maxX: number; maxY: number } } | null {
     const { gl } = this
     const metadata = finishMetadata ?? scratch
+    const finishContext = finishMetadata?.finish ?? scratch.finishContext
+    const stampProfile = (finishContext ?? metadata.dryCtx)?.profile
+    const stampVersion = stampProfile?.stampMaterialVersion ?? 0
+    const miniMaterial = isolatedStampMaterial && stampVersion >= 3
+    const proof = miniMaterial ? this.flowFor(stampVersion) : undefined
+    const previousFlow = this.landedFlow.get(scratch)
+    this.landedFlow.delete(scratch)
+    const legacy = proof?.model === 'master' || proof?.model === 'front8'
+    const liveEdge = proof?.model === 'M73'
+    const m15 = proof?.model === 'M15'
+    const legacyExchange = isolatedStampMaterial && (stampVersion === 4 || legacy)
+    let started = 0
     const splitQuanta = this.splitQuanta && presentationOwnerLocked
     const lazyContacts = this.lazyContacts && presentationOwnerLocked
     // Never infer zero from water/preset alone: water can remobilize old paint.
@@ -164,7 +201,6 @@ export class WatercolorSettlePlan {
     // rig turned into a lopsided polygon.
     // Mobility depends on available water, never on which gesture brought it.
     const effectiveWet = Math.max(landedWet, wetPeak, standing)
-    const frontReachPx = Math.ceil(watercolorSpreadBudget(radiusPx, water, effectiveWet) / WC_FRONT_FLOOR)
     // (§17.42) ...plus, when the wash dries as one component, the margin
     // the group tide needs around what changed: its band is read off an
     // inward relaxation of `inSteps` cells from the coverage's edge and its
@@ -173,12 +209,24 @@ export class WatercolorSettlePlan {
     // field. The dry target is copied back over the field LESS this margin;
     // the wet state over all of it.
     const groupDry = !this.ctx.ab().opDry
-    const dryMargin = groupDry ? Math.max(2, Math.min(WC_RIM_BAND_PX, Math.round(radiusPx / 5))) + 2 + Math.ceil(radiusPx) + 2 : 0
-    const pad = Math.max(WET_DIFFUSE_REACH, frontReachPx) + 1 + dryMargin
+    const dryMargin = proof?.model === 'M81' ? 0 : watercolorDryMargin(radiusPx, groupDry)
+    const pad = watercolorSettlePadding(radiusPx, water, effectiveWet, groupDry)
     let x0 = Math.max(minX, Math.floor(bounds.minX) - pad), y0 = Math.max(minY, Math.floor(bounds.minY) - pad)
     let x1 = Math.min(maxX, Math.ceil(bounds.maxX) + pad), y1 = Math.min(maxY, Math.ceil(bounds.maxY) + pad)
-    if (radiusPx >= WC_HALF_RES_RADIUS_PX && Math.max(x1 - x0, y1 - y0) > WC_HALF_RES_SPAN_PX) S = 2
-    const CAP = 1536 * S
+    // Keep comparison brushes at native resolution while the whole wash
+    // fits in the existing field; preserve the wider half-resolution fallback.
+    const maxFieldSide = WATERCOLOR_FIELD_SIDE
+    if (this.proofFlow?.model === 'M81' && miniMaterial) {
+      // The proof page fits one already allocated field. Keep each drop on
+      // the same texels even when a distant stroke grows the padded bounds
+      // beyond the page and would otherwise trigger half-resolution settling.
+      x0 = y0 = 0
+      x1 = Math.min(maxFieldSide, x1)
+      y1 = Math.min(maxFieldSide, y1)
+    }
+    const halfResolutionSpan = stampVersion >= 4 || proof?.model === 'M79' || proof?.model === 'M80' || proof?.model === 'M81' ? maxFieldSide : WC_HALF_RES_SPAN_PX
+    if ((miniMaterial || radiusPx >= WC_HALF_RES_RADIUS_PX) && Math.max(x1 - x0, y1 - y0) > halfResolutionSpan) S = 2
+    const CAP = maxFieldSide * S
     if (x1 - x0 > CAP) { const c = (x0 + x1) * 0.5; x0 = Math.floor(c - CAP / 2); x1 = x0 + CAP }
     if (y1 - y0 > CAP) { const c = (y0 + y1) * 0.5; y0 = Math.floor(c - CAP / 2); y1 = y0 + CAP }
     if (S > 1) {
@@ -211,6 +259,8 @@ export class WatercolorSettlePlan {
     this._coverageOwners.add(scratch)
     const owned = new Set<AccumulationBuffer>()
     let disposed = false
+    let solver: ReturnType<typeof createProofFlow> | undefined
+    let backgroundMix: ReturnType<typeof createBackgroundMix> | undefined
     const presentations = new Set<Generator<void, void, unknown>>()
     const runningPresentations = new Set<Generator<void, void, unknown>>()
     let queuedContinuation: Array<() => void> = []
@@ -229,6 +279,8 @@ export class WatercolorSettlePlan {
     const dispose = (): void => {
       if (disposed) return
       disposed = true
+      solver?.destroy()
+      backgroundMix?.destroy()
       for (const generator of presentations) if (!runningPresentations.has(generator)) generator.return()
       presentations.clear()
       for (const release of releaseCpuFields) release()
@@ -256,14 +308,26 @@ export class WatercolorSettlePlan {
     }
     // ...and back: S = 1, the field's value; else base + up(new - old). The
     // target may be the base: the draw goes through a pooled temporary.
-    const fromField = (fNew: AccumulationBuffer, fOld: AccumulationBuffer | null, tile: PaintTarget, wx0: number, wy0: number, wx1: number, wy1: number, target: AccumulationBuffer, base: AccumulationBuffer): void => {
+    const fromField = (fNew: AccumulationBuffer, fOld: AccumulationBuffer | null, tile: PaintTarget, wx0: number, wy0: number, wx1: number, wy1: number, target: AccumulationBuffer, base: AccumulationBuffer | null): void => {
       const tx = wx0 - tile.originX, ty = tile.buffer.height - (wy1 - tile.originY)
       const fx = (wx0 - x0) / S, fy = field.h - (wy1 - y0) / S
-      if (S === 1 || !fOld) { fNew.copyRegionInto(target, fx, fy, tx, ty, wx1 - wx0, wy1 - wy0); return }
+      if (S > 1 && !base) {
+        this.ctx.passes().wcResample(target, tx, ty, wx1 - wx0, wy1 - wy0, fNew, fx, fy, 1 / S, 3, null, null, fieldRect)
+        return
+      }
+      const mask = isolatedStampMaterial ? scratch.peek(tile.buffer)?.solventLoad : null
+      if (S === 1 ? !mask : !fOld) {
+        fNew.copyRegionInto(target, fx, fy, tx, ty, wx1 - wx0, wy1 - wy0)
+        return
+      }
       const tmp = this.ctx.pool().acquire(tile.buffer.width, tile.buffer.height)
-      this.ctx.passes().wcResample(tmp, tx, ty, wx1 - wx0, wy1 - wy0, fNew, fx, fy, 1 / S, 1, fOld, base, fieldRect)
-      tmp.copyRegionInto(target, tx, ty, tx, ty, wx1 - wx0, wy1 - wy0)
-      this.ctx.pool().release(tmp)
+      try {
+        this.ctx.passes().wcResample(tmp, tx, ty, wx1 - wx0, wy1 - wy0, fNew, fx, fy, 1 / S,
+          S === 1 ? 4 : 1, fOld, S === 1 ? target : base, fieldRect, mask)
+        tmp.copyRegionInto(target, tx, ty, tx, ty, wx1 - wx0, wy1 - wy0)
+      } finally {
+        this.ctx.pool().release(tmp)
+      }
     }
 
     // Every tile's overlap with the rect, and the settled records the tiles
@@ -277,11 +341,11 @@ export class WatercolorSettlePlan {
       // first batch) IS the wash as it stood before the operation, and a
       // second pair of tile-sized textures per tile holding the same thing
       // was a quarter of the gigabyte of scratch the tablet carried.
-      if (!this.ctx.minmaxExt() && !entry.inkSettled) {
+      if ((isolatedStampMaterial || !this.ctx.minmaxExt()) && !entry.inkSettled) {
         entry.inkSettled = this.ctx.pool().acquire(tile.buffer.width, tile.buffer.height)
         entry.inkSettled.clear()
       }
-      if (!this.ctx.minmaxExt() && entry.inkColor && !entry.colorSettled) {
+      if ((isolatedStampMaterial || !this.ctx.minmaxExt()) && entry.inkColor && !entry.colorSettled) {
         entry.colorSettled = this.ctx.pool().acquire(tile.buffer.width, tile.buffer.height)
         entry.colorSettled.clear()
       }
@@ -294,13 +358,20 @@ export class WatercolorSettlePlan {
     const solvent = tiles.some(t => scratch.peek(t.buffer)?.solventLoad || scratch.peek(t.buffer)?.foreignSolventLoad)
       ? acquireInput(field.w, field.h) : null
 
+    const miniPhase = miniMaterial && !legacyExchange && solvent ? {
+      size: { width: field.w, height: field.h },
+      rawPigment: acquireInput(field.w, field.h),
+      rawChroma: acquireInput(field.w, field.h),
+      solvent,
+    } : undefined
+    const proofFlow = miniPhase && !liveEdge && !m15 && proof?.model !== 'M70' ? proof : undefined
     const plateauPhase = this.diagnosticPlateauPhase && solvent !== null
     const additiveZeroFaces = this.diagnosticAdditiveZeroFaces && plateauPhase
     const foreign = foreignWaterStencil(metadata.foreignSources ?? [], metadata.wetContacts,
       { x: x0, y: y0, w: field.w * S, h: field.h * S })
     const contactRect = { x: x0, y: y0, w: field.w * S, h: field.h * S }
-    const groups = lazyContacts && !skipZeroPigmentContacts ? brushDragContactGroups(metadata.brushTravel, contactRect) : []
-    const contacts = skipZeroPigmentContacts || lazyContacts ? [] : brushDragContacts(metadata.brushTravel, contactRect)
+    const groups = !proofFlow && lazyContacts && !skipZeroPigmentContacts ? brushDragContactGroups(metadata.brushTravel, contactRect) : []
+    const contacts = proofFlow || skipZeroPigmentContacts || lazyContacts ? [] : brushDragContacts(metadata.brushTravel, contactRect)
     const flow = contacts[0]?.field
     let flowTexture: WebGLTexture | null = null
     let foreignTexture: WebGLTexture | null = null
@@ -354,16 +425,19 @@ export class WatercolorSettlePlan {
         // paint there, nothing mobile), the old record without a film.
         const settledInk = (entry.filmGesture === gesture ? entry.inkBase : null) ?? entry.inkSettled ?? entry.inkLoad
         toField(entry.inkLoad, tile, ox0, oy0, ox1, oy1, field.a)
+        // Keep pigment from prior gestures fixed unless a local wet exchange moves it.
         toField(settledInk, tile, ox0, oy0, ox1, oy1, field.b)
+        const settledColor = (entry.filmGesture === gesture ? entry.colorBase : null) ?? entry.colorSettled ?? entry.inkColor
         if (S > 1) {
           const tx = ox0 - tile.originX, ty = tile.buffer.height - (oy1 - tile.originY)
           const ink = acquireInput(tile.buffer.width, tile.buffer.height)
-          settledInk.copyRegionInto(ink, tx, ty, tx, ty, ox1 - ox0, oy1 - oy0)
+          const inkSource = isolatedStampMaterial ? entry.inkLoad : settledInk
+          inkSource.copyRegionInto(ink, tx, ty, tx, ty, ox1 - ox0, oy1 - oy0)
           let color: AccumulationBuffer | null = null
-          if (entry.inkColor) {
-            const sc = (entry.filmGesture === gesture ? entry.colorBase : null) ?? entry.colorSettled ?? entry.inkColor
+          if (settledColor) {
             color = acquireInput(tile.buffer.width, tile.buffer.height)
-            sc.copyRegionInto(color, tx, ty, tx, ty, ox1 - ox0, oy1 - oy0)
+            const colorSource = isolatedStampMaterial ? entry.inkColor! : settledColor
+            colorSource.copyRegionInto(color, tx, ty, tx, ty, ox1 - ox0, oy1 - oy0)
           }
           snapshots.set(tile.buffer, { ink, color })
         }
@@ -377,19 +451,41 @@ export class WatercolorSettlePlan {
             } finally { this.ctx.pool().release(temp) }
           } else toField((entry.solventLoad ?? entry.foreignSolventLoad)!, tile, ox0, oy0, ox1, oy1, solvent)
         }
-        if (entry.inkColor) {
-          const settledColor = (entry.filmGesture === gesture ? entry.colorBase : null) ?? entry.colorSettled ?? entry.inkColor
+        if (entry.inkColor && settledColor) {
           toField(entry.inkColor, tile, ox0, oy0, ox1, oy1, field.ca)
           toField(settledColor, tile, ox0, oy0, ox1, oy1, field.cb)
         }
       }
-      if (a0) field.b.copyTo(a0)
-      if (ca0) field.cb.copyTo(ca0)
+      if (proof?.onTime) started = performance.now()
+      if (miniPhase && !proofFlow) {
+        const { size, rawPigment, rawChroma, solvent } = miniPhase
+        field.ca.copyTo(rawChroma)
+        const tuning = stampProfile?.puddleTuning
+        const resolved = tuning ? { ...APPROVED_M70_PARAMETERS, ...tuning } : APPROVED_M70_PARAMETERS
+        const parameters = () => resolved
+        const contrast = createContrastPhase(gl, parameters, size, S, m15, liveEdge)
+        const selected = (() => {
+          try {
+            if (m15) field.a.copyTo(rawPigment)
+            else contrast.alignPigment(field.a, field.ca, rawPigment)
+            rawPigment.copyTo(field.a)
+            return contrast.prepare(field.a, field.ca, solvent, true, field.b, field.cb)
+          } finally {
+            contrast.destroy()
+          }
+        })()
+        backgroundMix = createBackgroundMix(gl, size, parameters, !m15, S, [x0, -y0 - field.h * S],
+          m15 ? { passes: this.ctx.passes(), paperW: paperTexW, paperH: paperTexH } : undefined, liveEdge ? proof.rim : undefined)
+        backgroundMix.capture(field.a, field.b, field.coverage)
+        this.onRegions?.({ x: x0, y: y0, width: field.w * S, height: field.h * S,
+          columns: selected.width, rows: selected.height, contrast: selected.pixels, background: backgroundMix.readEligibility() })
+      }
+      if (a0) (isolatedStampMaterial ? field.a : field.b).copyTo(a0)
+      if (ca0) (isolatedStampMaterial ? field.ca : field.cb).copyTo(ca0)
     })
-    // Queue.start executes the first entry at the chunk boundary. Uploads
-    // belong to that same entry: putting them ahead of the stitch lets the
-    // next film overwrite its inputs before a later animation frame reads
-    // them. Only capture is immediate; transport still runs over frames.
+    // Keep uploads and stitch together. Shared material must be captured
+    // before the next film can write it. An isolated stamp can defer this
+    // same entry because its inputs belong to the pending job.
     ops.push(() => { for (const capture of captureInputs) capture() })
 
     const fieldOp = (out: AccumulationBuffer, a: AccumulationBuffer, b: AccumulationBuffer, mode: 0 | 1, k: number): void =>
@@ -422,7 +518,8 @@ export class WatercolorSettlePlan {
     // the footprint and has to cross it before it runs its budget into the
     // film. At nine steps for a 6 px budget it stopped a third of the way
     // across a 20 px puddle and the backrun never reached the film.
-    const frontSteps = watercolorFrontSteps(budgetPx, radiusC, runWet)
+    const stampReach = Math.ceil((legacy ? 4 + 40 * proof.diffusion : 24) / S)
+    const frontSteps = isolatedStampMaterial ? stampReach : watercolorFrontSteps(budgetPx, radiusC, runWet)
     // A fifth of the radius (the photo's ring: FWHM 0.2 R_front), capped:
     // the mass sits at the front, the tail behind it is what the valleys
     // carry, so the band's depth is what survives a blur, not its darkness.
@@ -460,7 +557,8 @@ export class WatercolorSettlePlan {
     // a cell, the run on dry paper is two cells whatever the budget.
     const dryCost = Math.max(WC_FRONT_DRY_COST, budgetPx * WC_FRONT_DRY_SHARE)
     const frontStep = (src: AccumulationBuffer, dst: AccumulationBuffer, max: number, climb = WC_FRONT_CLIMB, floor = WC_FRONT_FLOOR, stride = 1): void =>
-      this.ctx.passes().waterFrontStep(field, x0, y0, dryCost, src, dst, max, climb, floor, stride, S, foreignTexture)
+      this.ctx.passes().waterFrontStep(field, x0, y0, dryCost, src, dst, max, climb, floor, stride, S, foreignTexture,
+        isolatedStampMaterial && solvent ? { mask: solvent.texture, radius: stampReach, outward: climb === WC_FRONT_CLIMB } : undefined)
     // The front as entries of `ops`, a few relaxation steps per entry so no
     // frame runs the whole field thirty times: the outward cost from the
     // footprint into `pressure`, the inward cost from past-the-budget into
@@ -487,7 +585,13 @@ export class WatercolorSettlePlan {
       // puddles ran wider and every drop dried paler (124 -> 133 of 255 on
       // Ilya's circles). The big sweeps get their speed from the
       // half-resolution field instead, exactly.
-      run(frontSteps, costMax, field.pressure, WC_FRONT_CLIMB, WC_FRONT_FLOOR)
+      const strides = proof?.model === 'master' ? undefined
+        : proof?.model === 'front8' || m15
+        ? frontSteps <= 16 ? undefined : [...Array<number>(Math.ceil(frontSteps / 8)).fill(8), ...Array<number>(8).fill(1)]
+        : isolatedStampMaterial
+        ? Array.from({ length: Math.ceil(frontSteps / 2) }, (_, i) => Math.min(2, frontSteps - 2 * i))
+        : undefined
+      run(frontSteps, costMax, field.pressure, WC_FRONT_CLIMB, WC_FRONT_FLOOR, strides)
       if (skipPigmentRim) {
         // Mode 11 reads outward pressure/coverage only. Inward mask, band and
         // gathered rim feed pigment operators; none remains under full zero proof.
@@ -549,7 +653,7 @@ export class WatercolorSettlePlan {
     // Physical reachability must be identical for owned live and synchronous replay.
     // Single-paint carry has no colour record: ca/cc are spare until reconstruction.
     const costPathsEnabled = this.diagnosticCostDomainPaths && metadata.paints.size === 1
-    const colour = metadata.paints.size > 1 ? { a: field.ca, b: field.cb, c: field.cc } : null
+    const colour = miniMaterial || metadata.paints.size > 1 ? { a: field.ca, b: field.cb, c: field.cc } : null
     const singlePaint = [...metadata.paints][0]
     const singleTau: [number, number, number] = !colour && singlePaint ? pigmentAbsorption(singlePaint.split(',').map(Number) as [number, number, number]) : [0, 0, 0]
     // (§17.42) The wash dries as ONE component: nothing of an operation is
@@ -562,7 +666,7 @@ export class WatercolorSettlePlan {
     // dried to the end before the next arrived, and no re-mobilisation
     // turns "dry A, then dissolve A with B" into "wet A + wet B, dried
     // together". The r17 behaviour stays as the wcOpDry A/B.
-    const mobileShare = groupDry ? 1 : WET_DIFFUSE_MOBILE
+    const mobileShare = legacy ? proof.mobility : groupDry ? 1 : WET_DIFFUSE_MOBILE
     // (#680, s17.84) The pool's paint combed along the travel by the hairs,
     // over the settled result (the settle erases it from the dose): through
     // `free` and back into `paint`. The factor comes from the coverage
@@ -650,6 +754,10 @@ export class WatercolorSettlePlan {
       const st = { src: c, dst: a, out: a }
       const paired = first && colour ? { src: colour.c, dst: colour.a, out: colour.a } : null
       if (paired) pairedColour = paired
+      let exchange = 0
+      // Stamped material uses every other diffusion exchange. Omit empty
+      // entries before scheduling so they do not consume a frame's budget.
+      const scheduleExchange = (): boolean => !isolatedStampMaterial || legacyExchange || m15 || exchange++ % 2 === 0
       const advance = (radius: number, knight: boolean, gate = field.coverage): void => {
         // Colour first: the following deposit draw still reads exactly the
         // same pre-step density. Neither destination aliases that density.
@@ -850,13 +958,14 @@ export class WatercolorSettlePlan {
         // coverage and not the dome (the line IS the dome's edge), an even
         // count so the pair's parity stays.
         for (const [radius, knight] of WET_SETTLE_SMOOTH) {
-          ops.push(() => advance(radius, knight))
+          if (scheduleExchange()) ops.push(() => advance(radius, knight))
         }
         let afloat = 1
         ops.push(() => { settleSlice(0); afloat -= w.slices[0]; present(st.src, paired ? b : acc.fixed, paired?.src, colour?.b, afloat) })
         puddleSteps.forEach(({ radius, knight }, i) => {
+          const diffuse = scheduleExchange()
           ops.push(() => {
-            advance(radius, knight)
+            if (diffuse) advance(radius, knight)
             settleSlice(i + 1)
             afloat -= w.slices[i + 1]
             present(st.src, paired ? b : acc.fixed, paired?.src, colour?.b, afloat)
@@ -876,7 +985,12 @@ export class WatercolorSettlePlan {
         })
       }
       for (const { radius, knight } of diffuseSteps) {
-        ops.push(() => { advance(radius, knight); present(st.src, b, paired?.src, colour?.b) })
+        const diffuse = scheduleExchange()
+        if (!diffuse && !preview) continue
+        ops.push(() => {
+          if (diffuse) advance(radius, knight)
+          present(st.src, b, paired?.src, colour?.b)
+        })
       }
       // (§17.23) The tideline: after the paint has run, its puddle carries a
       // share of it to the rim as it dries. The moved field lands in `dst`,
@@ -922,7 +1036,8 @@ export class WatercolorSettlePlan {
     // record is split (its mobile part lives in cc from the first op on),
     // else the unused cc.
     let dep: { out: AccumulationBuffer }
-    if (pureWater) {
+    if (proofFlow && miniPhase) dep = { out: miniPhase.rawPigment }
+    else if (pureWater) {
       // Keep the original front inputs and every water draw. Its temporary a
       // becomes COST even with zero P; it must not become a pigment result.
       ops.push(() => {
@@ -946,7 +1061,8 @@ export class WatercolorSettlePlan {
     // deposit in a single pass instead of carried through the schedule
     // again — half the settle's cost, which was "всё это дело притормаживает".
     let col: { out: AccumulationBuffer }
-    if (pureWater) col = { out: field.cc }
+    if (proofFlow && miniPhase) col = { out: miniPhase.rawChroma }
+    else if (pureWater) col = { out: field.cc }
     else if (metadata.paints.size <= 1) {
       const only = [...metadata.paints][0]
       const tau = only ? pigmentAbsorption(only.split(',').map(Number) as [number, number, number]) : [0, 0, 0]
@@ -1044,15 +1160,108 @@ export class WatercolorSettlePlan {
     // the settle left free. The wash's own standing level and radius are
     // the widest and wettest of its operations (dryCtx), not this one's.
     let dry: { dep: AccumulationBuffer; col: AccumulationBuffer } | null = null
-    if (groupDry) {
+    if (groupDry && !proofFlow) {
       const dryDep = dep.out === field.a ? field.c : field.a
       const dryCol = col.out === field.ca ? field.cc : field.ca
       const dc = metadata.dryCtx
       this.groupTideOps(
         ops, field, x0, y0, Math.max(radiusPx, dc?.radiusPx ?? 0) / S, Math.max(standing, dc?.standing ?? 0), metadata.paints,
-        dep.out, colour ? col.out : null, dryDep, dryCol, [field.b, field.cb, field.pressure], S, pureWater, skipZeroPigmentRim,
+        dep.out, colour ? col.out : null, dryDep, dryCol, [field.b, field.cb, field.pressure], S, pureWater, skipZeroPigmentRim, isolatedStampMaterial ? solvent : null,
       )
       dry = { dep: dryDep, col: dryCol }
+    }
+
+    let write = { minX: x0, minY: y0, maxX: x1, maxY: y1 }
+    let flowKey: string | undefined
+    if (proofFlow && miniPhase) {
+      let clip: [number, number, number, number] | undefined
+      if (proofFlow.model === 'M81' && !this.onRegions) {
+        const stamp = finishContext?.stampSourceBounds
+        // Every pass reads only the original wet footprint. Keep a dry
+        // guard for the wick gradient even in rounded-up pooled textures.
+        const region = (b: typeof write, pad: number) => ({
+          minX: Math.max(x0, Math.floor((b.minX - pad) / S) * S),
+          minY: Math.max(y0, Math.floor((b.minY - pad) / S) * S),
+          maxX: Math.min(x1, Math.ceil((b.maxX + pad) / S) * S),
+          maxY: Math.min(y1, Math.ceil((b.maxY + pad) / S) * S),
+        })
+        write = region(bounds, 24)
+        let area = write
+        if (stamp && bounds.minX >= x0 && bounds.minY >= y0 && bounds.maxX <= x1 && bounds.maxY <= y1) {
+          flowKey = JSON.stringify([S, proofFlow])
+          // The first eight exchanges reach 112 px. Three wick passes
+          // sample up to 19 px each. Include rounding and reconstruction.
+          // Only reuse a completed predecessor on the same sampling grid.
+          if (previousFlow?.gesture === gesture - 1 && previousFlow.key === flowKey) {
+            write = region(stamp, 192)
+            // Recompute the dependency halo but publish only its valid interior.
+            area = region(write, 192)
+          }
+        }
+        clip = [(area.minX - x0) / S, field.h - (area.maxY - y0) / S,
+          (area.maxX - area.minX) / S, (area.maxY - area.minY) / S]
+      }
+      ops.push(() => {
+        solver = createProofFlow(gl, proofFlow, S, [x0, -y0 - field.h * S], field.ca, field.a, miniPhase.solvent, clip)
+      })
+      let source = field.ca
+      const capillary = proofFlow.model === 'M76' || proofFlow.model === 'M77' || proofFlow.model === 'M78' || proofFlow.model === 'M79' || proofFlow.model === 'M80' || proofFlow.model === 'M81'
+      const dynamic = capillary || proofFlow.model === 'M75'
+      let film: AccumulationBuffer | undefined
+      const settling = dynamic || proofFlow.model === 'v16' || proofFlow.model === 'M74'
+      let fixed: AccumulationBuffer | undefined
+      if (settling) ops.push(() => field.b.clear())
+      const steps = flowSteps(proofFlow.model)
+      for (const [i, span] of steps.entries()) {
+        const input = source, output = input === field.cb ? field.cc : field.cb
+        const water = film
+        if (dynamic && (!capillary || i < steps.length - 1)) {
+          const nextFilm = water === field.mask ? field.band : field.mask
+          ops.push(() => solver!.draw(nextFilm, input, 6, span, i, undefined, water))
+          film = nextFilm
+        }
+        const pinned = capillary ? fixed ?? field.b : undefined
+        ops.push(() => solver!.draw(output, input, 0, span, i, pinned, water))
+        source = output
+        if (capillary) {
+          // Transport keeps the total. Update only its trapped subset for the next step.
+          if (i < steps.length - 1) {
+            const next = pinned === field.b ? field.c : field.b
+            const bed = film
+            ops.push(() => solver!.draw(next, output, 4, span, i, pinned, bed))
+            fixed = next
+          }
+          continue
+        }
+        // M74 and M75 lock pigment at three checkpoints, independently of frame timing.
+        if (settling && (proofFlow.model === 'v16' || i === 3 || i === 7 || i === 10)) {
+          const previous = fixed ?? field.b
+          const next = previous === field.b ? field.c : field.b
+          const mobile = output === field.cb ? field.cc : field.cb
+          const bed = film
+          ops.push(() => solver!.draw(next, output, 4, span, i, previous, bed))
+          ops.push(() => solver!.draw(mobile, output, 5, span, i, undefined, bed))
+          fixed = next
+          source = mobile
+        }
+      }
+      ops.push(() => {
+        solver!.draw(col.out, source, 1, 1, 0, fixed)
+        solver!.draw(dep.out, source, 2, 1, 0, fixed)
+        if (this.onRegions) {
+          solver!.draw(field.pressure, source, 3, 1, 0, fixed)
+          const pixels = field.pressure.readPixels()
+          this.onRegions({ x: x0, y: y0, width: field.w * S, height: field.h * S,
+            columns: field.w, rows: field.h, contrast: pixels, background: pixels.subarray(1) })
+        }
+      })
+      dry = { dep: dep.out, col: col.out }
+    } else if (miniPhase && dry) {
+      const result = dry
+      const { rawPigment, rawChroma, solvent } = miniPhase
+      const mixSteps: Array<() => void> = []
+      ops.push(() => mixSteps.push(...backgroundMix!.ops(result.dep, result.col, field.coverage, rawPigment, rawChroma, solvent)))
+      for (let i = 0; i < 8; i++) ops.push(() => mixSteps[i]())
     }
 
     // …and home, tile by tile — and this is the new settled deposit.
@@ -1063,8 +1272,10 @@ export class WatercolorSettlePlan {
       // outside the rect that no settle touched, and the composite reads
       // the dry target - that paint had simply vanished from the picture.
       if (groupDry) {
-        const bx0 = Math.floor(bounds.minX) - pad, by0 = Math.floor(bounds.minY) - pad
-        const bx1 = Math.ceil(bounds.maxX) + pad, by1 = Math.ceil(bounds.maxY) + pad
+        const source = miniMaterial ? finishContext?.stampSourceBounds ?? bounds : bounds
+        const margin = miniMaterial ? 0 : pad
+        const bx0 = Math.floor(source.minX) - margin, by0 = Math.floor(source.minY) - margin
+        const bx1 = Math.ceil(source.maxX) + margin, by1 = Math.ceil(source.maxY) + margin
         for (const tile of targets) {
           const entry = scratch.peek(tile.buffer)
           if (!entry?.inkLoad) continue
@@ -1080,7 +1291,11 @@ export class WatercolorSettlePlan {
           }
         }
       }
-      for (const { tile, ox0, oy0, ox1, oy1 } of overlaps) {
+      for (const overlap of overlaps) {
+        const { tile } = overlap
+        const ox0 = Math.max(write.minX, overlap.ox0), oy0 = Math.max(write.minY, overlap.oy0)
+        const ox1 = Math.min(write.maxX, overlap.ox1), oy1 = Math.min(write.maxY, overlap.oy1)
+        if (ox1 <= ox0 || oy1 <= oy0) continue
         const entry = scratch.peek(tile.buffer)
         if (!entry?.inkLoad) continue
         const tx = ox0 - tile.originX, ty = tile.buffer.height - (oy1 - tile.originY), tw = ox1 - ox0, th = oy1 - oy0
@@ -1090,14 +1305,17 @@ export class WatercolorSettlePlan {
         // film below - or the next chunk's paint vanished from the overlap
         // until the gesture ended. Otherwise it goes onto the deposit.
         const runningFilm = entry.filmGesture !== gesture && entry.filmGesture === scratch.materialGesture && !!entry.strokeInk && !!entry.inkBase
-        const settledInk = runningFilm ? entry.inkBase! : entry.inkLoad
+        const settledInk = miniMaterial ? entry.inkSettled! : runningFilm ? entry.inkBase! : entry.inkLoad
+        if (miniMaterial) entry.inkLoad.copyRegionInto(settledInk, tx, ty, tx, ty, tw, th)
         const snap = snapshots.get(tile.buffer)
         fromField(dep.out, a0, tile, ox0, oy0, ox1, oy1, settledInk, snap?.ink ?? settledInk)
-        if (entry.inkSettled) settledInk.copyRegionInto(entry.inkSettled, tx, ty, tx, ty, tw, th)
+        if (entry.inkSettled && entry.inkSettled !== settledInk) settledInk.copyRegionInto(entry.inkSettled, tx, ty, tx, ty, tw, th)
         // (§17.24) …and the coverage the water front extended - MERGED by
         // max (§17.44): the gesture may have gone on stamping the next
         // chunk's coverage while the settle ran.
-        if (S === 1) {
+        if (isolatedStampMaterial) {
+          // Coverage here is the stamped water source and is retained verbatim.
+        } else if (S === 1) {
           const sx = ox0 - x0, sy = field.h - (oy1 - y0)
           entry.coverage.copyRegionInto(field.mask, tx, ty, sx, sy, tw, th)
           this.ctx.passes().fieldOp(field.band, field.coverage, field.mask, 20, 0)
@@ -1108,7 +1326,7 @@ export class WatercolorSettlePlan {
           tmp.copyRegionInto(entry.coverage, tx, ty, tx, ty, tw, th)
           this.ctx.pool().release(tmp)
         }
-        const settledColor = entry.inkColor ? (runningFilm && entry.colorBase ? entry.colorBase : entry.inkColor) : null
+        const settledColor = entry.inkColor ? (miniMaterial ? entry.colorSettled! : runningFilm && entry.colorBase ? entry.colorBase : entry.inkColor) : null
         // (§17.44) One paint: its colour record is the deposit times one
         // absorption (§17.20), rebuilt at FULL resolution from the deposit
         // just brought home - the field's rebuilt record and the recorded one
@@ -1117,9 +1335,10 @@ export class WatercolorSettlePlan {
         const rebuildColour = (to: AccumulationBuffer, from: AccumulationBuffer): void =>
           this.ctx.passes().fieldOp(to, from, from, 2, 1, { c: from, d: from, tau: singleTau, scissor: [tx, ty, tw, th] })
         if (settledColor) {
+          if (miniMaterial) entry.inkColor!.copyRegionInto(settledColor, tx, ty, tx, ty, tw, th)
           if (S > 1 && !colour) rebuildColour(settledColor, settledInk)
           else fromField(col.out, ca0, tile, ox0, oy0, ox1, oy1, settledColor, snap?.color ?? settledColor)
-          if (entry.colorSettled) settledColor.copyRegionInto(entry.colorSettled, tx, ty, tx, ty, tw, th)
+          if (entry.colorSettled && entry.colorSettled !== settledColor) settledColor.copyRegionInto(entry.colorSettled, tx, ty, tx, ty, tw, th)
         }
         if (runningFilm) {
           const rect: [number, number, number, number] = [tx, ty, tw, th]
@@ -1160,6 +1379,12 @@ export class WatercolorSettlePlan {
           }
         }
         land()
+        if (flowKey) this.landedFlow.set(scratch, { gesture, key: flowKey })
+        if (started && proof?.onTime) {
+          // A one-pixel read fences queued GPU draws on the isolated proof sheet.
+          field.a.readPixelsRegion(0, 0, 1, 1)
+          proof.onTime(performance.now() - started)
+        }
         if (commands.length) {
           scratch.trackRunningSource = false
           for (const [, entry] of scratch.tileEntries()) {
@@ -1182,6 +1407,26 @@ export class WatercolorSettlePlan {
     const compositeDomain = {
       minX: Math.min(bounds.minX, x0), minY: Math.min(bounds.minY, y0),
       maxX: Math.max(bounds.maxX, x1), maxY: Math.max(bounds.maxY, y1),
+    }
+    if (isolatedStampMaterial && solvent) {
+      // The stamped solvent defines the support of the front and of the
+      // exchange. Keep guard cells for the gathered rim and the short inward
+      // relaxation so the padded stitched rectangle sees the same neighbours.
+      const guard = 64
+      const wash = metadata.dryCtx?.bounds ?? bounds
+      const left = Math.max(0, Math.min(w / S, Math.floor((wash.minX - x0) / S) - guard))
+      const right = Math.min(field.w, Math.ceil((wash.maxX - x0) / S) + guard)
+      const bottom = Math.max(0, field.h - Math.ceil((wash.maxY - y0) / S) - guard)
+      const top = Math.min(field.h, field.h - Math.floor((wash.minY - y0) / S) + guard)
+      if (right > left && top > bottom && (left || bottom || right < field.w || top < field.h)) {
+        const clip = { w: field.w, h: field.h, rect: [left, bottom, right - left, top - bottom] as [number, number, number, number] }
+        for (let i = 0; i < ops.length; i++) {
+          const physical = ops[i]
+          const clipped = () => this.ctx.passes().withFieldClip(clip, physical)
+          inheritSettleOpTags(physical, clipped)
+          ops[i] = clipped
+        }
+      }
     }
     if (splitQuanta || lazyContacts || costPathsEnabled) {
       // CPU fields and presentation use one ordered insertion cursor. Children
@@ -1230,6 +1475,7 @@ export class WatercolorSettlePlan {
     zeroPigment = false,
     /** Captured zero proof and opt-in: pigment-only tide geometry is dead. */
     skipZeroPigmentRim = false,
+    stampWater: AccumulationBuffer | null = null,
   ): void {
     if (zeroPigment && skipZeroPigmentRim) {
       ops.push(() => { outDep.clear(); outCol.clear() })
@@ -1251,19 +1497,28 @@ export class WatercolorSettlePlan {
       this.ctx.passes().fieldOp(field.pressure, field.coverage, field.coverage, 19, 0.002)
     })
     const pp = { src: field.mask, dst: field.band }
-    for (let i = 0; i < inSteps; i += 4) {
-      const n = Math.min(4, inSteps - i)
+    const strides = stampWater ? [4, 4, 2, 1, 1] : Array.from({ length: inSteps }, () => 1)
+    for (let i = 0; i < strides.length; i += 4) {
+      const n = Math.min(4, strides.length - i)
       ops.push(() => {
         for (let j = 0; j < n; j++) {
           const flat = i + j < 2
-          this.ctx.passes().waterFrontStep(field, x0, y0, WC_FRONT_DRY_COST, pp.src, pp.dst, costMaxIn, flat ? 0 : WC_FRONT_CLIMB_IN, flat ? 1 : WC_FRONT_FLOOR_IN, 1, scale)
+          this.ctx.passes().waterFrontStep(field, x0, y0, WC_FRONT_DRY_COST, pp.src, pp.dst, costMaxIn, flat ? 0 : WC_FRONT_CLIMB_IN, flat ? 1 : WC_FRONT_FLOOR_IN, strides[i + j], scale, null,
+            stampWater ? { mask: stampWater.texture, radius: 24 / scale, outward: false } : undefined)
           const t = pp.src; pp.src = pp.dst; pp.dst = t
         }
-        if (i + n >= inSteps && pp.src !== field.mask) this.ctx.passes().fieldOp(field.mask, pp.src, pp.src, 1, 0)
+        if (i + n >= strides.length && pp.src !== field.mask) this.ctx.passes().fieldOp(field.mask, pp.src, pp.src, 1, 0)
       })
     }
     const gather: Array<[number, number]> = []
     for (let st = 1; st <= Math.max(1, radiusPx / 2) && gather.length < 6; st *= 2) gather.push([st, st])
+    if (stampWater) {
+      const strides = gather.splice(0)
+      for (let i = 0; i < strides.length; i += 2) {
+        const radius = Math.round(Math.hypot(strides[i][0], strides[i + 1]?.[0] ?? 0))
+        gather.push([radius, radius])
+      }
+    }
     // A 3x3 binomial at each stride of `gather`, `from` untouched, the result
     // in `out` (which may be one of the temporaries).
     const blurTo = (out: AccumulationBuffer, from: AccumulationBuffer, tmpA: AccumulationBuffer, tmpB: AccumulationBuffer): void => {

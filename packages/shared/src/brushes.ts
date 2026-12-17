@@ -314,7 +314,11 @@ export type BrushCategory = 'line' | 'paint' | 'wet' | 'soft' | 'texture' | 'sca
  *    over. See digitalBrushMixer. */
 export type BrushModel = 'ribbon' | 'stamp' | 'mixer'
 
+export type StampedWatercolorVersion = 1 | 2 | 3 | 4 | 5
+
 export interface BrushDescriptor {
+  /** Solvent deposited from the finished stamp mask, plus the pigment load. */
+  watercolor?: { version: StampedWatercolorVersion; water: number; pigment: number }
   markerComposite?: import('./brushRgbComposite.js').MarkerComposite
   behavior?: BrushBehavior
   /** Stable across versions — it is half of the recorded preset token. */
@@ -795,8 +799,20 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     }
     if(record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.blendMode==='hardMixPhotoshopAlpha'&&!hasPixelAlphaDual170Scope(d)&&!mask190)return false
     if(record(d.behavior)&&record(d.behavior.dual)&&d.behavior.dual.blendMode==='hardMixSofterPhotoshop'&&!hasPixelAlphaDual168Scope(d)&&!mask190)return false
-    const descriptorKeys = ['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','scatter','texture','wet','behavior','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','dyna','deform','filter','clone','cloneSourceOrigin','mypaint','tangentNormal','markerComposite']
+    const descriptorKeys = ['id','version','model','category','tip','paperInteraction','spacing','flow','flowPer','flowSpan','sizeByPressure','flowByPressure','opacityByPressure','pressureSmoothingPx','opacity','scatter','texture','wet','behavior','mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','dyna','deform','filter','clone','cloneSourceOrigin','mypaint','tangentNormal','markerComposite','watercolor']
     if (Object.keys(d).some(key => !descriptorKeys.includes(key))) return false
+    if (d.watercolor !== undefined) {
+      const material = d.watercolor
+      if (maskRoot !== undefined || !record(material) || Object.keys(material).length !== 3
+        || (material.version !== 1 && material.version !== 2 && material.version !== 3 && material.version !== 4 && material.version !== 5) || !numberIn(material.water, 0.01, 1) || !numberIn(material.pigment, 0.01, 1)
+        || d.model !== 'stamp' || !record(d.tip) || d.tip.kind !== 'bitmap' || d.tip.animation !== undefined
+        || d.tip.color !== undefined || !record(d.behavior) || d.behavior.dual !== undefined || d.behavior.erase
+        || !record(d.behavior.rendering) || d.behavior.rendering.accumulation !== 'alphaDarken'
+        || d.behavior.rendering.blendMode !== 'normal' || d.behavior.rendering.pixelComposite !== undefined
+        || d.behavior.rendering.burntEdges || d.behavior.rendering.wetEdges
+        || ['mixer','spray','sketch','bristle','curveTrace','hatching','grid','particle','experiment','dyna','deform','filter',
+          'clone','cloneSourceOrigin','mypaint','tangentNormal','markerComposite'].some(key => d[key] !== undefined)) return false
+    }
     if (typeof d.id !== 'string' || !/^imported-[a-f0-9]{16,64}$/.test(d.id) || !numberIn(d.version, 1, 10000)
       || !Number.isInteger(d.version) || !['stamp','mixer'].includes(String(d.model)) || !['line','paint','wet','soft','texture','scatter'].includes(String(d.category))
       || !record(d.tip) || !['round','bitmap','procedural'].includes(String(d.tip.kind))

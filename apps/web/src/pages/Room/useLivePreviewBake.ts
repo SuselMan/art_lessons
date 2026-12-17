@@ -43,7 +43,7 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, socket
     const timer = window.setInterval(() => {
       const now = Date.now()
       const engine = engineRef.current
-      if (assignmentCanvas || document.hidden || !engine || inFlight || !canBakeRef.current() || !schedule.shouldBake(now)) return
+      if (assignmentCanvas || document.hidden || !engine || engine.isStampWatercolorBusy() || inFlight || !canBakeRef.current() || !schedule.shouldBake(now)) return
       inFlight = true
       schedule.noteBaked(now)
       void uploadThumbnail(boardId, engine).then(ok => {
@@ -57,7 +57,7 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, socket
       const drawing = useRoomStore.getState().strokeActive
       const engine = engineRef.current
       const socket = socketRef.current
-      if ((!drawing && !publishedWhileDrawing && lastCommit === engine?.getOperations().length) || document.hidden || !engine || !socket?.connected || inFlight ||
+      if ((!drawing && !publishedWhileDrawing && lastCommit === engine?.getOperations().length) || document.hidden || !engine || !socket?.connected || engine.isStampWatercolorBusy() || inFlight ||
         !canBakeRef.current()) return
       inFlight = true
       const commit = engine.getOperations().length
@@ -65,6 +65,7 @@ export function useLivePreviewBake({ engineRef, boardId, active, canBake, socket
       void engine.bakePreview(maxSide).then(async result => {
         let preview = result
         if (preview?.type === 'image/webp' && preview.size > LIVE_PREVIEW_MAX_BYTES) {
+          if (engine.isStampWatercolorBusy()) return
           preview = await engine.bakePreview(160)
         }
         if (preview?.type !== 'image/webp') return

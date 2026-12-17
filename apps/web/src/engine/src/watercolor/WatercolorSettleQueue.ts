@@ -25,6 +25,10 @@ export function inheritSettleOpTags(source: () => void, wrapped: () => void): vo
 export interface WatercolorSettleLifecycle {
   isAlive(): boolean
   abort(error?: unknown): void
+  /** The gesture's inputs are immutable through the first queued step. */
+  deferCapture?: boolean
+  /** Immutable stamp masks can use a spare step on an on-time post-lift frame. */
+  stampMaterial?: boolean
   /** Captured owner/gesture request; never reads the next gesture identity. */
   isExpedited?(): boolean
 }
@@ -54,7 +58,7 @@ export interface WatercolorSettleQueueContext {
 }
 
 /** One settle at a time: synchronous drain or adaptive animation-frame steps.
- * The first entry captures the deposit immediately; the rest may yield. */
+ * The first entry normally captures mutable gesture inputs immediately. */
 export class WatercolorSettleQueue {
   private readonly ctx: WatercolorSettleQueueContext
   constructor(ctx: WatercolorSettleQueueContext) { this.ctx = ctx }
@@ -151,11 +155,9 @@ export class WatercolorSettleQueue {
     if (this._settle) this.complete()
     this.ctx.beforeStart()
     this._settle = { scratch, ops, next: 0, complete, raf: 0, lifecycle }
-    // (§17.44) The stitch - the settle's first entry, copies only - runs NOW:
-    // it captures the deposit and its settled base as they stand at this
-    // boundary, before the next chunk's batches rebuild them. The dear
-    // passes are what gets spread over the frames.
-    if (ops.length) { ops[0](); this._settle.next = 1 }
+    // (§17.44) Capture shared film inputs before another chunk can change them.
+    // A job with its own immutable film can stitch it on the next frame.
+    if (ops.length && !lifecycle?.deferCapture) { ops[0](); this._settle.next = 1 }
     this.ctx.perf().settleStart = performance.now()
     this.ctx.perf().settleOps = ops.length
     this.scheduleTick()
@@ -214,7 +216,7 @@ export class WatercolorSettleQueue {
       return
     }
     const perTick = this.ctx.isDrawing() || late ? 1
-      : Math.min(this.ctx.backlogMax(), WatercolorSettleQueue.WET_SETTLE_OPS_PER_TICK + this.ctx.backlogSize())
+      : Math.min(this.ctx.backlogMax(), WatercolorSettleQueue.WET_SETTLE_OPS_PER_TICK + Math.max(this.ctx.backlogSize(), s.lifecycle?.stampMaterial ? 1 : 0))
     for (let k = 0; k < perTick && this._settle === s; k++) {
       const batchable = this.contactBatchEnabled && contactPulses.has(s.ops[s.next]) ? contactPulses
         : this.frontBatchEnabled && frontSteps.has(s.ops[s.next]) ? frontSteps : null

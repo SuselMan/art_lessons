@@ -2,6 +2,7 @@ import type{BrushDynamic}from'@grafetto/shared'
 import { clamp } from 'lodash-es'
 import { evaluateBrushCurve as curveAt } from '@grafetto/shared'
 
+import { encodePuddleTuning, readPuddleTuning, type PuddleParameters } from '../watercolor/puddle/PuddleParameters'
 import { normalizeBrush } from './brushNormalization'
 import { importedBrushFromPreset } from './importedBrushes'
 
@@ -615,6 +616,8 @@ const MOD_SIZE_OFF = 'fixed'
  *  while a slot that already exists is free. */
 export function digitalBrushPreset(
   id: string, version: number, pressure: Partial<BrushPressureSettings> | boolean = PRESSURE_ALL,
+  mix?: Pick<NonNullable<BrushDescriptor['watercolor']>, 'water' | 'pigment'>,
+  tuning?: Partial<PuddleParameters>,
 ): string {
   // A bare boolean is v1's signature — "flow from pressure" — kept so nothing
   // that still speaks it has to learn the object form at the same time.
@@ -622,7 +625,12 @@ export function digitalBrushPreset(
   let token = `brush:${id}@${version}`
   if (p.opacity === false) token += `:${MOD_OPACITY_OFF}`
   if (p.size === false) token += `:${MOD_SIZE_OFF}`
-  return token
+  if (mix) {
+    for (const key of ['water', 'pigment'] as const) {
+      if (Number.isFinite(mix[key])) token += `:${key}-${Math.round(Math.max(0, Math.min(1, mix[key])) * 100)}`
+    }
+  }
+  return token + (tuning ? encodePuddleTuning(tuning) : '')
 }
 
 const TOKEN_RE = /^brush:([A-Za-z0-9-]+)@(\d+)((?::[A-Za-z0-9-]+)*)$/
@@ -652,9 +660,22 @@ export function digitalBrushFlowFromPreset(presetName: string | undefined): bool
 const compoundPressureVariants=new WeakMap<BrushDescriptor,Map<number,BrushDescriptor>>()
 /** Preset modifiers disable pressure leaves, retaining the other sensor sources.
  * This same resolved descriptor feeds author spacing and all replay painters. */
-export function digitalBrushFromPreset(presetName: string | undefined): BrushDescriptor {
+export type ResolvedDigitalBrush = BrushDescriptor & { puddleTuning?: Partial<PuddleParameters> }
+
+export function digitalBrushFromPreset(presetName: string | undefined): ResolvedDigitalBrush {
   const base=normalizeBrush(rawBrushFromPreset(presetName)),pressure=digitalBrushPressureFromPreset(presetName)
-  return compoundPressureBrush(base,pressure)
+  const brush = compoundPressureBrush(base, pressure)
+  if (!brush.watercolor) return brush
+  const mix = { ...brush.watercolor }
+  const modifiers = tokenModifiers(presetName)
+  for (const modifier of modifiers) {
+    const match = /^(water|pigment)-(100|[0-9]{1,2})$/.exec(modifier)
+    if (match) mix[match[1] as 'water' | 'pigment'] = Number(match[2]) / 100
+  }
+  const puddleTuning = mix.version === 5 ? readPuddleTuning(modifiers) : undefined
+  return !puddleTuning && mix.water === brush.watercolor.water && mix.pigment === brush.watercolor.pigment
+    ? brush
+    : { ...brush, watercolor: mix, puddleTuning }
 }
 function compoundPressureBrush(base:BrushDescriptor,pressure:Readonly<BrushPressureSettings>):BrushDescriptor {
   const key=(pressure.size?0:1)|(pressure.opacity?0:2)

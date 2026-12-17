@@ -15,12 +15,135 @@ export interface WatercolorPassesContext {
   stamps(): StampPainter
 }
 
+const STAMP_WATER_FRAG = `
+  precision highp float;
+  varying vec2 v_uv;
+  uniform sampler2D u_stamp;
+  uniform sampler2D u_prior;
+  uniform float u_recordPrewet;
+  uniform float u_water;
+  uniform float u_opacity;
+  uniform float u_output;
+  uniform float u_pigment;
+  uniform vec3 u_tau;
+  void main() {
+    float alpha = texture2D(u_stamp, v_uv).a;
+    float footprint = smoothstep(0., max(.08 * u_opacity, 1. / 255.), alpha);
+    float water = clamp(u_water, 0., 1.) * footprint;
+    float prior = u_recordPrewet * min(1., 4. * texture2D(u_prior, v_uv).a);
+    float mass = .65 * alpha * u_opacity * u_pigment;
+    if (u_output < .5) gl_FragColor = vec4(.5 * footprint, 0., water, footprint);
+    else if (u_output < 1.5) gl_FragColor = vec4(0., 0., 0., .25 * water);
+    else if (u_output < 2.5) gl_FragColor = vec4(mass * clamp(u_water * 4., 0., 1.), mass * prior, mass, mass);
+    else gl_FragColor = vec4(mass * u_tau / 4., mass);
+  }
+`
+
 /** Watercolor field GPU primitives. Scheduling and working textures stay with
  * the engine. Separate init stages preserve the existing GL call order. */
 export class WatercolorPasses {
   private readonly ctx: WatercolorPassesContext
   constructor(ctx: WatercolorPassesContext) { this.ctx = ctx }
   private get gl(): WebGLRenderingContext { return this.ctx.gl() }
+
+  private stampWater: {
+    program: WebGLProgram
+    position: number
+    uniforms: Record<string, WebGLUniformLocation | null>
+  } | null = null
+
+  prepareStampWater(): NonNullable<WatercolorPasses['stampWater']> {
+    if (!this.stampWater) {
+      const { gl } = this
+      const program = createProgram(gl, DISPLAY_VERT, STAMP_WATER_FRAG)
+      this.stampWater = {
+        program,
+        position: gl.getAttribLocation(program, 'a_position'),
+        uniforms: getUniforms(gl, program, ['u_stamp', 'u_prior', 'u_recordPrewet', 'u_water', 'u_opacity', 'u_output', 'u_pigment', 'u_tau']),
+      }
+    }
+    return this.stampWater
+  }
+
+  /** Deposit water from the same stroke alpha the stamp painter accumulated.
+   * The painter and these fields share a context and tile coordinates.
+   * Coverage forms a premultiplied union, while solvent and pigment add to
+   * the material already present on the paper. These blend modes also
+   * deposit an isolated stroke into clear fields. */
+  depositStampWater(
+    stamp: AccumulationBuffer, fields: readonly [
+      coverage: AccumulationBuffer, solvent: AccumulationBuffer,
+      pigment: AccumulationBuffer, color: AccumulationBuffer,
+    ],
+    rect: { x: number; y: number; width: number; height: number },
+    opacity: number, water: number, pigment: number, tau: readonly [number, number, number],
+    recordPrewet = false,
+  ): void {
+    if (rect.width <= 0 || rect.height <= 0) return
+    const { gl } = this
+    const { program, position, uniforms } = this.prepareStampWater()
+    gl.useProgram(program)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ctx.screenBuf())
+    gl.enableVertexAttribArray(position)
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, stamp.texture)
+    gl.uniform1i(uniforms.u_stamp, 0)
+    gl.uniform1f(uniforms.u_water, water)
+    gl.uniform1f(uniforms.u_opacity, opacity)
+    gl.uniform1f(uniforms.u_pigment, pigment)
+    gl.uniform3f(uniforms.u_tau, ...tau)
+    // Both pigment outputs are zero for clear water. Additive blending
+    // would leave the existing pigment in those fields unchanged.
+    const outputs = pigment === 0 ? 2 : fields.length
+    // M81 records pigment-weighted prior moisture in inkLoad.g. Read
+    // solvent before adding this stamp, never while drawing into it.
+    for (let i = 0; i < outputs; i++) {
+      const output = recordPrewet && outputs > 2 && (i === 1 || i === 2) ? 3 - i : i
+      const prior = recordPrewet && output === 2
+      if (prior) {
+        gl.activeTexture(gl.TEXTURE1)
+        gl.bindTexture(gl.TEXTURE_2D, fields[1].texture)
+        gl.activeTexture(gl.TEXTURE0)
+      }
+      gl.uniform1i(uniforms.u_prior, prior ? 1 : 0)
+      gl.uniform1f(uniforms.u_recordPrewet, prior ? 1 : 0)
+      const field = fields[output]
+      if (output === 0) field.beginDraw()
+      else field.beginAdditiveDraw()
+      gl.enable(gl.SCISSOR_TEST)
+      gl.scissor(rect.x, rect.y, rect.width, rect.height)
+      try {
+        gl.uniform1f(uniforms.u_output, output)
+        gl.drawArrays(gl.TRIANGLES, 0, 6)
+      } finally {
+        gl.disable(gl.SCISSOR_TEST)
+        field.endDraw()
+      }
+    }
+  }
+
+  private fieldClip: { w: number; h: number; rect: [number, number, number, number] } | null = null
+
+  withFieldClip(clip: NonNullable<WatercolorPasses['fieldClip']>, step: () => void): void {
+    const previous = this.fieldClip
+    this.fieldClip = clip
+    try { step() } finally {
+      this.fieldClip = previous
+      this.gl.disable(this.gl.SCISSOR_TEST)
+    }
+  }
+
+  private fieldDrawClip(buffer: AccumulationBuffer): [number, number, number, number] | undefined {
+    const clip = this.fieldClip
+    return clip && buffer.width === clip.w && buffer.height === clip.h ? clip.rect : undefined
+  }
+
+  private enableClip(rect: [number, number, number, number] | undefined): void {
+    if (!rect) return
+    this.gl.enable(this.gl.SCISSOR_TEST)
+    this.gl.scissor(...rect)
+  }
 
   /** (#536, §17.17) WC_FIELD_OP_FRAG — the diffusion's fixed/mobile split. */
   private _costDomain: { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null>; position: number } | null = null
@@ -90,10 +213,8 @@ export class WatercolorPasses {
   ): void {
     const { gl } = this
     out.beginReplaceDraw()
-    if (opts.scissor) {
-      gl.enable(gl.SCISSOR_TEST)
-      gl.scissor(opts.scissor[0], opts.scissor[1], opts.scissor[2], opts.scissor[3])
-    }
+    const clip = opts.scissor ?? this.fieldDrawClip(out)
+    this.enableClip(clip)
     // (#685) Carry modes must never enter the bookkeeping program: its
     // combined control flow crashes the Galaxy Tab's Adreno linker.
     const gradient = mode === 1 && opts.gradientFibres && !!opts.world?.[2] ? this.gradientField() : null
@@ -140,7 +261,7 @@ export class WatercolorPasses {
     gl.uniform3fv(u.u_tau, opts.tau ?? [0, 0, 0])
     gl.uniform3fv(u.u_world, opts.world ?? [0, 0, 0])
     gl.drawArrays(gl.TRIANGLES, 0, 6)
-    if (opts.scissor) gl.disable(gl.SCISSOR_TEST)
+    if (clip) gl.disable(gl.SCISSOR_TEST)
     out.endDraw()
   }
 
@@ -176,10 +297,13 @@ export class WatercolorPasses {
     src: AccumulationBuffer, dst: AccumulationBuffer, max: number, climb: number, floor: number, stride = 1,
     /** (§17.44) World px per field cell. */
     scale = 1, foreignWater: WebGLTexture | null = null,
+    stampWater?: { mask: WebGLTexture; radius: number; outward: boolean },
   ): void {
     const { gl } = this
     const { w: paperTexW, h: paperTexH } = this.ctx.paperWorldSize()
     dst.beginReplaceDraw()
+    const clip = this.fieldDrawClip(dst)
+    this.enableClip(clip)
     gl.useProgram(this._waterFrontProg)
     this.ctx.stamps().bindNoise(this._waterFrontUni.u_wcNoiseTex)
     const u = this._waterFrontUni
@@ -196,9 +320,11 @@ export class WatercolorPasses {
     gl.bindTexture(gl.TEXTURE_2D, field.coverage.texture)
     gl.uniform1i(u.u_film, 2)
     gl.activeTexture(gl.TEXTURE3)
-    gl.bindTexture(gl.TEXTURE_2D, foreignWater ?? this.ctx.paperTex())
+    gl.bindTexture(gl.TEXTURE_2D, stampWater?.mask ?? foreignWater ?? this.ctx.paperTex())
     gl.uniform1i(u.u_foreignFilm, 3)
     gl.uniform1f(u.u_foreignWet, foreignWater ? 1 : 0)
+    gl.uniform1f(u.u_stampRadius, stampWater?.radius ?? 0)
+    gl.uniform1f(u.u_outward, stampWater?.outward ? 1 : 0)
     gl.uniform1f(u.u_dryCost, dryCost)
     gl.activeTexture(gl.TEXTURE0)
     gl.uniform2f(u.u_resolution, field.w, field.h)
@@ -210,19 +336,22 @@ export class WatercolorPasses {
     gl.uniform1f(u.u_costMax, max)
     gl.uniform1f(u.u_stride, stride)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
+    if (clip) gl.disable(gl.SCISSOR_TEST)
     dst.endDraw()
   }
 
   /** (#536, §17.44) One WC_RESAMPLE_FRAG draw into `dst` over the GL rect
    *  (dx, dy, dw, dh). Mode 0 averages `src` down (ratio 2), mode 1 writes
    *  base + up(src) - up(old), mode 2 max(base, up(src)) (ratio 1/2). `dst`
-   *  must not be `base`: modes 1 and 2 go through a temporary. */
+   *  must not be `base`: modes 1, 2 and 4 go through a temporary. Mode 4
+   *  copies the full-resolution field only inside the stamped water mask. */
   wcResample(
     dst: AccumulationBuffer, dx: number, dy: number, dw: number, dh: number,
-    src: AccumulationBuffer, sx: number, sy: number, ratio: number, mode: 0 | 1 | 2,
+    src: AccumulationBuffer, sx: number, sy: number, ratio: number, mode: 0 | 1 | 2 | 3 | 4,
     old: AccumulationBuffer | null = null, base: AccumulationBuffer | null = null,
     /** The source texels the draw may read: [x0, y0, x1, y1). The whole source by default. */
     clampRect: [number, number, number, number] | null = null,
+    mask: AccumulationBuffer | null = null,
   ): void {
     if (dw <= 0 || dh <= 0) return
     const { gl } = this
@@ -237,6 +366,8 @@ export class WatercolorPasses {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.texture); gl.uniform1i(u.u_src, 0)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (old ?? src).texture); gl.uniform1i(u.u_old, 1)
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, (base ?? src).texture); gl.uniform1i(u.u_base, 2)
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, (mask ?? src).texture); gl.uniform1i(u.u_mask, 3)
+    gl.uniform1f(u.u_maskEnabled, mask ? 1 : 0)
     gl.activeTexture(gl.TEXTURE0)
     gl.uniform2f(u.u_srcSize, src.width, src.height)
     gl.uniform2f(u.u_baseSize, (base ?? dst).width, (base ?? dst).height)
@@ -261,6 +392,8 @@ export class WatercolorPasses {
   ): void {
     const { gl } = this
     dst.beginReplaceDraw()
+    const clip = this.fieldDrawClip(dst)
+    this.enableClip(clip)
     gl.useProgram(this._diffuseProg)
     const u = this._diffuseUni
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ctx.screenBuf())
@@ -288,6 +421,7 @@ export class WatercolorPasses {
     gl.uniform1f(u.u_radius, Math.max(1, Math.round(radius / S)))
     gl.uniform1f(u.u_stencil, knight ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
+    if (clip) gl.disable(gl.SCISSOR_TEST)
     dst.endDraw()
   }
 
@@ -331,6 +465,8 @@ export class WatercolorPasses {
   pigmentColor(outColor: AccumulationBuffer, deposit: AccumulationBuffer, tau: readonly number[]): void {
     const { gl } = this
     outColor.beginReplaceDraw()
+    const clip = this.fieldDrawClip(outColor)
+    this.enableClip(clip)
     gl.useProgram(this._fieldOpProg)
     const fu = this._fieldOpUni
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ctx.screenBuf())
@@ -356,6 +492,7 @@ export class WatercolorPasses {
     gl.uniform1f(fu.u_mode, 2)
     gl.uniform3fv(fu.u_tau, [tau[0], tau[1], tau[2]])
     gl.drawArrays(gl.TRIANGLES, 0, 6)
+    if (clip) gl.disable(gl.SCISSOR_TEST)
     outColor.endDraw()
   }
 
@@ -417,6 +554,8 @@ export class WatercolorPasses {
   initFieldPrograms(): void {
     const { gl } = this
     // Context restoration invalidates the optional cached program too.
+    if (this.stampWater) this.gl.deleteProgram(this.stampWater.program)
+    this.stampWater = null
     this.releaseGradientField()
     this.releaseCostDomain()
     this.releaseAdditiveZeroFaceCarry()
@@ -442,10 +581,10 @@ export class WatercolorPasses {
     this._fieldOpHighUni = getUniforms(gl, this._fieldOpHighProg, ['u_a', 'u_b', 'u_c', 'u_k', 'u_mode', 'u_tau', 'u_dir', 'u_d', 'u_e', 'u_origin', 'u_size', 'u_band', 'u_world'])
     this._fieldOpCarryUni = getUniforms(gl, this._fieldOpCarryProg, ['u_a', 'u_b', 'u_c', 'u_k', 'u_mode', 'u_tau', 'u_dir', 'u_d', 'u_e', 'u_origin', 'u_size', 'u_band', 'u_world', 'u_path', 'u_pathEnabled'])
     this._fieldOpCarryColourUni = getUniforms(gl, this._fieldOpCarryColourProg, ['u_a', 'u_b', 'u_c', 'u_k', 'u_mode', 'u_tau', 'u_dir', 'u_d', 'u_e', 'u_origin', 'u_size', 'u_band', 'u_world', 'u_path', 'u_pathEnabled'])
-    this._resampleUni = getUniforms(gl, this._resampleProg, ['u_src', 'u_old', 'u_base', 'u_srcSize', 'u_baseSize', 'u_dstOrigin', 'u_srcOrigin', 'u_ratio', 'u_mode', 'u_clamp'])
+    this._resampleUni = getUniforms(gl, this._resampleProg, ['u_src', 'u_old', 'u_base', 'u_srcSize', 'u_baseSize', 'u_dstOrigin', 'u_srcOrigin', 'u_ratio', 'u_mode', 'u_clamp', 'u_mask', 'u_maskEnabled'])
     this._waterFrontUni = getUniforms(gl, this._waterFrontProg, [
       'u_wcNoiseTex', 'u_cost', 'u_paperHeightMap', 'u_resolution', 'u_paperOrigin', 'u_paperTexSize', 'u_paperScale',
-      'u_climb', 'u_floor', 'u_costMax', 'u_film', 'u_dryCost', 'u_stride', 'u_foreignFilm', 'u_foreignWet',
+      'u_climb', 'u_floor', 'u_costMax', 'u_film', 'u_dryCost', 'u_stride', 'u_foreignFilm', 'u_foreignWet', 'u_stampRadius', 'u_outward',
     ])
     this._diffuseUni = getUniforms(gl, this._diffuseProg, [
       'u_ink', 'u_coverage', 'u_paperHeightMap', 'u_resolution',
@@ -473,9 +612,11 @@ export class WatercolorPasses {
     // A final field pass may still be active when a connected canvas is retired.
     const current = this.gl.getParameter(this.gl.CURRENT_PROGRAM)
     if ([this._fieldOpProg, this._fieldOpHighProg, this._fieldOpCarryProg, this._fieldOpCarryColourProg,
-      this._resampleProg, this._diffuseProg, this._brushDragProg, this._waterFrontProg, this._gradientField?.program, this._costDomain?.program].includes(current)) {
+      this._resampleProg, this._diffuseProg, this._brushDragProg, this._waterFrontProg, this._gradientField?.program, this._costDomain?.program, this.stampWater?.program].includes(current)) {
       this.gl.useProgram(null)
     }
+    if (this.stampWater) this.gl.deleteProgram(this.stampWater.program)
+    this.stampWater = null
     this.releaseGradientField()
     this.releaseCostDomain()
     this.releaseAdditiveZeroFaceCarry()

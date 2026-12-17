@@ -1,25 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
 import { io, type Socket } from 'socket.io-client'
 
-import { activeLayerId, createRoom, drawStroke, joinRoom, operations, waitForRoomReady } from '../support/room'
+import { activeLayerId, createRoom, drawStroke, inkHashes, joinRoom, operations, waitForRoomReady } from '../support/room'
 
 // Two actual renderers witness server fan-in. Raw socket authors exercise the
 // authenticated server protocol; they do not emulate browser input or undo stacks.
-async function inkHashes(page: Page, layerId: string): Promise<string[]> {
-  return page.evaluate(async id => {
-    const engine = window.__engine as unknown as { _layers: Map<string, { allResident(): Array<{ originX: number; originY: number; buffer: { readPixels(): Uint8Array } }> }> }
-    const hashes: string[] = []
-    for (const tile of engine._layers.get(id)!.allResident()) {
-      const pixels = tile.buffer.readPixels()
-      if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) continue
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(pixels)))
-      hashes.push(`${tile.originX},${tile.originY}:` + [...digest].map(v => v.toString(16).padStart(2, '0')).join(''))
-    }
-    return hashes.sort()
-  }, layerId)
-}
-
 for (const count of [10, 20]) {
   test(`server fan-in: ${count} socket authors and two browser witnesses converge through undo/redo`, { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
     test.setTimeout(600_000)

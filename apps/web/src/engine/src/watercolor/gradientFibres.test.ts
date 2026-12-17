@@ -7,14 +7,14 @@ import { GRADIENT_FIBRE_GLSL, withGradientFibres } from './gradientFibres'
 
 describe('optional baked gradient fibres', () => {
   it('preserves the four frozen OFF shader strings exactly', () => {
-    // Packed-path baseline 054446e8 adds explicitly gated uniforms/reachability.
-    // Vega full phase1 gate7714 proves OLD/OFF identity; gradient fibres must
-    // leave these independently verified baseline shaders byte-identical.
+    // Includes the optical input branch for mode 3, k=2. Removing that
+    // extension reproduces all four original packed-path hashes (054446e8).
+    // Optional gradient fibres must leave these default sources unchanged.
     const expected = [
-      'ae45ac70c5af4da78450da2d380312fb7ecde0ec954a579056b79734cf7e22c6',
-      'be7e70306bfeef67019f3003615c2227fb79a4798a0d6b2f057e20d05b41f256',
-      'e21e0db898bed543f61c0fe20145dfe131a10fd894d439ba6209b1d938ef580f',
-      'e7e5b25bf6fbe2e26806f447a3d70758493da2cde66545b3fb51a7b825cda494',
+      '5654e90cc7ca6bf63ae5c7c331f73034ce37a3a95819fe4a43692ec1fa0ff641',
+      '17af5b7f30127893b5a4adeb4919aaac62618fa190c62a696aee6f94cf3970ce',
+      '9385d36e490d1cf3e9147712b42189b582593d225c1cd0d78e2023800e3bc88a',
+      'eac4407e9375da8a73d17e3808ece161bc8aae1f99cbffb327a44ce90b735711',
     ]
     const actual = [WC_FIELD_OP_FRAG, WC_FIELD_OP_HIGH_FRAG, WC_FIELD_OP_CARRY_FRAG, WC_FIELD_OP_CARRY_COLOUR_FRAG]
       .map(s => createHash('sha256').update(s).digest('hex'))

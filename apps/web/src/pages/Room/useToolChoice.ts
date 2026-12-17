@@ -12,7 +12,7 @@ import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/
 import type { PickerOption } from '../../components/OptionPicker/types'
 import { getToolColor, shapeKindOf, SHAPE_KIND_ICONS, SHAPE_KIND_LABEL_KEYS } from '../../lib/tools/toolSchemas'
 import { pickerImportedBrushes } from '../../lib/tools/brushCatalog'
-import { TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
+import { brushPhoto, TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
 import { useT } from '../../i18n'
 import { useRoomStore } from '../../stores/roomStore'
 import { notifyWarning, notifyError, pushNotice, updateNotice, dismissNotice } from '../../stores/noticeStore'
@@ -289,10 +289,14 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       value: id, favoriteReference: `native:${id}`, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
     }))
     if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...native, ...moreBrushes]
-    return [...native, ...brushes.drawing.map(b => ({
-      value: 'digital:' + b.descriptor.id, label: b.name,
-      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview,
-    })), ...moreBrushes]
+    return [...native, ...brushes.drawing.map(b => {
+      const favoriteReference = `brush:${b.descriptor.id}@${b.descriptor.version}` as const
+      const photo = brushPhoto(favoriteReference)
+      return {
+        value: 'digital:' + b.descriptor.id, label: b.name, favoriteReference,
+        photo, thumbnail: photo ? undefined : b.preview, image: b.strokePreview,
+      }
+    }), ...moreBrushes]
   }, [toolOffered, t, moreBrushes, brushes, enabledTools, brushSelection])
   const roleOptions = (role: 'eraser' | 'smudge'): PickerOption[] => toolOffered(role) ? [
     ...(nativeOffered(role) ? [{ value: role, favoriteReference: `native:${role}`, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),

@@ -81,7 +81,7 @@ it.each([
   expect(engine.getOperations().map(op => op.id)).toEqual(ops.map(op => op.id))
   expect(internals._log.entries.find(q => q.op.id === before.id)?.state).toBe('done')
   engine.appendOperation({ id: 'undo-clear', type: 'operation_undo', userId: 'A', timestamp: 4, seq: 4, targetOpId: clear.id }, 'remote')
-  expect(replay).toHaveBeenCalledWith('L')
+  expect(replay).toHaveBeenCalledWith('L', false)
   expect(internals._log.layerPixelOps('L').some(op => op.id === before.id)).toBe(true)
   engine.appendOperation({ id: 'redo-clear', type: 'operation_redo', userId: 'A', timestamp: 5, seq: 5, targetOpId: clear.id }, 'remote')
   expect(replay).toHaveBeenCalledTimes(2)

@@ -1,4 +1,5 @@
-import type { ToolType } from '@grafetto/shared'
+import type { PuddleParameters } from '../watercolor/puddle/PuddleParameters'
+import type { StampedWatercolorVersion, ToolType } from '@grafetto/shared'
 
 import {
   digitalBrushFlow, digitalBrushFlowFromPreset, digitalBrushFromPreset, digitalBrushPressureFromPreset,
@@ -30,6 +31,8 @@ import type { NibShape } from './markerRibbon'
 // two tools now differ by this record and nothing else.
 
 export interface RibbonProfile {
+  stampMaterialVersion?: StampedWatercolorVersion
+  puddleTuning?: Partial<PuddleParameters>
   /** Dev-only SegmentDelivery: read standing liquid after its water phase. */
   diagnosticReadFluid?: boolean
   /** Outline the CPU-side band builder and the shader's nib stamp must agree
@@ -53,7 +56,7 @@ export interface RibbonProfile {
   /** Which DAB_FRAG branch composites the finished pixel: 2 = the marker's
    *  multiply-with-darkness, 8 = the brush pen's source-over, 9 = watercolor's
    *  transparent glaze (#468, ADR 011 §3). */
-  compositeInkMode: 2 | 8 | 9
+  compositeInkMode: 2 | 8 | 9 | 11
   /** #468 — how much extra pigment piles up at the wash's own boundary as it
    *  dries (ADR 011 §3.1). 0 disables the term outright, which is what every
    *  tool but watercolor sets; the shader multiplies by it, so a zero makes the

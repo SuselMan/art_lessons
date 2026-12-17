@@ -183,6 +183,7 @@ const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatc
 ]
 type BrushTarget = Pick<ILayerBuffer,'resolveForPaint'|'markContentPainted'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>
 export interface BehaviorScratch extends BrushScratch {
+  stampWatercolor?: RibbonStrokeScratch['stampWatercolor']
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
   brushSecondary(): {scratch:BehaviorScratch;sampling:SecondarySamplingState;tile:(source:AccumulationBuffer)=>AccumulationBuffer}
@@ -403,7 +404,7 @@ export class BrushBehaviorPainter {
     this.nativeComposite194=undefined
     this.composite = createProgram(gl, DAB_VERT, BRUSH_COMPOSITE_FRAG)
     this.su = getUniforms(gl, this.stamp, STAMP_UNIFORMS)
-    this.cu = getUniforms(gl, this.composite, ['u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase'])
+    this.cu = getUniforms(gl, this.composite, ['u_wetBrushUnderlay','u_physicalAccumulation','u_dabCenter', 'u_dabRadius', 'u_angle', 'u_aspectRatio', 'u_resolution', 'u_original', 'u_strokeCoverage', 'u_ceiling', 'u_opacity', 'u_blend', 'u_mode', 'u_burntEdge', 'u_burntBlend', 'u_edgePx', 'u_luminance', 'u_gammaCorrect', 'u_secondaryCoverage', 'u_secondaryMode', 'u_secondaryEnabled', 'u_secondaryGrayA', 'u_surfaceCloud', 'u_surfaceGrain', 'u_surface', 'u_surfaceOrigin', 'u_screenOrigin', 'u_screentone', 'u_erase'])
     this.sp = gl.getAttribLocation(this.stamp, 'a_position')
     this.cp = gl.getAttribLocation(this.composite, 'a_position')
   }
@@ -805,7 +806,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
   }
   /** One final composition owner for ordinary stamps and Spray request Wash.
    * Frozen original and stroke coverage survive chunks/savepoints exactly as before. */
-  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number],hatchCopyMask?:AccumulationBuffer):void{
+  private presentStrokeTile(tile:{originX:number;originY:number;buffer:AccumulationBuffer},bounds:BrushBounds,original:AccumulationBuffer,coverage:AccumulationBuffer,ceiling:AccumulationBuffer,brush:BrushDescriptor,opacity:number,edge=0,secondaryState?:{tile:(source:AccumulationBuffer)=>AccumulationBuffer},extendedComposite?:{program:WebGLProgram;uniforms:Uniforms;position:number},nativeRequestOpacity?:number,dissolveSeed=0,effectiveErase=!!brush.behavior?.erase,rawAlphaControl?:readonly[number,number,number],hatchCopyMask?:AccumulationBuffer,wetUnderlay?:{solvent:AccumulationBuffer;original:AccumulationBuffer}):void{
     const {gl,paper}=this.ctx,behavior=brush.behavior!,accumulation=behavior.rendering?.accumulation
     const pathComposite=brush.experiment?.composite??brush.curveTrace?.composite??brush.cloneSourceOrigin?.composite??brush.bristle?.composite??brush.hatching?.composite
     if(brush.markerComposite){
@@ -823,6 +824,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       tile.buffer.beginReplaceDraw()
       gl.useProgram(extendedComposite?.program??this.composite)
       const c = extendedComposite?.uniforms??this.cu, render = behavior.rendering
+      const wetBase = extendedComposite || secondaryState || hatchCopyMask || !accumulation ? undefined : wetUnderlay
+      if (c === this.cu) gl.uniform1f(c.u_wetBrushUnderlay, wetBase ? 1 : 0)
       if (extendedComposite && extendedComposite === this.extendedComposite) {
         const mode = brush.markerComposite ?? brush.particle?.composite ?? brush.grid?.composite ?? pathComposite ?? render?.blendMode
         if (isPixelModuloMode(mode)) {
@@ -836,16 +839,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
       gl.uniform2f(c.u_resolution, tile.buffer.width, tile.buffer.height)
-      for (const [unit, tex, name] of [[0, original.texture, 'u_original'], [1, coverage.texture, 'u_strokeCoverage'], [2, ceiling.texture, 'u_ceiling']] as const) {
+      for (const [unit, tex, name] of [[0, original.texture, 'u_original'], [1, coverage.texture, 'u_strokeCoverage'], [2, (wetBase?.original ?? ceiling).texture, 'u_ceiling']] as const) {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, tex)
         gl.uniform1i(c[name], unit)
       }
-      gl.uniform1f(c.u_opacity,nativeRequestOpacity??(accumulation==='directOver' && !brush.particle?.composite ? 1 : opacity))
+      gl.uniform1f(c.u_opacity, (nativeRequestOpacity ?? (accumulation === 'directOver' && !brush.particle?.composite ? 1 : opacity)) * (brush.watercolor?.pigment ?? 1))
       gl.uniform1f(c.u_physicalAccumulation,brush.tangentNormal?.alphaDarken?2:accumulation?1:0)
       gl.uniform1f(c.u_mode, render ? modes.indexOf(render.mode) : 6)
       const nativeMode=brush.markerComposite??(usesNativeSketchSpray(brush)?(brush.sketch?.composite??brush.spray?.composite):undefined)
-      const finalMode=nativeMode??brush.particle?.composite??brush.grid?.composite??pathComposite??render?.pixelComposite??render?.blendMode
+      // The wet film darkens the paint it crosses from the first dab.
+      const finalMode=brush.watercolor?'multiply':nativeMode??brush.particle?.composite??brush.grid?.composite??pathComposite??render?.pixelComposite??render?.blendMode
       const code=pathComposite==='behind'?115:pathComposite==='greater'?116:finalMode==='dissolve'?33:finalMode==='greater'||finalMode==='behind'?32:finalMode==='copy'?31:blend(finalMode)
       // Krita 3.1 used a different midpoint and reciprocal rule for these RGB operators.
       const legacyCode = brush.version===278 && brush.dyna ?
@@ -866,7 +870,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       gl.uniform1f(c.u_luminance, render?.luminance ? 1 : 0)
       gl.uniform1f(c.u_gammaCorrect, render?.gammaCorrect ? 1 : 0)
       gl.activeTexture(gl.TEXTURE6)
-      gl.bindTexture(gl.TEXTURE_2D,hatchCopyMask?.texture ?? secondaryState?.tile(tile.buffer).texture ?? paper.texture)
+      gl.bindTexture(gl.TEXTURE_2D,wetBase?.solvent.texture ?? hatchCopyMask?.texture ?? secondaryState?.tile(tile.buffer).texture ?? paper.texture)
       gl.uniform1i(c.u_secondaryCoverage,6)
       if (c.u_hatchCopyMask != null) gl.uniform1f(c.u_hatchCopyMask,hatchCopyMask?1:0)
       gl.uniform1f(c.u_secondaryMode,behavior.dual?.blendMode==='hardMixPhotoshopAlpha'?101:behavior.dual?.blendMode==='hardMixSofterPhotoshop'?100:blend(behavior.dual?.blendMode))
@@ -2094,18 +2098,30 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         gl.vertexAttribPointer(selected.position, 2, gl.FLOAT, false, 0, 0)
       }
       const drawStamps = (list: BehaviorPlaced[], ceilingPass: boolean, fallback = false, beforeStamp?: (stamp:BehaviorPlaced)=>void): void => {
-        gl.uniform1f(u.u_ceilingFallback, fallback ? 1 : 0)
+        // A replay can submit tens of thousands of dabs. Keep the cache
+        // inside this pass because another pass can change these uniforms.
+        const scalars = brush.watercolor ? new Map<WebGLUniformLocation, number>() : undefined
+        const setUniform = (location: WebGLUniformLocation | null, value: number): void => {
+          if (scalars) {
+            if (location === null || Object.is(scalars.get(location), value)) return
+            scalars.set(location, value)
+          }
+          gl.uniform1f(location, value)
+        }
+        setUniform(u.u_ceilingFallback, fallback ? 1 : 0)
         gl.activeTexture(gl.TEXTURE3)
         gl.bindTexture(gl.TEXTURE_2D, animated ? paper.texture : dualMask)
         gl.activeTexture(gl.TEXTURE4)
         gl.bindTexture(gl.TEXTURE_2D, dualTexture)
-        gl.uniform1f(u.u_ceilingPass, ceilingPass ? 1 : 0)
-        gl.uniform1f(u.u_uniformCeiling, behavior.rendering?.opacityCeiling==='uniform' ? 1 : 0)
+        setUniform(u.u_ceilingPass, ceilingPass ? 1 : 0)
+        setUniform(u.u_uniformCeiling, behavior.rendering?.opacityCeiling==='uniform' ? 1 : 0)
         let lastFlow:number|undefined, lastAverage:number|undefined
         let lastMode=accumulation==='directOver' ? 4 : accumulation==='over' ? 1 : 0
-        gl.uniform1f(u.u_washMode,lastMode)
-        if(accumulation)gl.uniform1f(u.u_opacity,1)
+        setUniform(u.u_washMode,lastMode)
+        if(accumulation)setUniform(u.u_opacity,1)
         for (const s of list) {
+          const footprint=footprintFor(s,1)
+          if(!footprint || footprint.maxX<tile.originX || footprint.maxY<tile.originY || footprint.minX>tile.originX+coverage.width || footprint.minY>tile.originY+coverage.height) continue
           if(animated) {
             const currentMask=s.mask ?? brushTipSamplerId(brush.tip), currentDual=s.dualMask ?? brushTipSamplerId(secondary?.tip)
             const imageRatio = secondary ? Math.max(0.01, curveAt(secondary.sizeByPressure, s.pressure) / Math.max(0.01, curveAt(brush.sizeByPressure, s.pressure)) * (secondary.scatter?.scale ?? 1)) : 1
@@ -2123,7 +2139,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const mainTexture=mainView.texture
             const secondView=currentDual ? this.tipView(currentDual,s.dualGray ?? secondary?.tip.material?.gray,secondary?.tip,dualImage) : {texture:paper.texture,mode:0}
             const secondTexture=secondView.texture
-            gl.uniform1f(u.u_tipPacking,mainView.mode);gl.uniform1f(u.u_dualTipPacking,secondView.mode)
+            setUniform(u.u_tipPacking,mainView.mode);setUniform(u.u_dualTipPacking,secondView.mode)
             gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mainTexture)
             gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,secondTexture)
             if (integerImages) {
@@ -2131,8 +2147,8 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               const childBounds = dualImage?.bounds ?? dualBounds
               gl.uniform4f(u.u_tipBounds, mainBounds?.x ?? 0, mainBounds?.y ?? 0, mainBounds?.width ?? 1, mainBounds?.height ?? 1)
               gl.uniform4f(u.u_dualBounds, childBounds?.x ?? 0, childBounds?.y ?? 0, childBounds?.width ?? 1, childBounds?.height ?? 1)
-              gl.uniform1f(u.u_tipImageEnabled, mainImage ? 1 : 0)
-              gl.uniform1f(u.u_dualImageEnabled, dualImage ? 1 : 0)
+              setUniform(u.u_tipImageEnabled, mainImage ? 1 : 0)
+              setUniform(u.u_dualImageEnabled, dualImage ? 1 : 0)
               const tipShift = mainImage ? nativeImageUVShift(mainImage, s.radius*s.aspect, s.radius, s.angle, s.flipX, s.flipY) : [0,0] as const
               gl.uniform4f(u.u_tipImageUVShift, tipShift[0], tipShift[1], mainImage?.nearest ? mainImage.width : 0, mainImage?.nearest ? mainImage.height : 0)
               gl.uniform4f(u.u_dualImageUVShift, 0, 0, 0, 0)
@@ -2144,8 +2160,6 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               }
             }
           }
-          const footprint=footprintFor(s,1)
-          if(!footprint || footprint.maxX<tile.originX || footprint.maxY<tile.originY || footprint.minX>tile.originX+coverage.width || footprint.minY>tile.originY+coverage.height) continue
           beforeStamp?.(s)
           if(pixelSource)gl.uniform3f(u.u_colorSourceOrigin,...colorSourceOrigin(pixelSource,s,tile.originX,tile.originY),pixelSource==='totalRandom'?COLOR_SOURCE_NOISE_SIDE:(pattern as {side:number}).side)
           if(noiseGrids&&noiseConfig){
@@ -2165,11 +2179,11 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             const stampBounds = precise ?? footprintFor(s,0) ?? footprint
             let left=Math.floor(stampBounds.minX),top=Math.floor(stampBounds.minY)
             let right=Math.ceil(stampBounds.maxX),bottom=Math.ceil(stampBounds.maxY)
-            gl.uniform1f(u.u_hatchClipMask, precise ? 1 : 0)
+            setUniform(u.u_hatchClipMask, precise ? 1 : 0)
             if (precise) {
               // Krita fills the background up to (width - 1, height - 1).
               gl.uniform4f(u.u_hatchBackgroundRect,left-tile.originX,top-tile.originY,right-1-tile.originX,bottom-1-tile.originY)
-              gl.uniform1f(u.u_hatchBackgroundClipped,1)
+              setUniform(u.u_hatchBackgroundClipped,1)
             } else if(geometry){
               if(!s.hatchingSource)throw Error('Hatching native geometry requires captured allocation inputs')
               // The pipe's nominal scale is based on its first frame, while
@@ -2179,32 +2193,32 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               const width=selectedFrame?.sourceWidth??geometry.width,height=selectedFrame?.sourceHeight??geometry.height
               const rect=hatchingNativeBackgroundRect(width,height,(geometry.version===1?s.hatchingSource.scale*geometry.brushScale:hatchingPredefinedScale(geometry.width,geometry.height,s.hatchingSource.size,s.hatchingSource.scale)),1,brush.tip.angle,s.x,s.y)
               gl.uniform4f(u.u_hatchBackgroundRect,rect.x-tile.originX,rect.y-tile.originY,rect.x+rect.width-tile.originX,rect.y+rect.height-tile.originY)
-              gl.uniform1f(u.u_hatchBackgroundClipped,1)
+              setUniform(u.u_hatchBackgroundClipped,1)
               left=rect.x
               top=rect.y
               right=left+rect.width+1
               bottom=top+rect.height+1
-            }else gl.uniform1f(u.u_hatchBackgroundClipped,0)
+            }else setUniform(u.u_hatchBackgroundClipped,0)
             const h=s.hatching
             gl.uniform2f(u.u_hatchStyle,h.thickness,brush.hatching.antialias?1:0)
-            gl.uniform1f(u.u_hatchInteger,brush.hatching.subpixel?0:1)
+            setUniform(u.u_hatchInteger,brush.hatching.subpixel?0:1)
             gl.uniform4f(u.u_hatchDabRect,left-tile.originX,top-tile.originY,right-left,bottom-top)
             for(let i=0;i<3;i++)gl.uniform4f(u['u_hatch'+i],...(i<h.angles.length?hatchingPlane(h.angles[i],h.separation,brush.hatching.origin,tile.originX,tile.originY,brush.hatching.subpixel):[0,0,0,0])as [number,number,number,number])
           }
-          if((brush.tip.profile?.kind==='radialCurveSoftness'||brush.tip.profile?.kind==='curveRectangleSoftness') && s.softnessScale!==undefined)gl.uniform1f(u.u_tipSoftness,s.softnessScale)
-          if(secondary?.tip.profile?.kind==='radialCurveSoftness' && s.dualSoftnessScale!==undefined)gl.uniform1f(u.u_dualSoftness,s.dualSoftnessScale)
+          if((brush.tip.profile?.kind==='radialCurveSoftness'||brush.tip.profile?.kind==='curveRectangleSoftness') && s.softnessScale!==undefined)setUniform(u.u_tipSoftness,s.softnessScale)
+          if(secondary?.tip.profile?.kind==='radialCurveSoftness' && s.dualSoftnessScale!==undefined)setUniform(u.u_dualSoftness,s.dualSoftnessScale)
           if (s.sharpnessScale !== undefined) gl.uniform3f(u.u_alphaThreshold, brushAlphaThresholdValue(threshold, s.sharpnessScale), threshold?.softness ?? 0, threshold ? 1 : 0)
           if (s.dualSharpnessScale !== undefined) gl.uniform3f(u.u_dualAlphaThreshold, brushAlphaThresholdValue(dualThreshold, s.dualSharpnessScale), dualThreshold?.softness ?? 0, dualThreshold ? 1 : 0)
           if (circleBand) {
             const difference = circleClips.get(s)
             gl.uniform2f(u.u_dabCenter, s.x - tile.originX, s.y - tile.originY)
-            gl.uniform1f(u.u_dabRadius, s.radius)
-            gl.uniform1f(u.u_angle, 0)
-            gl.uniform1f(u.u_aspectRatio, 1)
-            gl.uniform1f(u.u_wickPx, 1)
-            gl.uniform1f(u.u_wickCap, Math.max(4, 1 / s.radius))
+            setUniform(u.u_dabRadius, s.radius)
+            setUniform(u.u_angle, 0)
+            setUniform(u.u_aspectRatio, 1)
+            setUniform(u.u_wickPx, 1)
+            setUniform(u.u_wickCap, Math.max(4, 1 / s.radius))
             gl.uniform3fv(u.u_color, s.color)
-            gl.uniform1f(u.u_circleClipped, difference?.clips.length ? 1 : 0)
+            setUniform(u.u_circleClipped, difference?.clips.length ? 1 : 0)
             const planes = difference?.clips.flat() ?? []
             for (let i = 0; i < 4; i++) {
               const plane = planes[i]
@@ -2218,10 +2232,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           }
           gl.uniform2f(u.u_dabCenter, s.x - tile.originX, s.y - tile.originY)
           gl.uniform2f(u.u_grainTone,g?.brightness??0,clamp((g?.contrast??0)+s.wetGrade,-1,1))
-          gl.uniform1f(u.u_edgeBleed, s.edgeSoftness)
-          gl.uniform1f(u.u_dabRadius, s.radius)
-          gl.uniform1f(u.u_angle, s.angle)
-          gl.uniform1f(u.u_aspectRatio, s.aspect)
+          setUniform(u.u_edgeBleed, s.edgeSoftness)
+          setUniform(u.u_dabRadius, s.radius)
+          setUniform(u.u_angle, s.angle)
+          setUniform(u.u_aspectRatio, s.aspect)
           const ratio = secondary ? Math.max(0.01, curveAt(secondary.sizeByPressure, s.pressure) / Math.max(0.01, curveAt(brush.sizeByPressure, s.pressure)) * (secondary.scatter?.scale ?? 1)) : 1
           if(brush.tip.profile || secondary?.tip.profile) {
             const radius=Math.fround(s.radius),aspect=Math.fround(s.aspect)
@@ -2248,39 +2262,39 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
             // A child profile does not expand a legacy parent's clipping quad.
             const wick = standard ? Math.SQRT2 / Math.min(1, s.aspect)
               : brush.tip.profile || secondary?.tip.profile?.kind === 'gaussian' ? 1 : 0
-            gl.uniform1f(u.u_wickPx, wick)
-            gl.uniform1f(u.u_wickCap, Math.max(4, wick / Math.max(s.radius, .0001)))
+            setUniform(u.u_wickPx, wick)
+            setUniform(u.u_wickCap, Math.max(4, wick / Math.max(s.radius, .0001)))
             gl.uniform4f(u.u_tipProceduralGeometry, mainRx, mainRy, proceduralSampleCount(2 * Math.min(mainRx, mainRy), !!brush.tip.profile?.antialias), 0)
             gl.uniform4f(u.u_dualProceduralGeometry, childRx, childRy, proceduralSampleCount(2 * Math.min(childRx, childRy), !!secondary?.tip.profile?.antialias), 0)
-            gl.uniform1f(u.u_dualProceduralAngle, secondary?.tip.rotation === 'fixed' ? secondary.tip.angle : s.angle)
+            setUniform(u.u_dualProceduralAngle, secondary?.tip.rotation === 'fixed' ? secondary.tip.angle : s.angle)
             if(brush.tip.autoShape){
               // Native allocation is the world-axis bbox of a rotated square.
               // Keep the generator's physical angle/radii independent of this quad.
               const extent=mainRx*(Math.abs(Math.cos(s.angle))+Math.abs(Math.sin(s.angle)))
-              gl.uniform1f(u.u_autoSpikeAngle,s.angle)
-              gl.uniform1f(u.u_dabRadius,extent)
-              gl.uniform1f(u.u_aspectRatio,1)
-              gl.uniform1f(u.u_angle,0)
-              gl.uniform1f(u.u_wickPx,0)
+              setUniform(u.u_autoSpikeAngle,s.angle)
+              setUniform(u.u_dabRadius,extent)
+              setUniform(u.u_aspectRatio,1)
+              setUniform(u.u_angle,0)
+              setUniform(u.u_wickPx,0)
             }
 
           }
           const dualAngle = (secondary?.tip.rotation === 'fixed' ? secondary.tip.angle : s.angle) - s.angle
           gl.uniform4f(u.u_dualTransform, (1+s.edgeSoftness*.15) / ratio, (1+s.edgeSoftness*.15)*(secondary?.tip.aspect ?? 1) / brush.tip.aspect / ratio, Math.cos(dualAngle), Math.sin(dualAngle))
-          gl.uniform1f(u.u_dualStrength, secondary ? secondary.flow * curveAt(secondary.flowByPressure, s.pressure) * curveAt(secondary.opacityByPressure, s.pressure) : 1)
+          setUniform(u.u_dualStrength, secondary ? secondary.flow * curveAt(secondary.flowByPressure, s.pressure) * curveAt(secondary.opacityByPressure, s.pressure) : 1)
           // The setup value restores legacy/static state on every brush switch.
           // A child material only contributes alpha; its RGB strength does not
           // multiply the masking coverage. Independent children paint normally.
-          if(s.lightnessStrength!==undefined)gl.uniform1f(u.u_lightnessStrength,s.lightnessStrength)
+          if(s.lightnessStrength!==undefined)setUniform(u.u_lightnessStrength,s.lightnessStrength)
           const flowValue=perDabComposite&&(inOutBlend||bumpmapBlend)?1:clamp(s.flow)
-          if(lastFlow!==flowValue){gl.uniform1f(accumulation?u.u_washFlow:u.u_opacity,flowValue);lastFlow=flowValue}
+          if(lastFlow!==flowValue){setUniform(accumulation?u.u_washFlow:u.u_opacity,flowValue);lastFlow=flowValue}
           if(accumulation==='alphaDarken'){
             const average=s.washAverage??0, mode=brush.tangentNormal?.alphaDarken==='hard'?6:brush.tangentNormal?.alphaDarken==='creamy'?5:s.washFeedback?2:3
-            if(lastAverage!==average){gl.uniform1f(u.u_washAverage,average);lastAverage=average}
-            if(lastMode!==mode){gl.uniform1f(u.u_washMode,mode);lastMode=mode}
+            if(lastAverage!==average){setUniform(u.u_washAverage,average);lastAverage=average}
+            if(lastMode!==mode){setUniform(u.u_washMode,mode);lastMode=mode}
           }
-          gl.uniform1f(u.u_ceiling, (rawAlpha||copyBlend||inOutBlend||bumpmapBlend||directHatchCopy||directHatchRawAlpha)&&perDabComposite?1:s.ceiling)
-          gl.uniform1f(u.u_paperPressure, s.pressure)
+          setUniform(u.u_ceiling, (rawAlpha||copyBlend||inOutBlend||bumpmapBlend||directHatchCopy||directHatchRawAlpha)&&perDabComposite?1:s.ceiling)
+          setUniform(u.u_paperPressure, s.pressure)
           gl.uniform3fv(u.u_color, s.color)
           gl.uniform2f(u.u_flip, s.flipX, s.flipY)
           if(s.dualFlipX!==undefined&&s.dualFlipY!==undefined)gl.uniform2f(u.u_dualFlip,s.dualFlipX,s.dualFlipY)
@@ -2293,13 +2307,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           const ox = tile.originX - s.x * moving + jitter, oy = tile.originY - s.y * moving + jitter
           gl.uniform4f(u.u_grainTransform, wrap(cos * ox + sin * oy), wrap(-sin * ox + cos * oy), cos, sin)
           const depth = (brush.texture?.strength ?? 0) * s.grainDepth
-          gl.uniform1f(u.u_texStrength, g ? clamp(Math.max(g.depthMinimum, depth) * (1 - g.depthJitter * brushDabRandom(state.seed, 43))) : depth)
+          setUniform(u.u_texStrength, g ? clamp(Math.max(g.depthMinimum, depth) * (1 - g.depthJitter * brushDabRandom(state.seed, 43))) : depth)
           const selectedGih=gihPlan(s)
           if(selectedGih){
             gl.uniform4f(u.u_gihFrame,...selectedGih.frame)
             gl.uniform4f(u.u_gihSampleX,...selectedGih.sampleX);gl.uniform4f(u.u_gihSampleY,...selectedGih.sampleY)
             gl.uniform2f(u.u_dabCenter,selectedGih.x+selectedGih.width/2-tile.originX,selectedGih.y+selectedGih.height/2-tile.originY)
-            gl.uniform1f(u.u_dabRadius,selectedGih.height/2);gl.uniform1f(u.u_aspectRatio,selectedGih.width/selectedGih.height);gl.uniform1f(u.u_angle,0)
+            setUniform(u.u_dabRadius,selectedGih.height/2);setUniform(u.u_aspectRatio,selectedGih.width/selectedGih.height);setUniform(u.u_angle,0)
           }
           gl.drawArrays(gl.TRIANGLES, 0, 6)
         }
@@ -2527,7 +2541,14 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         original = ceiling
       }
       const finalAlphaControl=(rawAlpha||inOutBlend)?[state.opacity,1,state.opacity] as const:undefined
-      this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl)
+      const wetUnderlay = brush.watercolor && brush.watercolor.version !== 1 && brush.watercolor.water > 0 && brush.watercolor.pigment > 0
+        ? this.ctx.wetBrushUnderlay?.(scratch, tile, bounds, brush.watercolor.version) : undefined
+      const restoreReveal = brush.watercolor ? this.ctx.preserveWatercolorReveal?.(tile, bounds) : undefined
+      try {
+        this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl,undefined,wetUnderlay)
+      } finally {
+        restoreReveal?.()
+      }
     }
     if(cloneMergeCells&&!healingRequest&&stamps[0]){
       const cloneBounds=footprintFor(stamps[0],0)
@@ -2535,6 +2556,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     }
     if(filter147)this.filterSmudge147!.finishSpatial(brush,filterRequest!.state,filterRequest!.request,usesNativeFilterMask(brush)&&mask190,filterRequest!.noiseSeeds,state.opacity,filterRequest!.dissolveSeed)
     if(!healingRequest&&!sparseRegions&&!perDabComposite)target.markContentPainted(bounds)
+    if (scratch.stampWatercolor && brush.watercolor && !effectiveErase) {
+      const wet = scratch.stampWatercolor
+      wet.opacity = state.opacity
+      wet.bounds = unionBounds(wet.bounds, bounds)
+      wet.previewDirty = unionBounds(wet.previewDirty, bounds)
+    }
+
     } finally { releaseTextures() }
   }
 }

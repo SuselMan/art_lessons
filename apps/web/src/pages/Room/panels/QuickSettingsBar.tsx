@@ -68,7 +68,13 @@ export function QuickSettingsBar({
   const transformActive = settingsToolId === 'transform'
   const selectionEditable = !!selection && !!paintTargetId && !paintTargetLocked
     && (selectionActive || transformSelectionAvailable)
-  const cloneActive=(()=>{if(settingsToolId!=='digitalBrush')return false;try{return !!digitalBrushFromPreset(toolSettings.digitalBrush.brush as string).clone}catch{return false}})()
+  const selectedBrush = (() => {
+    if (settingsToolId !== 'digitalBrush') return
+    try { return digitalBrushFromPreset(toolSettings.digitalBrush.brush as string) }
+    catch { return undefined }
+  })()
+  const cloneActive = !!selectedBrush?.clone
+
 
   return (
     <aside className={clsx(
@@ -104,7 +110,7 @@ export function QuickSettingsBar({
           live in the full settings panel instead (Ilya, 05.09): the rail is
           for what a hand reaches for mid-gesture. */}
       {shapeFrame && <ShapeFrameFields frame={shapeFrame} onChange={onShapeFrameChange} />}
-      {settingsToolId === 'watercolor' && <WatercolorDryButton onDry={onWatercolorDry} />}
+      {(settingsToolId === 'watercolor' || selectedBrush?.watercolor) && <WatercolorDryButton onDry={onWatercolorDry} />}
       {/* (#446) What can be done with a selection, as buttons rather than
           only as Ctrl+C/X/V. A tablet is a first-class target here and has
           no modifier keys at all: without these, cut/copy/paste — the half

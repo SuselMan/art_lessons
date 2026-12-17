@@ -7,7 +7,7 @@ import { ApiError, api, apiResponse } from '../../lib/api/api'
 import { listBrushFavorites, setBrushFavorite } from '../../lib/api/brushFavorites'
 import { importBrushFile } from '../../lib/api/brushLibrary'
 import { TOOL_DISPLAY } from '../FloatingToolPanel/tools'
-import { TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
+import { brushPhoto } from '../../lib/tools/toolTypeImages'
 import { OptionSelect } from '../OptionPicker/OptionSelect'
 import { OptionGroup } from '../OptionGroup'
 import { useT } from '../../i18n'
@@ -137,9 +137,11 @@ export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems
       )}
       <div className={tab === 'uploads' ? `${styles.list} ${styles.uploadsList}` : styles.list}>{items.map(item => {
         const credit = BRUSH_CREDITS[item.source]
+        const photo = brushPhoto(item.reference)
+        const artwork = photo || item.preview
         return <div key={item.reference} className={styles.row}>
           <IconButton icon="star" size="md" variant="ghost" aria-label={t('gallery.favorite')} title={t('gallery.favorite')} aria-pressed={favoriteOverrides[item.reference] ?? item.favorite} disabled={busy} onClick={() => void run(async () => { const favorite = !(favoriteOverrides[item.reference] ?? item.favorite); await setBrushFavorite(item.reference, favorite); setFavoriteOverrides(v => ({ ...v, [item.reference]: favorite })) })} />
-          {(item.preview || TOOL_PHOTOS[item.reference.slice(7)]) ? <img className={`${styles.artwork} ${item.reference.startsWith('native:') ? styles.nativeArtwork : ''}`} src={item.preview || TOOL_PHOTOS[item.reference.slice(7)]} alt="" loading="lazy" /> : <span className={styles.artwork} />}
+          {artwork ? <img className={`${styles.artwork} ${photo ? styles.nativeArtwork : ''}`} src={artwork} alt="" loading="lazy" /> : <span className={styles.artwork} />}
           <div className={styles.name}>
             <strong title={brushName(item.reference, item.name)}>{brushName(item.reference, item.name)}</strong>
             {credit && <Tooltip placement="below" interactiveLabel={t('gallery.credit')} content={<span className={styles.credit}>

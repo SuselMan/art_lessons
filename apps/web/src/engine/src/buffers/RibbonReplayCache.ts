@@ -89,32 +89,32 @@ export class RibbonReplayCache {
    *  gesture it belongs to — see _replayRibbonChunk. Returns null for an
    *  operation with no gesture id (a stroke recorded before strokeId existed),
    *  which then falls back to a throwaway scratch, exactly as before. */
-  /** (#536, §17.57) A participant's stroke closes every wash and gesture of
-   *  theirs but its own: a wash is only ever joined by its author's NEXT
-   *  stroke (the author's single open `_wash`), and a gesture's chunks are
-   *  that author's consecutive operations. So the cache entries of their
-   *  earlier washes can never be read again, and they go now instead of when
-   *  the LRU gets to them - four whole-sheet washes held that way were most
-   *  of the 600 MB the iPad died at (multitest, CJoiem15). A fact of the log
-   *  order, the same live and on every replay, so what is painted does not
-   *  change - only an open wash is no longer evicted to make room for them. */
-  retireWashesOf(op: StrokeOperation): void {
+  /** A new gesture closes older washes from this author on the same layer.
+   * Stamped watercolor can resume a wash after visiting a different layer. */
+  retireWashesOf(op: StrokeOperation, target?: ILayerBuffer, register = true): void {
     const key = op.washId ?? op.strokeId
     for (const [k, chunk] of this.chunks) {
-      if (k === key || this.authors.get(k) !== op.userId) continue
+      if ((target && chunk.target !== target) || k === key || k === op.strokeId || this.authors.get(k) !== op.userId) continue
       if (this.ctx.settlingScratch() === chunk.scratch) this.ctx.completeSettle()
+      if (this.spillJob?.key === k) this.cancelSpillJob()
       chunk.scratch.destroy()
       this.chunks.delete(k)
       this.authors.delete(k)
     }
-    // (§17.68) ...and the ones spilled or lost: closed just the same.
     for (const [k, w] of this.spilled) {
-      if (k !== key && w.userId === op.userId) { w.spill.dispose(); this.spilled.delete(k); this.lost.delete(k) }
+      if ((target && w.target !== target) || k === key || w.userId !== op.userId) continue
+      w.spill.dispose()
+      this.spilled.delete(k)
+      this.lost.delete(k)
+      this.authors.delete(k)
     }
-    for (const k of [...this.lost.keys()]) {
-      if (k !== key && this.authors.get(k) === op.userId) { this.lost.delete(k); this.authors.delete(k) }
+    for (const [k, layer] of this.lost) {
+      if ((target && layer !== target) || k === key || this.authors.get(k) !== op.userId) continue
+      this.lost.delete(k)
+      this.authors.delete(k)
     }
-    if (key) this.authors.set(key, op.userId)
+    if (register && key) this.authors.set(key, op.userId)
+    if (register && op.tool === 'digitalBrush' && op.washId && op.strokeId) this.authors.set(op.strokeId, op.userId)
   }
 
 

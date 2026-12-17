@@ -3,7 +3,8 @@ import type{FilterSmudge147State}from'../dabs/FilterSmudge147'
 import type {CanonicalBeginSource} from '../dabs/CanonicalBeginSource'
 import type { BrushBehaviorState, SecondarySamplingState } from '../presets/brushBehavior'
 import type { KritaRandomSnapshot } from '../presets/nativeRandom'
-import type { Dab } from '@grafetto/shared'
+import type { PuddleParameters } from '../watercolor/puddle/PuddleParameters'
+import type { StampedWatercolorVersion, Dab } from '@grafetto/shared'
 
 import { AccumulationBuffer } from './AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from './ILayerBuffer'
@@ -132,6 +133,17 @@ const particle212EqualPlain=(left:unknown,right:unknown,seen=new Map<object,obje
 }
 const noteParticle212PartialMutation=(owner:object):void=>{const state=particle212PartialEpochs.get(owner);if(state?.active)state.version++}
 export class RibbonStrokeScratch {
+  stampWatercolor?: {
+    puddleTuning?: Partial<PuddleParameters>
+    material: { version: StampedWatercolorVersion; water: number; pigment: number }
+    target: ILayerBuffer
+    color: [number, number, number]
+    radius: number
+    opacity: number
+    bounds?: { minX: number; minY: number; maxX: number; maxY: number }
+    previewDirty?: { minX: number; minY: number; maxX: number; maxY: number }
+  }
+
   particle212AcquireHandoff():()=>void {
     assertParticle212Unlocked(this);particle212HandoffLocks.add(this)
     let released=false
@@ -547,6 +559,8 @@ export class RibbonStrokeScratch {
     target: ILayerBuffer; preset: PencilPreset; profile: RibbonProfile
     color: [number, number, number]; opacity: number
     bounds: { minX: number; minY: number; maxX: number; maxY: number }
+    /** Bounds of the new stamp inside the whole puddle being settled. */
+    stampSourceBounds?: { minX: number; minY: number; maxX: number; maxY: number }
     fieldSeed: [number, number]
     /** (#536, §17.23) The recorded wetness of the paper where this operation
      *  LANDED — its first dab's digit — so the settle can tell a drop into a
@@ -843,6 +857,18 @@ export class RibbonStrokeScratch {
    *  "original") base rather than a crash or a wrong result. Not worth
    *  guarding against for v1: a single marker gesture spans very few tiles,
    *  nowhere near what it'd take to force an eviction on its own. */
+  /** Snapshot the deposit before a new gesture adds pigment. */
+  captureMaterialBase(entry: RibbonTileScratch, width: number, height: number): void {
+    if (!entry.inkLoad || entry.filmGesture === this.materialGesture) return
+    entry.inkBase ??= this.pool.acquire(width, height)
+    entry.inkLoad.copyTo(entry.inkBase)
+    if (entry.inkColor) {
+      entry.colorBase ??= this.pool.acquire(width, height)
+      entry.inkColor.copyTo(entry.colorBase)
+    }
+    entry.filmGesture = this.materialGesture
+  }
+
   /** (§17.28) The gesture's film buffers for a tile, made or refreshed for
    *  the current gesture: the base is the deposit as it stands now, the film
    *  starts empty. */
@@ -851,16 +877,12 @@ export class RibbonStrokeScratch {
     if (!entry.inkLoad) return null
     if (entry.filmGesture !== this.materialGesture) {
       entry.strokeInk ??= this.pool.acquire(tile.width, tile.height)
-      entry.inkBase ??= this.pool.acquire(tile.width, tile.height)
       entry.strokeInk.clear()
-      entry.inkLoad.copyTo(entry.inkBase)
       if (entry.inkColor) {
         entry.strokeColor ??= this.pool.acquire(tile.width, tile.height)
-        entry.colorBase ??= this.pool.acquire(tile.width, tile.height)
         entry.strokeColor.clear()
-        entry.inkColor.copyTo(entry.colorBase)
       }
-      entry.filmGesture = this.materialGesture
+      this.captureMaterialBase(entry, tile.width, tile.height)
     }
     return { strokeInk: entry.strokeInk!, inkBase: entry.inkBase!, strokeColor: entry.strokeColor, colorBase: entry.colorBase }
   }
@@ -868,7 +890,7 @@ export class RibbonStrokeScratch {
   /** Read-only iteration; the scratch retains ownership of these buffers. */
   tileEntries(): IterableIterator<[AccumulationBuffer, RibbonTileScratch]> { return this._tiles.entries() }
 
-  getOrCreate(tile: AccumulationBuffer): RibbonTileScratch {
+  getOrCreate(tile: AccumulationBuffer, initialPixels = tile): RibbonTileScratch {
     assertParticle212Unlocked(this)
     noteParticle212PartialMutation(this)
     let entry = this._tiles.get(tile)
@@ -885,7 +907,7 @@ export class RibbonStrokeScratch {
       }
       try {
         const original = acquire()
-        tile.copyTo(original)
+        initialPixels.copyTo(original)
         const coverage = acquire()
         coverage.clear()
         let inkLoad: AccumulationBuffer | null = null
@@ -942,18 +964,27 @@ export class RibbonStrokeScratch {
     return entry.inkColor
   }
 
+  getOrCreateSolventLoad(tile: AccumulationBuffer): AccumulationBuffer {
+    const entry = this.getOrCreate(tile)
+    if (!entry.solventLoad) {
+      entry.solventLoad = this.pool.acquire(tile.width, tile.height)
+      entry.solventLoad.clear()
+    }
+    return entry.solventLoad
+  }
+
   /** Bounded diagnostic solvent state: one loaded-contact film is V=1;
    * RGBA8 stores V/4. MAX within the gesture, additive/capped between films. */
   solventFilm(tile: AccumulationBuffer): { load: AccumulationBuffer; base: AccumulationBuffer; film: AccumulationBuffer } {
     const entry = this.getOrCreate(tile)
-    if (!entry.solventLoad) { entry.solventLoad = this.pool.acquire(tile.width, tile.height); entry.solventLoad.clear() }
+    const load = this.getOrCreateSolventLoad(tile)
     if (entry.solventGesture !== this.materialGesture) {
       entry.strokeSolvent ??= this.pool.acquire(tile.width, tile.height)
       entry.solventBase ??= this.pool.acquire(tile.width, tile.height)
-      entry.strokeSolvent.clear(); entry.solventLoad.copyTo(entry.solventBase)
+      entry.strokeSolvent.clear(); load.copyTo(entry.solventBase)
       entry.solventGesture = this.materialGesture
     }
-    return { load: entry.solventLoad, base: entry.solventBase!, film: entry.strokeSolvent! }
+    return { load, base: entry.solventBase!, film: entry.strokeSolvent! }
   }
 
   /** Ends this gesture's use of its buffers. Named as it always was, and it
@@ -963,6 +994,7 @@ export class RibbonStrokeScratch {
     assertParticle212Unlocked(this)
     noteParticle212PartialMutation(this)
     if(this._brushSecondary){this._brushSecondary.scratch.destroy();for(const buffer of this._brushSecondary.tiles.values())this.pool.release(buffer);this._brushSecondary=undefined}
+    this.stampWatercolor = undefined
     this.brushNative?.destroy();this.brushNative=undefined
     const canonicalSource=this.canonicalSource;this.canonicalSource=undefined
     const filterState=this.filterSmudge147State;this.filterSmudge147State=undefined
@@ -1004,6 +1036,7 @@ export class RibbonStrokeScratch {
     noteParticle212PartialMutation(this)
     this._brushSecondary?.scratch.forget()
     this._brushSecondary=undefined
+    this.stampWatercolor = undefined
     this.brushNative?.destroy();this.brushNative=undefined
     const canonicalSource=this.canonicalSource;this.canonicalSource=undefined
     const filterState=this.filterSmudge147State;this.filterSmudge147State=undefined

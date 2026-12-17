@@ -62,3 +62,10 @@ export const MARKER_NIB_ICONS = { bullet: 'bullet-tip', chisel: 'chisel-tip' } a
 
 // Krita pickers use the original artwork returned by the gallery. Older
 // generated illustrations stay in source history without entering the bundle.
+
+// The watercolor brush uses a Krita tip, but keeps Grafetto's tool photo
+// across descriptor versions. The original Bristles preset keeps its artwork.
+export function brushPhoto(reference: string): string | undefined {
+  if (reference.startsWith('native:')) return TOOL_PHOTOS[reference.slice(7)]
+  if (reference.startsWith('brush:imported-0f6613dcb06e426cbc165a4b@')) return TOOL_PHOTOS.watercolor
+}

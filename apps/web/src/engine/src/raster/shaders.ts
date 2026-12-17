@@ -1,3 +1,4 @@
+import { OPTICAL_WASH_INPUT_GLSL } from '../watercolor/puddle/opticalInput'
 import { brushDragEarlyZero } from '../watercolor/brushDragEarlyZero'
 import { PAPER_TONE_AMPLITUDE } from '../paper/paperTone'
 
@@ -1509,6 +1510,18 @@ ${WC_NOISE_GLSL}
     // The composite branches (u_inkMode 2, 8, 9) read no dab geometry.
     if (dist > 1.0 + v_wick && u_rectComposite < 0.5) discard;
 
+    // Stamped watercolor v2 uses the mini-stand's dissolved pigment glaze.
+    if (u_inkMode > 10.5) {
+      vec2 uv = gl_FragCoord.xy / u_resolution;
+      vec4 original = texture2D(u_original, uv);
+      vec4 pigment = texture2D(u_inkColor, uv);
+      float alpha = 1.0 - exp(-pigment.a * 2.2);
+      vec3 color = exp(-pigment.rgb * 4.0 / max(pigment.a, 1.0 / 255.0));
+      vec3 baseReflectance = vec3(1.0 - original.a) + original.rgb;
+      gl_FragColor = vec4(color * baseReflectance * alpha, alpha) + original * (1.0 - alpha);
+      return;
+    }
+
     float innerEdge = u_hardness * 0.85;
     float shape = 1.0 - smoothstep(innerEdge, 1.0, dist);
     shape *= 1.0 - exp(-8.0 * (1.0 - dist));
@@ -2941,7 +2954,8 @@ export const WC_FIELD_OP_FRAG = `
   uniform vec3 u_tau;
   /** Mode 3: a + b - c, three fields - the reveal's kept picture plus what a
    *  live batch just changed (s17.12): the tile after the batch less the
-   *  tile before it. */
+   *  tile before it. At k=2, apply the batch as an optical change over the
+   *  currently visible wash. */
   uniform sampler2D u_c;
   /** (s17.23) Mode 4: a mask, rising from u_k to 4 u_k of a.a. Mode 5: a 3x3
    *  binomial blur of a at u_dir texels of stride.
@@ -3151,6 +3165,9 @@ export const WC_FIELD_OP_FRAG = `
   vec2 wcCarryDir(int k) {
     return k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
   }
+#ifndef FIELD_OP_HIGH
+  ${OPTICAL_WASH_INPUT_GLSL}
+#endif
   void main() {
     vec4 a = texture2D(u_a, v_uv);
     vec4 b = texture2D(u_b, v_uv);
@@ -3555,7 +3572,8 @@ export const WC_FIELD_OP_FRAG = `
       return;
     }
     if (u_mode > 2.5) {
-      gl_FragColor = clamp(a + b - texture2D(u_c, v_uv), 0.0, 1.0);
+      vec4 before = texture2D(u_c, v_uv);
+      gl_FragColor = u_k > 1.5 ? applyOpticalWashInput(a, before, b) : clamp(a + b - before, 0.0, 1.0);
       return;
     }
     if (u_mode > 1.5) {
@@ -3752,9 +3770,9 @@ export const WC_DIFFUSE_FRAG = `
     // as .a. Moving the pigment channel alone was tried: in a texel the
     // puddle laid thinly the composite reads strength = .b/.a and clamps it,
     // so pigment arriving there capped instead of showing.
-    float hi = wcHeightAt(px);
     vec4 out4 = ink;
     if (wi > 0.0) {
+      float hi = wcHeightAt(px);
       // The eight neighbours, the same eight and in the same order as the
       // oracle's stencil.
       for (int k = 0; k < 8; k++) {
@@ -3782,7 +3800,6 @@ export const WC_DIFFUSE_FRAG = `
         vec2 uvj = v_uv + o * texel;
         // Off the buffer's edge is dry paper: nothing crosses it.
         if (uvj.x < 0.0 || uvj.y < 0.0 || uvj.x > 1.0 || uvj.y > 1.0) continue;
-        vec4 inkj = texture2D(u_ink, uvj);
         vec4 covj = texture2D(u_coverage, uvj);
         float wj = wcWaterAt(covj);
         // #728: diffusion exchanges a suspension inside its water domain.
@@ -3792,6 +3809,7 @@ export const WC_DIFFUSE_FRAG = `
         // shared donor fractions; shipped D/B already bound outflow <= .96.
         float gate = min(wi, wj);
         if (gate <= 0.0) continue;
+        vec4 inkj = texture2D(u_ink, uvj);
         float dh = hi - wcHeightAt(px + o);
         // On .a, give * ink.a - take * inkj.a is gate * (D (ci - cj)
         // + B max(dh,0) ci - B max(-dh,0) cj): the oracle's flux. From j's
@@ -3827,12 +3845,15 @@ export const WC_DIFFUSE_FRAG = `
  *  Mode 1: base + up(new) - up(old), bilinear - the field's CHANGE brought
  *          back onto the full-resolution record, so its grain and the
  *          brush's texture survive and only the movement is coarse.
- *  Mode 2: max(base, up(new)) - the coverage the water front extended. */
+ *  Mode 2: max(base, up(new)) - the coverage the water front extended.
+ *  Mode 3: up(new) with the same edge fade as mode 1, for an empty base. */
 export const WC_RESAMPLE_FRAG = `
   precision highp float;
   uniform sampler2D u_src;
   uniform sampler2D u_old;
   uniform sampler2D u_base;
+  uniform sampler2D u_mask;
+  uniform float u_maskEnabled;
   uniform vec2 u_srcSize;
   uniform vec2 u_baseSize;
   uniform vec2 u_dstOrigin;
@@ -3861,8 +3882,13 @@ export const WC_RESAMPLE_FRAG = `
         + wcTexel(u_src, q + vec2(-0.5, 0.5)) + wcTexel(u_src, q + vec2(0.5, 0.5)));
       return;
     }
-    vec4 base = texture2D(u_base, gl_FragCoord.xy / u_baseSize);
-    if (u_mode < 1.5) {
+    if (u_mode > 3.5) {
+      vec2 uv = gl_FragCoord.xy / u_baseSize;
+      float wet = step(0.5 / 255.0, texture2D(u_mask, uv).a);
+      gl_FragColor = mix(texture2D(u_base, uv), wcTexel(u_src, q), wet);
+      return;
+    }
+    if (u_mode < 1.5 || u_mode > 2.5) {
       // The change fades out over the last cells of the settle's rect: the
       // rect is padded past anything the settle can move, so what reaches
       // its edge is the half-resolution round trip's own residue, and
@@ -3870,10 +3896,16 @@ export const WC_RESAMPLE_FRAG = `
       // along every window's edge on a flat wash.
       float edge = min(min(q.x - u_clamp.x, u_clamp.z - q.x), min(q.y - u_clamp.y, u_clamp.w - q.y));
       float keep = smoothstep(1.0, 6.0, edge);
-      gl_FragColor = clamp(base + keep * (wcBilerp(u_src, q) - wcBilerp(u_old, q)), 0.0, 1.0);
+      if (u_maskEnabled > 0.5) {
+        keep *= step(0.5 / 255.0, texture2D(u_mask, gl_FragCoord.xy / u_baseSize).a);
+      }
+      vec4 here = wcBilerp(u_src, q);
+      if (u_mode > 2.5) { gl_FragColor = keep * here; return; }
+      vec4 base = texture2D(u_base, gl_FragCoord.xy / u_baseSize);
+      gl_FragColor = clamp(base + keep * (here - wcBilerp(u_old, q)), 0.0, 1.0);
       return;
     }
-    gl_FragColor = max(base, wcBilerp(u_src, q));
+    gl_FragColor = max(texture2D(u_base, gl_FragCoord.xy / u_baseSize), wcBilerp(u_src, q));
   }
 `;
 
@@ -3905,6 +3937,12 @@ export const WC_WATER_FRONT_FRAG = `
   // per cell. A dyadic schedule of jumps then a few unit passes reaches a
   // front of hundreds of cells in ~16 passes instead of hundreds.
   uniform float u_stride;
+  uniform float u_stampRadius;
+  uniform float u_outward;
+  float stampWet(vec2 uv) {
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
+    return step(0.5 / 255.0, texture2D(u_foreignFilm, uv).a);
+  }
   varying vec2 v_uv;
   const float WC_FILM_LO = 0.02;
   const float WC_FILM_HI = 0.15;
@@ -3929,8 +3967,22 @@ ${WC_NOISE_GLSL}
   void main() {
     vec2 texel = 1.0 / u_resolution;
     vec2 px = v_uv * u_resolution;
-    float best = texture2D(u_cost, v_uv).r * u_costMax;
-    float hj = wcFrontHeightAt(px);
+    vec4 own = texture2D(u_cost, v_uv);
+    float best = own.r * u_costMax;
+    float stampPrice = 1.0;
+    if (u_stampRadius > 0.0) {
+      if (stampWet(v_uv) == 0.0) {
+        gl_FragColor = vec4(u_outward > 0.5 ? 1.0 : best / u_costMax, 0.5, own.b, 1.0);
+        return;
+      }
+      stampPrice = u_outward > 0.5 ? max(1.0, u_costMax - 4.0) / u_stampRadius : 1.0;
+      // Every route from a neighbour costs at least one axial step.
+      if (best <= u_stride * stampPrice) {
+        gl_FragColor = vec4(min(best, u_costMax) / u_costMax, 0.5, own.b, 1.0);
+        return;
+      }
+    }
+    float hj = u_stampRadius > 0.0 ? 0.5 : wcFrontHeightAt(px);
     float climb = u_climb * (1.0 + WC_FRONT_FEATHER * smoothstep(WC_FRONT_FEATHER_LO, WC_FRONT_FEATHER_HI,
       wcFbm((px + u_paperOrigin) * WC_FRONT_FEATHER_SCALE + vec2(41.0, 7.0))));
     for (int k = 0; k < 8; k++) {
@@ -3955,6 +4007,18 @@ ${WC_NOISE_GLSL}
       // Two cells, or half the budget on a mark whose water runs further
       // (u_costMax is the budget plus four): a big wet blob's lobes stay at
       // half its spread, a drop's front keeps its fingers.
+      if (u_stampRadius > 0.0) {
+        vec2 shift = o * u_stride * texel;
+        if (u_outward > 0.5 && (stampWet(uvj) == 0.0 || stampWet(v_uv + shift * 0.5) == 0.0)) continue;
+        if (k >= 4) {
+          vec2 horizontal = vec2(shift.x, 0.0), vertical = vec2(0.0, shift.y);
+          if (stampWet(v_uv + horizontal) == 0.0 || stampWet(v_uv + vertical) == 0.0) continue;
+          if (u_outward > 0.5 && (stampWet(v_uv + horizontal * 0.5) == 0.0 ||
+                                 stampWet(v_uv + vertical * 0.5) == 0.0)) continue;
+        }
+        best = min(best, ci * u_costMax + len * u_stride * stampPrice);
+        continue;
+      }
       float relief = max(u_floor * u_stride, u_stride + climb * (hj - wcFrontHeightAt(px + o * u_stride)));
       // Thresholded: the silhouette's antialiased ramp is two or three
       // texels wide, and read raw it priced the film's own edge like dry
@@ -3966,7 +4030,7 @@ ${WC_NOISE_GLSL}
     // .g: the paper's height here, for the band's valley term (mode 6 of
     // the field op reads it off the inward pass, which is the one that
     // carries the paper's uniforms).
-    gl_FragColor = vec4(min(best, u_costMax) / u_costMax, hj, texture2D(u_cost, v_uv).b, 1.0);
+    gl_FragColor = vec4(min(best, u_costMax) / u_costMax, hj, own.b, 1.0);
   }
 `;
 

@@ -511,6 +511,16 @@ export class RibbonStrokePainter {
     // #573 — a digital brush on the stamp model keeps this machinery's scratch
     // (the frozen layer, the stroke's coverage) and nothing else of it.
     if (profile.brushStamp) {
+      if (pieceTris > 0 && profile.brushStamp.brush.watercolor && !mode.canonicalBeginRuntime && !mode.generatorSecondaryInput264) {
+        const batchSize = 12
+        for (let offset = 0; offset < drawable.length; offset += batchSize) {
+          const batch = drawable.slice(offset, offset + batchSize)
+          this.ctx.paintBrushStroke(target, batch, preset, profile.brushStamp, color, scratch,
+            offset ? drawable[offset - 1] : prevDab, mode.brushExecution)
+          yield batch.reduce((pixels, dab) => pixels + dab.size * dab.size, 0)
+        }
+        return
+      }
       this.ctx.paintBrushStroke(target, drawable, preset, profile.brushStamp, color, scratch, prevDab,mode.brushExecution,mode.canonicalBeginRuntime,mode.generatorSecondaryInput264)
       return
     }

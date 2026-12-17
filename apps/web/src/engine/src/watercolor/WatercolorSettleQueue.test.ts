@@ -56,6 +56,32 @@ describe('drawing coroutine ownership', () => {
 })
 
 describe('synchronous drain presentation gate', () => {
+  it.each(['frame', 'drain'] as const)('can defer an immutable capture before a %s', mode => {
+    const f = fixture(), seen: string[] = []
+    f.queue.start(f.scratch, [() => seen.push('capture'), () => seen.push('solve')],
+      () => seen.push('finish'), { deferCapture: true, isAlive: () => true, abort() {} })
+    expect(seen).toEqual([])
+    if (mode === 'frame') {
+      f.frame()
+      expect(seen).toEqual(['capture'])
+      f.frame()
+    } else {
+      f.queue.complete()
+    }
+    expect(seen).toEqual(['capture', 'solve', 'finish'])
+    expect(f.frames.size).toBe(0)
+  })
+
+  it('can cancel a deferred capture before acquiring its inputs', () => {
+    const f = fixture(), capture = vi.fn(), finish = vi.fn(), abort = vi.fn()
+    f.queue.start(f.scratch, [capture], finish, { deferCapture: true, isAlive: () => true, abort })
+    f.queue.cancel()
+    expect(f.frames.size).toBe(0)
+    expect(capture).not.toHaveBeenCalled()
+    expect(finish).not.toHaveBeenCalled()
+    expect(abort).toHaveBeenCalledOnce()
+  })
+
   it('preserves ordinary asynchronous previews and suppresses only the drain', () => {
     const f = fixture(), seen: boolean[] = []
     Object.assign(f.scratch, { live: true }); f.queue.suppressDrainPreview = true

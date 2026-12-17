@@ -345,3 +345,18 @@ export async function joinRoom(
   }
   await waitForRoomReady(page)
 }
+
+/** Compare painted tiles independently of transparent allocation and traversal order. */
+export async function inkHashes(page: Page, layerId: string): Promise<string[]> {
+  return page.evaluate(async id => {
+    const engine = window.__engine as unknown as { _layers: Map<string, { allResident(): Array<{ originX: number; originY: number; buffer: { readPixels(): Uint8Array } }> }> }
+    const hashes: string[] = []
+    for (const tile of engine._layers.get(id)!.allResident()) {
+      const pixels = tile.buffer.readPixels()
+      if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) continue
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(pixels)))
+      hashes.push(`${tile.originX},${tile.originY}:` + [...digest].map(v => v.toString(16).padStart(2, '0')).join(''))
+    }
+    return hashes.sort()
+  }, layerId)
+}

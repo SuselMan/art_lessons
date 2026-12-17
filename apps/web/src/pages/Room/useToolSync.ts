@@ -81,14 +81,18 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   // stroke has their own switches in whatever position they left them.
   const digitalBrushSizeFromPressure = roleBrush ? true : toolSettings.digitalBrush.sizeFromPressure as boolean
   const digitalBrushOpacityFromPressure = roleBrush ? true : toolSettings.digitalBrush.opacityFromPressure as boolean
-  const digitalBrushPresetName = (() => {
+  const importedBrush = (() => {
     if (!digitalBrushId.startsWith('imported-')) return undefined
-    let brush
-    try { brush = digitalBrushFromPreset(digitalBrushId) } catch { return undefined }
-    return digitalBrushPreset(brush.id, brush.version, {
-      size: digitalBrushSizeFromPressure, opacity: digitalBrushOpacityFromPressure,
-    })
+    try { return digitalBrushFromPreset(digitalBrushId) } catch { return undefined }
   })()
+  const pressure = { size: digitalBrushSizeFromPressure, opacity: digitalBrushOpacityFromPressure }
+  const digitalBrushPresetName = importedBrush && digitalBrushPreset(importedBrush.id, importedBrush.version, pressure)
+  const strokeBrushPreset = importedBrush?.watercolor
+    ? digitalBrushPreset(importedBrush.id, importedBrush.version, pressure, {
+      water: toolSettings.digitalBrush.water as number,
+      pigment: toolSettings.digitalBrush.pigment as number,
+    })
+    : digitalBrushPresetName
   const needsGradient = (() => {
     try { return brushUsesGradient(digitalBrushFromPreset(digitalBrushPresetName ?? digitalBrushId)) }
     catch { return false }
@@ -180,7 +184,7 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     : drawingTool === 'charcoal' ? charcoalPreset
     : drawingTool === 'brushPen' ? brushPenResponse
     : drawingTool === 'watercolor' ? watercolorPreset
-    : drawingTool === 'digitalBrush' ? (digitalBrushPresetName ?? 'hard-round')
+    : drawingTool === 'digitalBrush' ? (strokeBrushPreset ?? 'hard-round')
     : drawingTool === 'pencil' ? graphitePresetToken(pencilGrade) : pencilGrade
   // #278/#279 → #482, ADR 012 §3. The frame the chisel's angle is measured in
   // is now named and lives on the tool, so the engine resolves it (dabShaping's

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { FLOW_DEFAULTS } from '../watercolor/puddle/ProofFlow'
 import { createTestEngine } from '../../testing/engineTestUtils'
 import { RibbonStrokeScratch } from '../buffers/RibbonStrokeScratch'
 import type { RibbonScratchPool } from '../buffers/RibbonScratchPool'
@@ -56,6 +57,54 @@ describe('coupled pigment and absorption diffusion', () => {
         spy.mockRestore(); scratch.destroy(); probe._ribbonScratchPool.release(tile); engine.destroy()
       }
     })
+  }
+})
+
+it('reconstructs stamps over an empty base without tile-sized base textures', () => {
+  const { engine } = createTestEngine({ paper: 'flat' }, { width: 64, height: 64 })
+  const { _ribbonScratchPool: pool, _settlePlan: solver, _watercolorPasses: passes } = engine as unknown as Probe
+  const tile = pool.acquire(2048, 2048)
+  const scratch = new RibbonStrokeScratch(pool, true, true)
+  const entry = scratch.getOrCreate(tile)
+  const solvent = scratch.getOrCreateSolventLoad(tile)
+  scratch.paints.add('0,0,1')
+  const resample = vi.spyOn(passes, 'wcResample')
+  try {
+    const plan = solver.prepare(scratch, [{ buffer: tile, originX: 0, originY: 0, contentRect: null }],
+      { minX: 100, minY: 100, maxX: 1800, maxY: 1800 },
+      0, 200, 1, 0, 1, 0, 0, undefined, false, undefined, false, true)!
+    for (const op of plan.ops) op()
+    plan.finish()
+    expect(entry.inkBase).toBeNull()
+    expect(entry.colorBase).toBeNull()
+    expect(resample.mock.calls.some(call => call[9] === 1 && call[11] !== null && call[13] === solvent)).toBe(true)
+  } finally {
+    scratch.destroy(); pool.release(tile); engine.destroy()
+  }
+})
+
+it('preserves the tile outside the stamped water when writing a full-resolution field', () => {
+  const { engine } = createTestEngine({ paper: 'flat' }, { width: 64, height: 64 })
+  const { _ribbonScratchPool: pool, _settlePlan: solver, _watercolorPasses: passes } = engine as unknown as Probe
+  const tile = pool.acquire(64, 64)
+  const scratch = new RibbonStrokeScratch(pool, true, true)
+  const entry = scratch.getOrCreate(tile)
+  const solvent = scratch.getOrCreateSolventLoad(tile)
+  scratch.paints.add('0,0,1')
+  const resample = vi.spyOn(passes, 'wcResample')
+  try {
+    const plan = solver.prepare(scratch, [{ buffer: tile, originX: 0, originY: 0, contentRect: null }],
+      { minX: 20, minY: 20, maxX: 44, maxY: 44 },
+      0, 8, 1, 0, 1, 0, 0, undefined, false, undefined, false, true)!
+    for (const op of plan.ops) op()
+    plan.finish()
+    for (const destination of [entry.inkLoad, entry.inkColor, entry.inkDry, entry.colorDry]) {
+      expect(destination).not.toBeNull()
+      expect(resample.mock.calls.some(call =>
+        call[8] === 1 && call[9] === 4 && call[11] === destination && call[13] === solvent)).toBe(true)
+    }
+  } finally {
+    scratch.destroy(); pool.release(tile); engine.destroy()
   }
 })
 
@@ -1143,4 +1192,89 @@ it('releases a one-shot contact payload on failed upload and aborts before any b
     for (; i < plan.ops.length; i++) plan.ops[i]()
     expect(brush).not.toHaveBeenCalled()
   } finally { plan?.dispose(); restoreUpload?.(); clock.mockRestore(); brush.mockRestore(); scratch.destroy(); probe._ribbonScratchPool.release(tile); engine.destroy() }
+})
+
+it('keeps M81 proof drops on the same native grid when padding grows beyond the page', () => {
+  const { engine } = createTestEngine({ paper: 'flat' }, { width: 1536, height: 1536 })
+  const { _ribbonScratchPool: pool, _settlePlan: plan } = engine as unknown as Probe
+  const tile = pool.acquire(2048, 2048)
+  const scratch = new RibbonStrokeScratch(pool, true, true)
+  scratch.filmBuffers(tile)
+  scratch.solventFilm(tile)
+  plan.proofFlow = { ...FLOW_DEFAULTS, model: 'M81' }
+  vi.spyOn(scratch, 'finishContext', 'get').mockReturnValue({
+    profile: { stampMaterialVersion: 4 },
+  } as RibbonStrokeScratch['finishContext'])
+  const storage = vi.spyOn(scratch, 'noteStorageBounds')
+  const ctx = (plan as unknown as { ctx: { fieldFor(w: number, h: number): SettleField } }).ctx
+  const field = vi.spyOn(ctx, 'fieldFor')
+  try {
+    for (const [minY, maxY] of [[700, 820], [10, 1530]]) {
+      const prepared = plan.prepare(scratch, [{ buffer: tile, originX: 0, originY: 0, contentRect: null }],
+        { minX: 700, minY, maxX: 820, maxY }, 0, 40, 1, 1, 1, 1, 0, undefined, false, undefined, false, true)
+      prepared?.dispose()
+      expect(storage).toHaveBeenLastCalledWith(expect.objectContaining({ minX: 0, minY: 0 }))
+    }
+    expect(field).toHaveBeenLastCalledWith(expect.any(Number), 1536)
+  } finally {
+    vi.restoreAllMocks()
+    scratch.destroy()
+    pool.release(tile)
+    engine.destroy()
+  }
+})
+
+describe('Watercolor target', () => {
+  it('uses M81 only for the current canvas brush and keeps proof selection independent', ({ onTestFinished }) => {
+    const plan = (watercolorProofSheet: boolean) => {
+      const { engine } = createTestEngine({ watercolorProofSheet }, { width: 64, height: 64 })
+      onTestFinished(() => engine.destroy())
+      return (engine as unknown as Probe)._settlePlan
+    }
+    try {
+      vi.stubEnv('VITE_QA_WATERCOLOR_TUNING', '1')
+      const canvas = plan(false)
+      expect(canvas.flowFor(5)?.model).toBe('M81')
+      expect(canvas.flowFor(4)).toBeUndefined()
+      expect(canvas.proofFlow).toBeUndefined()
+      const sheet = plan(true)
+      expect(sheet.flowFor(5)).toBeUndefined()
+      sheet.proofFlow = { ...FLOW_DEFAULTS, model: 'M70' }
+      expect(sheet.flowFor(5)?.model).toBe('M70')
+      expect(canvas.flowFor(5)?.model).toBe('M81')
+      vi.stubEnv('VITE_QA_WATERCOLOR_TUNING', '0')
+      expect(plan(false).flowFor(5)).toEqual(canvas.flowFor(5))
+      expect(plan(false).flowFor(4)).toBeUndefined()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
+describe('M81 wet wash continuity', () => {
+  it('keeps nearby wet marks available for a bridge, respecting distance, drying and layer barriers', ({ onTestFinished }) => {
+    const { engine } = createTestEngine({}, { width: 64, height: 64 })
+    onTestFinished(() => engine.destroy())
+    const { _existingStampWashId: find } = engine as unknown as {
+      _existingStampWashId: (layer: string, time: number, bounds: object, version: number) => string | undefined
+    }
+    const target = {}
+    const prior = { bounds: { minX: 0, minY: 0, maxX: 100, maxY: 100 },
+      profile: { stampMaterialVersion: 5, waterLevel: 1 } }
+    const op = { type: 'stroke', userId: 'me', layerId: 'L', strokeId: 'a', tool: 'digitalBrush', washId: 'w', timestamp: 100 }
+    const ctx = {
+      _log: { entries: [{ op, state: 'done' }] }, _userId: 'me', _layers: new Map([['L', target]]),
+      _settlePlan: { flowFor: () => ({ model: 'M81' }) }, _wcAb: { opDry: false },
+      _replayRibbonChunks: new Map([['w', { target, scratch: { dryCtx: prior } }]]),
+    }
+    const match = (x: number, time = 101) => find.call(ctx, 'L', time, { minX: x, maxX: x + 40, minY: 10, maxY: 50 }, 5)
+    expect(match(160)).toBe('w')
+    expect(match(310)).toBeUndefined()
+    expect(match(160, 1_000_000)).toBeUndefined()
+    ctx._layers.set('L', {})
+    expect(match(160)).toBeUndefined()
+    ctx._layers.set('L', target)
+    op.type = 'paper_dry'
+    expect(match(160)).toBeUndefined()
+  })
 })

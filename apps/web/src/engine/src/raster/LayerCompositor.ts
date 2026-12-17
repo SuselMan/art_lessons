@@ -1,5 +1,6 @@
 // Layer composition and split-cache invalidation. GPU buffers remain owned by
 // the engine and are read through the context after resize/context restore.
+import type { createPuddlePresentation } from '../watercolor/puddle/PuddlePresentation'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer } from '../buffers/ILayerBuffer'
 import { coarseFactorFor } from '../buffers/tileMath'
@@ -14,6 +15,19 @@ export interface CompositeItem {
   opacity: number
 }
 
+/** One presentation field and clock shared by the tiles of a stamped wash. */
+export interface StampWashPresentation {
+  presentation: ReturnType<typeof createPuddlePresentation>
+  parts: ReadonlyArray<{
+    reveal: WashReveal
+    tileRect: [number, number, number, number]
+    fieldX: number
+    fieldY: number
+  }>
+  frameAt: number
+  elapsed: number
+}
+
 /** One layer tile whose wash just settled (see _revealWash). `before` is a
  *  pooled copy of what the tile showed at that moment; the composite mixes it
  *  back over the tile's real pixels by a hold that runs 1 → 0. */
@@ -25,6 +39,10 @@ export interface WashReveal {
   /** Intermediate target; only presentation buffers read this. */
   pending?: AccumulationBuffer
   progressive?: boolean
+  stamped?: boolean
+  opticalStamp?: boolean
+  stampPresentation?: StampWashPresentation
+  stampRect?: [number, number, number, number]
   frameAt?: number
   durationMs?: number
   /** Requested Dry may follow a real intermediate before the final target. */

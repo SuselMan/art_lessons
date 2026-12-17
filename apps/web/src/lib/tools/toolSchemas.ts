@@ -421,6 +421,22 @@ const digitalBrushSchema = (): ToolSchema => ({
     quickAccess: true,
     default: 1,
   },
+  water: {
+    nameKey: 'tool.field.water',
+    valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
+    uiControls: ['slider'],
+    quickAccess: true,
+    default: 0.95,
+    visibleWhen: values => importedBrushes().some(brush => brush.descriptor.id === values.brush && !!brush.descriptor.watercolor),
+  },
+  pigment: {
+    nameKey: 'tool.field.pigment',
+    valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
+    uiControls: ['slider'],
+    quickAccess: true,
+    default: 1,
+    visibleWhen: values => importedBrushes().some(brush => brush.descriptor.id === values.brush && !!brush.descriptor.watercolor),
+  },
   angle: {
     nameKey: 'tool.field.angle',
     valueType: { kind: 'numberRange', min: 0, max: 180, step: 1 / 60, format: formatDegreesMinutes, parse: degreesMinutesParse },

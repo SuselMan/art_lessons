@@ -1,5 +1,6 @@
+import { isToolEnabledInRoom } from '@grafetto/shared'
 import type { ToggleableTool } from '@grafetto/shared'
-import { isToolEnabledInRoom, TOOLSET_MATERIAL_TOOLS } from '@grafetto/shared'
+import { TOOLSET_MATERIAL_TOOLS } from '@grafetto/shared'
 
 import { PRIMARY_DRAWING_TOOLS, type EditorTool, type PrimaryDrawingTool } from '../../../stores/slices/toolSlice'
 

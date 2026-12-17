@@ -1,4 +1,4 @@
-import { markerCompositeProgram, type MarkerComposite } from '@grafetto/shared'
+import { markerCompositeProgram, type MarkerComposite, type StampedWatercolorVersion } from '@grafetto/shared'
 import {hasParticleWideScope} from '@grafetto/shared'
 import {assertWideRandomMask190} from './wideRandomMask190'
 import {prepareLoadedHatchingMask265} from '../presets/hatchingMask265'
@@ -56,7 +56,7 @@ import {bindBrushPattern, bindBrushGradient,assertNativeImageAdmission,brushUses
  * BrushBehaviorPainter owns deposition/composition; this facade owns texture LRU. */
 import type { Dab } from '@grafetto/shared'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
-import type { ILayerBuffer } from '../buffers/ILayerBuffer'
+import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import {TiledLayerBuffer} from '../buffers/TiledLayerBuffer'
 import {RibbonStrokeScratch} from '../buffers/RibbonStrokeScratch'
 import type {RibbonScratchPool} from '../buffers/RibbonScratchPool'
@@ -70,6 +70,8 @@ import { BrushTextureCache, uploadBrushTexture } from './BrushTextureCache'
 import { BrushBehaviorPainter, type BehaviorScratch } from './BrushBehaviorPainter'
 
 export interface BrushContext {
+  preserveWatercolorReveal?(tile: PaintTarget, bounds: { minX: number; minY: number; maxX: number; maxY: number }): () => void
+  wetBrushUnderlay?(scratch: BehaviorScratch, tile: PaintTarget, bounds: { minX: number; minY: number; maxX: number; maxY: number }, version: Exclude<StampedWatercolorVersion, 1>): { solvent: AccumulationBuffer; original: AccumulationBuffer } | undefined
   /** Experimental 212 owner; absent in production until replay and budget are wired. */
   fixedSheet?():{width:number;height:number}|null
   particle212Staging?():{pool:RibbonScratchPool;authority:{gl:WebGLRenderingContext;assertCurrent:()=>void};maxBytes:number;reserve:(bytes:number)=>(()=>void)|undefined}

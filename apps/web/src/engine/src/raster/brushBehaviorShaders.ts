@@ -415,6 +415,7 @@ uniform sampler2D u_secondaryCoverage;
 uniform float u_secondaryMode;
 uniform float u_secondaryEnabled;
 uniform float u_secondaryGrayA;
+uniform float u_wetBrushUnderlay;
 ${BRUSH_BLEND_GLSL}
 ${TEXTURE_ALPHA_EXTENDED_GLSL}
 void main() {
@@ -478,16 +479,29 @@ void main() {
  float ceiling=u_physicalAccumulation>0.5 ? 1.0 : texture2D(u_ceiling,uv).r;
  float alpha=clamp(coverage*u_opacity*ceiling,0.0,1.0);
  if(u_erase>0.5){gl_FragColor=base*(1.0-alpha);return;}
+ // In a wet wash fresh colour can cover mobile pigment. Dry paint below
+ // the wash still darkens the new pigment from the very first dab.
+ float wet=0.0;
+ vec3 dryReflectance=vec3(1.0);
+ if(u_wetBrushUnderlay>0.5 && alpha>0.0){
+   wet=smoothstep(0.5/255.0,0.125,texture2D(u_secondaryCoverage,uv).a);
+   if(wet>0.0){
+     vec4 dryBase=texture2D(u_ceiling,uv);
+     dryReflectance=vec3(1.0-dryBase.a)+dryBase.rgb;
+   }
+ }
  vec3 b=base.rgb/max(base.a,0.00392157);
  if(u_gammaCorrect>0.5) {
    vec3 bl=brushLinear(b), sl=brushLinear(pigment);
    vec3 source=mix(sl,brushBlend(bl,sl,u_blend),base.a);
+   if(wet>0.0) source=mix(source,sl*brushLinear(dryReflectance),wet);
    float a=alpha+base.a*(1.0-alpha);
    gl_FragColor=vec4(brushEncoded((source*alpha+bl*base.a*(1.0-alpha))/max(a,0.00001))*a,a);
    return;
  }
  vec3 blend=brushBlend(b,pigment,u_blend);
  vec3 source=mix(pigment,blend,base.a);
+ if(wet>0.0) source=mix(source,pigment*dryReflectance,wet);
  gl_FragColor=vec4(source*alpha+base.rgb*(1.0-alpha),alpha+base.a*(1.0-alpha));
 }
 `
