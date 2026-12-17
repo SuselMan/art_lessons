@@ -1,9 +1,26 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
-import { expect, test } from '@playwright/test'
-import { activeLayerId, createRoom, drawStroke, joinRoom, operations, waitForOperations, waitForRoomReady } from '../support/room'
+import { expect, test, type Page } from '@playwright/test'
+import { activeLayerId, createRoom, drawStroke, operations, waitForOperations, waitForRoomReady } from '../support/room'
 import { DB_CONTAINER, DB_NAME, DB_USER } from '../support/stack'
+
+// The creator already has a saved identity and enters directly.
+async function openFixture(page: Page, room: string) {
+  await page.goto(`/room/${room}`)
+  await waitForRoomReady(page)
+}
+
+async function captureFixture(page: Page, layer: string) {
+  return page.evaluate(id => {
+    const raw = window.__engine!.bakeNetworkSnapshot(id)
+    if (!raw) throw new Error('fixture stroke did not paint')
+    // Avoid serializing millions of individual numbers through Playwright.
+    let bytes = ''
+    for (let i = 0; i < raw.length; i += 8192) bytes += String.fromCharCode(...raw.subarray(i, i + 8192))
+    return { raw: btoa(bytes), state: window.__roomStore!.getState().layerState }
+  }, layer)
+}
 
 /** Seed a persisted cold room, not a mocked HTTP response: its resident tail
  * lacks the first chunk, so the server must execute the gesture JSON query. */
@@ -38,11 +55,7 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
   await waitForOperations(page, 'stroke')
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
   const stroke = (await operations(page)).find(op => op.type === 'stroke')!
-  const fixture = await page.evaluate(id => {
-    const raw = window.__engine!.bakeNetworkSnapshot(id)
-    if (!raw) throw new Error('fixture stroke did not paint')
-    return { raw: Array.from(raw), state: window.__roomStore!.getState().layerState }
-  }, layer)
+  const fixture = await captureFixture(page, layer)
   // Leave the source before seeding: no uploader can overwrite our fixture.
   await page.goto('/'); await page.waitForURL(/\/$/)
   const room = randomUUID(), gesture = randomUUID()
@@ -52,7 +65,7 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
   const undo = { id: randomUUID(), type: 'operation_undo', targetOpId: last.id, userId: stroke.userId, timestamp: 4, seq: 4 }
   const q = (value: string) => "'" + value.replaceAll("'", "''") + "'"
   const json = (value: unknown) => q(JSON.stringify(value)) + '::jsonb'
-  const raw = Buffer.from(fixture.raw), hash = createHash('sha256').update(raw).digest('hex')
+  const raw = Buffer.from(fixture.raw, 'base64'), hash = createHash('sha256').update(raw).digest('hex')
   const sql = [
     `INSERT INTO "Room" (id,name,paper,"ownerId",infinite,"canvasWidth","canvasHeight","enabledTools") SELECT ${q(room)},'Gesture fixture',paper,"ownerId",infinite,"canvasWidth","canvasHeight",'{}' FROM "Room" WHERE id=${q(source)};`,
     ...[first, dry, last, undo].map(op => `INSERT INTO "Operation" (id,seq,type,"roomId","userId","layerId",data) VALUES (${q(op.id)},${op.seq},${q(op.type)},${q(room)},${q(op.userId)},${'layerId' in op ? q(op.layerId) : 'NULL'},${json(op)});`),
@@ -60,7 +73,7 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
     `INSERT INTO "RoomLayerSnapshot" (id,"roomId","layerId",seq,data,hash) VALUES (${q(randomUUID())},${q(room)},${q(layer)},2,decode(${q(gzipSync(raw).toString('hex'))},'hex'),${q(hash)});`,
   ].join('\n')
   execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1'], { input: sql, stdio: ['pipe', 'pipe', 'pipe'] })
-  await joinRoom(page, room, 'Teacher')
+  await openFixture(page, room)
   const response = await page.request.get(`/api/rooms/${room}/snapshots/index`)
   expect(response.status()).toBe(200)
   const index = await response.json() as { layers: { layerId: string }[] }
@@ -78,13 +91,13 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
   await waitForOperations(page, 'operation_redo')
   await expect.poll(painted).toBe(true)
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-  await joinRoom(page, room, 'Teacher')
+  await openFixture(page, room)
   await expect.poll(painted).toBe(true)
   await Promise.all(expectedHttp)
   expect(errors).toEqual([])
 })
 
-test('one covered snapshot uses its predecessor and two covered snapshots expire the stroke', async ({ page }) => {
+test('fresh undo survives older history while two covering snapshots expire a gesture', async ({ page }) => {
   test.setTimeout(240_000)
   const source = await createRoom(page)
   await waitForRoomReady(page)
@@ -92,12 +105,7 @@ test('one covered snapshot uses its predecessor and two covered snapshots expire
   await drawStroke(page, [[500, 250], [580, 280]])
   await waitForOperations(page, 'stroke')
   const stroke = (await operations(page)).find(op => op.type === 'stroke')!
-  const fixture = await page.evaluate(id => {
-    const raw = window.__engine!.bakeNetworkSnapshot(id)
-    if (!raw) throw new Error('fixture stroke did not paint')
-    const blank = new Uint8Array(4)
-    return { raw: Array.from(raw), blank: Array.from(blank), state: window.__roomStore!.getState().layerState }
-  }, layer)
+  const fixture = await captureFixture(page, layer)
   await page.goto('/')
   const sqlString = (value: string) => "'" + value.replaceAll("'", "''") + "'"
   const json = (value: unknown) => sqlString(JSON.stringify(value)) + '::jsonb'
@@ -108,32 +116,51 @@ test('one covered snapshot uses its predecessor and two covered snapshots expire
     return raw !== null && decodeLayerTiles(raw, 0).tiles.some(tile => tile.pixels.some((value, index) => index % 4 === 3 && value > 0))
   }, layer)
 
-  for (const strokeSeq of [150, 100]) {
+  for (const strokeSeq of [359, 150, 100]) {
     const room = randomUUID()
     const gesture = randomUUID()
-    const rows = Array.from({ length: 220 }, (_, index) => {
+    // An undo just beyond snapshot 200 names a stroke outside the last
+    // 200 operations. Snapshot 300 includes that undo, 200 does not.
+    const oldId = randomUUID()
+    const longRoom = strokeSeq === 359
+    const rows = Array.from({ length: longRoom ? 359 : 220 }, (_, index) => {
       const seq = index + 1
-      const op = seq === strokeSeq || (strokeSeq === 100 && seq === 101)
+      const op = longRoom && seq === 44
+        ? { ...stroke, id: oldId, strokeId: randomUUID(), seq }
+        : longRoom && seq === 201
+        ? { type: 'operation_undo', id: randomUUID(), userId: stroke.userId, timestamp: seq, targetOpId: oldId, seq }
+        : seq === strokeSeq || (strokeSeq === 100 && seq === 101)
         ? { ...stroke, id: randomUUID(), strokeId: gesture, seq }
         : { type: 'paper_dry', userId: 'fixture-peer', layerId: layer, id: randomUUID(), timestamp: seq, seq }
       return `(${sqlString(op.id)},${seq},${sqlString(op.type)},${sqlString(room)},${sqlString(op.userId)},${sqlString(layer)},${json(op)})`
     })
-    const bitmaps = [100, 200].map(seq => {
-      const raw = Buffer.from(seq >= strokeSeq ? fixture.raw : fixture.blank)
+    const bitmaps = (longRoom ? [100, 200, 300] : [100, 200]).map(seq => {
+      const raw = (longRoom ? seq < 201 : seq >= strokeSeq) ? Buffer.from(fixture.raw, 'base64') : Buffer.alloc(4)
       const hash = createHash('sha256').update(raw).digest('hex')
       return `(${sqlString(randomUUID())},${sqlString(room)},${sqlString(layer)},${seq},decode(${sqlString(gzipSync(raw).toString('hex'))},'hex'),${sqlString(hash)})`
     })
     const sql = [
       `INSERT INTO "Room" (id,name,paper,"ownerId",infinite,"canvasWidth","canvasHeight","enabledTools") SELECT ${sqlString(room)},'Undo expiry',paper,"ownerId",infinite,"canvasWidth","canvasHeight",'{}' FROM "Room" WHERE id=${sqlString(source)};`,
       `INSERT INTO "Operation" (id,seq,type,"roomId","userId","layerId",data) VALUES ${rows.join(',')};`,
-      `INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt") VALUES (${sqlString(randomUUID())},${sqlString(room)},200,${json(fixture.state)},NOW());`,
+      `INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt") VALUES (${sqlString(randomUUID())},${sqlString(room)},${longRoom ? 300 : 200},${json(fixture.state)},NOW());`,
       `INSERT INTO "RoomLayerSnapshot" (id,"roomId","layerId",seq,data,hash) VALUES ${bitmaps.join(',')};`,
     ].join('\n')
     execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1'], { input: sql, stdio: ['pipe', 'pipe', 'pipe'] })
-    await joinRoom(page, room, 'Teacher')
+    await openFixture(page, room)
     await waitForOperations(page, 'stroke')
     await expect.poll(painted).toBe(true)
-    if (strokeSeq === 150) {
+    if (longRoom) {
+      await page.keyboard.press('Control+z')
+      await expect.poll(painted).toBe(false)
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+      await openFixture(page, room)
+      await expect.poll(painted).toBe(false)
+      await page.keyboard.press('Control+Shift+z')
+      await expect.poll(painted).toBe(true)
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+      await openFixture(page, room)
+      await expect.poll(painted).toBe(true)
+    } else if (strokeSeq === 150) {
       const previousBitmap = page.waitForResponse(response => response.url().endsWith(`/snapshots/${layer}/100`) && response.ok())
       await page.keyboard.press('Control+z')
       await waitForOperations(page, 'operation_undo')

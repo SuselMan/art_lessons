@@ -15,6 +15,64 @@ export interface PreparedSnapshotReplay extends SnapshotReplayPlan {
   watermark: number
 }
 
+/** Resolve only references that can invalidate a candidate. A bounded log
+ * may still name older strokes, including earlier chunks of a gesture. */
+export function historyTargetResolver(
+  roomId: string, byId: Map<string, Operation>, watermark: number, floor: number,
+) {
+  const queried = new Set<string>()
+  const queriedGestures = new Set<string>()
+  // Only history controls that can change a candidate need covered strokes.
+  // Normal joins keep their fast path without loading the room's history.
+  const resolveHistoryTargets = async (): Promise<void> => {
+    while (true) {
+      const changes = [...byId.values()].filter(op => HISTORY_TYPES.includes(op.type)
+        && ((op.seq ?? 0) > floor))
+      const missing = changes.flatMap(op => 'targetOpId' in op && !byId.has(op.targetOpId)
+        && !queried.has(op.targetOpId) ? [op.targetOpId] : [])
+      if (missing.length) {
+        for (const id of missing) queried.add(id)
+        const targets = await prisma.operation.findMany({ where: { roomId, id: { in: missing } }, select: { data: true } })
+        for (const { data } of targets) { const op = data as Operation; byId.set(op.id, op) }
+        continue
+      }
+      const gestures: { userId: string; strokeId: string }[] = []
+      for (const change of changes) {
+        if (change.type === 'operation_revoke' || !('targetOpId' in change)) continue
+        let target = byId.get(change.targetOpId)
+        const seen = new Set<string>()
+        while (target && HISTORY_TYPES.includes(target.type) && 'targetOpId' in target && !seen.has(target.id)) {
+          seen.add(target.id)
+          target = byId.get(target.targetOpId)
+        }
+        if (target?.type !== 'stroke' || !target.strokeId) continue
+        const key = JSON.stringify([target.userId, target.strokeId])
+        if (queriedGestures.has(key)) continue
+        queriedGestures.add(key)
+        gestures.push({ userId: target.userId, strokeId: target.strokeId })
+      }
+      if (!gestures.length) break
+      // One indexed lookup per gesture: a large OR over JSON fields makes
+      // Postgres repeatedly decompress every stroke and can time out joins.
+      // OFFSET 0 preserves the lateral lookup instead of flattening it into
+      // a scan over all strokes for every gesture.
+      const siblings = await prisma.$queryRaw<{ data: unknown }[]>`
+        SELECT sibling.data
+        FROM jsonb_to_recordset(${JSON.stringify(gestures)}::jsonb) AS gesture("userId" text, "strokeId" text)
+        CROSS JOIN LATERAL (
+          SELECT data FROM "Operation"
+          WHERE "roomId" = ${roomId} AND type = 'stroke' AND seq <= ${watermark}
+            AND "userId" = gesture."userId"
+            AND data #> '{strokeId}' = to_jsonb(gesture."strokeId")
+          OFFSET 0
+        ) AS sibling
+      `
+      for (const { data } of siblings) { const op = data as Operation; byId.set(op.id, op) }
+    }
+  }
+  return { queried, resolveHistoryTargets }
+}
+
 /** One computed selection serves both Socket.io tail and HTTP index. It does
  * not mutate stored coverage. Async queries finish before the socket joins
  * the content channel; the caller still joins+emits with no intervening await. */
@@ -42,56 +100,8 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
       if (record && ((rooms.get(roomId)?.nextSeq ?? 1) - 1 !== watermark)) continue
       return { snapshots: [], coverage: new Map(), historyLayers: new Set(), unresolvedTargets: new Set(), index: null, operations: [...byId.values()], historicalIds: new Set(), watermark }
     }
-    const queried = new Set<string>()
-    const queriedGestures = new Set<string>()
-    // Only history controls that can change a candidate need covered strokes.
-    // Normal joins keep their fast path without loading the room's history.
-    const resolveHistoryTargets = async (): Promise<void> => {
-      while (true) {
-        const changes = [...byId.values()].filter(op => HISTORY_TYPES.includes(op.type)
-          && ((op.seq ?? 0) > stored.seq || !candidates.length || (op.seq ?? 0) > firstCandidateSeq))
-        const missing = changes.flatMap(op => 'targetOpId' in op && !byId.has(op.targetOpId)
-          && !queried.has(op.targetOpId) ? [op.targetOpId] : [])
-        if (missing.length) {
-          for (const id of missing) queried.add(id)
-          const targets = await prisma.operation.findMany({ where: { roomId, id: { in: missing } }, select: { data: true } })
-          for (const { data } of targets) { const op = data as Operation; byId.set(op.id, op) }
-          continue
-        }
-        const gestures: { userId: string; strokeId: string }[] = []
-        for (const change of changes) {
-          if (change.type === 'operation_revoke' || !('targetOpId' in change)) continue
-          let target = byId.get(change.targetOpId)
-          const seen = new Set<string>()
-          while (target && HISTORY_TYPES.includes(target.type) && 'targetOpId' in target && !seen.has(target.id)) {
-            seen.add(target.id)
-            target = byId.get(target.targetOpId)
-          }
-          if (target?.type !== 'stroke' || !target.strokeId) continue
-          const key = JSON.stringify([target.userId, target.strokeId])
-          if (queriedGestures.has(key)) continue
-          queriedGestures.add(key)
-          gestures.push({ userId: target.userId, strokeId: target.strokeId })
-        }
-        if (!gestures.length) break
-        // One indexed lookup per gesture: a large OR over JSON fields makes
-        // Postgres repeatedly decompress every stroke and can time out joins.
-        // OFFSET 0 preserves the lateral lookup instead of flattening it into
-        // a scan over all strokes for every gesture.
-        const siblings = await prisma.$queryRaw<{ data: unknown }[]>`
-          SELECT sibling.data
-          FROM jsonb_to_recordset(${JSON.stringify(gestures)}::jsonb) AS gesture("userId" text, "strokeId" text)
-          CROSS JOIN LATERAL (
-            SELECT data FROM "Operation"
-            WHERE "roomId" = ${roomId} AND type = 'stroke' AND seq <= ${watermark}
-              AND "userId" = gesture."userId"
-              AND data #> '{strokeId}' = to_jsonb(gesture."strokeId")
-            OFFSET 0
-          ) AS sibling
-        `
-        for (const { data } of siblings) { const op = data as Operation; byId.set(op.id, op) }
-      }
-    }
+    const { queried, resolveHistoryTargets } = historyTargetResolver(roomId, byId, watermark,
+      candidates.length ? Math.min(stored.seq, firstCandidateSeq) : 0)
     await resolveHistoryTargets()
     let plan = planSnapshotReplay(candidates, [...byId.values()], record?.aliveIds, stored.seq)
     const loadedLayers = new Map<string, number>()

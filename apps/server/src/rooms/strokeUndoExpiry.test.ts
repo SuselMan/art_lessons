@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
-import { selectStrokeUndoBases } from './strokeUndoExpiry.js'
+import { checkStrokeUndoExpiry, selectStrokeUndoBases } from './strokeUndoExpiry.js'
 
-vi.mock('../db/prisma.js', () => ({ prisma: {} }))
+const db = vi.hoisted(() => ({
+  rooms: new Map(), operations: vi.fn(), snapshots: vi.fn(), raw: vi.fn(),
+}))
+vi.mock('./roomRegistry.js', () => ({ rooms: db.rooms, flushRoomWrites: vi.fn() }))
+vi.mock('../db/prisma.js', () => ({ prisma: {
+  operation: { findMany: db.operations }, roomLayerSnapshot: { findMany: db.snapshots }, $queryRaw: db.raw,
+} }))
 
 const stroke = (seq: number, layerId = 'paint'): Extract<Operation, { type: 'stroke' }> => ({
   id: 'stroke-' + seq, seq, layerId, type: 'stroke', userId: 'artist', timestamp: seq,
@@ -39,4 +45,26 @@ describe('stroke undo expiry', () => {
     const snapshots = [...bases, bitmap(100, 'projection'), bitmap(200, 'projection')]
     expect(selectStrokeUndoBases(snapshots, [target, read], [target], undo, 220, new Set(['paint', 'projection']))).toBeNull()
   })
+})
+
+it('resolves an older undo without allowing replay from the bitmap it invalidated', async () => {
+  const target = stroke(359)
+  const old = { ...stroke(44), strokeId: 'old' }
+  const recent = Array.from({ length: 200 }, (_, i) => {
+    const seq = 160 + i
+    if (seq === 201) return { ...undo, seq, targetOpId: old.id }
+    if (seq === 359) return target
+    return { type: 'paper_dry', seq, id: 'dry-' + seq }
+  })
+  db.rooms.set('room', {
+    nextSeq: 360, layerStateSeq: 300, aliveIds: new Set(['paint']), coveredSeqByLayer: new Map([['paint', 300]]),
+    operations: [target], operationsById: new Map([[target.id, target]]),
+  })
+  db.operations.mockImplementation(({ where }) => (where.id ? [old] : recent).map(data => ({ data })))
+  db.raw.mockResolvedValue([])
+  db.snapshots.mockResolvedValue([bitmap(300), bitmap(200)])
+  const change = { ...undo, id: 'new-undo', targetOpId: target.id }
+  expect(await checkStrokeUndoExpiry('room', change)).toEqual([bitmap(300)])
+  db.snapshots.mockResolvedValue([bitmap(200)])
+  expect(await checkStrokeUndoExpiry('room', change)).toBe('history_expired')
 })

@@ -2,6 +2,7 @@ import { dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, 
 
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
+import { historyTargetResolver } from './snapshotReplayLoader.js'
 import { planSnapshotReplay, type SnapshotCandidate } from './snapshotReplayPlan.js'
 
 type HistoryChange = Extract<Operation, { type: 'operation_undo' | 'operation_redo' }>
@@ -90,10 +91,6 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
       LIMIT 1
     ` : [],
   ])
-  if (rooms.get(roomId) !== record || record.nextSeq !== head + 1
-    || (record.layerStateSeq ?? undefined) !== structuralSeq
-    || coverage.length !== record.coveredSeqByLayer.size
-    || coverage.some(([layer, seq]) => record.coveredSeqByLayer.get(layer) !== seq)) return 'server_error'
   if (earlier.length) return 'history_expired'
   const recentById = new Map(rows.map(({ data }) => [(data as Operation).id, data as Operation]))
   // Include accepted operations if a queued database write failed.
@@ -112,6 +109,18 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
     perLayer.set(snapshot.layerId, count)
     return count <= 2
   })
-  return selectStrokeUndoBases(eligible, recent, gesture, change, head, record.aliveIds, structuralSeq)
+  // Check the window and the requested gesture before enriching the plan.
+  // References outside it can invalidate an older bitmap, but never extend
+  // the allowed replay depth or make an expired gesture eligible.
+  if (oldestBase > 0) {
+    const usable = eligible.filter(snapshot => snapshot.verification !== 'disputed')
+    const floor = usable.length ? Math.min(structuralSeq ?? Infinity, ...usable.map(s => s.seq)) : 0
+    await historyTargetResolver(roomId, recentById, head, floor).resolveHistoryTargets()
+  }
+  if (rooms.get(roomId) !== record || record.nextSeq !== head + 1
+    || (record.layerStateSeq ?? undefined) !== structuralSeq
+    || coverage.length !== record.coveredSeqByLayer.size
+    || coverage.some(([layer, seq]) => record.coveredSeqByLayer.get(layer) !== seq)) return 'server_error'
+  return selectStrokeUndoBases(eligible, [...recentById.values()], gesture, change, head, record.aliveIds, structuralSeq)
     ?? 'history_expired'
 }
