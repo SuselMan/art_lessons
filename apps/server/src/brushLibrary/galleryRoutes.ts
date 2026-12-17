@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { NATIVE_GALLERY_BRUSHES, galleryBrushRole, isNativeBrushReference, type BrushLibrary } from '@grafetto/shared'
+import { DEFAULT_BRUSH_SELECTION, NATIVE_GALLERY_BRUSHES, galleryBrushRole, isNativeBrushReference, type BrushLibrary } from '@grafetto/shared'
 import { apiRoute } from '../http/apiRoute.js'
 import { prisma } from '../db/prisma.js'
 import { mayReadBoardContent } from '../rooms/boardContentAccess.js'
@@ -9,9 +9,9 @@ import { sampleKey, type BrushSamples } from './samples.js'
 import { boundedRead } from './storage.js'
 import { BrushGallery } from './gallery.js'
 
-export async function brushSelectionRoom(id: string): Promise<string> {
-  const board = await prisma.room.findUnique({ where: { id }, select: { id: true, lessonId: true } })
-  return board ? lessonOf(board) : id
+export async function brushSelectionRoom(id: string) {
+  const board = await prisma.room.findUnique({ where: { id }, select: { id: true, lessonId: true, infinite: true } })
+  return { scope: board ? lessonOf(board) : id, infinite: board?.infinite ?? false }
 }
 export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: BrushStorage, operator: BrushLibrary, samples: BrushSamples, notify: (id: string) => void): Promise<void> {
   const gallery = new BrushGallery(storage, operator, samples)
@@ -19,17 +19,15 @@ export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: 
     ...NATIVE_GALLERY_BRUSHES.map(brush => sampleKey(brush.tool)),
     ...operator.brushes.map(sampleKey),
   ])
-  const canEdit = async (id: string, owner: string) => {
-    const board = await prisma.room.findUnique({ where: { id }, select: { id: true, lessonId: true } })
-    if (!board) return false
-    const room = await prisma.room.findUnique({ where: { id: lessonOf(board) }, select: { ownerId: true, closedAt: true } })
+  const canEdit = async (scope: string, owner: string) => {
+    const room = await prisma.room.findUnique({ where: { id: scope }, select: { ownerId: true, closedAt: true } })
     return room?.ownerId === owner && room.closedAt === null
   }
   apiRoute(app, 'GET /api/brush-gallery/previews/:key', async (request, reply) => {
     const room = typeof request.query.roomId === 'string' ? request.query.roomId : undefined
     if (room && !await mayReadBoardContent(room, request.userId)) return reply.code(403).send({ error: 'forbidden' })
     if (!catalogPreviewKeys.has(request.params.key)) {
-      const roomLibrary = room ? merge(storage.library('rooms', room), gallery.selectedLibrary(await brushSelectionRoom(room))) : empty()
+      const roomLibrary = room ? merge(storage.library('rooms', room), gallery.selectedLibrary((await brushSelectionRoom(room)).scope)) : empty()
       const visible = merge(operator, storage.library('owners', request.userId), roomLibrary)
       if (!visible.brushes.some(brush => sampleKey(brush) === request.params.key)) return reply.code(404).send({ error: 'Preview unavailable' })
     }
@@ -70,13 +68,16 @@ export async function registerBrushGalleryRoutes(app: FastifyInstance, storage: 
   })
   apiRoute(app, 'GET /api/rooms/:id/brush-selection', async (request, reply) => {
     if (!await mayReadBoardContent(request.params.id, request.userId)) return reply.code(403).send({ error: 'forbidden' })
-    return { references: gallery.selection(await brushSelectionRoom(request.params.id)), canEdit: await canEdit(request.params.id, request.userId) }
+    const { scope, infinite } = await brushSelectionRoom(request.params.id)
+    if (infinite) return { references: [...DEFAULT_BRUSH_SELECTION], canEdit: false }
+    return { references: gallery.selection(scope), canEdit: await canEdit(scope, request.userId) }
   })
   apiRoute(app, 'PATCH /api/rooms/:id/brush-selection', async (request, reply) => {
-    if (!await mayReadBoardContent(request.params.id, request.userId) || !await canEdit(request.params.id, request.userId)) return reply.code(403).send({ error: 'forbidden' })
+    if (!await mayReadBoardContent(request.params.id, request.userId)) return reply.code(403).send({ error: 'forbidden' })
+    const { scope, infinite } = await brushSelectionRoom(request.params.id)
+    if (infinite || !await canEdit(scope, request.userId)) return reply.code(403).send({ error: 'forbidden' })
     const refs = request.body?.references
     if (!Array.isArray(refs) || refs.length > 512 || !refs.every(r => typeof r === 'string' && r.length < 200 && (isNativeBrushReference(r) || /^brush:imported-[a-f0-9]+@\d+$/.test(r)))) return reply.code(400).send({ error: 'Invalid brush selection' })
-    const scope = await brushSelectionRoom(request.params.id)
     const available = merge(operator, storage.library('owners', request.userId), storage.library('rooms', scope), storage.library('sets', scope))
     const hasDrawing = gallery.currentReferences(refs).some(ref => NATIVE_GALLERY_BRUSHES.some(b => b.reference === ref && b.role === 'drawing') || available.brushes.some(b => `brush:${b.descriptor.id}@${b.descriptor.version}` === ref && galleryBrushRole(b) === 'drawing'))
     if (!hasDrawing) return reply.code(400).send({ error: 'last_drawing_brush' })

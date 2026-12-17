@@ -1,5 +1,6 @@
 import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
+import { Notice } from '../../components/Notice'
 import { BrushSetPicker } from '../../components/BrushGallery/BrushSetPicker'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -153,11 +154,10 @@ function SizeIcon({ width, height }: { width: number; height: number }) {
   )
 }
 
-export function CreateRoom({ infinitePreview = false }: { infinitePreview?: boolean }) {
+export function CreateRoom() {
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
-  const allowInfinite = infinitePreview || new URLSearchParams(location.search).get('infinite') === '1'
   const { folderId } = (location.state as CreateRoomNavState | undefined) ?? {}
   const [customBrushReferences, setBrushReferences] = useState<string[]>()
   const brushReferences = customBrushReferences ?? [...DEFAULT_BRUSH_SELECTION]
@@ -267,7 +267,7 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
       navigate(`/room/${id}`, {
         state: {
           room: { id, name, paper, paperColor: resolvedPaperColorHex, infinite: true, enabledTools, classVisibility, voiceEnabled },
-          password: pw, folderId, brushReferences: DEFAULT_BRUSH_SELECTION, ...accessPayload,
+          password: pw, folderId, ...accessPayload,
         },
       })
       return
@@ -316,7 +316,12 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
       : []),
   ].join(' · ')
 
-  const toolsSummary = t('gallery.count', { n: brushReferences.length })
+  const infiniteNotice = sizePreset === 'infinite'
+    ? <Notice variant="warning" role="status" message={t('create.size.infiniteBrushes')} />
+    : null
+  const toolsSummary = sizePreset === 'infinite'
+    ? t('create.size.standardBrushes')
+    : t('gallery.count', { n: brushReferences.length })
 
   // (#548) The first tab: what the picture itself is. Held in a variable
   // rather than inline, because OptionGroup takes each tab's content as a
@@ -430,10 +435,8 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
           })}
           <button
             type="button"
-            disabled={!allowInfinite}
             aria-pressed={sizePreset === 'infinite'}
-            className={clsx(styles.sizeCard, !allowInfinite && styles.sizeCardDisabled, sizePreset === 'infinite' && styles.selected)}
-            title={allowInfinite ? undefined : t('create.size.comingSoon')}
+            className={clsx(styles.sizeCard, sizePreset === 'infinite' && styles.selected)}
             onClick={() => setSizePreset('infinite')}
           >
             <div className={styles.sizeIconWrap}>
@@ -445,8 +448,8 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
               </svg>
             </div>
             <div className={styles.sizeName}>{t('create.size.infinite')}</div>
-            {!allowInfinite && <div className={styles.comingSoon}>{t('create.size.comingSoon')}</div>}
           </button>
+          {infiniteNotice && <div className={styles.infiniteNotice}>{infiniteNotice}</div>}
         </div>
 
         {sizePreset === 'custom' && (
@@ -521,7 +524,7 @@ export function CreateRoom({ infinitePreview = false }: { infinitePreview?: bool
               label: t('create.tab.tools'),
               content: (
                 <div className={clsx(styles.tabBody, styles.panelTab)}>
-                  {sizePreset !== 'infinite' && <BrushSetPicker value={brushReferences} onChange={setBrushReferences} />}
+                  {infiniteNotice ?? <BrushSetPicker value={brushReferences} onChange={setBrushReferences} />}
                   <ToolSetPicker utilitiesOnly value={enabledTools} onChange={setEnabledTools} />
                   <Switch checked={voiceEnabled} onChange={setVoiceEnabled} label={t('voice.title')} />
                   <ClassVisibilityField value={classVisibility} onChange={setClassVisibility} />

@@ -102,8 +102,8 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
   const activeStock = { ...operator.manifest, brushes: operator.manifest.brushes.filter(brush => !brush.archived) }
   const catalog=async(owner:string,room?:string)=> {
     if (!room) return merge(activeStock, storage.library('owners',owner))
-    const scope = await brushSelectionRoom(room)
-    const selection = gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [watercolorRef] : []), ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
+    const { scope, infinite } = await brushSelectionRoom(room)
+    const selection = infinite ? [...DEFAULT_BRUSH_SELECTION] : gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [watercolorRef] : []), ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
     storage.bindSelectionScope(room,scope)
     const historical = storage.library('rooms',room), shared = gallery.selectedLibrary(scope)
     const historyRefs = new Set([...historical.brushes, ...shared.brushes].map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`))

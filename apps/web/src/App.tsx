@@ -81,9 +81,6 @@ function AppHome() {
   return <Navigate to={isLoggedIn(me) ? '/my-lessons' : '/create'} replace />
 }
 
-// Keep a launch link effective across SPA navigation, scoped to this page load.
-const infinitePreview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('infinite') === '1'
-
 export function App() {
   usePaperPrefetch()
   const banned = useBanned()
@@ -106,7 +103,7 @@ export function App() {
               {banned ? <Banned /> : <Routes>
               <Route path="/brush-preview-renderer" element={<BrushPreviewRenderer />} />
                 <Route path="/" element={<AppHome />} />
-                <Route path="/create" element={<CreateRoom infinitePreview={infinitePreview} />} />
+                <Route path="/create" element={<CreateRoom />} />
                 <Route path="/room/:id" element={<Room />} />
                 <Route path="/login" element={<Auth />} />
                 <Route path="/my-lessons" element={<MyLessons />} />

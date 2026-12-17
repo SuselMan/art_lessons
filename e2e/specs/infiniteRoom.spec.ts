@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { activeLayerId, createRoom, drawStroke, hasLayerContent, operations, waitForOperations, waitForRoomReady } from '../support/room'
 
 async function createInfiniteRoom(page: Page) {
-  await page.goto('/create?infinite=1')
+  await page.goto('/create')
   const card = page.getByRole('button', { name: 'Infinite', exact: true })
   await card.click()
   await expect(card).toHaveAttribute('aria-pressed', 'true')
@@ -16,21 +16,35 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('al_locale', 'en') })
 })
 
-test('infinite creation requires an explicit preview link', async ({ page }) => {
-  for (const url of ['/create', '/create?infinite=0']) {
-    await page.goto(url)
-    await expect(page.getByRole('button', { name: /Infinite/ })).toBeDisabled()
-  }
-  await page.goto('/create?infinite=1')
+test('infinite canvas is public and temporarily replaces the brush picker', async ({ page }) => {
+  await page.goto('/create')
+  const tools = page.getByRole('tab', { name: 'Tools' })
+  const project = page.getByRole('tab', { name: 'Project' })
+  const gallery = page.getByRole('region', { name: 'Brush gallery' })
+  const warning = page.getByText(/Only standard brushes.*Watercolor/)
+  await tools.click()
+  await gallery.getByRole('button', { name: 'Remove' }).first().click()
+  const remaining = await gallery.getByRole('button', { name: 'Remove' }).count()
+  await project.click()
   const card = page.getByRole('button', { name: 'Infinite', exact: true })
   await card.focus()
   await page.keyboard.press('Enter')
   await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await expect(warning).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await card.scrollIntoViewIfNeeded()
   await expect(card).toBeInViewport()
-  await page.getByRole('tab', { name: 'Tools' }).click()
+  await expect(warning).toBeInViewport()
+  await tools.click()
+  await expect(warning).toBeVisible()
+  await expect(gallery).toHaveCount(0)
   await expect(page.getByText('More brushes')).toHaveCount(0)
+  await project.click()
+  await page.getByText('A3', { exact: true }).click()
+  await expect(warning).toHaveCount(0)
+  await tools.click()
+  await expect(gallery.getByRole('button', { name: 'Remove' })).toHaveCount(remaining)
+  await expect(gallery.getByText('More brushes')).toBeVisible()
 })
 
 test.describe('an infinite room', () => {
@@ -84,6 +98,13 @@ test('native strokes, undo, redo and rejoining an infinite room', async ({ page 
   await createInfiniteRoom(page)
   const layer = await activeLayerId(page)
   const tools = ['pencil', 'liner', 'marker', 'charcoal', 'brushPen', 'smudge', 'eraser'] as const
+  const id = new URL(page.url()).pathname.split('/').pop()
+  const references = tools.map(tool => 'native:' + tool).sort()
+  const selection = await page.request.get(`/api/rooms/${id}/brush-selection`)
+  expect(await selection.json()).toEqual({ references: expect.arrayContaining(references), canEdit: false })
+  const library = await page.request.get(`/api/brush-library?roomId=${id}`)
+  expect((await library.json()).selection.sort()).toEqual(references)
+  expect((await page.request.patch(`/api/rooms/${id}/brush-selection`, { data: { references: ['native:pencil'] } })).status()).toBe(403)
   for (const [i, tool] of tools.entries()) {
     await test.step(tool, async () => {
       await page.evaluate(id => window.__roomStore!.getState().setTool(id), tool)
