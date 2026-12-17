@@ -5,7 +5,7 @@ import { loadBrushPreferences, saveBrushPreferences } from '../../lib/tools/brus
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { io, type Socket } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
 import clsx from 'clsx'
 import type {
   Operation, LayerState,
@@ -97,7 +97,7 @@ import { ToolRail } from './panels/ToolRail'
 import { QuickSettingsBar } from './panels/QuickSettingsBar'
 import { resolveDisplayName } from './participants/displayName'
 import { cameraTransformCss } from './viewport/cameraMath'
-import { connectRoomSocket } from './net/roomSocket'
+import { connectRoomSocket, openRoomSocket } from './net/roomSocket'
 import { useGeneratorRecovery264 } from './net/generatorRecovery264'
 import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
@@ -1411,16 +1411,7 @@ function RoomEditor() {
     // dependency list below that decides when it is rebuilt.
     return connectRoomSocket({
       sessionId, isCreator, creatorDraft,
-      // Same-origin: the Vite dev server proxies /socket.io to apps/server
-      // (see vite.config.ts) — works under both `npm run dev` (https, needed
-      // for AudioWorklet-based sound experiments) and `npm run dev:http`.
-      openSocket: auth => io({
-        auth, withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io`,
-        // Replayed polling GETs can overlap the next poll and kill the session
-        // before upgrade. Keep polling available where WebSocket is blocked.
-        transports: ['websocket', 'polling'],
-        tryAllTransports: true,
-      }),
+      openSocket: openRoomSocket,
       onConnectionChange: next => {
         setConnected(next)
         if (next) setEverConnected(true)

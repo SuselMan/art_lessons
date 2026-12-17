@@ -1,7 +1,7 @@
 import { observerLessonId } from '../observerMode'
 import type {BrushSourceContext} from '@grafetto/shared'
 import type { RefObject } from 'react'
-import type { Socket } from 'socket.io-client'
+import { io, type Socket } from 'socket.io-client'
 
 import type { ClientToServerEvents, Operation, ServerToClientEvents } from '@grafetto/shared'
 
@@ -20,6 +20,14 @@ import { createSocketRevival } from './socketRevival'
 import { createOrderedBrushGate } from './orderedBrushGate'
 
 export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>
+
+// Replayed polling GETs can overlap the next poll and kill the session
+// before upgrade. Keep polling available where WebSocket is blocked.
+export const openRoomSocket: RoomSocketDeps['openSocket'] = auth => io({
+  auth, withCredentials: true, path: `${import.meta.env.BASE_URL}socket.io`,
+  transports: ['websocket', 'polling'],
+  tryAllTransports: true,
+})
 
 /** Everything the handlers need, gathered once. Named after the handler deps
  *  they feed, so a field's meaning is documented where it is used; what is
