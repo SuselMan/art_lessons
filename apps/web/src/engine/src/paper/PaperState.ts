@@ -13,6 +13,7 @@
 // anything engine-sized, and this file only makes sense inside an engine.
 import { defaultPaperColor, type PaperType } from '@grafetto/shared'
 
+import { paperMeanBytes } from './paperTone'
 import { PAPER_BAKE_RESOLUTION, PAPER_WORLD_SIZE } from './paperConstants'
 import {
   createPlaceholderPaperTexture, generatePaperMipmaps, getPaperBytes, uploadPaperTexture,
@@ -113,6 +114,7 @@ export class PaperState implements PaperRead {
   // swap deterministically instead of guessing tick counts.
   private _texture!: WebGLTexture
   private _nativeTexture?: WebGLTexture
+  private _meanTexture?: WebGLTexture
   private _ready: Promise<void> = Promise.resolve()
   // True once the real (non-placeholder) paper texture has loaded at least
   // once — false right after construction and right after a context-restore
@@ -177,6 +179,7 @@ export class PaperState implements PaperRead {
    *  cache (paperLoader caches by PaperType, not by gl context, so this never
    *  re-fetches over the network — see getPaperBytes). */
   init(): void {
+    this._meanTexture = undefined
     this._nativeTexture = undefined
     this._texture = createPlaceholderPaperTexture(this.gl)
     this._mipsReady = generatePaperMipmaps(this.gl, this._texture)
@@ -205,6 +208,7 @@ export class PaperState implements PaperRead {
 
   destroy(): void {
     this._destroyed = true
+    if (this._meanTexture) this.gl.deleteTexture(this._meanTexture)
     if (this._nativeTexture) this.gl.deleteTexture(this._nativeTexture)
     this._nativeTexture = undefined
   }
@@ -238,6 +242,8 @@ export class PaperState implements PaperRead {
     const gl = this.gl
     const newTex = uploadPaperTexture(gl, bytes)
     const mipsReady = generatePaperMipmaps(gl, newTex)
+    if (this._meanTexture) gl.deleteTexture(this._meanTexture)
+    this._meanTexture = uploadPaperTexture(gl, paperMeanBytes(bytes))
     // The native texture is never composited into the sheet or used by imported brushes.
     // Deposit uses the existing baked Fine bytes and linear sampling, without GPU synthesis.
     const nativeTexture = nativeBytes ? uploadPaperTexture(gl, nativeBytes) : undefined
@@ -342,6 +348,8 @@ export class PaperState implements PaperRead {
    *  image visibly grainier than the room it was exported from. */
   bindForCompose(texelsPerPixel: number): void {
     const { gl } = this
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, this._meanTexture ?? this._texture)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, this._texture)
     // (#470) Mips only once the paper is genuinely being shrunk past two

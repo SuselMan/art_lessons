@@ -7868,7 +7868,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._watercolorPasses.initFieldUniforms()
 
     this._paperComposeUni = getUniforms(gl, this._paperComposeProg, [
-      'u_accumulation', 'u_paperMap', 'u_paperColor', 'u_paperScale', 'u_paperTexSize',
+      'u_accumulation', 'u_paperMap', 'u_paperMean', 'u_paperColor', 'u_paperScale', 'u_paperTexSize',
       'u_dstSize', 'u_srcSize', 'u_matrixInv', 'u_screenToWorld', 'u_sharpResample',
       'u_pageRect', 'u_deskColor', 'u_showCheckerboard', 'u_wetMap', 'u_wetRect', 'u_wetPeak',
     ])
@@ -12125,6 +12125,7 @@ export class PencilEngine implements PencilEngineAPI {
     gl.uniform1i(u.u_accumulation, 0)
     this._paper.bindForCompose(this._paper.texelsPerPixel(this._camera.pose.zoom))
     gl.uniform1i(u.u_paperMap, 1)
+    gl.uniform1i(u.u_paperMean, 3)
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, this._wetTex)
     gl.uniform1i(u.u_wetMap, 2)
@@ -12405,6 +12406,7 @@ export class PencilEngine implements PencilEngineAPI {
     const sx = bounds.width / w, sy = bounds.height / h
     this._paper.bindForCompose(this._paper.texelsPerPixel(1 / Math.max(sx, sy)))
     gl.uniform1i(u.u_paperMap, 1)
+    gl.uniform1i(u.u_paperMean, 3)
 
     gl.uniform3fv(u.u_paperColor, this._paper.color())
     gl.uniform2f(u.u_paperScale, this._paper.scale, this._paper.scale)

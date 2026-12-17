@@ -4390,6 +4390,7 @@ export const PAPER_COMPOSE_FRAG = `
   precision highp float;
 
   uniform sampler2D u_accumulation;
+  uniform sampler2D u_paperMean;
   uniform sampler2D u_paperMap;
   uniform vec3 u_paperColor;
   uniform vec2 u_paperScale;
@@ -4959,7 +4960,18 @@ export const PAPER_COMPOSE_FRAG = `
     float gloss = rim * WC_WET_GLOSS;
     float shade = rimDark * WC_WET_SHADE + rimCast * WC_WET_CAST;
 
-    ${paperToneGLSL('shownHeight')}
+    // The scan's broad light/dark bands repeat even within a single sheet.
+    // Subtract local lighting on dark backgrounds only. Keep the same UVs
+    // and uncorrected height for graphite, and let wetness soften both.
+    float backgroundHeight = shownHeight;
+    float luma = dot(u_paperColor, vec3(0.2126, 0.7152, 0.0722));
+    if (luma < 0.55) {
+      vec2 local = texture2D(u_paperMean, paperUV).ra;
+      float corrected = (paperHeight - local.x) * local.y + 128.0 / 255.0;
+      float strength = 1.0 - smoothstep(0.18, 0.55, luma);
+      backgroundHeight = mix(mix(paperHeight, clamp(corrected, 0.0, 1.0), strength), 0.5, wet * 0.5);
+    }
+    ${paperToneGLSL('backgroundHeight')}
     float graphiteTexture = mix(1.0, shownHeight * 0.5 + 0.2, graphite * 0.25);
     vec3 graphiteTone = mix(paperTone, strokeColor, graphiteTexture);
     vec3 color = mix(paperTone, graphiteTone, graphite);
