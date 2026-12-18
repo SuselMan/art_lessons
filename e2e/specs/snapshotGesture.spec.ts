@@ -116,14 +116,15 @@ test('fresh undo survives older history while two covering snapshots expire a ge
     return raw !== null && decodeLayerTiles(raw, 0).tiles.some(tile => tile.pixels.some((value, index) => index % 4 === 3 && value > 0))
   }, layer)
 
-  for (const strokeSeq of [359, 150, 100]) {
+  // At 559 even the newest bitmap (300) is outside the undo window.
+  for (const strokeSeq of [559, 359, 150, 100]) {
     const room = randomUUID()
     const gesture = randomUUID()
     // An undo just beyond snapshot 200 names a stroke outside the last
     // 200 operations. Snapshot 300 includes that undo, 200 does not.
     const oldId = randomUUID()
-    const longRoom = strokeSeq === 359
-    const rows = Array.from({ length: longRoom ? 359 : 220 }, (_, index) => {
+    const longRoom = strokeSeq >= 359
+    const rows = Array.from({ length: longRoom ? strokeSeq : 220 }, (_, index) => {
       const seq = index + 1
       const op = longRoom && seq === 44
         ? { ...stroke, id: oldId, strokeId: randomUUID(), seq }

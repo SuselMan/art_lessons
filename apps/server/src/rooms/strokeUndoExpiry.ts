@@ -52,6 +52,12 @@ export function selectStrokeUndoBases(
   for (const [layer, first] of affected) {
     const base = next.coverage.get(layer)
     if (base !== undefined && oldestBase <= base && base < first) continue
+    // With no bitmap in the window, every stored bitmap predates this
+    // change. The stroke is already in the replay tail, even on a layer
+    // left idle for hundreds of room operations. No bitmap repair is due.
+    // Never use this for older read sources or rejected bitmap candidates.
+    if (base === undefined && Number.isFinite(first) && first > oldestBase
+      && !next.historyLayers.has(layer) && !snapshots.some(s => s.layerId === layer)) continue
     if (base === undefined && (oldestBase === 0 || created.has(layer))) continue
     return null
   }

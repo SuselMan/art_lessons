@@ -39,6 +39,16 @@ describe('stroke undo expiry', () => {
     expect(selectStrokeUndoBases(bases, [target], [target], undo, 301, new Set(['paint']))).toBeNull()
   })
 
+  it('accepts a tail stroke on an idle layer independently of other layers, but never a covered or expired one', () => {
+    const target = stroke(150)
+    const layers = new Set(['paint', 'other'])
+    const other = bitmap(300, 'other')
+    expect(selectStrokeUndoBases([other], [target], [target], undo, 349, layers)).toEqual([])
+    expect(selectStrokeUndoBases([other], [target], [target], undo, 350, layers)).toBeNull()
+    expect(selectStrokeUndoBases([other, bitmap(200)], [target], [target], undo, 349, layers)).toBeNull()
+    expect(selectStrokeUndoBases([other, { ...bitmap(200), verification: 'disputed' }], [target], [target], undo, 349, layers)).toBeNull()
+  })
+
   it('rejects a projected read that would require reconstructing an older source', () => {
     const target = stroke(150)
     const read = { ...stroke(160, 'projection'), strokeId: 'another', brushSource: { version: 1 as const, projection: [{ id: 'paint', opacity: 1 }] } }
@@ -67,4 +77,25 @@ it('resolves an older undo without allowing replay from the bitmap it invalidate
   expect(await checkStrokeUndoExpiry('room', change)).toEqual([bitmap(300)])
   db.snapshots.mockResolvedValue([bitmap(200)])
   expect(await checkStrokeUndoExpiry('room', change)).toBe('history_expired')
+})
+
+it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when both layers have stale snapshot coverage', async type => {
+  const target = { ...stroke(1985), tool: 'eraser' as const }
+  const recent = Array.from({ length: 200 }, (_, i) => {
+    const seq = 1786 + i
+    if (seq === 1985) return target
+    return { ...stroke(seq, seq === 1984 ? 'paint' : 'other'), strokeId: 'gesture-' + seq }
+  })
+  db.rooms.set('solo', {
+    nextSeq: 1986, layerStateSeq: 1900, aliveIds: new Set(['paint', 'other']),
+    coveredSeqByLayer: new Map([['paint', 1500], ['other', 1700]]),
+    operations: recent, operationsById: new Map(recent.map(op => [op.id, op])),
+  })
+  db.operations.mockResolvedValue(recent.map(data => ({ data })))
+  db.raw.mockResolvedValue([])
+  db.snapshots.mockResolvedValue([])
+  const change = { ...undo, type, targetOpId: target.id }
+  expect(await checkStrokeUndoExpiry('solo', change)).toEqual([])
+  db.raw.mockResolvedValue([{ seq: 1785 }])
+  expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
 })
