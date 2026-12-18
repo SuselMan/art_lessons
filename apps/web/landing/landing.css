@@ -657,6 +657,11 @@ svg {
   height: 44px;
   border-radius: 50%;
 }
+html:not(:lang(ru)) .socials a[hreflang="ru"],
+html:not(:lang(en)) .socials a[hreflang="en"],
+html:not(:lang(en, ru)) .socials {
+  display: none;
+}
 .socials a:hover,
 .socials a:focus-visible {
   color: var(--accent-text);
