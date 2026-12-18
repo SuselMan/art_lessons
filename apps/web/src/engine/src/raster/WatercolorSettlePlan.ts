@@ -1,4 +1,4 @@
-import { createProofFlow, flowSteps, type ProofOptions } from '../watercolor/puddle/ProofFlow'
+import { CanvasFlowCache, createProofFlow, flowSteps, type ProofOptions } from '../watercolor/puddle/ProofFlow'
 import { createContrastPhase } from '../watercolor/puddle/ContrastPhase'
 import { createBackgroundMix } from '../watercolor/puddle/BackgroundMix'
 import { APPROVED_M70_PARAMETERS } from '../watercolor/puddle/PuddleParameters'
@@ -63,6 +63,7 @@ export class WatercolorSettlePlan {
   /** Diagnostic OFF: proven-zero pigment has no inward rim/tide consumer. */
   diagnosticSkipZeroPigmentRim = false
   private readonly landedFlow = new WeakMap<RibbonStrokeScratch, { gesture: number; key: string }>()
+  private readonly canvasFlowCache = new CanvasFlowCache()
   proofFlow?: ProofOptions
   canvasFlow?: ProofOptions
   flowFor(version: number): ProofOptions | undefined {
@@ -1202,7 +1203,7 @@ export class WatercolorSettlePlan {
           (area.maxX - area.minX) / S, (area.maxY - area.minY) / S]
       }
       ops.push(() => {
-        solver = createProofFlow(gl, proofFlow, S, [x0, -y0 - field.h * S], field.ca, field.a, miniPhase.solvent, clip)
+        solver = createProofFlow(gl, proofFlow, S, [x0, -y0 - field.h * S], field.ca, field.a, miniPhase.solvent, clip, this.canvasFlowCache)
       })
       let source = field.ca
       const capillary = proofFlow.model === 'M76' || proofFlow.model === 'M77' || proofFlow.model === 'M78' || proofFlow.model === 'M79' || proofFlow.model === 'M80' || proofFlow.model === 'M81'
@@ -1575,6 +1576,7 @@ export class WatercolorSettlePlan {
   }
 
   destroyTextures(): void {
+    this.canvasFlowCache.destroy()
     this._releaseContactPixels()
     for (const scratch of this._coverageOwners) scratch.releaseRunningCoverage()
     this._coverageOwners.clear()
@@ -1585,6 +1587,7 @@ export class WatercolorSettlePlan {
   }
 
   forgetTextures(): void {
+    this.canvasFlowCache.forget()
     this._releaseContactPixels()
     for (const scratch of this._coverageOwners) scratch.releaseRunningCoverage(true)
     this._coverageOwners.clear()

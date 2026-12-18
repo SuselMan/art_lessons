@@ -1,5 +1,5 @@
 import type { AccumulationBuffer } from '../../buffers/AccumulationBuffer'
-import { createProgram } from '../../raster/utils'
+import { createFullscreenQuad, createProgram } from '../../raster/utils'
 import { createPuddleNoiseTexture } from './PortablePuddleNoise'
 
 export const PROOF_MODELS = {
@@ -498,20 +498,55 @@ void main(){
   else gl_FragColor=vec4(16.*length(result-base),.18*min(1.,w),0.,1.);
 }`
 
-export function createProofFlow(gl: WebGLRenderingContext, params: FlowParameters & { model?: ProofModel }, scale: number,
-  origin: [number, number], original: AccumulationBuffer, deposit: AccumulationBuffer, waterMap: AccumulationBuffer,
-  clip?: [number, number, number, number]) {
-  // Compile only the selected transport law. Mobile GPUs otherwise evaluate
-  // both sides of the nested texture-dependent branches on every face.
-  const kind = Number(params.model?.replace(/^[Mv]/, '')) || 71
+function createFlowResources(gl: WebGLRenderingContext, kind: number) {
   const program = createProgram(gl, 'attribute vec2 pos;varying vec2 uv;void main(){uv=pos*.5+.5;gl_Position=vec4(pos,0.,1.);}', '#define kind ' + kind + '.0\n' + fragment)
   const grain = createPuddleNoiseTexture(gl)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  const quad = gl.createBuffer()!
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad)
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW)
-  const loc = (name: string) => gl.getUniformLocation(program, name)
+  const quad = createFullscreenQuad(gl)
+  const pos = gl.getAttribLocation(program, 'pos')
+  const locations = new Map<string, WebGLUniformLocation | null>()
+  function loc(name: string) {
+    if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name))
+    return locations.get(name) ?? null
+  }
+  return {
+    program, grain, quad, pos, loc,
+    destroy() {
+      gl.deleteTexture(grain)
+      gl.deleteBuffer(quad)
+      gl.deleteProgram(program)
+    },
+  }
+}
+
+/** One slot per settle plan. Never retain stroke buffers or experimental model variants. */
+export class CanvasFlowCache {
+  private resources?: ReturnType<typeof createFlowResources>
+
+  get(gl: WebGLRenderingContext) {
+    return this.resources ??= createFlowResources(gl, 81)
+  }
+
+  destroy() {
+    this.resources?.destroy()
+    this.forget()
+  }
+
+  forget() {
+    this.resources = undefined
+  }
+}
+
+export function createProofFlow(gl: WebGLRenderingContext, params: FlowParameters & { model?: ProofModel }, scale: number,
+  origin: [number, number], original: AccumulationBuffer, deposit: AccumulationBuffer, waterMap: AccumulationBuffer,
+  clip?: [number, number, number, number], cache?: CanvasFlowCache) {
+  // Compile only the selected transport law. Mobile GPUs otherwise evaluate
+  // both sides of the nested texture-dependent branches on every face.
+  const kind = Number(params.model?.replace(/^[Mv]/, '')) || 71
+  const shared = kind === 81 ? cache : undefined
+  const resources = shared ? shared.get(gl) : createFlowResources(gl, kind)
+  const { program, grain, quad, pos, loc } = resources
   return {
     draw(out: AccumulationBuffer, src: AccumulationBuffer, mode: number, span = 1, iteration = 0, fixed?: AccumulationBuffer, film?: AccumulationBuffer) {
       out.beginReplaceDraw()
@@ -519,7 +554,6 @@ export function createProofFlow(gl: WebGLRenderingContext, params: FlowParameter
       else gl.disable(gl.SCISSOR_TEST)
       gl.useProgram(program)
       gl.bindBuffer(gl.ARRAY_BUFFER, quad)
-      const pos = gl.getAttribLocation(program, 'pos')
       gl.enableVertexAttribArray(pos)
       gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0)
       Object.entries({ settled: fixed?.texture ?? original.texture, paint: src.texture, original: original.texture, deposit: deposit.texture, waterMap: waterMap.texture, grain, film: film?.texture ?? waterMap.texture })
@@ -543,9 +577,7 @@ export function createProofFlow(gl: WebGLRenderingContext, params: FlowParameter
       gl.activeTexture(gl.TEXTURE0)
     },
     destroy() {
-      gl.deleteTexture(grain)
-      gl.deleteBuffer(quad)
-      gl.deleteProgram(program)
+      if (!shared) resources.destroy()
     },
   }
 }
