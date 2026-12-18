@@ -1,4 +1,4 @@
-import type { en } from './en'
+import type { en } from './en.ts'
 
 export const ru: typeof en = {
   home: "На главную Grafetto",

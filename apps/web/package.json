@@ -30,8 +30,8 @@
     "clipper2-ts": "3.0.0",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",
-    "lodash-es": "^4.18.1",
     "livekit-client": "^2.26.2",
+    "lodash-es": "^4.18.1",
     "nanoid": "^5.1.16",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -45,8 +45,8 @@
     "workbox-range-requests": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1",
-    "zustand": "^5.0.14",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@sentry/vite-plugin": "^5.4.0",
@@ -60,6 +60,7 @@
     "@types/subset-font": "^2.3.0",
     "@vitejs/plugin-react": "^6.0.2",
     "fontkit": "^2.0.4",
+    "linkedom": "^0.18.15",
     "material-symbols": "0.45.9",
     "oxlint": "^1.69.0",
     "sharp": "^0.35.3",

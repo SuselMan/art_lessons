@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
+import { parseHTML } from 'linkedom'
+import { localize } from './landing/localize.ts'
 import react from '@vitejs/plugin-react'
 import mkcert from 'vite-plugin-mkcert'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -129,9 +131,34 @@ function publicHome(): Plugin {
   }
   return {
     name: 'grafetto-public-home',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['landing/index.html']
+        if (page?.type !== 'asset' || typeof page.source !== 'string') throw Error('Missing built landing')
+        const template = page.source
+        for (const locale of ['en', 'ru'] as const) {
+          const { document } = parseHTML(template)
+          localize(document, locale)
+          if (locale === 'en') page.source = document.toString()
+          else {
+            const link = document.querySelector('[data-language-link]')!
+            link.setAttribute('href', '/')
+            link.setAttribute('lang', 'en')
+            link.textContent = 'English'
+            this.emitFile({ type: 'asset', fileName: 'ru/index.html', source: document.toString() })
+          }
+        }
+      },
+    },
     configureServer(server) {
       // The editor harness uses the app entry to initialize its fixtures.
-      if (process.env.GRAFETTO_E2E_DEVICE_IP !== '1') server.middlewares.use(aliases)
+      if (process.env.GRAFETTO_E2E_DEVICE_IP !== '1') {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.startsWith('/ru/?') || req.url === '/ru/') req.url = req.url.slice(3)
+          aliases(req, res, next)
+        })
+      }
     },
     configurePreviewServer(server) {
       server.middlewares.use(aliases)

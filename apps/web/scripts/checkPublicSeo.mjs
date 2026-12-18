@@ -1,0 +1,53 @@
+// Run after vite build. Serve only build artifacts via Playwright routing.
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+const dist = new URL('../dist/', import.meta.url)
+const origin = 'https://grafetto.com'
+const urls = [...readFileSync(new URL('sitemap.xml', dist), 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1])
+const browser = await chromium.launch({ args: ['--no-sandbox'] })
+try {
+  for (const javaScriptEnabled of [false, true]) {
+    const page = await browser.newPage({ javaScriptEnabled, viewport: { width: javaScriptEnabled ? 390 : 1280, height: 850 } })
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.fulfill({ json: {} })
+      const path = url.pathname === '/' ? 'landing/index.html' : url.pathname.slice(1).replace(/\/$/, '/index.html')
+      return route.fulfill({ path: fileURLToPath(new URL(path, dist)) }).catch(() => route.abort())
+    })
+    for (const url of urls) {
+      const ru = url.startsWith(origin + '/ru/')
+      const enUrl = url.replace(origin + '/ru/', origin + '/')
+      await page.goto(url, { waitUntil: 'domcontentloaded' })
+      assert.equal(page.url(), url)
+      assert.equal(await page.locator('html').getAttribute('lang'), ru ? 'ru' : 'en')
+      assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), url)
+      for (const lang of ['en', 'ru', 'x-default']) {
+        const href = await page.locator('link[hreflang="'+lang+'"]').getAttribute('href')
+        assert.equal(href, lang === 'ru' ? enUrl.replace(origin, origin+'/ru') : enUrl)
+        assert(urls.includes(href))
+      }
+      const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())
+      assert.equal(schema.url, url)
+      assert.equal(schema.inLanguage, ru ? 'ru' : 'en')
+      assert((await page.locator('meta[name=description]').getAttribute('content')).length > 40)
+      assert.equal(/[а-яё]/i.test(await page.locator('h1').innerText()), ru)
+      if (enUrl === origin + '/') {
+        assert.equal(await page.locator('[data-copy=help]').getAttribute('href'), new URL(url).pathname+'help/')
+        if (!javaScriptEnabled) assert(await page.locator('[data-language-link]').isVisible())
+        else {
+          assert(await page.locator('.language').isVisible())
+          await page.selectOption('.language', ru ? 'en' : 'ru')
+          assert.equal(page.url(), ru ? origin+'/' : origin+'/ru/')
+          assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), page.url())
+        }
+      }
+    }
+    assert.deepEqual(errors, [])
+    console.log(urls.length, 'pages OK, JS:', javaScriptEnabled)
+    await page.close()
+  }
+} finally { await browser.close() }

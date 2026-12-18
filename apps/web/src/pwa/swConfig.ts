@@ -181,7 +181,7 @@ export const NAVIGATION_TIMEOUT_MS = 5000
  *  API and socket paths never serve the app document. Public legal pages
  *  are independent documents with no identity initialization, so they also
  *  must not boot the app when the network is unavailable. */
-export const NAVIGATION_FALLBACK_DENYLIST = [/^\/api\//, /^\/socket\.io\//, /^\/legal\//, /^\/(ru\/)?help(\/|$)/]
+export const NAVIGATION_FALLBACK_DENYLIST = [/^\/ru\/?$/, /^\/api\//, /^\/socket\.io\//, /^\/legal\//, /^\/(ru\/)?help(\/|$)/]
 
 export function isNavigationFallbackDenied(url: URL): boolean {
   return NAVIGATION_FALLBACK_DENYLIST.some((rx) => rx.test(url.pathname))
