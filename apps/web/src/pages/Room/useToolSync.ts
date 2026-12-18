@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react'
 import {brushUsesGradient,hasExperimentCurrentPattern158Scope,makeDefaultBrushGradient,isToolEnabledInRoom} from '@grafetto/shared'
 import { useCanvasGradient } from './useCanvasGradient'
 import { prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
@@ -150,6 +151,7 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     pending.catch(error => {
       if (!controller.signal.aborted) {
         console.error('Selected brush unavailable', error)
+        Sentry.captureException(error, { tags: { brushStage: 'sync' } })
         notifyError(t('brushLibrary.error'))
       }
     })

@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react'
 import { listBrushFavorites } from '../../lib/api/brushFavorites'
 import { useBrushPreviewRefresh } from './useBrushPreviewRefresh'
 import { prefetchBrushTextures, prepareBrushPresets, publishBrushPresets } from '../../lib/api/brushLibrary'
@@ -208,7 +209,11 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       if (result.status === 'skipped') throw new Error('Brush texture budget exceeded')
       commitGroupMember(group, value)
     } catch (error) {
-      if (!controller.signal.aborted) { console.error('Brush selection preparation failed', error); notifyError(t('brushLibrary.error')) }
+      if (!controller.signal.aborted) {
+        console.error('Brush selection preparation failed', error)
+        Sentry.captureException(error, { tags: { brushStage: 'selection' } })
+        notifyError(t('brushLibrary.error'))
+      }
     } finally { finish() }
   }, [commitGroupMember, engineRef, t])
 
