@@ -11,15 +11,24 @@
 <body>
   <nav><a href="/">Grafetto</a><a href="{{index}}">{{help}}</a><a href="{{translation}}">{{languageName}}</a></nav>
   <main>
+    <a class="section" href="{{index}}#{{sectionId}}">{{sectionName}}</a>
     <h1>{{task}}</h1>
     <p>{{expectedResult}}</p>
-    <h2>{{action}}</h2>
-    <p>{{stepWithExactButtonLabels}}</p>
+    <ul class="topics">
+      <li><a href="#{{actionId}}">{{action}}</a></li>
+      <li><a href="#{{problemId}}">{{problem}}</a></li>
+    </ul>
+    <h2 id="{{actionId}}">{{action}}</h2>
+    <ol>
+      <li>{{stepWithExactButtonLabel}}</li>
+    </ol>
     <figure>
       <a href="{{cdnUrl}}"><img src="{{cdnUrl}}" alt="{{visibleControl}}"></a>
       <figcaption>{{howToRecogniseSuccess}}</figcaption>
     </figure>
-    <aside>{{commonProblemAndFix}}</aside>
+    <h2 id="{{problemId}}">{{problem}}</h2>
+    <p>{{commonProblemAndFix}}</p>
+    <p class="revision" data-version="{{version}}" data-commit="{{fullCommit}}">{{verifiedIn}} Grafetto {{version}} · {{commitLabel}} <code>{{shortCommit}}</code> · <time datetime="{{isoDate}}">{{date}}</time></p>
   </main>
   <footer><a href="/create">{{start}}</a></footer>
 </body>

@@ -13,3 +13,12 @@ main>h2{margin-top:2.1rem;font-size:1.43rem;letter-spacing:-.02em}
 figure{margin:1.2rem 0 2.4rem}figure a{display:block;cursor:zoom-in}figure img{display:block;width:100%;border-radius:.7rem;box-shadow:0 0 0 1px var(--rule)}
 figcaption{font-size:.84rem;line-height:1.45;color:var(--dim);margin-top:.65rem}
 :focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.section{display:inline-block;margin-top:2rem;font-size:.92rem}
+.section+h1{margin-top:.65rem}
+.topics{padding-left:1.2rem}
+.topics li,ol li{margin:.45rem 0}
+h2[id],article[id]{scroll-margin-top:1.4rem}
+figure{max-width:29rem}
+figure img{height:auto}
+.revision{margin:2.5rem 0 0;font-size:.78rem;color:var(--dim)}
+output:not([hidden]){display:block;margin:1.5rem 0;color:var(--dim)}
