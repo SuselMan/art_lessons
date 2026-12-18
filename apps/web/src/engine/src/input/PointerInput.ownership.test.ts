@@ -26,6 +26,19 @@ function rig() {
 }
 
 describe('stroke input ownership', () => {
+  it('preserves late pen positions without sending a negative or decreasing brush clock', () => {
+    const { send, starts, moves, ends } = rig()
+    send('pointerdown', { timeStamp: 100 })
+    const samples = [98, 105, 103].map((timeStamp, i) => ({
+      pointerId: 7, pointerType: 'pen', buttons: 1, pressure: .8,
+      clientX: 11 + i, clientY: 20, timeStamp,
+    } as PointerEvent))
+    send('pointermove', { getCoalescedEvents: () => samples })
+    send('pointerup', { timeStamp: 104, buttons: 0 })
+    expect(moves.map(p => p.x)).toEqual([11, 12, 13])
+    expect([...starts, ...moves, ...ends].map(p => p.timeStamp)).toEqual([100, 100, 105, 105, 105])
+  })
+
   it('a second mouse down cannot steal an active pen stroke', () => {
     const { send, starts, moves, ends } = rig()
     send('pointerdown')

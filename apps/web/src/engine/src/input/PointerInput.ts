@@ -340,8 +340,11 @@ export class PointerInput {
       this._lastY = y
     }
 
-    const kritaViewSpeed = this._kritaSpeed.update(e.clientX, e.clientY, e.timeStamp)
-    return { ...this._toPointerData(e, x, y, Math.max(this._speed, 0)), kritaViewSpeed }
+    // A coalesced pen sample may predate DOWN. Preserve its position but
+    // never send negative elapsed time to recorded brushes such as MyPaint.
+    const timeStamp = this._lastT
+    const kritaViewSpeed = this._kritaSpeed.update(e.clientX, e.clientY, timeStamp)
+    return { ...this._toPointerData(e, x, y, Math.max(this._speed, 0)), timeStamp, kritaViewSpeed }
   }
 
   // Non-mutating twin of _extract(), used only for predicted samples (see

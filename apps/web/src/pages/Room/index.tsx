@@ -653,7 +653,7 @@ function RoomEditor() {
   // the same fix, so the next setting added here inherits it instead of
   // rediscovering it.
   const [engineEpoch, setEngineEpoch] = useState(0)
-  const glLost = useGlContextLost(canvasRef, engineEpoch) // (#536, §17.50) see GlLostOverlay
+  const glLost = useGlContextLost(canvasRef, engineEpoch, engineRef) // (#536, §17.50) see GlLostOverlay
   const initialToolRef = useRef({
     pencil: tool === 'pencil' ? graphitePresetToken(toolSettings.pencil.grade as PencilGradeName) : toolSettings.pencil.grade as PencilGradeName,
     size: toolSettings.pencil.size as number,

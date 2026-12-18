@@ -6975,8 +6975,14 @@ export class PencilEngine implements PencilEngineAPI {
     this._wetRect = [0, 0, -1, -1]
     this._wetShown = -1
     // (§17.53) Their buffers died with the context; the restore rebuilds.
-    for (const job of this._rebuildJobs.values()) if (job.timer) clearTimeout(job.timer)
+    for (const job of this._rebuildJobs.values()) {
+      if (job.timer) clearTimeout(job.timer)
+      // GL names died, but a partially replayed MyPaint stroke still owns
+      // its WASM handle. Its cache is separate from the live chunks below.
+      for (const chunk of job.replay.chunks.values()) chunk.scratch.forget()
+    }
     this._rebuildJobs.clear()
+    this._ribbonScratchPool.holding = false
     this._washBoundaries.clear() // (§17.55) their textures went with the context
     // Retire dead scratch leases before initGL creates a new lease epoch.
     this._smudge.forget()

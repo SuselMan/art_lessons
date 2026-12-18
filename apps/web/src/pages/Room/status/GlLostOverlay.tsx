@@ -1,5 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 
+import * as Sentry from '@sentry/react'
+import type { PencilEngineAPI } from '../../../engine'
 import { RoomFailureOverlay } from './RoomFailureOverlay'
 
 /** How long a lost WebGL context may take to come back on its own before the
@@ -13,17 +15,30 @@ const GL_LOST_GRACE_MS = 3000
  *  picture, with nothing on screen to say why. The engine keeps its own flag;
  *  this listens to the same canvas events for the one thing the engine
  *  cannot do, telling the person. */
-export function useGlContextLost(canvasRef: RefObject<HTMLCanvasElement | null>, engineEpoch: number): boolean {
+export function useGlContextLost(canvasRef: RefObject<HTMLCanvasElement | null>, engineEpoch: number, engineRef: RefObject<PencilEngineAPI | null>): boolean {
   const [lost, setLost] = useState(false)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    // The driver no longer exposes the renderer once the context is lost.
+    const gpu = engineRef.current?.gpuInfo()
     let timer = 0
+    let lostAt: number | undefined
+    const report = (state: 'restored' | 'stalled') => {
+      if (lostAt === undefined) return
+      Sentry.captureMessage('WebGL context lost', {
+        level: state === 'stalled' ? 'error' : 'warning',
+        tags: { webgl_recovery: state, gpu_renderer: gpu?.renderer ?? 'unknown' },
+        extra: { elapsedMs: Math.round(performance.now() - lostAt), width: canvas.width, height: canvas.height },
+      })
+      lostAt = undefined
+    }
     const onLost = (): void => {
       clearTimeout(timer)
-      timer = window.setTimeout(() => setLost(true), GL_LOST_GRACE_MS)
+      lostAt = performance.now()
+      timer = window.setTimeout(() => { setLost(true); report('stalled') }, GL_LOST_GRACE_MS)
     }
-    const onRestored = (): void => { clearTimeout(timer); setLost(false) }
+    const onRestored = (): void => { clearTimeout(timer); setLost(false); report('restored') }
     canvas.addEventListener('webglcontextlost', onLost)
     canvas.addEventListener('webglcontextrestored', onRestored)
     return () => {
@@ -33,7 +48,7 @@ export function useGlContextLost(canvasRef: RefObject<HTMLCanvasElement | null>,
     }
   // Re-run whenever the engine is (re)created: the canvas is not mounted yet
   // on the first render (the join form comes first).
-  }, [canvasRef, engineEpoch])
+  }, [canvasRef, engineEpoch, engineRef])
   return lost
 }
 

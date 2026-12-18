@@ -24,6 +24,7 @@ import { EMPTY_BANDS, rectOnTile, ribbonBandPieceCost, ribbonBandPieces, ribbonB
 // that boundary during replay, keeping the same scratch and random stream.
 export function stampReplayBatchSize(brush: BrushDescriptor): number {
   if (brush.model !== 'stamp') return 0
+  if (brush.version === 55 && brush.mypaint) return 4
   if (brush.version === 135 && brush.bristle) return 2
   if (brush.version === 58 && brush.tip.animation) return 12
   return 0

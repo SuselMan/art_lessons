@@ -1,5 +1,6 @@
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RibbonStrokeScratch } from './src/buffers/RibbonStrokeScratch'
 import type { PencilEngine } from './index'
 import { createTestEngine, dab, makeLayerAdd, makeStroke } from './testing/engineTestUtils'
 
@@ -22,6 +23,23 @@ function history(type: 'operation_undo' | 'operation_redo' | 'operation_revoke',
 }
 
 describe('confirmed journal while WebGL is lost', () => {
+  it('releases native stroke state held by a suspended rebuild after GPU reset', () => {
+    const { engine } = setup()
+    engine.initLayer('L')
+    engine['_startRebuildJob']('L')
+    const job = engine['_rebuildJobs'].get('L')!
+    const pool = engine['_ribbonScratchPool']
+    pool.holding = true
+    const scratch = new RibbonStrokeScratch(pool, false)
+    const destroy = vi.fn()
+    scratch.brushNative = { destroy }
+    job.replay.chunks.set('partial', { strokeId: 'partial', target: job.fresh, scratch })
+    engine['_handleContextLost'](new Event('webglcontextlost', { cancelable: true }))
+    engine['_handleContextRestored']()
+    expect(destroy).toHaveBeenCalledOnce()
+    expect(pool.holding).toBe(false)
+  })
+
   it('lets the context-loss event cancel a synchronous stroke when the driver fails during pointer input', () => {
     const { engine, gl, local } = setup()
     const lost = vi.spyOn(gl, 'isContextLost')
