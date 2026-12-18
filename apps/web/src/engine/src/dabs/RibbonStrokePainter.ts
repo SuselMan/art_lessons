@@ -20,6 +20,15 @@ import { watercolorFerrulePx, watercolorStandingWater, watercolorWetPull, waterc
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
 import { EMPTY_BANDS, rectOnTile, ribbonBandPieceCost, ribbonBandPieces, ribbonBristleCombs, ribbonWaterDelivery } from './ribbonStrokeMath'
 
+// These stamp formats carry their brush state across live packets. Reuse
+// that boundary during replay, keeping the same scratch and random stream.
+export function stampReplayBatchSize(brush: BrushDescriptor): number {
+  if (brush.model !== 'stamp') return 0
+  if (brush.version === 135 && brush.bristle) return 2
+  if (brush.version === 58 && brush.tip.animation) return 12
+  return 0
+}
+
 /** Opt-in preparation seam; the owning engine must provide epoch/FIFO and presentation. */
 export interface PreparedRibbonMaterial {
   readonly presentationDabs: readonly Dab[]
@@ -511,8 +520,8 @@ export class RibbonStrokePainter {
     // #573 — a digital brush on the stamp model keeps this machinery's scratch
     // (the frozen layer, the stroke's coverage) and nothing else of it.
     if (profile.brushStamp) {
-      if (pieceTris > 0 && profile.brushStamp.brush.watercolor && !mode.canonicalBeginRuntime && !mode.generatorSecondaryInput264) {
-        const batchSize = 12
+      const batchSize = profile.brushStamp.brush.watercolor ? 12 : stampReplayBatchSize(profile.brushStamp.brush)
+      if (pieceTris > 0 && batchSize && !mode.canonicalBeginRuntime && !mode.generatorSecondaryInput264) {
         for (let offset = 0; offset < drawable.length; offset += batchSize) {
           const batch = drawable.slice(offset, offset + batchSize)
           this.ctx.paintBrushStroke(target, batch, preset, profile.brushStamp, color, scratch,

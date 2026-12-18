@@ -66,7 +66,7 @@ import { destroyField, type SettleField } from './src/buffers/SettleField'
 import { WC_HALF_RES_RADIUS_PX } from './src/watercolor/settleResolution'
 import { WatercolorPasses } from './src/raster/WatercolorPasses'
 import { RibbonPasses } from './src/raster/RibbonPasses'
-import { RibbonStrokePainter, type RibbonLiveComposite, type RibbonStrokePainterContext } from './src/dabs/RibbonStrokePainter'
+import { RibbonStrokePainter, stampReplayBatchSize, type RibbonLiveComposite, type RibbonStrokePainterContext } from './src/dabs/RibbonStrokePainter'
 import { rectOnTile, ribbonWaterDelivery } from './src/dabs/ribbonStrokeMath'
 import { nanoid } from 'nanoid'
 import type { StampedWatercolorVersion, PaperType, Dab, ToolType, Operation, StrokeOperation, ImageImportOperation, LayerTransformMatrix, SelectionShape, ShapeGeometry, ShapeFrame, ShapeStroke, ShapeFill, LayerFilter } from '@grafetto/shared'
@@ -1427,6 +1427,7 @@ interface RebuildReplayContext {
 }
 
 interface RebuildJob {
+  checkpointAfterSettle?: boolean
   layerId: string
   gridBlocked?:GridWashNotReady
   gridProgress?:{opId:string;acceptedDabs:number}
@@ -4447,8 +4448,17 @@ export class PencilEngine implements PencilEngineAPI {
       }
       this._unsettledLayers.delete(layerId)
       this._resettleCount++
+      // A running replay validates its prefix and picks up new operations on
+      // every tick. Restarting it for each overlapping gesture can starve it.
+      const running = this._rebuildJobs.get(layerId)
+      if (running?.timer && !running.gridBlocked) {
+        running.checkpointAfterSettle = true
+        continue
+      }
       this._rebuildLayerOrDefer(layerId)
-      this._checkpointAfterSettle(layerId)
+      const job = this._rebuildJobs.get(layerId)
+      if (job) job.checkpointAfterSettle = true
+      else this._checkpointAfterSettle(layerId)
       settled = true
     }
     if (settled) this._displayIfNotSuspended()
@@ -5631,6 +5641,9 @@ export class PencilEngine implements PencilEngineAPI {
     if (this._wcJoinedDeferred || this._wcJoinedDeferredError !== null || this._wcJoinedRecoveryLayers.size || this._wcJoinedTouchLease && this._strokeLayerId) return null
     if (this._destroyed || this._contextLost) return null
     if (this._wcAsyncFinish && (this._wcAsyncError !== null || !await this._wcCanonical.ready() || this._wcAsyncError !== null || this._strokeLayerId)) return null
+    // Live thumbnails retry on the next tick. Avoid a synchronous GPU read
+    // of a stale layer while its replacement is still being painted.
+    if (this._rebuildJobs.size) return null
     return this._exporter.bakePreview(maxSide, layers)
   }
 
@@ -5982,8 +5995,8 @@ export class PencilEngine implements PencilEngineAPI {
    *  (e.g. right after _syncBuffersToLog hands _replayInto a brand-new empty
    *  TiledLayerBuffer with zero tiles). Same generic path for both modes —
    *  no instanceof branch needed, unlike the old bounded-only fast path. */
-  /** (§17.53) Whether a rebuild replays any watercolour: only that is dear
-   *  enough to slice (and needs a timer, which a test double may lack). */
+  /** (§17.53) Check only the replay tail. Expensive stamp brushes can block
+   *  a live socket handler as long as a watercolour wash. */
   private _rebuildWantsSlicing(layerId: string, ops: PixelOperation[]): boolean {
     if (this._preparingDrawingFolder) return false
     if (typeof setTimeout !== 'function' || this._destroyed) return false
@@ -5991,7 +6004,11 @@ export class PencilEngine implements PencilEngineAPI {
     for (let i = best?.start ?? 0; i < ops.length; i++) {
       const op = ops[i]
       if (op.type !== 'stroke' || best?.cp.covered?.has(op.id)) continue
-      if (op.tool === 'watercolor' || (op.tool === 'digitalBrush' && (digitalBrushFromPreset(op.preset).watercolor?.water ?? 0) > 0)) return true
+      if (op.tool === 'watercolor') return true
+      if (op.tool === 'digitalBrush') {
+        const brush = digitalBrushFromPreset(op.preset)
+        if ((brush.watercolor?.water ?? 0) > 0 || stampReplayBatchSize(brush)) return true
+      }
     }
     return false
   }
@@ -6021,6 +6038,7 @@ export class PencilEngine implements PencilEngineAPI {
   /** (§17.53) Starts (or restarts) the sliced rebuild of `layerId`: a fresh
    *  buffer, the best checkpoint restored into it, the replay scheduled. */
   private _startRebuildJob(layerId: string, previewRecovery = false): void {
+    const checkpointAfterSettle = this._rebuildJobs.get(layerId)?.checkpointAfterSettle
     this._cancelRebuildJob(layerId, true)
     const gridOld=this._layers.get(layerId);if(gridOld)this._invalidateCanonicalBeginOwners(gridOld,'prefix')
     // (§17.70) Where memory is short, the washes of the buffer being replaced
@@ -6058,7 +6076,7 @@ export class PencilEngine implements PencilEngineAPI {
         fresh.restoreTileContent(rect, pixels)
       }
     }
-    const job: RebuildJob = { layerId, fresh, recoveryPreviewAt: previewRecovery ? 0 : null, replay: { chunks: new Map() }, cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
+    const job: RebuildJob = { layerId, fresh, checkpointAfterSettle, recoveryPreviewAt: previewRecovery ? 0 : null, replay: { chunks: new Map() }, cp: best?.cp ?? null, start: best?.start ?? clearStart, applied: [], timer: 0, part: null }
     if (best) this._seedWashes(best.cp, fresh, job.replay.chunks) // (§17.56)
     this._rebuildJobs.set(layerId, job)
     job.timer = setTimeout(() => this._stepRebuildJob(job), 0)
@@ -6071,7 +6089,11 @@ export class PencilEngine implements PencilEngineAPI {
     if (this._rebuildJobs.get(job.layerId) !== job || this._destroyed || job.gridBlocked) return
     if (this._contextLost) { job.timer = setTimeout(() => this._stepRebuildJob(job), 100); return }
     const ops = this._log.layerPixelOps(job.layerId)
-    if(job.gridProgress&&ops[job.start+job.applied.length]?.id!==job.gridProgress.opId){this._startRebuildJob(job.layerId);return}
+    const partial = job.part ?? job.gridProgress
+    if (partial && ops[job.start + job.applied.length]?.id !== partial.opId) {
+      this._startRebuildJob(job.layerId)
+      return
+    }
     const checkpointStart = job.cp ? this._checkpoints.startOf(job.cp, ops) : 0
     const startNow = checkpointStart < 0 ? checkpointStart : Math.max(checkpointStart, clearReplayStart(this._log.entries, ops))
     let valid = startNow === job.start
@@ -6148,6 +6170,7 @@ export class PencilEngine implements PencilEngineAPI {
     const brush = digitalBrushFromPreset(op.preset)
     // This native bitmap path carries spacing and accumulation on the
     // stroke scratch. Brushes with additional input or sampling stay atomic.
+    if (stampReplayBatchSize(brush)) return true
     return !!brush.watercolor && !!brush.tip.imageSampling && !brush.texture
       && Object.keys(brush.behavior ?? {}).every(key => ['version', 'speedInput', 'rendering', 'spacing'].includes(key))
   }
@@ -6327,6 +6350,7 @@ export class PencilEngine implements PencilEngineAPI {
     old?.destroy()
     this._snapshotRepairRebuilds.delete(layerId)
     this._noteReplayedOrder(layerId,replayedOps) // (#537)
+    if (job.checkpointAfterSettle) this._checkpointAfterSettle(layerId)
     if (this._snapshots.hasCoverage(layerId) && !this._checkpoints.hasSnapshotFor(layerId)) {
       this._snapshots.refusePublishing(layerId)
     }
