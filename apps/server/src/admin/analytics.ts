@@ -159,7 +159,7 @@ export async function analytics(days: number, end: number, excluded: string[]) {
   const [visits, strokes] = await Promise.all([
     prisma.$queryRaw<
       Visit[]
-    >`SELECT visitor, day::text, event, "at", concat_ws(' / ',source,nullif(campaign,'none'),nullif(post,'')) label FROM "GrowthVisit" ORDER BY "at"`,
+    >`SELECT visitor, day::text, event, "at", concat_ws(' / ',source,nullif(campaign,'none'),nullif(post,'')) label FROM "GrowthVisit" WHERE visitor LIKE 'net1:%' AND day >= CURRENT_DATE - 89 ORDER BY "at"`,
     prisma.$queryRaw<Stroke[]>`SELECT o."userId" id, coalesce(u.email,u.name,'Guest '||left(o."userId",8)) name,
       b.id board, coalesce(b."lessonId",b.id) room, coalesce(b."boardOwnerId"=o."userId",false) student,
       o."createdAt"::date::text AS day, count(*)::int strokes, coalesce(string_agg(distinct o.tool, ', '),'') tools, max(o."createdAt") AS last

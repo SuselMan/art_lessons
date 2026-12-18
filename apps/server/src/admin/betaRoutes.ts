@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { analytics } from './analytics.js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { prisma } from '../db/prisma.js'
@@ -72,23 +72,19 @@ export function registerBetaRoutes(app: FastifyInstance, preHandler: (req: Fasti
     if (!valid(source, sources) || !valid(campaign, campaigns) || !valid(event, ['landing', 'help', 'editor', 'draw'])) {
       return reply.code(400).send({ error: 'invalid_event' })
     }
-    const { visitor,post = '' } = req.body
-    if (req.headers.dnt === '1' || req.headers['sec-gpc'] === '1') return {ok:true as const}
-    if (visitor !== undefined) {
-      if (typeof visitor !== 'string' || !/^[a-f0-9]{32}$/.test(visitor) || typeof post !== 'string'
-        || (post && (!/^\d{4}-\d{2}-\d{2}_[a-z]+_[a-z]+_[a-z][a-z0-9]{0,15}$/.test(post)
-          || post.split('_')[1] !== source || 'beta_'+post.split('_')[2] !== campaign))) return reply.code(400).send({error:'invalid_visit'})
-      const { IDENTITY_COOKIE, verifyIdentityToken } = await import('../auth/identity.js')
-      const cookie = req.cookies?.[IDENTITY_COOKIE]
-      const id = cookie && verifyIdentityToken(cookie)
-      if (id) {
-        const profile = await prisma.user.findUnique({where:{id},select:{email:true}})
-        if (exclusions().includes(id) || (profile?.email && exclusions().includes(profile.email.toLowerCase()))) return {ok:true as const}
-      }
-      const hash = createHash('sha256').update(visitor).digest('hex')
-      await prisma.$executeRaw`INSERT INTO "GrowthVisit" (visitor,day,event,source,campaign,post)
-        VALUES (${hash},(now() AT TIME ZONE 'UTC')::date,${event},${source},${campaign},${post}) ON CONFLICT DO NOTHING`
-    }
+    const { post = '' } = req.body
+    if (req.headers.dnt === '1' || req.headers['sec-gpc'] === '1' || req.headers['sec-fetch-site'] === 'cross-site'
+      || /bot\b|crawler|spider|headlesschrome|facebookexternalhit|preview/i.test(req.headers['user-agent'] ?? '')) return {ok:true as const}
+    if (typeof post !== 'string'
+      || (post && (!/^\d{4}-\d{2}-\d{2}_[a-z]+_[a-z]+_[a-z][a-z0-9]{0,15}$/.test(post)
+        || post.split('_')[1] !== source || 'beta_'+post.split('_')[2] !== campaign))) return reply.code(400).send({error:'invalid_visit'})
+    // Fastify resolves the client through the trusted reverse proxy. Never use a client-supplied visitor ID.
+    const secret = process.env.GROWTH_SECRET || process.env.JWT_SECRET
+    if (!secret) return reply.code(503).send({error:'measurement_unavailable'})
+    const hash = 'net1:' + createHmac('sha256', secret).update('grafetto:growth:network:v1\0')
+      .update(req.ip.replace(/^::ffff:/, '')).digest('hex')
+    await prisma.$executeRaw`INSERT INTO "GrowthVisit" (visitor,day,event,source,campaign,post)
+      VALUES (${hash},(now() AT TIME ZONE 'UTC')::date,${event},${source},${campaign},${post}) ON CONFLICT DO NOTHING`
     const day = new Date()
     day.setUTCHours(0, 0, 0, 0)
     const key = { day, source, campaign, event }

@@ -8,8 +8,8 @@ import styles from './Admin.module.css'
 import css from './Growth.module.css'
 
 const metrics = {
-  visitors: 'Landing browsers',
-  returning: 'Returning browsers',
+  visitors: 'Unique landing IPs',
+  returning: 'Returning IPs',
   artists: 'Artists',
   repeat: 'Drew on 2+ days',
   rooms: 'Rooms created',
@@ -116,12 +116,9 @@ export function Growth({ onOpenUser }: { onOpenUser: (id: string) => void }) {
         <>
           <p className={styles.hint}>
             {overview.data.since} to {end} UTC · previous {days}d below each total
-            {end === today() ? ' · today is incomplete' : ''}. Browser figures require consent and exclude known staff
-            and test profiles
-            {overview.data.coverage
-              ? ' · first recorded event ' + overview.data.coverage
-              : ' · no consented events yet'}
-            .
+            {end === today() ? ' · today is incomplete' : ''}. IP counts include staff and estimate traffic. Shared
+            Wi-Fi can merge people, changing IPs can split one person. Staff exclusions apply to product data only
+            {overview.data.coverage ? ' · first recorded event ' + overview.data.coverage : ' · no events yet'}.
           </p>
           <div className={css.metrics}>
             {keys.map((k) => {
@@ -207,7 +204,7 @@ export function Growth({ onOpenUser }: { onOpenUser: (id: string) => void }) {
           {browser && data.coverage && data.coverage <= data.until && (
             <p className={styles.hint}>
               {data.current.visitors - data.current.returning} first seen in retained landing history ·{' '}
-              {data.current.returning} seen before this period. One person may use several browsers.
+              {data.current.returning} seen before this period.
             </p>
           )}
           {metric === 'owners' && (
@@ -296,13 +293,13 @@ export function Growth({ onOpenUser }: { onOpenUser: (id: string) => void }) {
             Saved rooms and strokes only. Artists are distinct profiles, including guests. Shared means 2+ artists on
             one canvas. Group lessons require 2+ students drawing on their own boards. Deleted work is excluded.
           </p>
-          <h3 className={styles.sectionTitle}>First landing in period · by publication</h3>
+          <h3 className={styles.sectionTitle}>First landing by IP · estimated attribution by publication</h3>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th>Source / campaign / post</th>
-                  <th>Browsers</th>
+                  <th>Unique IPs</th>
                   <th>Then editor</th>
                   <th>Then first stroke</th>
                   <th>Revisited landing</th>
@@ -321,8 +318,8 @@ export function Growth({ onOpenUser }: { onOpenUser: (id: string) => void }) {
               </tbody>
             </table>
           </div>
-          {!data.sources.length && <p className={styles.empty}>No consented landing visits in this period.</p>}
-          <h3 className={styles.sectionTitle}>First observed drawing day · drew again on days 1–7</h3>
+          {!data.sources.length && <p className={styles.empty}>No landing visits in this period.</p>}
+          <h3 className={styles.sectionTitle}>First observed drawing day by IP · drew again on days 1–7</h3>
           {data.cohorts.map((c) => (
             <div key={c.day}>
               {c.day} ·{' '}
@@ -331,9 +328,9 @@ export function Growth({ onOpenUser }: { onOpenUser: (id: string) => void }) {
                 : c.returned + ' / ' + c.size + ' (' + Math.round((c.returned * 100) / c.size) + '%)'}
             </div>
           ))}
-          {!data.cohorts.length && <p className={styles.empty}>No eligible browsers yet.</p>}
+          {!data.cohorts.length && <p className={styles.empty}>No eligible IPs yet.</p>}
           <details>
-            <summary>Legacy tab counts · last 30 days</summary>
+            <summary>Page events · last 30 days</summary>
             <LegacyGrowth />
           </details>
         </>

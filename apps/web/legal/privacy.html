@@ -34,7 +34,7 @@
       <p>We use lesson content to operate and troubleshoot the service. During the beta we do not collect it into a dataset or use it to train AI models.</p>
 
       <p>When you send feedback, we store your message, Grafetto version, browser, operating system, connection status and any contact details you provide so we can investigate and respond. The form does not attach drawings or room links.</p>
-      <p>We count landing page visits, help visits, editor openings and first strokes by day and campaign. Tab storage limits repeats. The counters contain no account or room identifiers. We skip counting when Do Not Track or Global Privacy Control is enabled.</p>
+      <p>We count visits to the homepage and help pages, editor openings and first strokes. We use these events to see which publications bring visitors who try drawing. We do not send account or room IDs with these events.</p>
 
       <h2>Why we process it</h2>
       <p>Where the GDPR applies, we rely on performance of the service agreement for data needed to provide and save your lessons and manage your access. We rely on our legitimate interests in securing accounts, preventing abuse, diagnosing faults and recovering from failures for the processing needed for those purposes. We also process or retain information where the law requires it.</p>
@@ -47,7 +47,9 @@
       </ul>
       <p>Grafetto also uses browser storage for preferences such as language and theme, cached app files and local recovery of work in progress. You can clear browser storage in your browser settings. This can sign you out, reset your settings or make guest rooms and unsynced work inaccessible from that browser.</p>
 
-      <p>We count page and drawing events in aggregate. If you enable repeat visit measurement in the homepage footer, we store a random browser ID for 90 days. We keep its hash, event times, campaign and publication codes for up to 90 days to measure visits and returns. We check the existing session to exclude staff. You can turn this off in the same footer. This clears the ID and stops further measurement.</p>
+      <p id="analytics-en">To estimate repeat visits, our server converts your IP address into a pseudonymous code using a secret key. We keep this code, event types and times, and campaign and publication codes for up to 90 days. The visit records do not contain the IP address itself. We do not set analytics cookies or save a visitor ID in your browser. People sharing an IP address may count as one visitor.</p>
+      <p>Do Not Track and Global Privacy Control disable these events. You can also opt out in this browser. We save your choice locally. This does not affect statistics based on saved rooms and drawings.</p>
+      <button type="button" data-measurement hidden></button>
       <h2>Who receives data</h2>
       <p>Room participants can see shared lesson content and participant names according to room settings. Depending on those settings, people with a room link may be able to join and see its content.</p>
       <p>Time4VPS hosts the service. Resend delivers sign-in emails, Sentry processes error reports, and Backblaze B2 stores off-site backups. These providers receive data needed for their role. We may also disclose data where legally required. Primary hosting is in Lithuania and off-site backups are stored in Backblaze's EU region. Email delivery and diagnostics may involve processing outside the European Economic Area. You can contact us for details about transfers and applicable safeguards.</p>
@@ -77,7 +79,7 @@
       <p>Мы используем материалы уроков для работы сервиса и устранения сбоев. Во время беты мы не собираем их в датасет и не используем для обучения моделей ИИ.</p>
 
       <p>При отправке обращения мы сохраняем текст, версию Grafetto, браузер, операционную систему, состояние подключения и контакт, если вы его указали, чтобы разобраться и ответить. Форма не прикладывает рисунок или ссылку на комнату.</p>
-      <p>Мы считаем посещения главной страницы и справки, открытия редактора и первые штрихи по дням и кампаниям. Хранилище вкладки ограничивает повторы. В счётчиках нет идентификаторов аккаунтов и комнат. При включённом Do Not Track или Global Privacy Control подсчёт отключён.</p>
+      <p>Мы считаем посещения главной страницы и справки, открытия редактора и первые штрихи. Так мы узнаём, после каких публикаций посетители пробуют рисовать. Вместе с этими событиями мы не отправляем идентификаторы аккаунтов и комнат.</p>
 
       <h2>На каких основаниях мы обрабатываем данные</h2>
       <p>Там, где применяется GDPR, мы обрабатываем данные, необходимые для проведения и сохранения уроков и управления доступом, для исполнения соглашения о предоставлении сервиса. Для защиты аккаунтов, предотвращения злоупотреблений, диагностики и восстановления после сбоев опираемся на законный интерес в той мере, в какой обработка необходима для этих целей. Мы также обрабатываем или сохраняем данные, если этого требует закон.</p>
@@ -90,7 +92,9 @@
       </ul>
       <p>Grafetto также использует хранилище браузера для настроек, таких как язык и тема, кэша приложения и локального восстановления незавершённых работ. Очистить его можно в настройках браузера. После очистки может потребоваться снова войти, восстановить настройки, а гостевые комнаты и несинхронизированные работы могут стать недоступны из этого браузера.</p>
 
-      <p>Мы считаем просмотры страниц и действия в редакторе. Если вы разрешите учитывать повторные визиты внизу главной страницы, браузер сохранит случайный идентификатор на 90 дней. До 90 дней мы храним его хеш, время событий и коды кампаний и публикаций. Существующая сессия помогает исключить сотрудников из статистики. Снимите отметку там же, чтобы удалить идентификатор и прекратить сбор.</p>
+      <p id="analytics-ru">Чтобы оценить число повторных визитов, сервер с помощью секретного ключа преобразует IP-адрес в код. До 90 дней мы храним этот код, тип и время события, метки кампании и публикации. Самого IP-адреса в записях о визитах нет. Для аналитики мы не используем файлы cookie и не сохраняем идентификатор посетителя в браузере. Если несколько человек выходят в интернет с одного адреса, мы можем посчитать их за одного.</p>
+      <p>При включённом Do Not Track или Global Privacy Control мы не собираем эти события. Вы также можете отключить их сбор в этом браузере. Браузер запомнит ваш выбор. Статистика по сохранённым комнатам и рисункам останется доступной.</p>
+      <button type="button" data-measurement hidden></button>
       <h2>Кто получает данные</h2>
       <p>Участники комнаты видят общие материалы урока и имена участников в соответствии с настройками комнаты. В зависимости от настроек люди со ссылкой могут войти и увидеть материалы.</p>
       <p>Time4VPS размещает сервис. Resend доставляет письма с кодами, Sentry обрабатывает отчёты об ошибках, Backblaze B2 хранит внешние резервные копии. Поставщики получают сведения, необходимые для своих функций. Мы также можем передавать данные, если этого требует закон. Основной хостинг находится в Литве, внешние резервные копии — в европейском регионе Backblaze. Доставка писем и диагностика могут включать обработку за пределами Европейской экономической зоны. За подробностями о передаче и применимых гарантиях можно обратиться к нам.</p>

@@ -21,7 +21,6 @@ function page(
   const listen = (key: string, f: () => void) => {
     events[key] = f
   }
-  const checkbox = { checked: false, addEventListener: listen }
   runInNewContext(script, {
     localStorage,
     sessionStorage: storage(),
@@ -29,31 +28,33 @@ function page(
     URLSearchParams,
     crypto: globalThis.crypto,
     location: { search, reload: vi.fn() },
-    document: { getElementById: () => checkbox, currentScript: { dataset: { stage: 'landing' } } },
+    document: { currentScript: { dataset: { stage: 'landing' } } },
     window: { addEventListener: listen },
     fetch,
   })
-  return { events, checkbox, fetch, localStorage, body: () => JSON.parse(String(fetch.mock.calls[0][1].body)) }
+  return { events, fetch, localStorage, body: () => JSON.parse(String(fetch.mock.calls[0][1].body)) }
 }
-it('sends only anonymous counters by default, shares opted-in identity across tabs and forgets it on withdrawal', () => {
-  const first = page()
-  expect(first.body()).toEqual({ source: 'vk', campaign: 'beta_class', event: 'landing' })
+it('records once per page without credentials or a browser ID and honours withdrawal in other tabs', () => {
+  const local = storage()
+  local.setItem('grafetto.visitor', 'obsolete')
+  const first = page(local)
+  expect(first.body()).toEqual({
+    source: 'vk',
+    campaign: 'beta_class',
+    event: 'landing',
+    post: '2026-12-18_vk_class_a',
+  })
   expect(first.fetch.mock.calls[0][1].credentials).toBe('omit')
-  first.checkbox.checked = true
-  first.events.change()
-  const second = page(first.localStorage)
-  expect(second.body().visitor).toMatch(/^[a-f0-9]{32}$/)
-  expect(second.body().post).toBe('2026-12-18_vk_class_a')
-  expect(page(first.localStorage).body().visitor).toBe(second.body().visitor)
-  second.events['grafetto:draw']()
-  second.events['grafetto:draw']()
-  expect(second.fetch).toHaveBeenCalledTimes(2)
-  second.checkbox.checked = false
-  second.events.change()
-  expect(first.localStorage.getItem('grafetto.visitor')).toBeNull()
-  expect(page(first.localStorage).fetch).not.toHaveBeenCalled()
+  expect(local.getItem('grafetto.visitor')).toBeNull()
+  first.events['grafetto:draw']()
+  first.events['grafetto:draw']()
+  expect(first.fetch).toHaveBeenCalledTimes(2)
+  local.setItem('grafetto.noStats', '1')
   first.events['grafetto:editor']()
-  expect(first.fetch).toHaveBeenCalledTimes(1)
+  expect(first.fetch).toHaveBeenCalledTimes(2)
+  local.removeItem('grafetto.noStats')
+  local.setItem('grafetto.measure', '0')
+  expect(page(local).fetch).not.toHaveBeenCalled()
 })
 it('honours browser privacy settings, automation and the QA override', () => {
   const local = storage()

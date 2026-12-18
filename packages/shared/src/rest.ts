@@ -233,7 +233,7 @@ export interface ApiRoutes {
 
   // ── admin (adminRoutes.ts) ──────────────────────────────────────────────
   'POST /api/feedback': { body: FeedbackInput; response: { id: number } }
-  'POST /api/growth': { body: { source: string; campaign: string; event: string; visitor?: string; post?: string }; response: ApiOk }
+  'POST /api/growth': { body: { source: string; campaign: string; event: string; post?: string }; response: ApiOk }
   'GET /api/admin/feedback': { query: { kind?: string; status?: string; offset?: number }; response: { rows: FeedbackRow[]; total: number; fresh: number } }
   'POST /api/admin/feedback/:id': { params: { id: string }; body: { status: string }; response: ApiOk }
   'GET /api/admin/analytics': { query: { days: number; end?: string; internal?: string }; response: import('./growth.js').GrowthReport }

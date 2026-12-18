@@ -71,7 +71,7 @@ export function LegacyGrowth() {
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Growth · last 30 days</h2>
-      <p className={styles.hint}>Since {data.since.slice(0, 10)} UTC. Each step counts once per tab, campaign and UTC day. Counts are approximate and do not identify people.</p>
+      <p className={styles.hint}>Since {data.since.slice(0, 10)} UTC. Each step counts once per page load and UTC day (previously once per tab and campaign). Counts are approximate and do not identify people.</p>
       <div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr><th>Source / campaign</th><th>Landing</th><th>Help</th><th>Editor ready</th><th>First stroke</th></tr></thead>
         <tbody>{Array.from(groups, ([key, counts]) =>

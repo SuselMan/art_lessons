@@ -60,7 +60,6 @@ export const en = {
   try: "Open your studio. Make something. Tell us what you think.",
   finish: "Start drawing ↗",
   social: "Grafetto on social media",
-  measure: "Allow a browser ID to measure repeat visits",
   privacy: "Privacy",
   terms: "Terms",
   help: "Help",
