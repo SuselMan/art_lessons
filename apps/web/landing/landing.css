@@ -646,6 +646,22 @@ svg {
   width: 25px;
   height: 25px;
 }
+.socials {
+  display: flex;
+  gap: 2px;
+}
+.socials a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.socials a:hover,
+.socials a:focus-visible {
+  color: var(--accent-text);
+  background: var(--secondary-hover);
+}
 .footerlinks {
   display: flex;
   gap: 18px;
@@ -731,11 +747,22 @@ svg {
   .end {
     padding: 56px 0;
   }
-  .footer {
-    flex-wrap: wrap;
-  }
   .brushboard {
     transform: none;
+  }
+}
+@media (max-width: 860px) {
+  .footer {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .socials {
+    width: 100%;
+    justify-content: center;
+  }
+  .footerlinks {
+    width: 100%;
+    justify-content: center;
   }
 }
 @media (max-width: 420px) {
