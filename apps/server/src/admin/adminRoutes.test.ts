@@ -313,7 +313,7 @@ describe('lesson thumbnail', () => {
 describe('beta feedback and counters', () => {
   it('keeps reports, status updates and aggregate counts private', async () => {
     const { app } = buildApp('teacher-1')
-    for (const url of ['/api/admin/feedback', '/api/admin/growth']) {
+    for (const url of ['/api/admin/feedback', '/api/admin/growth', '/api/admin/analytics?days=7']) {
       expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404)
     }
     expect((await app.inject({ method: 'POST', url: '/api/admin/feedback/1', payload: { status: 'closed' } })).statusCode).toBe(404)

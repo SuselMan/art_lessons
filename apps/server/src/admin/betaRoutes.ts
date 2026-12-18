@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { analytics } from './analytics.js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { prisma } from '../db/prisma.js'
 import { apiRoute } from '../http/apiRoute.js'
@@ -10,7 +12,7 @@ const valid = (value: unknown, allowed: string[]): value is string => typeof val
 const optional = (value: unknown, max: number): value is string | undefined =>
   value === undefined || (typeof value === 'string' && value.length <= max && !value.includes('\0'))
 
-export function registerBetaRoutes(app: FastifyInstance, preHandler: (req: FastifyRequest, reply: FastifyReply) => Promise<FastifyReply | undefined>) {
+export function registerBetaRoutes(app: FastifyInstance, preHandler: (req: FastifyRequest, reply: FastifyReply) => Promise<FastifyReply | undefined>, admins: () => Set<string>) {
   apiRoute(app, 'POST /api/feedback', {
     bodyLimit: 24000, config: { skipIdentity: true, rateLimit: { max: 12, timeWindow: '5 minutes' } },
   }, async (req, reply) => {
@@ -50,12 +52,42 @@ export function registerBetaRoutes(app: FastifyInstance, preHandler: (req: Fasti
     return { ok: true as const }
   })
 
+  const exclusions = () => [...admins(), ...(process.env.GROWTH_EXCLUDE ?? '').split(',').map(s=>s.trim()).filter(Boolean)]
+  apiRoute(app, 'GET /api/admin/analytics', { preHandler }, async (req,reply) => {
+    const days = Number(req.query.days)
+    const today = Date.parse(new Date().toISOString().slice(0,10))
+    const end = req.query.end === undefined ? today : Date.parse(String(req.query.end))
+    if (![1,7,30].includes(days) || !Number.isFinite(end) || end > today || end < today-60*86400000
+      || (req.query.end !== undefined && new Date(end).toISOString().slice(0,10) !== req.query.end)) {
+      return reply.code(400).send({error:'invalid_period'})
+    }
+    reply.header('Cache-Control','private, no-store')
+    return analytics(days,end,req.query.internal === '1' ? [] : exclusions())
+  })
+
   apiRoute(app, 'POST /api/growth', {
     bodyLimit: 512, config: { skipIdentity: true, rateLimit: { max: 240, timeWindow: '1 minute' } },
   }, async (req, reply) => {
     const { source, campaign, event } = req.body ?? {}
     if (!valid(source, sources) || !valid(campaign, campaigns) || !valid(event, ['landing', 'help', 'editor', 'draw'])) {
       return reply.code(400).send({ error: 'invalid_event' })
+    }
+    const { visitor,post = '' } = req.body
+    if (req.headers.dnt === '1' || req.headers['sec-gpc'] === '1') return {ok:true as const}
+    if (visitor !== undefined) {
+      if (typeof visitor !== 'string' || !/^[a-f0-9]{32}$/.test(visitor) || typeof post !== 'string'
+        || (post && (!/^\d{4}-\d{2}-\d{2}_[a-z]+_[a-z]+_[a-z][a-z0-9]{0,15}$/.test(post)
+          || post.split('_')[1] !== source || 'beta_'+post.split('_')[2] !== campaign))) return reply.code(400).send({error:'invalid_visit'})
+      const { IDENTITY_COOKIE, verifyIdentityToken } = await import('../auth/identity.js')
+      const cookie = req.cookies?.[IDENTITY_COOKIE]
+      const id = cookie && verifyIdentityToken(cookie)
+      if (id) {
+        const profile = await prisma.user.findUnique({where:{id},select:{email:true}})
+        if (exclusions().includes(id) || (profile?.email && exclusions().includes(profile.email.toLowerCase()))) return {ok:true as const}
+      }
+      const hash = createHash('sha256').update(visitor).digest('hex')
+      await prisma.$executeRaw`INSERT INTO "GrowthVisit" (visitor,day,event,source,campaign,post)
+        VALUES (${hash},(now() AT TIME ZONE 'UTC')::date,${event},${source},${campaign},${post}) ON CONFLICT DO NOTHING`
     }
     const day = new Date()
     day.setUTCHours(0, 0, 0, 0)

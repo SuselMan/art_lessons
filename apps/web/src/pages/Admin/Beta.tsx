@@ -57,7 +57,7 @@ export function FeedbackList() {
 }
 
 const events = ['landing', 'help', 'editor', 'draw']
-export function Growth() {
+export function LegacyGrowth() {
   const { data, error } = useQuery({ queryKey: ['admin', 'growth'], queryFn: () => api('GET /api/admin/growth') })
   if (error) return <p className={styles.error}>Could not load counters.</p>
   if (!data) return <p>Loading…</p>

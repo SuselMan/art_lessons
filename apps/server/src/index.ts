@@ -201,6 +201,7 @@ const SHUTDOWN_DEADLINE_MS = 8000
  *  then every six hours; `unref` so it never holds a shutdown open. */
 function startSightingPrune(): void {
   const prune = () => {
+    prisma.$executeRaw`DELETE FROM "GrowthVisit" WHERE day < CURRENT_DATE - 89`.catch(() => app.log.error("growth expiry failed"))
     pruneRoomOpenMeasurements()
       .catch(err => app.log.error({ err }, 'failed to prune room open measurements'))
     pruneSightings()

@@ -742,3 +742,15 @@ model GrowthCount {
   count Int @default(1)
   @@id([day, source, campaign, event])
 }
+
+model GrowthVisit {
+  visitor String
+  day DateTime @db.Date
+  event String
+  source String
+  campaign String
+  post String
+  at DateTime @default(now())
+  @@id([visitor, day, event, source, campaign, post])
+  @@index([day])
+}

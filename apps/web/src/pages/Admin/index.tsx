@@ -1,4 +1,5 @@
-import { FeedbackList, Growth } from './Beta'
+import { FeedbackList } from './Beta'
+import { Growth } from './Growth'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
@@ -80,7 +81,7 @@ export function Admin() {
         )}
         {nav.tab === 'journal' && <Journal onOpenUser={nav.openUser} onOpenIp={nav.openIp} />}
         {nav.tab === 'feedback' && <FeedbackList />}
-        {nav.tab === 'growth' && <Growth />}
+        {nav.tab === 'growth' && <Growth onOpenUser={nav.openUser} />}
       </main>
     </div>
   )
