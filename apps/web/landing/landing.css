@@ -912,16 +912,42 @@ svg {
   }
 }
 
+.language-picker {
+  position: relative;
+  flex: none;
+}
+.language-picker:has(select[hidden]) { display: none; }
+.language-picker svg,
+.language-picker::after {
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
+}
+.language-picker::after {
+  content: "";
+  left: auto;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+}
 .language {
+  appearance: none;
   font: inherit;
+  font-weight: 550;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 6px;
-  min-height: 36px;
-  border-radius: 8px;
+  border: 0;
+  padding: 0 24px 0 32px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
+.language:hover { background: var(--secondary-hover); }
 .language:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 3px;
@@ -936,7 +962,7 @@ html:lang(ru) .hero h1 {
   html:lang(ru) .hero h1 { font-size: clamp(31px, 8.5vw, 62px); }
   .footer { flex-wrap: wrap; }
 }
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .nav .cta { display: none; }
   .navend { gap: 14px; }
 }
