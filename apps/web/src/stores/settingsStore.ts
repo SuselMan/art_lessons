@@ -24,7 +24,8 @@ import {
   isFloatingPanelMode, isHandedness, isMinimalUiTapMode, type Handedness, type FloatingPanelMode, type MinimalUiTapMode,
 } from '../lib/browser/uiPreferences'
 import { applyTheme, initialTheme, THEME_STORAGE_KEY, type Theme } from '../lib/browser/theme'
-import { DEFAULT_LOCALE, detectLocale, isLocale, type Locale } from '../i18n/core/locale'
+import { initialLocale, saveLocale } from '../lib/browser/locale'
+import type { Locale } from '../i18n/core/locale'
 
 // App-wide user preferences (#208) — settings that belong to the person, not
 // to a drawing: language today, likely theme and similar later.
@@ -38,7 +39,6 @@ import { DEFAULT_LOCALE, detectLocale, isLocale, type Locale } from '../i18n/cor
 //
 // Same `al_` localStorage prefix as every other client-side preference in
 // this app (hotkeys, panel position, one-time hints).
-const LOCALE_STORAGE_KEY = 'al_locale'
 const LESSONS_VIEW_STORAGE_KEY = 'al_lessons_view'
 const COMPACT_STORAGE_KEY = 'al_compact_layout'
 const COLOR_PICKER_MODE_STORAGE_KEY = 'al_color_picker_mode'
@@ -51,11 +51,6 @@ const FLOATING_PANEL_STORAGE_KEY = 'al_floating_panel'
 const FLOATING_PANEL_LAYOUT_STORAGE_KEY = 'al_floating_panel_layout'
 const HANDEDNESS_STORAGE_KEY = 'al_handedness'
 const PRESSURE_CALIBRATION_STORAGE_KEY = 'al_pressure_calibration'
-
-function readStoredLocale(): Locale | null {
-  const raw = localStorage.getItem(LOCALE_STORAGE_KEY)
-  return isLocale(raw) ? raw : null
-}
 
 /** How the My Lessons list is laid out: 'grid' = the thumbnail tiles this
  *  page has always used, 'list' = compact horizontal rows with a small
@@ -100,21 +95,6 @@ function initialCompactPreference(): CompactPreference {
   if (typeof window === 'undefined') return 'auto'
   const raw = localStorage.getItem(COMPACT_STORAGE_KEY)
   return isCompactPreference(raw) ? raw : 'auto'
-}
-
-/** The language to start in: an explicit earlier choice if there is one,
- *  otherwise whatever the browser asks for. Detection only ever decides the
- *  *first* visit — once a choice is stored, changing the browser's language
- *  never overrides it.
- *
- *  Unlike every other preference in this app, this one is read at module
- *  load (zustand runs the initializer immediately), and other store slices
- *  import it — which means the node-run unit tests execute this too, with no
- *  `window` in scope. Outside a browser there is neither a stored choice nor
- *  a browser language, so the default is the only honest answer. */
-function initialLocale(): Locale {
-  if (typeof window === 'undefined') return DEFAULT_LOCALE
-  return readStoredLocale() ?? detectLocale(navigator.languages ?? [navigator.language])
 }
 
 /** Which shape the color picker takes (#337). A habit built over years in
@@ -304,8 +284,7 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
   },
   locale: initialLocale(),
   setLocale: locale => {
-    localStorage.setItem(LOCALE_STORAGE_KEY, locale)
-    document.documentElement.lang = locale
+    saveLocale(locale)
     set({ locale })
   },
   lastPaperType: initialLastPaperType(),

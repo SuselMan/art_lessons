@@ -33,6 +33,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles/tokens.css" />
     <link rel="stylesheet" href="/landing/landing.css" />
+    <script type="module" blocking="render" src="/landing/locale.ts"></script>
     <script type="module" src="/landing/session.ts"></script>
     <!-- <script type="module" src="/landing/try.ts"></script> -->
     <script type="module" src="/landing/examples.ts"></script>
@@ -42,18 +43,19 @@
   <body>
     <div class="wrap" id="top">
       <header class="nav">
-        <a class="brand" href="#top" aria-label="Grafetto home">
+        <a data-aria="home" class="brand" href="#top" aria-label="Grafetto home">
           <!-- grafetto-logo -->
           <span>Grafetto</span>
         </a>
-        <nav class="navlinks" aria-label="Main navigation">
-          <a href="#brushes">Brushes</a
-          ><a href="#collaboration">Collaboration</a
-          ><a href="#teaching">For teachers</a>
+        <nav data-aria="navigation" class="navlinks" aria-label="Main navigation">
+          <a data-copy="brushes" href="#brushes">Brushes</a
+          ><a data-copy="collaboration" href="#collaboration">Collaboration</a
+          ><a data-copy="teachers" href="#teaching">For teachers</a>
         </nav>
         <div class="navend">
-          <a class="login" href="/login">Log in</a
-          ><a class="cta" href="/create"
+          <select hidden class="language" data-aria="language" aria-label="Language"></select>
+          <a data-copy="login" class="login" href="/login">Log in</a
+          ><a data-copy="start" class="cta" href="/create"
             >Start drawing <span aria-hidden="true">↗</span></a
           >
         </div>
@@ -61,21 +63,21 @@
       <main>
         <section class="hero" aria-labelledby="hero-title">
           <div>
-            <div class="eyebrow">
+            <div data-copy="beta" class="eyebrow">
               <span class="dot"></span> Free public beta
             </div>
-            <h1 id="hero-title">Your art studio, <em>online.</em></h1>
-            <p class="lead">
+            <h1 data-copy="hero" id="hero-title">Your art studio, <em data-copy="online">online.</em></h1>
+            <p data-copy="lead" class="lead">
               Draw and paint with realistic materials, your favorite Krita
               brushes, and shared canvases. Right in your browser.
             </p>
             <div class="actions">
-              <a class="cta" href="/create"
+              <a data-copy="start" class="cta" href="/create"
                 >Start drawing <span aria-hidden="true">↗</span></a
-              ><a class="cta secondary" href="#materials">See the materials</a>
+              ><a data-copy="materials" class="cta secondary" href="#materials">See the materials</a>
             </div>
           </div>
-          <img
+          <img data-alt="screenshot"
             class="hero-screenshot"
             src="./assets/editor-shared-cylinder-studies.jpg"
             alt="Grafetto editor showing six graphite cylinder studies, participant cursors, and the Layers panel"
@@ -85,22 +87,22 @@
           />
         </section>
         <div class="strip">
-          <span>Realistic art materials</span><span>Krita brush support</span
-          ><span>Real-time collaboration</span>
+          <span data-copy="realistic">Realistic art materials</span><span data-copy="support">Krita brush support</span
+          ><span data-copy="live">Real-time collaboration</span>
         </div>
         <section class="section krita" id="brushes">
           <div class="sectioncopy">
-            <h2>Love Krita?<br /><em>Keep your brushes.</em></h2>
-            <p>
+            <h2 data-copy="krita">Love Krita?<br /><em data-copy="keep">Keep your brushes.</em></h2>
+            <p data-copy="presets">
               Bring familiar Krita brush presets into your online drawing
               studio. Keep creating with the tools you already love.
             </p>
-            <a class="textlink" href="/create"
+            <a data-copy="editor" class="textlink" href="/create"
               >Explore the editor <span aria-hidden="true">↗</span></a
             >
           </div>
           <figure class="brushboard">
-            <ul class="brushgrid" aria-label="Krita brush presets">
+            <ul data-aria="tools" class="brushgrid" aria-label="Krita brush presets">
               <li>
                 <img
                   src="./assets/krita/basic-5-size-opacity.webp"
@@ -322,9 +324,9 @@
                 />
               </li>
             </ul>
-            <figcaption class="boardnote">
+            <figcaption data-copy="credits" class="boardnote">
               Krita preset icons by
-              <a href="https://www.davidrevoy.com/article340/krita-4-0-brushes">David Revoy and contributors</a>
+              <a data-copy="artists" href="https://www.davidrevoy.com/article340/krita-4-0-brushes">David Revoy and contributors</a>
               · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
             </figcaption>
           </figure>
@@ -332,16 +334,16 @@
         <section class="section" id="materials">
           <div class="sectionhead">
             <div>
-              <h2>Feels like <em>paper.</em></h2>
+              <h2 data-copy="feel">Feels like <em data-copy="paper">paper.</em></h2>
             </div>
-            <p>
+            <p data-copy="pressure">
               Graphite, liners, markers and brush pens. Work with texture,
               pressure and tilt, not just color.
             </p>
           </div>
           <div class="materials">
             <div class="material">
-              <img
+              <img data-alt="egg"
                 class="material-graphite"
                 src="./assets/material-graphite.png"
                 alt="Graphite study of a shaded egg"
@@ -350,7 +352,7 @@
                 loading="lazy"
               />
               <div class="matbottom">
-                <strong>Graphite</strong>
+                <strong data-copy="graphite">Graphite</strong>
                 <!-- <button
                   type="button"
                   data-preview-tool="pencil"
@@ -361,7 +363,7 @@
               </div>
             </div>
             <div class="material">
-              <img
+              <img data-alt="hatching"
                 src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/material-liner-replacement-02f19bf60027691b1a90.png"
                 alt="Crosshatched cube drawn with a liner"
                 width="645"
@@ -369,7 +371,7 @@
                 loading="lazy"
               />
               <div class="matbottom">
-                <strong>Liner</strong>
+                <strong data-copy="liner">Liner</strong>
                 <!-- <button
                   type="button"
                   data-preview-tool="liner"
@@ -380,7 +382,7 @@
               </div>
             </div>
             <div class="material">
-              <img
+              <img data-alt="sketch"
                 src="./assets/material-marker.webp"
                 alt="The word Sketch lettered in red and cyan marker"
                 width="750"
@@ -388,7 +390,7 @@
                 loading="lazy"
               />
               <div class="matbottom">
-                <strong>Marker</strong>
+                <strong data-copy="marker">Marker</strong>
                 <!-- <button
                   type="button"
                   data-preview-tool="marker"
@@ -399,7 +401,7 @@
               </div>
             </div>
             <div class="material">
-              <img
+              <img data-alt="lily"
                 src="./assets/material-brush-pen.webp"
                 alt="A lily drawn in black brush pen on textured paper"
                 width="750"
@@ -407,7 +409,7 @@
                 loading="lazy"
               />
               <div class="matbottom">
-                <strong>Brush pen</strong>
+                <strong data-copy="pen">Brush pen</strong>
                 <!-- <button
                   type="button"
                   data-preview-tool="brushPen"
@@ -578,20 +580,20 @@
         </section>
         <section class="section collab" id="collaboration">
           <div class="sectioncopy">
-            <div class="eyebrow">Real-time collaboration</div>
-            <h2>Draw together.<br /><em>Talk as you create.</em></h2>
-            <p>
+            <div data-copy="live" class="eyebrow">Real-time collaboration</div>
+            <h2 data-copy="draw">Draw together.<br /><em data-copy="talk">Talk as you create.</em></h2>
+            <p data-copy="voice">
               Share a canvas, see each other's strokes in real time, and talk with
               built-in voice chat. Just like working side by side in an art studio.
             </p>
             <ul class="collab-features">
-              <li>Shared canvas</li>
-              <li>Live cursors</li>
-              <li>Voice chat</li>
+              <li data-copy="shared">Shared canvas</li>
+              <li data-copy="cursors">Live cursors</li>
+              <li data-copy="chat">Voice chat</li>
             </ul>
-            <a class="textlink" href="/create">Create a shared canvas ↗</a>
+            <a data-copy="share" class="textlink" href="/create">Create a shared canvas ↗</a>
           </div>
-          <img
+          <img data-alt="call"
             class="collab-image"
             src="./assets/voice-chat.jpg"
             alt="Three participants in voice chat, with two speaking and one muted"
@@ -602,102 +604,102 @@
         </section>
         <section class="section teaching" id="teaching">
           <div class="sectioncopy">
-            <h2>Teach on<br /><em>the drawing.</em></h2>
-            <p>
+            <h2 data-copy="teach">Teach on<br /><em data-copy="drawing">the drawing.</em></h2>
+            <p data-copy="lesson">
               Teach by drawing, not just talking. Work alongside your students,
               demonstrate techniques, make corrections, and annotate their artwork
               without changing the original. Share assignments and invite students
               with a single link — no account needed.
             </p>
-            <a class="textlink" href="/create">Start an art lesson ↗</a>
+            <a data-copy="begin" class="textlink" href="/create">Start an art lesson ↗</a>
           </div>
           <div class="classroom">
-            <div class="classheader">
-              Draw a cube <span>Illustrative workspace</span>
+            <div data-copy="cube" class="classheader">
+              Draw a cube <span data-copy="example">Illustrative workspace</span>
             </div>
             <div class="classgrid">
               <div class="student">
-                <img
+                <img data-alt="top"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-1-8ec21b4f647997ac4d0c.webp"
                   alt="Cube with a brightly lit top face"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Alex<i aria-label="Online"></i></div>
+                <div class="studentfoot">Alex<i data-aria="connected" aria-label="Online"></i></div>
               </div>
               <div class="student">
-                <img
+                <img data-alt="below"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-2-3815bc6b1ab26f15f586.webp"
                   alt="Cube viewed from below"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Sam<i aria-label="Online"></i></div>
+                <div class="studentfoot">Sam<i data-aria="connected" aria-label="Online"></i></div>
               </div>
               <div class="student">
-                <img
+                <img data-alt="front"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-3-33c012316f23e44ac6d0.webp"
                   alt="Cube viewed almost straight on"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Maya<i aria-label="Online"></i></div>
+                <div class="studentfoot">Maya<i data-aria="connected" aria-label="Online"></i></div>
               </div>
               <div class="student">
-                <img
+                <img data-alt="left"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-4-15ae06c9e8c25c83e009.webp"
                   alt="Cube with a shaded left face"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Noah<i aria-label="Online"></i></div>
+                <div class="studentfoot">Noah<i data-aria="connected" aria-label="Online"></i></div>
               </div>
               <div class="student">
-                <img
+                <img data-alt="tilted"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-5-499dba2075f3ccd6e4af.webp"
                   alt="Tilted cube with three visible faces"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Zoe<i aria-label="Online"></i></div>
+                <div class="studentfoot">Zoe<i data-aria="connected" aria-label="Online"></i></div>
               </div>
               <div class="student">
-                <img
+                <img data-alt="two"
                   src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/pencil/worktrees/landing-cube-studies/apps/web/landing/assets/cube-study-6-5e5360c070ab055deaf9.webp"
                   alt="Cube with two visible faces"
                   width="480"
                   height="480"
                   loading="lazy"
                 />
-                <div class="studentfoot">Leo<i aria-label="Online"></i></div>
+                <div class="studentfoot">Leo<i data-aria="connected" aria-label="Online"></i></div>
               </div>
             </div>
-            <div class="classfooter">
+            <div data-copy="students" class="classfooter">
               Student drawings · individual workspaces
             </div>
           </div>
         </section>
 
         <section class="end">
-          <div class="eyebrow"><span class="dot"></span> Free public beta</div>
-          <h2>What will you <em>create?</em></h2>
-          <p>Open your studio. Make something. Tell us what you think.</p>
-          <a class="cta" href="/create">Start drawing ↗</a>
+          <div data-copy="beta" class="eyebrow"><span class="dot"></span> Free public beta</div>
+          <h2 data-copy="what">What will you <em data-copy="create">create?</em></h2>
+          <p data-copy="try">Open your studio. Make something. Tell us what you think.</p>
+          <a data-copy="finish" class="cta" href="/create">Start drawing ↗</a>
         </section>
       </main>
       <footer class="footer" id="footer">
         <a class="brand" href="#top">Grafetto</a><span>© 2026 Grafetto</span>
-        <nav class="socials" aria-label="Grafetto on social media">
+        <nav data-aria="social" class="socials" aria-label="Grafetto on social media">
           <!-- Brand marks from Simple Icons v13.21.0 (CC0). -->
-          <a hreflang="ru" href="https://t.me/grafetto" aria-label="Telegram" title="Telegram" target="_blank" rel="noopener noreferrer">
+          <a hidden hreflang="ru" href="https://t.me/grafetto" aria-label="Telegram" title="Telegram" target="_blank" rel="noopener noreferrer">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" /></svg>
           </a>
-          <a hreflang="ru" href="https://vk.ru/grafetto" aria-label="VK" title="VK" target="_blank" rel="noopener noreferrer">
+          <a hidden hreflang="ru" href="https://vk.ru/grafetto" aria-label="VK" title="VK" target="_blank" rel="noopener noreferrer">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="m9.489.004.729-.003h3.564l.73.003.914.01.433.007.418.011.403.014.388.016.374.021.36.025.345.03.333.033c1.74.196 2.933.616 3.833 1.516.9.9 1.32 2.092 1.516 3.833l.034.333.029.346.025.36.02.373.025.588.012.41.013.644.009.915.004.98-.001 3.313-.003.73-.01.914-.007.433-.011.418-.014.403-.016.388-.021.374-.025.36-.03.345-.033.333c-.196 1.74-.616 2.933-1.516 3.833-.9.9-2.092 1.32-3.833 1.516l-.333.034-.346.029-.36.025-.373.02-.588.025-.41.012-.644.013-.915.009-.98.004-3.313-.001-.73-.003-.914-.01-.433-.007-.418-.011-.403-.014-.388-.016-.374-.021-.36-.025-.345-.03-.333-.033c-1.74-.196-2.933-.616-3.833-1.516-.9-.9-1.32-2.092-1.516-3.833l-.034-.333-.029-.346-.025-.36-.02-.373-.025-.588-.012-.41-.013-.644-.009-.915-.004-.98.001-3.313.003-.73.01-.914.007-.433.011-.418.014-.403.016-.388.021-.374.025-.36.03-.345.033-.333c.196-1.74.616-2.933 1.516-3.833.9-.9 2.092-1.32 3.833-1.516l.333-.034.346-.029.36-.025.373-.02.588-.025.41-.012.644-.013.915-.009ZM6.79 7.3H4.05c.13 6.24 3.25 9.99 8.72 9.99h.31v-3.57c2.01.2 3.53 1.67 4.14 3.57h2.84c-.78-2.84-2.83-4.41-4.11-5.01 1.28-.74 3.08-2.54 3.51-4.98h-2.58c-.56 1.98-2.22 3.78-3.8 3.95V7.3H10.5v6.92c-1.6-.4-3.62-2.34-3.71-6.92Z" /></svg>
           </a>
           <a hreflang="en" href="https://www.youtube.com/@Grafetto" aria-label="YouTube" title="YouTube" target="_blank" rel="noopener noreferrer">
@@ -711,10 +713,10 @@
           </a>
         </nav>
         <div class="footerlinks">
-          <a href="/legal/privacy.html">Privacy</a
-          ><a href="/legal/terms.html">Terms</a
-          ><a href="/help/">Help</a
-          ><a href="mailto:i.pavluhin12@gmail.com">Feedback</a>
+          <a data-copy="privacy" href="/legal/privacy.html">Privacy</a
+          ><a data-copy="terms" href="/legal/terms.html">Terms</a
+          ><a data-copy="help" href="/help/">Help</a
+          ><a data-copy="feedback" href="mailto:i.pavluhin12@gmail.com">Feedback</a>
         </div>
       </footer>
     </div>

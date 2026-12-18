@@ -657,9 +657,8 @@ svg {
   height: 44px;
   border-radius: 50%;
 }
-html:not(:lang(ru)) .socials a[hreflang="ru"],
-html:not(:lang(en)) .socials a[hreflang="en"],
-html:not(:lang(en, ru)) .socials {
+.socials a[hidden],
+.socials[hidden] {
   display: none;
 }
 .socials a:hover,
@@ -911,4 +910,37 @@ html:not(:lang(en, ru)) .socials {
   .nav .cta {
     padding-inline: 8px;
   }
+}
+
+.language {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 6px;
+  min-height: 36px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.language:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+html:lang(ru) .hero h1 {
+  font-size: clamp(35px, 3.75vw, 60px);
+}
+@media (max-width: 960px) {
+  .navlinks { display: none; }
+}
+@media (max-width: 800px) {
+  html:lang(ru) .hero h1 { font-size: clamp(31px, 8.5vw, 62px); }
+  .footer { flex-wrap: wrap; }
+}
+@media (max-width: 540px) {
+  .nav .cta { display: none; }
+  .navend { gap: 14px; }
+}
+html:lang(ru) :is(h1, h2) {
+  letter-spacing: -0.035em;
+  line-height: 1.06;
 }
