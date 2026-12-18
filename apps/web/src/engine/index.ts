@@ -72,7 +72,7 @@ import { nanoid } from 'nanoid'
 import type { StampedWatercolorVersion, PaperType, Dab, ToolType, Operation, StrokeOperation, ImageImportOperation, LayerTransformMatrix, SelectionShape, ShapeGeometry, ShapeFrame, ShapeStroke, ShapeFill, LayerFilter } from '@grafetto/shared'
 import { DISPLAY_VERT, PAPER_COMPOSE_FRAG, WASH_REVEAL_FRAG, SCREEN_BLIT_FRAG } from './src/raster/shaders'
 import { washRevealHold, washRevealStep, washRevealRemaining } from './src/raster/washReveal'
-import { createProgram, getUniforms, createQuadBuffer, createFullscreenQuad } from './src/raster/utils'
+import { ShaderProgramError, createProgram, getUniforms, createQuadBuffer, createFullscreenQuad } from './src/raster/utils'
 import { PaperState } from './src/paper/PaperState'
 import { AccumulationBuffer } from './src/buffers/AccumulationBuffer'
 import { CheckpointStore, type Checkpoint } from './src/oplog/checkpointStore'
@@ -2000,7 +2000,23 @@ export class PencilEngine implements PencilEngineAPI {
    *  never read by any paint pass, never serialised, dropped with the tile. */
   private _washReveals = new Map<AccumulationBuffer, WashReveal>()
   private _revealTimer = 0
-  private _stampPuddlePipeline?: ReturnType<typeof createPuddlePipeline>
+  private _stampPuddlePipeline?: ReturnType<typeof createPuddlePipeline> | null
+
+  // Only the transition between wet and settled paint needs optical flow.
+  // Cache a driver rejection until context restore and use the same timed
+  // blend as oversized washes. The paint and drying passes stay mandatory.
+  private _prepareStampPresentation() {
+    if (this._stampPuddlePipeline === undefined) {
+      try { this._stampPuddlePipeline = createPuddlePipeline(this.gl, true) }
+      catch (error) {
+        if (!(error instanceof ShaderProgramError) || this.gl.isContextLost()) throw error
+        console.warn('Watercolor animation unavailable, using timed blend', error)
+        this._stampPuddlePipeline = null
+      }
+    }
+    return this._stampPuddlePipeline
+  }
+
   private readonly _stampSettles = new WeakMap<RibbonStrokeScratch, string | null>()
   private get _settle(): WatercolorSettleQueue['current'] { return this._settleQueue.current }
   /** (#536, §17.22) The live gesture's composite, deferred to the frame: the
@@ -4708,7 +4724,7 @@ export class PencilEngine implements PencilEngineAPI {
     })]
     if (descriptor.watercolor) programJobs.push(
       () => this._watercolorPasses.prepareStampWater(),
-      () => { this._stampPuddlePipeline ??= createPuddlePipeline(this.gl, true) },
+      () => this._prepareStampPresentation(),
     )
     if(beginCapability==='bristleSoak139')programJobs.push(()=>this._brush.prepareBristleSoak(descriptor))
     if(beginCapability==='filterSmudge147')programJobs.push(()=>this._brush.prepareFilterSmudge147(descriptor))
@@ -11423,8 +11439,9 @@ export class PencilEngine implements PencilEngineAPI {
         const height = Math.max(...stampCopies.map(copy => copy.bottom + copy.rect[3])) - bottom
         // Very large washes use the common blend clock without holding a
         // second page-sized set of full-resolution animation textures.
-        if (width <= 3072 && height <= 3072 && width * height <= 4 * 1024 * 1024) {
-          const pipeline = this._stampPuddlePipeline ??= createPuddlePipeline(this.gl, true)
+        const pipeline = width <= 3072 && height <= 3072 && width * height <= 4 * 1024 * 1024
+          ? this._prepareStampPresentation() : null
+        if (pipeline) {
           const presentation = createPuddlePresentation(this.gl, { width, height }, { pipeline })
           const region = this._revealPoolAcquire(width, height)
           const water = this._revealPoolAcquire(width, height)

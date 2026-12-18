@@ -183,3 +183,38 @@ test('crossing wet strokes share one morph across the tile corner', async ({ pag
   expect(glError).toBe(0)
   expect(errors).toEqual([])
 })
+
+test('watercolor still paints and dries when the GPU rejects the flow shader', async ({ page }) => {
+  test.skip(!process.env.GRAFETTO_BRUSH_LIBRARY_DIR, 'Requires the operator Bristles-4 Glaze catalog')
+  test.setTimeout(150_000)
+  await createRoom(page, 'E2E watercolor shader fallback')
+  await waitForRoomReady(page)
+  await page.evaluate(() => {
+    const gl = Reflect.get(window.__engine!, 'gl') as WebGLRenderingContext
+    const original = gl.shaderSource.bind(gl)
+    gl.shaderSource = (shader, source) => {
+      if (source.includes('float errorAt(')) {
+        document.body.dataset.flowFailures = String(Number(document.body.dataset.flowFailures ?? 0) + 1)
+        source = '#error unsupported flow shader\n' + source
+      }
+      original(shader, source)
+    }
+  })
+  await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Акварель · Bristles-4 Glaze', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-flow-failures', '1')
+  await expect(page.getByText('Water', { exact: true })).toBeVisible()
+  await setBrushSize(page, 65)
+  const box = (await page.locator('canvas').first().boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 24, { steps: 8 })
+  await page.mouse.up()
+  const wet = () => page.evaluate(() => window.__engine!.getWatercolorPerf().wetCells)
+  await expect.poll(wet).toBeGreaterThan(0)
+  await page.getByRole('button', { name: /Dry everything|Высушить всё/ }).click()
+  await expect.poll(wet, { timeout: 45_000 }).toBe(0)
+  const stroke = (await operations(page)).find(op => op.type === 'stroke')!
+  await expect.poll(async () => (await inkHashes(page, stroke.layerId)).length).toBeGreaterThan(0)
+  await expect(page.locator('body')).toHaveAttribute('data-flow-failures', '1')
+})
