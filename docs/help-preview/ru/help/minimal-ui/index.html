@@ -6,6 +6,11 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/help/style.css">
 <script defer src="/help/screenshots.js"></script>
+<style>
+.gesture-demo{max-width:min(29rem,38vh);margin-inline:auto;text-align:center}
+.gesture-demo button{font:inherit;font-size:.88rem;color:var(--accent);background:none;border:1px solid var(--rule);border-radius:.7rem;min-height:44px;padding:.45rem 1rem;margin-top:.65rem;cursor:pointer}
+@media print{.gesture-demo button{display:none}}
+</style>
 </head><body>
 <nav><a href="/">Grafetto</a><a href="/ru/help/">Справка</a></nav>
 <main>
@@ -17,10 +22,13 @@
 <li><a href="#trouble">Если панели остались на месте</a></li></ul>
 <h2 id="toggle">Скрыть панели на время рисования</h2>
 <p>Откройте проект и выберите карандаш. На планшете дважды быстро коснитесь одного места на холсте одним пальцем. Это стандартный жест.</p>
-<figure><a data-en="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/en-full-7e0970546f9ae1b5a5ce.png" href="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-full-f88ebeb4c2d5bef15936.png"><img width="900" height="1600" src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-full-f88ebeb4c2d5bef15936.png" alt="Вид редактора со списком слоёв справа"></a>
-<figcaption>До двойного касания часть холста закрыта списком слоёв.</figcaption></figure>
-<figure><a data-en="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/en-edge-978debbdd4333cf55554.png" href="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-edge-3882eae9e3b6f60c94e8.png"><img width="900" height="1600" src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-edge-3882eae9e3b6f60c94e8.png" alt="Холст с двумя ползунками и круглой панелью"></a>
-<figcaption>После двойного касания у правого края можно рисовать. Масштаб тот же.</figcaption></figure>
+<figure class="gesture-demo">
+<a href="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/help-webp-1912/ru-toggle-4392a2af8f48fab43e02.webp" data-en="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/help-webp-1912/en-toggle-5049e33e7f1ba38aea91.webp"
+   data-still="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-edge-3882eae9e3b6f60c94e8.png" data-still-en="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/en-edge-978debbdd4333cf55554.png">
+<img width="900" height="1600" src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/ui-review-1912/ru-edge-3882eae9e3b6f60c94e8.png" alt="После двух касаний список слоёв исчезает, после следующих двух появляется снова."></a>
+<figcaption>Два быстрых касания скрывают панели, ещё два возвращают их.</figcaption>
+<button type="button" hidden data-play="Смотреть анимацию" data-stop="Остановить анимацию"></button>
+</figure>
 <p>Продолжайте рисовать пером. Два ползунка у края экрана меняют размер кисти и непрозрачность. Чтобы вернуть панели, повторите тот же жест.</p>
 <p>Если работаете с клавиатурой, нажмите <kbd>Tab</kbd>, когда фокус на холсте. Повторное нажатие вернёт панели.</p>
 <h2 id="gesture">Настроить жест на планшете</h2>
