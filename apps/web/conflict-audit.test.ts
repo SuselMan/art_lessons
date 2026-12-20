@@ -1,19 +1,19 @@
 // Audit probes for docs/qa/conflict-audit.md. Keep fixture checks outside
 // expected failures so a broken setup cannot masquerade as reproduction.
-import { createLostWorkBatcher, isRecoverableContentOp } from './web/src/pages/Room/net/lostWork'
-import { Outbox } from './web/src/pages/Room/net/outbox'
-import { createInMemoryOutboxStorage } from './web/src/pages/Room/net/outboxStorage'
-import { isLocalIslandSafe } from './web/src/pages/Room/net/optimism'
+import { createLostWorkBatcher, isRecoverableContentOp } from './src/pages/Room/net/lostWork'
+import { Outbox } from './src/pages/Room/net/outbox'
+import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
+import { isLocalIslandSafe } from './src/pages/Room/net/optimism'
 import { beforeAll, expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
-import { createTestEngine, fillStroke, hasLayerBuffer, makeLayerAdd, readLayerPixels } from './web/src/engine/testing/engineTestUtils'
-import { operationRejectReason } from './server/src/rooms/operationGate'
-import { buildStructuralLog, deriveLayerIds } from './server/src/rooms/structuralLog'
-import { checkStrokeUndoExpiry } from './server/src/rooms/strokeUndoExpiry'
+import { createTestEngine, fillStroke, hasLayerBuffer, makeLayerAdd, readLayerPixels } from './src/engine/testing/engineTestUtils'
+import { operationRejectReason } from '../server/src/rooms/operationGate'
+import { buildStructuralLog, deriveLayerIds } from '../server/src/rooms/structuralLog'
+import { checkStrokeUndoExpiry } from '../server/src/rooms/strokeUndoExpiry'
 
 const rooms = vi.hoisted(() => new Map())
-vi.mock('./server/src/rooms/roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
-vi.mock('./server/src/db/prisma.js', () => ({ prisma: {} }))
+vi.mock('../server/src/rooms/roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
+vi.mock('../server/src/db/prisma.js', () => ({ prisma: {} }))
 
 const lesson = {
   room: { ownerId: 'A' }, participants: new Map([['A', { role: 'owner' as const }], ['B', { role: 'member' as const }]]),
@@ -47,17 +47,20 @@ beforeAll(async () => {
   const accepted = !operationRejectReason(board(history), lesson, 'A', undo)
     && Array.isArray(await checkStrokeUndoExpiry('room', undo))
   if (accepted) b.appendOperation({ ...undo, seq: 3 }, 'remote')
-  visible = hasLayerBuffer(b, 'L')
-  const current = board(accepted ? [...history, undo] : history)
-  lateStrokeProtected = current.aliveIds.has('L')
-    || operationRejectReason(current, lesson, 'B', fillStroke('B', 'L', 2, 2, 1)) === 'target_gone'
+  visible = hasLayerBuffer(b, 'L') && !!readLayerPixels(b, 'L')?.some(value => value > 0)
+
+  // Reverse order: the server has already applied Undo to an empty layer.
+  // This must still exercise the missing target after stale Undo is fixed.
+  const current = board([add, { ...undo, seq: 2 }])
+  expect(current.aliveIds.has('L')).toBe(false)
+  lateStrokeProtected = operationRejectReason(current, lesson, 'B', fillStroke('B', 'L', 2, 2, 1)) === 'target_gone'
 
   const dry: Operation = { type: 'paper_dry', userId: 'A', id: 'dry', timestamp: 5 }
   a.appendOperation(dry)
   a.redo()
   const redo = outgoing.find(op => op.type === 'operation_redo')
   const server = board(redo ? [add, undo, dry, redo] : [add, undo, dry])
-  redoAgrees = server.aliveIds.has('L') === hasLayerBuffer(a, 'L')
+  redoAgrees = !!redo && server.aliveIds.has('L') && hasLayerBuffer(a, 'L')
 })
 
 it.fails('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
