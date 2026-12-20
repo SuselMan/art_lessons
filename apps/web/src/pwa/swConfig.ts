@@ -42,6 +42,9 @@ export const precacheConfig: Pick<InjectManifestConfig, 'globPatterns' | 'globIg
   // navigation is normally answered with — see APP_SHELL_FALLBACK.
   globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}', 'paper/*.preview'],
   globIgnores: [
+    // The standalone help center is read online, one article at a time.
+    'help/**/*',
+    'ru/help/**/*',
     // The bake's textures. `paper/*.paper` rather than `paper/**` — the
     // previews matched above are wanted, these are not.
     'paper/*.paper',

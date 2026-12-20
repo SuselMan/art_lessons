@@ -52,6 +52,12 @@ const isPrecached = (path: string) => anyPatternTakes(path) && !anyIgnoreDrops(p
 const routeMatching = (href: string) => runtimeRoutes.find((route) => route.match(new URL(href)))
 
 describe('service worker precache', () => {
+  it('does not download the entire help center when installing the editor', () => {
+    for (const path of ['help/index.html', 'ru/help/first-drawing/index.html', 'help/search.js']) {
+      expect(isPrecached(path)).toBe(false)
+    }
+  })
+
   it('would actually catch the regression it is guarding against', () => {
     // Without this the suite could pass on a broken matcher that answers
     // "no" to everything. `**/*` is the default these configs ship with and
