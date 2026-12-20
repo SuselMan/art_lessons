@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202024" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Справка Grafetto</title>
 <meta name="description" content="Как рисовать в Grafetto, настроить кисти и слои, пригласить соавтора, провести урок и скачать готовый рисунок.">
 <link rel="canonical" href="https://grafetto.com/ru/help/">
@@ -13,17 +17,31 @@
 <meta property="og:url" content="https://grafetto.com/ru/help/">
 <meta property="og:locale" content="ru_RU">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","headline":"Справка Grafetto","description":"Как рисовать в Grafetto, настроить кисти и слои, пригласить соавтора, провести урок и скачать готовый рисунок.","inLanguage":"ru","url":"https://grafetto.com/ru/help/","publisher":{"@type":"Organization","name":"Grafetto","url":"https://grafetto.com/"}}</script>
-<link rel="stylesheet" href="/help/style.css">
+<script src="/help/reader.js?v=6eee7e1e4fe9"></script>
+<link rel="stylesheet" href="/help/style.css?v=d52795149c1d">
 <script defer src="/growth.js" data-stage="help"></script>
-<script defer src="/help/search.js"></script>
+<script defer src="/help/search.js?v=97d6286b6d01"></script>
 </head><body>
-<nav><a href="/ru/">Grafetto</a><a href="/ru/help/">Справка</a><a lang="en" href="/help/">English</a></nav>
-<main>
+<header><nav>
+<a class="brand" href="/ru/help/"><img src="/favicon.svg" width="32" height="32" alt="Grafetto"> Справка</a>
+<a class="language" lang="en" hreflang="en" aria-label="English" href="/help/"><span>English</span><abbr aria-hidden="true">EN</abbr></a>
+<a class="back" href="/ru/">В Grafetto</a>
+</nav></header>
+<main class="catalog">
 <h1>Справка Grafetto</h1>
-<input type="search" hidden aria-label="Поиск по справке" placeholder="Поиск по справке">
+<div class="search" hidden><input type="search" aria-label="Поиск по справке" placeholder="Поиск по справке"></div>
 <output hidden>Ничего не найдено. Попробуйте другое слово.</output>
-<div class="jump"><a href="#start">Начало работы</a><a href="#interface">Интерфейс и управление</a><a href="#tools">Инструменты и кисти</a><a href="#color">Цвет и заливка</a><a href="#canvas">Холст, слои и выделение</a><a href="#collaboration">Совместное рисование</a><a href="#lessons">Групповые уроки</a><a href="#projects">Проекты и экспорт</a><a href="#troubleshooting">Решение проблем</a></div>
-<section id="start"><h2>Начало работы</h2>
+<div class="directory">
+<details class="jump"><summary>Разделы справки</summary><ul><li><a href="#start">Начало работы</a></li>
+<li><a href="#interface">Интерфейс и управление</a></li>
+<li><a href="#tools">Инструменты и кисти</a></li>
+<li><a href="#color">Цвет и заливка</a></li>
+<li><a href="#canvas">Холст, слои и выделение</a></li>
+<li><a href="#collaboration">Совместное рисование</a></li>
+<li><a href="#lessons">Групповые уроки</a></li>
+<li><a href="#projects">Проекты и экспорт</a></li>
+<li><a href="#troubleshooting">Решение проблем</a></li></ul></details>
+<div class="results"><section id="start"><h2>Начало работы</h2>
 <article data-keywords="Начало работы начать рисовать сохранить Создайте проект и попробуйте рисовать карандашом. Вы сможете скачать рисунок в формате PNG, а затем продолжить работу в том же проекте. #### Какую бумагу и размер выбрать #### Как сделать первый штрих #### Как исправить штрих #### Как скачать рисунок в формате PNG"><a href="/ru/help/first-drawing/">Как начать рисовать и скачать рисунок в PNG</a></article>
 <article data-keywords="Начало работы  В центре редактора находится холст. По бокам расположены инструменты и настройки. Если вы рисуете левой рукой, откройте Меню → Настройки → Основные и в разделе Ведущая рука выберите Левша. Панели поменяются местами. #### Что находится над холстом #### Где менять параметры кисти #### Как открыть и свернуть боковую панель #### Как узнать, сохранился ли рисунок"><a href="/ru/help/workspace/">Как устроен редактор</a></article>
 <article data-keywords="Начало работы  Продолжить работу можно из списка проектов или по ссылке на сам рисунок. Ссылка особенно удобна, если вас пригласил другой художник. #### Где найти рисунок в списке проектов #### Как вернуться по ссылке #### Что делать, если список пуст"><a href="/ru/help/reopen/">Как снова открыть свой проект</a></article>
@@ -117,7 +135,7 @@
 <article data-keywords="Решение проблем  Если холст не появился, найдите заголовок сообщения об ошибке. По нему можно выбрать, что перезапустить. #### Что делать, если бумага не загрузилась #### Что делать, если браузеру недоступен WebGL #### Как вернуть изображение после сбоя графики #### Что делать, если ошибка повторяется"><a href="/ru/help/graphics/">Холст не открывается или пропало изображение</a></article>
 <article data-keywords="Решение проблем  Сначала уточните, у кого пропал звук. Если собеседники слышат вас, проверяйте воспроизведение. Если молчит только ваш микрофон, начните с разрешений браузера. #### Как разрешить доступ к микрофону #### Что делать, если вас не слышно или не слышно других #### Где выбрать микрофон и наушники"><a href="/ru/help/audio-help/">В голосовом чате нет звука</a></article>
 <article data-keywords="Решение проблем  Если на двух устройствах Grafetto выглядит по-разному или у вас нет недавно добавленной команды, сравните номера сборок на обоих устройствах. #### Где посмотреть номер версии #### Как проверить наличие обновлений #### Как установить обновление и вернуться к рисунку"><a href="/ru/help/update/">Как проверить версию и обновить Grafetto</a></article>
-<article data-keywords="Решение проблем  Опишите один случай, который можно повторить. Например, если на планшете исчезает панель после поворота экрана, укажите, какая панель была открыта и как вы держали устройство. #### Как сообщить об ошибке или предложить идею #### Что поможет повторить ошибку #### Какие данные получит команда Grafetto #### Как узнать, что сообщение отправлено"><a href="/ru/help/feedback/">Как сообщить о проблеме</a></article></section>
+<article data-keywords="Решение проблем  Опишите один случай, который можно повторить. Например, если на планшете исчезает панель после поворота экрана, укажите, какая панель была открыта и как вы держали устройство. #### Как сообщить об ошибке или предложить идею #### Что поможет повторить ошибку #### Какие данные получит команда Grafetto #### Как узнать, что сообщение отправлено"><a href="/ru/help/feedback/">Как сообщить о проблеме</a></article></section></div></div>
 </main>
 <footer><a href="/create">Открыть Grafetto →</a><a href="/legal/privacy.html">Конфиденциальность</a></footer>
 </body></html>

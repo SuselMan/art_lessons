@@ -1,11 +1,17 @@
 // Run after vite build. Serve only build artifacts via Playwright routing.
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 const dist = new URL('../dist/', import.meta.url)
 const origin = 'https://grafetto.com'
 const urls = [...readFileSync(new URL('sitemap.xml', dist), 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1])
+function helpAsset(name) {
+  const path = 'help/' + name
+  const version = createHash('sha256').update(readFileSync(new URL(path, dist))).digest('hex').slice(0, 12)
+  return '/' + path + '?v=' + version
+}
 const browser = await chromium.launch({ args: ['--no-sandbox'] })
 try {
   for (const javaScriptEnabled of [false, true]) {
@@ -35,6 +41,14 @@ try {
       assert.equal(schema.inLanguage, ru ? 'ru' : 'en')
       assert((await page.locator('meta[name=description]').getAttribute('content')).length > 40)
       assert.equal(/[а-яё]/i.test(await page.locator('h1').innerText()), ru)
+      if (enUrl.startsWith(origin + '/help/')) {
+        // An older installed worker may still serve the unversioned assets.
+        const script = enUrl === origin + '/help/' ? 'search.js' : 'screenshots.js'
+        const assets = await page.locator('link[rel=stylesheet],script[src^="/help/"]').evaluateAll(
+          nodes => nodes.map(node => node.getAttribute('href') ?? node.getAttribute('src'))
+        )
+        assert.deepEqual(assets.sort(), ['style.css', 'reader.js', script].map(helpAsset).sort(), url)
+      }
       if (enUrl === origin + '/') {
         assert.equal(await page.locator('[data-copy=help]').getAttribute('href'), new URL(url).pathname+'help/')
         if (!javaScriptEnabled) assert(await page.locator('[data-language-link]').isVisible())

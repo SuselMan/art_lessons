@@ -12,12 +12,13 @@ function search() {
   let found = false
   for (const {section, jump, rows} of sections) {
     for (const {element, text} of rows) element.hidden = !words.every(word => text.includes(word))
-    section.hidden = jump.hidden = rows.every(row => row.element.hidden)
+    section.hidden = jump.parentElement.hidden = rows.every(row => row.element.hidden)
     if (!section.hidden) found = true
   }
   document.querySelector('output').hidden = found
+  document.querySelector('.directory').hidden = !found
 }
-field.hidden = false
+field.parentElement.hidden = false
 field.addEventListener('input', search)
 window.addEventListener('pageshow', search)
 search()

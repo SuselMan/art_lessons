@@ -127,6 +127,7 @@ export const ru: Dictionary = {
 
   // ── навигация ──────────────────────────────────────────────────────────
   'nav.logIn': 'Войти',
+  'nav.help': 'Справка',
   'nav.myLessons': 'Мои проекты',
   'nav.logOut': 'Выйти',
   'nav.settings': 'Настройки',

@@ -13,6 +13,7 @@
    (see its doc comment) — hence `fixed` and no left/right edge rules here. The
    z-index has to beat the editor's own panels, which the menu overhangs. */
 .menu {
+  overflow-y: auto;
   position: fixed;
   z-index: var(--z-popup);
   display: flex;

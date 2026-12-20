@@ -61,6 +61,17 @@
   transition: color var(--duration-fast);
 }
 
-.link:hover {
-  color: var(--color-accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .link:hover { color: var(--color-accent-border); }
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-accent-border);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .nav { gap: var(--space-8); }
+  .identity { padding-inline: var(--space-4); gap: var(--space-2); }
+  .identityName { display: none; }
 }

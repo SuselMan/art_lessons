@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202024" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Кто видит работы учеников · Grafetto</title>
 <meta name="description" content="Учитель выбирает, могут ли ученики открывать работы одноклассников. По умолчанию каждой работой занимаются сам ученик и учитель.">
 <link rel="canonical" href="https://grafetto.com/ru/help/show-work/">
@@ -13,16 +17,22 @@
 <meta property="og:url" content="https://grafetto.com/ru/help/show-work/">
 <meta property="og:locale" content="ru_RU">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Кто видит работы учеников","description":"Учитель выбирает, могут ли ученики открывать работы одноклассников. По умолчанию каждой работой занимаются сам ученик и учитель.","inLanguage":"ru","url":"https://grafetto.com/ru/help/show-work/","publisher":{"@type":"Organization","name":"Grafetto","url":"https://grafetto.com/"},"isPartOf":{"@type":"CollectionPage","url":"https://grafetto.com/ru/help/","name":"Справка"}}</script>
-<link rel="stylesheet" href="/help/style.css">
+<script src="/help/reader.js?v=6eee7e1e4fe9"></script>
+<link rel="stylesheet" href="/help/style.css?v=d52795149c1d">
 <script defer src="/growth.js" data-stage="help"></script>
-<script defer src="/help/screenshots.js"></script>
+<script defer src="/help/screenshots.js?v=505ce954d693"></script>
 </head><body>
-<nav><a href="/ru/">Grafetto</a><a href="/ru/help/">Справка</a><a lang="en" href="/help/show-work/">English</a></nav>
-<main>
-<a class="section" href="/ru/help/#lessons">Групповые уроки</a>
+<header><nav>
+<a class="brand" href="/ru/help/"><img src="/favicon.svg" width="32" height="32" alt="Grafetto"> Справка</a>
+<a class="language" lang="en" hreflang="en" aria-label="English" href="/help/show-work/"><span>English</span><abbr aria-hidden="true">EN</abbr></a>
+<a class="back" href="/ru/">В Grafetto</a>
+</nav></header>
+<main class="guide">
+<div class="intro"><a class="section" href="/ru/help/#lessons">Групповые уроки</a>
 <h1>Кто видит работы учеников</h1>
 <p>Учитель выбирает, могут ли ученики открывать работы одноклассников. По умолчанию каждой работой занимаются сам ученик и учитель.</p>
-<ul class="topics"><li><a href="#step-1">Как выбрать, кто увидит работы учеников</a></li><li><a href="#step-2">Как изменить доступ во время урока</a></li><li><a href="#step-3">Кто может рисовать на доске ученика</a></li></ul>
+</div>
+<div class="reading"><details class="contents"><summary>В этой статье</summary><ul class="topics"><li><a href="#step-1">Как выбрать, кто увидит работы учеников</a></li><li><a href="#step-2">Как изменить доступ во время урока</a></li><li><a href="#step-3">Кто может рисовать на доске ученика</a></li></ul></details><div class="copy">
 <h2 id="step-1">Как выбрать, кто увидит работы учеников</h2>
 <p>При создании проекта откройте <strong>Инструменты → Работа в классе</strong>. Оставьте <strong>Ученики видят работы друг друга</strong> выключенным, если планируете индивидуальные разборы.</p>
 <figure style="max-width:1280px"><a href="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/manual/ru-toolset-26daf91e1ec33d1c0d5b.png"><img width="1280" height="840" loading="lazy" src="https://pecni-shared-media.i-pavluhin12.workers.dev/ilya/grafetto-growth/worktrees/studio/screens/manual/ru-toolset-26daf91e1ec33d1c0d5b.png" alt="Настройка видимости работ в разделе «Работа в классе»"><svg viewBox="0 0 1280 840" aria-hidden="true" focusable="false" fill="#8026df" stroke="white" stroke-width="2.3" stroke-linejoin="round"><path transform="translate(830 792) rotate(0) scale(2.645)" d="M0 0 -18 -11 -18 -4.5 -44 -4.5 -44 4.5 -18 4.5 -18 11 Z"></path></svg></a><figcaption>Настройка видимости работ в разделе «Работа в классе»</figcaption></figure>
@@ -31,7 +41,7 @@
 <h2 id="step-3">Кто может рисовать на доске ученика</h2>
 <p>Когда просмотр включён, одноклассники могут открыть чужую работу. Рисовать на ней по-прежнему могут только автор и учитель. Если видите надпись <strong>можно смотреть, рисовать нельзя</strong>, вернитесь к своей работе, чтобы продолжить упражнение.</p>
 <p class="revision" data-version="2026.12.18-ca9c8b4" data-commit="ca9c8b4e117f68d5679e1a23a083ed73a495ec44">Сверено с Grafetto 2026.12.18-ca9c8b4 · коммит <code>ca9c8b4e1</code> · <time datetime="2026-12-19">19.12.2026</time></p>
-<h2>По теме</h2><ul class="topics"><li><a href="/ru/help/gather/">Как позвать класс на доску или к работе ученика</a></li><li><a href="/ru/help/assignments/">Как раздать задание</a></li></ul>
+<h2>По теме</h2><ul class="topics"><li><a href="/ru/help/gather/">Как позвать класс на доску или к работе ученика</a></li><li><a href="/ru/help/assignments/">Как раздать задание</a></li></ul></div></div>
 </main>
 <footer><a href="/create">Открыть Grafetto →</a><a href="/legal/privacy.html">Конфиденциальность</a></footer>
 </body></html>

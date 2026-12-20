@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f7f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202024" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Grafetto Help</title>
 <meta name="description" content="Learn how to draw in Grafetto, set up brushes and layers, invite collaborators, teach a class and export your artwork.">
 <link rel="canonical" href="https://grafetto.com/help/">
@@ -13,17 +17,31 @@
 <meta property="og:url" content="https://grafetto.com/help/">
 <meta property="og:locale" content="en_US">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","headline":"Grafetto Help","description":"Learn how to draw in Grafetto, set up brushes and layers, invite collaborators, teach a class and export your artwork.","inLanguage":"en","url":"https://grafetto.com/help/","publisher":{"@type":"Organization","name":"Grafetto","url":"https://grafetto.com/"}}</script>
-<link rel="stylesheet" href="/help/style.css">
+<script src="/help/reader.js?v=6eee7e1e4fe9"></script>
+<link rel="stylesheet" href="/help/style.css?v=d52795149c1d">
 <script defer src="/growth.js" data-stage="help"></script>
-<script defer src="/help/search.js"></script>
+<script defer src="/help/search.js?v=97d6286b6d01"></script>
 </head><body>
-<nav><a href="/">Grafetto</a><a href="/help/">Help</a><a lang="ru" href="/ru/help/">Русский</a></nav>
-<main>
+<header><nav>
+<a class="brand" href="/help/"><img src="/favicon.svg" width="32" height="32" alt="Grafetto"> Help</a>
+<a class="language" lang="ru" hreflang="ru" aria-label="Русский" href="/ru/help/"><span>Русский</span><abbr aria-hidden="true">RU</abbr></a>
+<a class="back" href="/">To Grafetto</a>
+</nav></header>
+<main class="catalog">
 <h1>Grafetto Help</h1>
-<input type="search" hidden aria-label="Search help" placeholder="Search help">
+<div class="search" hidden><input type="search" aria-label="Search help" placeholder="Search help"></div>
 <output hidden>No matches. Try another word.</output>
-<div class="jump"><a href="#start">Getting started</a><a href="#interface">Interface and controls</a><a href="#tools">Tools and brushes</a><a href="#color">Color and fill</a><a href="#canvas">Canvas, layers and selections</a><a href="#collaboration">Drawing together</a><a href="#lessons">Group lessons</a><a href="#projects">Projects and export</a><a href="#troubleshooting">Troubleshooting</a></div>
-<section id="start"><h2>Getting started</h2>
+<div class="directory">
+<details class="jump"><summary>Help topics</summary><ul><li><a href="#start">Getting started</a></li>
+<li><a href="#interface">Interface and controls</a></li>
+<li><a href="#tools">Tools and brushes</a></li>
+<li><a href="#color">Color and fill</a></li>
+<li><a href="#canvas">Canvas, layers and selections</a></li>
+<li><a href="#collaboration">Drawing together</a></li>
+<li><a href="#lessons">Group lessons</a></li>
+<li><a href="#projects">Projects and export</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li></ul></details>
+<div class="results"><section id="start"><h2>Getting started</h2>
 <article data-keywords="Getting started  Create a project and try the pencil. Download your drawing as a PNG, then keep working in the same project. #### Choose the paper and canvas size #### Make your first stroke #### Fix a stroke #### Download your drawing as a PNG"><a href="/help/first-drawing/">Draw your first strokes and download a PNG</a></article>
 <article data-keywords="Getting started  The canvas sits in the center of the editor, with tools and settings along the sides. If you draw left-handed, open Menu → Settings → General and under Drawing hand choose Left-handed. The panels will swap sides. #### What's above the canvas #### Where to change brush settings #### Open and collapse the side panel #### Check whether your drawing is saved"><a href="/help/workspace/">How the editor is organized</a></article>
 <article data-keywords="Getting started  You can continue from the project list or from a link to the drawing itself. The link is especially handy when another artist invited you. #### Find your drawing in the project list #### Open a project from a link #### If the list is empty"><a href="/help/reopen/">Reopen your project</a></article>
@@ -117,7 +135,7 @@
 <article data-keywords="Troubleshooting  If the canvas does not appear, find the title of the error message. It tells you what to restart. #### What to do if the paper did not load #### What to do if WebGL is not available to the browser #### Bring the image back after a graphics failure #### What to do if the error keeps coming back"><a href="/help/graphics/">The canvas does not open, or the image is gone</a></article>
 <article data-keywords="Troubleshooting  First work out whose sound is missing. If the others can hear you, check playback. If only your microphone is silent, start with the browser permissions. #### Allow access to the microphone #### What to do if nobody can hear you, or you cannot hear them #### Where to choose the microphone and headphones"><a href="/help/audio-help/">There is no sound in the voice chat</a></article>
 <article data-keywords="Troubleshooting  If Grafetto looks different on two devices, or a command you heard about is missing, compare the build numbers on both devices. #### Where to find the version number #### Check for updates #### Install the update and get back to the drawing"><a href="/help/update/">Check the version and update Grafetto</a></article>
-<article data-keywords="Troubleshooting  Describe one case that can be repeated. For example, if a panel disappears on a tablet after you rotate the screen, say which panel was open and how you were holding the device. #### Report a bug or suggest an idea #### What helps to reproduce the bug #### What data the Grafetto team receives #### How to know the message was sent"><a href="/help/feedback/">Report a problem</a></article></section>
+<article data-keywords="Troubleshooting  Describe one case that can be repeated. For example, if a panel disappears on a tablet after you rotate the screen, say which panel was open and how you were holding the device. #### Report a bug or suggest an idea #### What helps to reproduce the bug #### What data the Grafetto team receives #### How to know the message was sent"><a href="/help/feedback/">Report a problem</a></article></section></div></div>
 </main>
 <footer><a href="/create">Open Grafetto →</a><a href="/legal/privacy.html">Privacy</a></footer>
 </body></html>

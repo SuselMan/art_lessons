@@ -53,7 +53,7 @@ const routeMatching = (href: string) => runtimeRoutes.find((route) => route.matc
 
 describe('service worker precache', () => {
   it('does not download the entire help center when installing the editor', () => {
-    for (const path of ['help/index.html', 'ru/help/first-drawing/index.html', 'help/search.js']) {
+    for (const path of ['help/index.html', 'ru/help/first-drawing/index.html', 'help/search.js', 'help/style.css', 'help/reader.js', 'help/screenshots.js', 'help/symbols.woff2']) {
       expect(isPrecached(path)).toBe(false)
     }
   })

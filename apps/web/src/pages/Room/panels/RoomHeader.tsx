@@ -7,7 +7,7 @@ import { Logo } from '../../../components/Logo'
 import { Menu, type MenuAction } from '../../../components/Menu'
 import { useConfirmDialog } from '../../../components/ConfirmDialog/useConfirmDialog'
 import type { PencilEngineAPI } from '../../../engine'
-import { useT } from '../../../i18n'
+import { useLocale, useT } from '../../../i18n'
 import { renameRoom } from '../../../lib/api/api'
 import {
   isFullscreenSupported, subscribeFullscreenChange, toggleFullscreen as toggleFullscreenOn,
@@ -80,6 +80,7 @@ export function RoomHeader({
   openSettings,
 }: RoomHeaderProps): React.JSX.Element | null {
   const t = useT()
+  const locale = useLocale()
   useEffect(() => {
     if (roomContentReady) window.dispatchEvent(new Event('grafetto:editor'))
   }, [roomContentReady])
@@ -473,6 +474,8 @@ export function RoomHeader({
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
+            // Keep the live canvas and voice session open while reading.
+            { label: t('nav.help'), icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
             { label: t('feedback.title'), icon: 'info', onClick: () => openFeedback(connected) },
             { label: t('room.settings'), icon: 'settings', onClick: openSettings },
             // The same exit as the wordmark, confirmation dialog included —

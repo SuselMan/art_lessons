@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { isLoggedIn, useAuth } from '../../lib/api/authState'
 import { logout } from '../../lib/api/api'
-import { useT } from '../../i18n'
+import { useLocale, useT } from '../../i18n'
 import { Icon } from '../Icon'
 import { Menu } from '../Menu'
 import styles from './AccountNav.module.css'
@@ -16,6 +16,9 @@ export function AccountNav() {
   const { me, loading, refetch } = useAuth()
   const navigate = useNavigate()
   const t = useT()
+  const locale = useLocale()
+  // Public help is a static document outside the app router.
+  const help = <a className={styles.link} href={locale === 'ru' ? '/ru/help/' : '/help/'}>{t('nav.help')}</a>
 
   async function handleLogout() {
     await logout()
@@ -35,6 +38,7 @@ export function AccountNav() {
             holds it hangs off the username, and there is no username yet — and
             the language choice is exactly the thing someone may need before
             they can read the sign-up form. */}
+        {help}
         <Link className={styles.link} to="/settings">{t('nav.settings')}</Link>
       </nav>
     )
@@ -47,6 +51,7 @@ export function AccountNav() {
       {/* No "new project" link here on purpose: creating one is an action of
           the projects list, and it already carries its own button there. */}
       <Link className={styles.link} to="/my-lessons">{t('nav.myLessons')}</Link>
+      {help}
       <Menu
         triggerClassName={styles.identity}
         triggerLabel={displayName}

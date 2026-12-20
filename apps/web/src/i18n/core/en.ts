@@ -147,6 +147,7 @@ export const en = {
 
   // ── account navigation ─────────────────────────────────────────────────
   'nav.logIn': 'Log in',
+  'nav.help': 'Help',
   'nav.myLessons': 'My Projects',
   'nav.logOut': 'Log out',
   'nav.settings': 'Settings',

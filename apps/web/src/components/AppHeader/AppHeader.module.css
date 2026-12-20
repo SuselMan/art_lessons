@@ -44,3 +44,10 @@
   outline: 2px solid var(--color-accent-hover);
   outline-offset: 4px;
 }
+
+@media (max-width: 480px) {
+  .header {
+    gap: var(--space-6);
+    padding-inline: var(--space-10);
+  }
+}
