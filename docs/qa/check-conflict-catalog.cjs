@@ -95,6 +95,14 @@ for (const long of [false,true]) {
   }
   assert.match(decide(21,14,long).why,/слияние целиком/)
   assert.match(decide(21,15,long).why,/сохранить всю папку/)
+  for (let x=0;x<10;x++) {
+    const fill=decide(x,4,long)
+    assert.equal(fill.mode,long?3:1)
+    assert.match(fill.why,/записанную область заливки/)
+    assert.equal(decide(4,x,long).mode,x>=5?2:long?3:1)
+  }
+  assert.equal(decide(15,4,long).mode,3)
+  assert.equal(decide(21,4,long).mode,3)
   assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
