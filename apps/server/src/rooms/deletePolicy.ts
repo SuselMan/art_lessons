@@ -3,15 +3,7 @@ import {
   canDeleteLayers, decideConflict, describeConflict, operationLayerIds, operationReadLayerIds, paintedLayerIds,
   type LayerFacts, type Operation, type RejectReason,
 } from '@grafetto/shared'
-import type { StructuralEntry } from './structuralLog.js'
-
-export interface DeleteBoard {
-  structuralLog: readonly StructuralEntry[]
-  operations: readonly Operation[]
-  nextSeq: number
-  lockedLayerIds: ReadonlySet<string>
-  aliveIds: ReadonlySet<string>
-}
+import type { StructuralBoard } from './structuralLog.js'
 
 type Delete = Extract<Operation, { type: 'layer_delete' }>
 type History = Extract<Operation, { type: 'operation_redo' | 'operation_undo' }>
@@ -19,11 +11,11 @@ type History = Extract<Operation, { type: 'operation_redo' | 'operation_undo' }>
 // The client expands folders before confirmation. Independently check closure
 // on the server, including moves that were subsequently undone. The structural
 // log retains moves even after a snapshot trims the operation window.
-function layerParents(board: DeleteBoard) {
+function layerParents(board: StructuralBoard) {
   return projectTree(board.structuralLog).parents
 }
 
-export function sourceAppearanceIds(board: DeleteBoard, sources: readonly string[]) {
+export function sourceAppearanceIds(board: StructuralBoard, sources: readonly string[]) {
   const parents = layerParents(board)
   const ids = new Set(sources)
   for (const id of ids) {
@@ -33,14 +25,14 @@ export function sourceAppearanceIds(board: DeleteBoard, sources: readonly string
   return ids
 }
 
-function completeSelection(board: DeleteBoard, ids: Set<string>) {
+function completeSelection(board: StructuralBoard, ids: Set<string>) {
   for (const [id, parent] of layerParents(board)) {
     if (parent && ids.has(parent) && board.aliveIds.has(id) && !ids.has(id)) return false
   }
   return true
 }
 
-export function deleteRejection(board: DeleteBoard, request: Delete | History, userId: string, owner: boolean, assignment = false): RejectReason | null {
+export function deleteRejection(board: StructuralBoard, request: Delete | History, userId: string, owner: boolean, assignment = false): RejectReason | null {
   if (request.type === 'layer_delete') {
     const ids = new Set(request.layerIds)
     if (!ids.size || ids.size !== request.layerIds.length) return 'invalid_operation'

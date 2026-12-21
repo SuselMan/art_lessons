@@ -7,6 +7,14 @@
 
 import { advanceHistory, HISTORY_CONTROL_TYPES, IMPLICIT_LAYER_IDS, preservesRedo, type HistoryState, type Operation } from '@grafetto/shared'
 
+export interface StructuralBoard {
+  structuralLog: readonly StructuralEntry[]
+  operations: readonly Operation[]
+  nextSeq: number
+  lockedLayerIds: ReadonlySet<string>
+  aliveIds: ReadonlySet<string>
+}
+
 /** Creation, removal and folder membership — the only ones
  *  `aliveIds`/`deletedIds` are derived from (#368). */
 export type StructuralOperation = Extract<Operation, { type: 'layer_add' | 'folder_add' | 'layer_delete' | 'layer_merge' | 'layer_duplicate' | 'layer_move' }>

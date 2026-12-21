@@ -1,3 +1,4 @@
+import type { StructuralBoard } from './structuralLog.js'
 import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // (#612) Whether an operation may be applied, out of rooms.ts: every gate a
@@ -8,13 +9,13 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { sourceAppearanceIds, deleteRejection, type DeleteBoard } from './deletePolicy.js'
+import { sourceAppearanceIds, deleteRejection } from './deletePolicy.js'
 import { BACKGROUND_LAYER_ID, canReadSources, canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
-export interface GateBoard extends DeleteBoard {
+export interface GateBoard extends StructuralBoard {
   room: Pick<Room, 'boardOwnerId'>
   assignmentFolder?: {
     id: string

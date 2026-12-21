@@ -2,8 +2,7 @@ import {
   assignmentLayerId, BACKGROUND_LAYER_ID, canMoveHistory, canMoveLayers, operationLayerIds,
   type LayerMoveOperation, type Operation, type RejectReason,
 } from '@grafetto/shared'
-import type { GateBoard } from './operationGate.js'
-import type { StructuralEntry } from './structuralLog.js'
+import type { StructuralBoard, StructuralEntry } from './structuralLog.js'
 
 type History = Extract<Operation, { type: 'operation_undo' | 'operation_redo' }>
 const validId = (id: unknown) => typeof id === 'string' && id.length > 0
@@ -55,7 +54,7 @@ export function projectTree(log: readonly StructuralEntry[], toggle?: Structural
   return { parents, folders, ignored }
 }
 
-export function moveRejection(board: GateBoard, request: LayerMoveOperation | History, user: string, owner: boolean): RejectReason | null {
+export function moveRejection(board: StructuralBoard & { assignmentFolder?: { id: string } }, request: LayerMoveOperation | History, user: string, owner: boolean): RejectReason | null {
   const log = board.structuralLog
   const entry = request.type === 'layer_move' ? undefined : log.find(e => e.op.id === request.targetOpId)
   const op = request.type === 'layer_move' ? request : entry?.op
