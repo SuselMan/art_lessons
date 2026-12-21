@@ -103,6 +103,12 @@ for (const long of [false,true]) {
   }
   assert.equal(decide(15,4,long).mode,3)
   assert.equal(decide(21,4,long).mode,3)
+  const afterDry=decide(24,0,long)
+  assert.equal(afterDry.mode,long?3:1)
+  assert.match(afterDry.why,long?/предложить копию комнаты/:/Молча пересчитать мазок по сухой бумаге/)
+  assert.match(afterDry.context,/Если вид не меняется, синхронизировать молча/)
+  assert.equal(decide(0,24,long).mode,2)
+  assert.equal(decide(24,1,long).mode,0)
   assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
