@@ -99,3 +99,61 @@ it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when bo
   db.raw.mockResolvedValue([{ seq: 1785 }])
   expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
 })
+
+describe('A1: undoing creation on a shared board', () => {
+  const author = { userId: 'owner', timestamp: 1 }
+  const add = { ...author, type: 'layer_add', id: 'create', layerId: 'paint', name: 'Sky', seq: 1 } as const
+  const change = { ...author, type: 'operation_undo', id: 'undo', targetOpId: add.id } as const
+  function mount(tail: Operation[], target: Operation = add, head = tail.length + 1) {
+    const operations = [target, ...tail]
+    const record = {
+      operations, operationsById: new Map(operations.map(op => [op.id, op])),
+      nextSeq: head + 1, coveredSeqByLayer: new Map(), aliveIds: new Set(['paint']),
+      structuralLog: [{ op: target, state: 'done' }],
+    }
+    db.rooms.set('A1', record)
+    return record
+  }
+  it('allows empty, renamed and unrelated layers, and checks authorship', async () => {
+    mount([])
+    expect(await checkStrokeUndoExpiry('A1', change)).toEqual([])
+    mount([{ ...author, type: 'layer_rename', id: 'label', seq: 2, userId: 'artist', layerId: 'paint', name: 'mist' },
+      stroke(3, 'elsewhere'), { ...stroke(4), userId: author.userId }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toEqual([])
+    expect(await checkStrokeUndoExpiry('A1', { ...change, userId: 'artist' })).toBe('invalid_operation')
+  })
+  it('preserves peer content through clearing, Undo and work on a duplicate', async () => {
+    mount([stroke(2), { ...change, seq: 3, userId: 'artist', targetOpId: 'stroke-2' }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
+    mount([{ ...author, type: 'layer_clear', id: 'clear', seq: 2, userId: 'artist', layerId: 'paint' }],
+      { ...add, type: 'layer_duplicate', sourceId: 'old', sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 })
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
+  })
+  it('protects imported images, multi-layer transforms, child layers and copies', async () => {
+    const peer = { id: 'image', seq: 2, userId: 'artist', timestamp: 2, layerId: 'paint' }
+    mount([{ ...peer, type: 'image_import', image: 'data:', width: 1, height: 1 }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
+    mount([{ ...peer, type: 'layer_transform', transforms: [{ layerId: 'paint', matrix: [1, 0, 0, 1, 0, 0] }] }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
+    mount([{ ...add, ...peer, parentId: 'paint', layerId: 'child' }], { ...add, type: 'folder_add' })
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('dependent_work')
+    mount([{ ...add, ...peer, type: 'layer_duplicate', sourceId: 'paint', layerId: 'copy', sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('dependent_work')
+  })
+  it('allows undoing an empty folder after undoing its own child', async () => {
+    const child = { ...add, id: 'child', seq: 2, parentId: 'paint', layerId: 'nested' }
+    const room = mount([child, { ...change, seq: 3, targetOpId: child.id }], { ...add, type: 'folder_add' })
+    room.structuralLog.push({ op: child, state: 'undone' })
+    expect(await checkStrokeUndoExpiry('A1', change)).toEqual([])
+  })
+  it('loads evicted strokes, fails closed on gaps and retries if the head moved', async () => {
+    const room = mount([], add, 2)
+    db.raw.mockResolvedValueOnce([stroke(2)]).mockResolvedValueOnce([]).mockImplementationOnce(() => {
+      room.nextSeq++
+      return [stroke(2, 'other')]
+    })
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('server_error')
+    expect(await checkStrokeUndoExpiry('A1', change)).toBe('server_error')
+  })
+})

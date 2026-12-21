@@ -534,6 +534,8 @@ export const en = {
   'room.leave': 'Leave project',
   'room.confirmUndo': 'Undo will remove a layer that has content from other participants. Continue?',
   'room.confirmRedo': 'Redo will remove a layer that has content from other participants. Continue?',
+  'room.undoPeerWork': 'Cannot undo layer creation. Other participants have worked on this layer.',
+  'room.undoDependentWork': 'Cannot undo creation. Other layers or actions depend on it.',
   'room.historyExpired': 'This stroke is too old to undo or redo.',
   'room.offlineSharedAction': 'No connection to the project — this action affects shared layers and becomes available again once you reconnect.',
 

@@ -33,6 +33,7 @@ import { floatingPanelVisible } from '../../lib/browser/uiPreferences'
 import { diagLog } from '../../lib/observability/diagLog'
 import { formatHotkeyLabel } from '../../lib/input/hotkeys'
 import { useAuth } from '../../lib/api/authState'
+import { notifyWarning } from '../../stores/noticeStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useViewport } from './viewport/useViewport'
 import { useViewportToast } from './viewport/useViewportToast'
@@ -125,7 +126,7 @@ import { useDrawingFolders } from './useDrawingFolders'
 import type { RoomStateStash } from './net/roomStateHandler'
 import { afterBoardPaint, bindEngineBrushRoom, initEngineFromStore, openParkedRoomState, releaseOnPageHide, retireEngine, wireLocalStrokeEvents } from './engineWiring'
 import { useRoomStore, resetRoomStore, resetBoardState } from '../../stores/roomStore'
-import { useT } from '../../i18n'
+import { translate, useT } from '../../i18n'
 import { isHandActive } from '../../stores/slices/viewportSlice'
 import { createReplayGate } from './replayGate'
 import { GlLostOverlay, useGlContextLost } from './status/GlLostOverlay'
@@ -736,6 +737,13 @@ function RoomEditor() {
     (op: Operation, seq: number) => confirmOwnOperation(op, seq, false),
     [confirmOwnOperation],
   )
+  const stopUndoRepeat = useRef(false)
+  const onProtectedUndo = useCallback((targetId: string, reason: 'peer_work' | 'dependent_work') => {
+    engineRef.current?.skipUndo(targetId)
+    stopUndoRepeat.current = true
+    notifyWarning(translate(useSettingsStore.getState().locale,
+      reason === 'peer_work' ? 'room.undoPeerWork' : 'room.undoDependentWork'), { key: 'room.undoProtected' })
+  }, [])
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
   const { outbox, outboxRef, outboxState } = useBoardOutbox({
@@ -744,7 +752,7 @@ function RoomEditor() {
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
       confirmOperation: confirmOwnOperationFromAck, discardOperation: discardOwnOperation,
-      resolveTransformCommit, setLostWork,
+      resolveTransformCommit, setLostWork, onProtectedUndo,
     },
   })
   // The credentials a joiner's gate submission used, replayed verbatim on a
@@ -1208,6 +1216,7 @@ function RoomEditor() {
   // outbox, or refused — and undo/redo, in useOperationDispatch.
   const { dispatchOp, handleUndo, handleRedo } = useOperationDispatch({
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
+      hasPendingUndo: id => outbox.hasPendingUndo(id),
       enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
@@ -1495,7 +1504,10 @@ function RoomEditor() {
     cutSelection: () => { void cutSelection() },
     pasteClipboard: () => { void pasteClipboard() },
     deleteSelectionContents,
-    undo: () => { void handleUndo() },
+    undo: repeat => {
+      if (!repeat) stopUndoRepeat.current = false
+      if (!stopUndoRepeat.current) void handleUndo()
+    },
     redo: () => { void handleRedo() },
     zoomBy, resetZoom, toggleMinimalUi: toggleUI,
     mirrorView,

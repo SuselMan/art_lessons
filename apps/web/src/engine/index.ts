@@ -887,6 +887,8 @@ export interface PencilEngineAPI {
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
+  // Skip a protected target for this session without changing its history state.
+  skipUndo(id: string): void
   clear(): void
   setUserId(id: string): void
   setPaper(type: PaperType): void
@@ -4522,6 +4524,8 @@ export class PencilEngine implements PencilEngineAPI {
   isOperationCoveredByLoadedSnapshot(layerId: string, seq: number): boolean {
     return this._snapshots.isCovered(layerId, seq)
   }
+
+  skipUndo(id: string): void { this._log.skipUndo(id) }
 
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null {
     if (this._wcAsyncFinish && this._strokeLayerId) return null

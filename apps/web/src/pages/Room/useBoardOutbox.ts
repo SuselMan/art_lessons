@@ -44,7 +44,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
   const [outboxState, setOutboxState] = useState({ pending: 0, stalled: 0 })
   const {
     pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-    resolveTransformCommit, setLostWork,
+    resolveTransformCommit, setLostWork, onProtectedUndo,
   } = verdicts
   // (#176) The queue's key is the board, not the URL: operations are content,
   // and a page turn hands the next board a queue of its own (see the effect
@@ -81,7 +81,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     // dispatch paths (optimistic and confirmation-gated).
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-      resolveTransformCommit, setLostWork,
+      resolveTransformCommit, setLostWork, onProtectedUndo,
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),
@@ -92,7 +92,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     onPendingChange: (pending, stalled) => setOutboxState({ pending, stalled }),
   }), [
     recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
-    confirmOperation, discardOperation, resolveTransformCommit, setLostWork,
+    confirmOperation, discardOperation, resolveTransformCommit, setLostWork, onProtectedUndo,
   ])
   // (#176) For the socket effect, which must not list `outbox` as a
   // dependency — see snapshotUploaderRef.

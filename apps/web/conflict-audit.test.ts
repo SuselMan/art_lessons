@@ -42,9 +42,11 @@ beforeAll(async () => {
   const undo = outgoing[0]
   if (undo?.type !== 'operation_undo' || undo.targetOpId !== add.id) throw new Error('Missing structural Undo')
   const history = [add, paint]
-  rooms.set('room', { nextSeq: 3, coveredSeqByLayer: new Map(), operationsById: new Map(history.map(op => [op.id, op])) })
-  const accepted = !operationRejectReason(board(history), lesson, 'A', undo)
-    && Array.isArray(await checkStrokeUndoExpiry('room', undo))
+  rooms.set('room', { ...board(history), structuralLog: buildStructuralLog(history), operations: history, nextSeq: 3, coveredSeqByLayer: new Map(), operationsById: new Map(history.map(op => [op.id, op])) })
+  expect(operationRejectReason(board(history), lesson, 'A', undo)).toBeFalsy()
+  const verdict = await checkStrokeUndoExpiry('room', undo)
+  expect(verdict).toBe('peer_work')
+  const accepted = Array.isArray(verdict)
   if (accepted) b.appendOperation({ ...undo, seq: 3 }, 'remote')
   visible = hasLayerBuffer(b, 'L') && !!readLayerPixels(b, 'L')?.some(value => value > 0)
 
@@ -62,7 +64,7 @@ beforeAll(async () => {
   redoAgrees = !!redo && server.aliveIds.has('L') && hasLayerBuffer(a, 'L')
 })
 
-it.fails('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
+it('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
 it.fails('a late stroke needs a live layer or a recovery verdict', () => expect(lateStrokeProtected).toBe(true))
 it('paper_dry between Undo and Redo must leave server and client in agreement', () => expect(redoAgrees).toBe(true))
 

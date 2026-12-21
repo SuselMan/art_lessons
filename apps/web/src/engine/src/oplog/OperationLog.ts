@@ -346,6 +346,10 @@ export class OperationLog {
     }
   }
 
+  // Session-local cursor only. A refusal never changes replay or opens Redo.
+  private readonly skippedUndo = new Set<string>()
+  skipUndo(id: string): void { this.skippedUndo.add(id) }
+
   /** Read-only: the user's latest `done` op eligible for undo (excludes
    *  meta-ops — see preservesRedo). Doesn't mutate anything — the caller
    *  (PencilEngine#undo, #103) wraps the result's id into a broadcastable
@@ -355,7 +359,7 @@ export class OperationLog {
   undoTarget(userId: string): Operation | null {
     for (let i = this._entries.length - 1; i >= 0; i--) {
       const e = this._entries[i]
-      if (e.state === 'done' && e.op.userId === userId && !preservesRedo(e.op.type)) return e.op
+      if (e.state === 'done' && e.op.userId === userId && !preservesRedo(e.op.type) && !this.skippedUndo.has(e.op.id)) return e.op
     }
     return null
   }

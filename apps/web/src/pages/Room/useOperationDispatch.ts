@@ -31,7 +31,7 @@ export interface OperationDispatchDeps {
   /** The assignment overview covers the drawing and its history. */
   historyBlocked: boolean
   connected: boolean
-  outbox: Pick<Outbox, 'enqueue'>
+  outbox: Pick<Outbox, 'enqueue' | 'hasPendingUndo'>
   engineRef: RefObject<PencilEngineAPI | null>
   /** Ids this client created and the server has not confirmed yet — the
    *  "local island" an operation may act on optimistically. */
@@ -197,6 +197,14 @@ export function useOperationDispatch({
       resetTransformSessionRef.current()
       return
     }
+    const target = engineRef.current?.historyTarget('undo')?.op
+    if (!store.assignmentCanvasId && target && (target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'layer_duplicate')) {
+      if (outbox.hasPendingUndo(target.id)) return
+      // Only a server verdict may hide a shared layer. Do not offer a
+      // confirmation dialog that promises a way around peer protection.
+      dispatchOp({ type: 'operation_undo', targetOpId: target.id }, true)
+      return
+    }
     const peek = engineRef.current?.peekUndo()
     if (peek?.hasOtherContent && !await confirm({
       title: t('room.undo'),
@@ -213,7 +221,7 @@ export function useOperationDispatch({
     const undone = engineRef.current?.undo()
     resetTransformSessionRef.current()
     if (undone) syncFromLog()
-  }, [dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, transformSessionRef, resetTransformSessionRef])
 
   const handleRedo = useCallback(async () => {

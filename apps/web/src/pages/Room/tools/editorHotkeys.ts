@@ -37,7 +37,7 @@ export interface EditorKeyContext {
   cutSelection: () => void
   pasteClipboard: () => void
   deleteSelectionContents: () => void
-  undo: () => void
+  undo: (repeat: boolean) => void
   redo: () => void
   zoomBy: (factor: number) => void
   resetZoom: () => void
@@ -141,7 +141,7 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
     if (!e.repeat && !e.isComposing) ctx.toggleMinimalUi()
     return
   }
-  if (is('undo')) { ctx.undo(); e.preventDefault(); return }
+  if (is('undo')) { ctx.undo(e.repeat); e.preventDefault(); return }
   if (is('redo')) { ctx.redo(); e.preventDefault(); return }
   // (#440) Zoom is settled here, ahead of every other action, because two
   // things have to happen on the same press: our camera moves, and the

@@ -1,5 +1,6 @@
 import { dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, type Operation, type RejectReason, type StrokeHistoryBase } from '@grafetto/shared'
 
+import { checkCreationUndo } from './creationUndo.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
 import { historyTargetResolver } from './snapshotReplayLoader.js'
@@ -77,6 +78,11 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   })
   const target = resident ?? (stored?.data as Operation | undefined)
   if (!target || target.userId !== change.userId) return 'invalid_operation'
+  if (change.type === 'operation_undo' && (target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'layer_duplicate')) {
+    const reason = await checkCreationUndo(roomId, record, change, head, target)
+    if (rooms.get(roomId) !== record || record.nextSeq !== head + 1) return 'server_error'
+    return reason ?? []
+  }
   if (target.type !== 'stroke') return []
 
   const oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS)

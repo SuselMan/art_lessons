@@ -5,6 +5,7 @@ import type { Operation, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
+  onProtectedUndo?: (id: string, reason: 'peer_work' | 'dependent_work') => void
   onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
@@ -32,7 +33,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, setLostWork, onHistoryExpired,
+  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -49,7 +50,9 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
-        if (result.reason === 'history_expired') onHistoryExpired?.()
+        if (op.type === 'operation_undo' && (result.reason === 'peer_work' || result.reason === 'dependent_work')) {
+          onProtectedUndo?.(op.targetOpId, result.reason)
+        } else if (result.reason === 'history_expired') onHistoryExpired?.()
         else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user

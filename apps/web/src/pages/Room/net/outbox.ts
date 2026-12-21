@@ -156,6 +156,13 @@ export class Outbox {
     this.schedule = deps.schedule ?? ((fn, ms) => { setTimeout(fn, ms) })
   }
 
+  hasPendingUndo(targetOpId: string): boolean {
+    for (const { op } of this.pending.values()) {
+      if (op.type === 'operation_undo' && op.targetOpId === targetOpId) return true
+    }
+    return false
+  }
+
   /** How many operations are queued but not yet confirmed, and how many of
    *  those have stopped retrying on their own (#201). */
   get pendingCount(): number { return this.pending.size }
