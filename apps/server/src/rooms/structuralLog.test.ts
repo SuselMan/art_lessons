@@ -102,3 +102,18 @@ describe('advanceStructuralLog', () => {
     expect(entries).toHaveLength(1)
   })
 })
+
+describe('A2: confirmed removal of a created id', () => {
+  it.each([add('a', 'out'), dup('a', 'out', 'X'), merge('a', 'out', 'X', 'Y')])(
+    '$type protects the output while undone or gone, without losing the inputs', created => {
+      const prefix = [add('b', 'X'), add('b', 'Y'), created, undo('a', created)]
+      for (const tail of [[], [stroke('a'), redo('a', created)], [revoke('teacher', created)]]) {
+        const ids = deriveLayerIds(buildStructuralLog([...prefix, ...tail]))
+        expect([...ids.deletedIds]).toEqual(['out'])
+        expect(ids.aliveIds.has('X') && ids.aliveIds.has('Y')).toBe(true)
+      }
+      const restored = deriveLayerIds(buildStructuralLog([...prefix, redo('a', created)]))
+      expect(restored.aliveIds.has('out')).toBe(true)
+      expect(restored.deletedIds.has('out')).toBe(false)
+    })
+})

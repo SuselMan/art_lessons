@@ -7,7 +7,7 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
@@ -87,7 +87,10 @@ export function operationRejectReason(
   // both and letting every client's own replay resolve the conflict
   // independently — which could (and did, in the reasoning that led here)
   // resolve differently on different clients.
-  if (hasMissingAliveTarget(record, op)) return 'target_gone'
+  const strokeAction = op.type === 'stroke' && !record.assignmentFolder
+    ? paintTargetAction(record.aliveIds.has(op.layerId) ? 'alive' : record.deletedIds.has(op.layerId) ? 'deleted' : 'pending')
+    : null
+  if (strokeAction === 'recover' || hasMissingAliveTarget(record, op)) return 'target_gone'
 
   // (#222) Checked *before* the owner short-circuit below — unlike every
   // other privilege here, closing binds the owner too. The point of a closed
@@ -119,11 +122,14 @@ export function operationRejectReason(
   // packet, anything that has been out of the room while the lock went on.
   if (sharedLockedTargets(record, op)) return 'layer_locked'
 
-  if (isOwner) return null
-
-  if (lesson.targetFrozen) return 'room_frozen'
-  if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
-  if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
+  if (!isOwner) {
+    if (lesson.targetFrozen) return 'room_frozen'
+    if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
+    if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
+  }
+  // Older clients discard unknown reasons. Reuse an existing transient
+  // response so the original ID remains durable while creation is in flight.
+  if (strokeAction === 'wait') return 'server_error'
   return null
 }
 
@@ -201,9 +207,10 @@ function sharedLockedTargets(record: GateBoard, op: Operation): boolean {
  *     (`layer_delete`/`layer_merge`/`layer_duplicate`/`layer_transform`) are gated on
  *     `aliveIds`: a target that isn't positively alive must not be acted
  *     on, whatever the reason (#289 §8).
- *  2. *Content-bearing* operations (`stroke`/`image_import`/`layer_clear`)
+ *  2. *Content-bearing* operations (`image_import`/`layer_clear`)
  *     are gated on `deletedIds` — a positively-destroyed target only
- *     (#311, revising #289 §4's classification).
+ *     (#311, revising #289 §4's classification). Ordinary strokes use
+ *     paintTargetAction to also handle pending ids.
  *
  *  §4 originally left class 2 ungated on the grounds that it degrades
  *  gracefully client-side (see engine/index.ts's appendOperation, which
@@ -229,7 +236,8 @@ function hasMissingAliveTarget(record: GateBoard, op: Operation): boolean {
     // construction and is not checked — nothing has created it yet.
     case 'layer_duplicate': return !record.aliveIds.has(op.sourceId)
     case 'layer_transform': return op.transforms.some(t => !record.aliveIds.has(t.layerId))
-    case 'stroke':
+    // Ordinary strokes use the three-way decision above.
+    case 'stroke': return !!record.assignmentFolder && record.deletedIds.has(op.layerId)
     case 'image_import':
     case 'layer_clear':
     // (#446) Class 2 as well: a selection operation carries content (pixels

@@ -75,6 +75,13 @@ type Decision =
   | { action: 'recover'; reason: 'target_gone'; layerId: string }
   | { action: 'unsupported' }
 
+// The server also uses this for a single destination on every stroke,
+// without building a facts map or traversing the room's operation history.
+export function paintTargetAction(status: LayerFacts['status'] | undefined) {
+  if (!status || status === 'pending') return 'wait'
+  return status === 'alive' ? 'apply' : 'recover'
+}
+
 /** Scope: layer existence and protection of peer work only. An unsupported
  * request must go through its own policy, never fall through to approval. */
 export function decideConflict(effect: Effect, layers: ReadonlyMap<string, LayerFacts>): Decision {
@@ -84,9 +91,9 @@ export function decideConflict(effect: Effect, layers: ReadonlyMap<string, Layer
     case 'unsupported': return { action: 'unsupported' }
     case 'paint':
       for (const layerId of [effect.target, ...effect.sources]) {
-        const layer = layers.get(layerId)
-        if (!layer || layer.status === 'pending') return { action: 'wait', reason: 'missing_history', layerId }
-        if (layer.status !== 'alive') return { action: 'recover', reason: 'target_gone', layerId }
+        const action = paintTargetAction(layers.get(layerId)?.status)
+        if (action === 'wait') return { action: 'wait', reason: 'missing_history', layerId }
+        if (action === 'recover') return { action: 'recover', reason: 'target_gone', layerId }
       }
       break
     case 'remove':

@@ -28,7 +28,7 @@ export function getOperationRejectReason(roomId: string, userId: string, op: Ope
   }, userId, op)
 }
 
-/** Recomputes `aliveIds`/`deletedIds` from whatever is currently `done`.
+/** Recomputes `aliveIds`/`deletedIds` from the full structural history.
  *
  *  Rebuilt wholesale rather than patched: an id can be destroyed by either a
  *  `layer_delete` or a `layer_merge` consuming it as a source, so "this delete

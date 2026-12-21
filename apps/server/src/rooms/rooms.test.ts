@@ -776,6 +776,8 @@ describe('isOperationAllowed', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     joinRoom(roomId, 'student-1', 'Alice', sock('student-1'))
+    updateAliveIds(roomId, layerAdd({ id: 'open', layerId: 'layer-open' }))
+    updateAliveIds(roomId, layerAdd({ id: 'locked', layerId: 'layer-locked' }))
     setLayerOwnerLocked(roomId, 'layer-locked', true)
 
     expect(isOperationAllowed(roomId, 'student-1', stroke({ userId: 'student-1', layerId: 'layer-locked' }))).toBe(false)
@@ -917,6 +919,7 @@ describe('getOperationRejectReason \u2014 the shared lock', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     joinRoom(roomId, 'student-1', 'Alice', sock('student-1'))
+    updateAliveIds(roomId, layerAdd({ layerId: 'layer-locked' }))
     setLayerLocked(roomId, 'layer-locked', true)
     return roomId
   }
@@ -1273,19 +1276,15 @@ describe('getOperationRejectReason — target_gone', () => {
       .toBe('target_gone')
   })
 
-  // (#311) An id the server has no record of is NOT treated as gone: the
-  // content gate keys off a positive record of destruction (`deletedIds`),
-  // never off "absent from aliveIds". Gating strokes on absence would mean
-  // any hole in the aliveIds mirror stops drawing working at all — #291 is
-  // precedent that such holes happen. Unknown ids keep the pre-#311
-  // behavior: accepted here, degraded client-side.
-  it('does not gate content operations on a layer it simply never heard of', () => {
+  it('retries the same stroke until its creation arrives', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     joinRoom(roomId, 'student-1', 'Alice', sock('student-1'))
 
-    expect(getOperationRejectReason(roomId, 'student-1', stroke({ userId: 'student-1', layerId: 'never-added' })))
-      .toBeNull()
+    const late = stroke({ userId: 'student-1', layerId: 'in-flight' })
+    expect(getOperationRejectReason(roomId, 'student-1', late)).toBe('server_error')
+    updateAliveIds(roomId, layerAdd({ layerId: 'in-flight' }))
+    expect(getOperationRejectReason(roomId, 'student-1', late)).toBeNull()
   })
 
   it('does not gate property-only operations on a deleted layer', () => {
@@ -1477,11 +1476,11 @@ describe('updateAliveIds — undo, redo and revoke', () => {
     updateAliveIds(roomId, layerAdd({ id: 'add-y', layerId: 'layer-y' }))
     updateAliveIds(roomId, undo('add-y'))
 
-    // Never created as far as the room is concerned — not positively
-    // destroyed, so content still falls through (#311) while a delete can't.
+    const late = stroke({ userId: 'owner-1', layerId: 'layer-y' })
     expect(getOperationRejectReason(roomId, 'owner-1', layerDelete({ layerIds: ['layer-y'] }))).toBe('target_gone')
-    expect(getOperationRejectReason(roomId, 'owner-1', stroke({ userId: 'owner-1', layerId: 'layer-y' })))
-      .toBeNull()
+    expect(getOperationRejectReason(roomId, 'owner-1', late)).toBe('target_gone')
+    updateAliveIds(roomId, redo('add-y'))
+    expect(getOperationRejectReason(roomId, 'owner-1', late)).toBeNull()
   })
 
   it('undoing a layer_merge revives its sources and drops the merged result', () => {

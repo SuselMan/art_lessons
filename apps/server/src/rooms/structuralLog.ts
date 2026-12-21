@@ -58,7 +58,12 @@ export function deriveLayerIds(entries: readonly StructuralEntry[], implicitLaye
   const aliveIds = new Set<string>(implicitLayerIds)
   const deletedIds = new Set<string>()
   for (const entry of entries) {
-    if (entry.state !== 'done') continue
+    if (entry.state !== 'done') {
+      // A2: Undo (including a subsequently abandoned branch) is positive
+      // evidence that the output once existed. Never tombstone its inputs.
+      if (entry.op.type !== 'layer_delete') deletedIds.add(entry.op.layerId)
+      continue
+    }
     switch (entry.op.type) {
       case 'layer_add':
       case 'folder_add':
@@ -78,6 +83,8 @@ export function deriveLayerIds(entries: readonly StructuralEntry[], implicitLaye
         break
     }
   }
+  // An implicit or independently live id wins over a historical tombstone.
+  for (const id of aliveIds) deletedIds.delete(id)
   return { aliveIds, deletedIds }
 }
 

@@ -108,10 +108,9 @@ describe('what the shared lock does not stop', () => {
 })
 
 describe('content on a destroyed layer (#311)', () => {
-  // Class 2 is gated on *positively destroyed*, not "not positively alive".
-  it('is refused only when the layer is known to be gone', () => {
+  it('recovers confirmed removals and retries missing creations', () => {
     expect(reason(board({ deletedIds: new Set(['layer-9']) }), lesson(), stroke(STUDENT, 'layer-9'))).toBe('target_gone')
-    expect(reason(board(), lesson(), stroke(STUDENT, 'layer-new'))).toBeNull()
+    expect(reason(board(), lesson(), stroke(STUDENT, 'layer-new'))).toBe('server_error')
   })
 })
 

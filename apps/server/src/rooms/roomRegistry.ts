@@ -144,26 +144,9 @@ export interface RoomRecord {
   // set, instead of silently accepting a race that would otherwise resolve
   // differently (and possibly divergently) on every client's own replay.
   aliveIds: Set<string>
-  // (#311) Ids that were alive and have since been destroyed — the strict
-  // subset of "not in aliveIds" that we can positively attribute to a
-  // `layer_delete`/`layer_merge` rather than to an id the server simply
-  // never heard of. Content-bearing operations (`stroke`/`image_import`/
-  // `layer_clear`) are gated on *this*, not on `aliveIds`.
-  //
-  // (#368) Not monotonic, despite what this used to assume: undoing the
-  // `layer_delete` that put an id here takes it back out. Both mirrors are
-  // derived from `structuralLog`, never edited in place by an arriving
-  // operation — see `refreshLayerIdMirrors`.
-  //
-  // The distinction is the whole point. Gating strokes has an incomparably
-  // larger blast radius than gating deletes: any hole in `aliveIds` would
-  // start rejecting ordinary drawing, i.e. break the product outright, and
-  // #291 is precedent that such holes happen (a layer left permanently
-  // undeletable by exactly that shape of bug). Keying off a positive record
-  // of destruction means an unknown id (never created, or a `layer_add`
-  // that got lost) falls through to the pre-#311 behavior — the stroke is
-  // accepted and degrades client-side — which is the status quo rather than
-  // a regression.
+  // Positive evidence of removal by deletion, merge or undone creation.
+  // Both sets are rebuilt from structuralLog, including after Redo and cold
+  // load. A stroke on an id in neither set must wait for its creation.
   deletedIds: Set<string>
   // (#289 epic, reliable history spec v0.2 §10) Index of every operation
   // currently in `operations`, keyed by its client-generated `Operation.id`

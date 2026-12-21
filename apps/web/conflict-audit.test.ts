@@ -52,6 +52,9 @@ beforeAll(async () => {
 
   // Reverse order: the server has already applied Undo to an empty layer.
   // This must still exercise the missing target after stale Undo is fixed.
+  rooms.set('room', { ...board([add]), structuralLog: buildStructuralLog([add]), operations: [add],
+    nextSeq: 2, coveredSeqByLayer: new Map(), operationsById: new Map([[add.id, add]]) })
+  expect(await checkStrokeUndoExpiry('room', undo)).toEqual([])
   const current = board([add, { ...undo, seq: 2 }])
   expect(current.aliveIds.has('L')).toBe(false)
   lateStrokeProtected = operationRejectReason(current, lesson, 'B', fillStroke('B', 'L', 2, 2, 1)) === 'target_gone'
@@ -65,7 +68,7 @@ beforeAll(async () => {
 })
 
 it('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
-it.fails('a late stroke needs a live layer or a recovery verdict', () => expect(lateStrokeProtected).toBe(true))
+it('a late stroke needs a live layer or a recovery verdict', () => expect(lateStrokeProtected).toBe(true))
 it('paper_dry between Undo and Redo must leave server and client in agreement', () => expect(redoAgrees).toBe(true))
 
 let recoverable: boolean

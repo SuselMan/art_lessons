@@ -235,3 +235,14 @@ it('keeps Redo through drying and edits made before the latest Undo on cold load
   updateAliveIds(id, { ...base(0), type: 'operation_redo', targetOpId: del.id })
   expect(getOperationRejectReason(id, OWNER, stroke(0))).toBe('target_gone')
 })
+
+it.each([false, true])('A2: restores an undone creation after cold load, closed branch %s', async closed => {
+  const add: Operation = { ...base(2), type: 'layer_add', layerId: 'sky', name: 'Sky' }
+  const undo: Operation = { ...base(3), type: 'operation_undo', targetOpId: add.id }
+  const id = seed([add, undo], 50)
+  mockPrisma.operation.groupBy.mockResolvedValue([{ userId: OWNER, _max: { seq: closed ? 40 : 2 } }])
+  await ensureRoomLoaded(id)
+  expect(getOperationRejectReason(id, OWNER, stroke(0, 'sky'))).toBe('target_gone')
+  updateAliveIds(id, { ...base(0), type: 'operation_redo', targetOpId: add.id })
+  expect(getOperationRejectReason(id, OWNER, stroke(0, 'sky'))).toBe(closed ? 'target_gone' : null)
+})
