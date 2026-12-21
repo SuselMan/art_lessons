@@ -179,3 +179,15 @@ describe('layer_duplicate: opacity belongs to the copy, never to its pixels', ()
     expectPixelsEqual(readLayerPixels(engine, 'A-copy'), paintedA)
   })
 })
+
+it('preserves a peer copy when the author undoes the original stroke', () => {
+  const { engine } = createTestEngine({ userId: 'user-a' }, { width: 16, height: 16 })
+  engine.appendOperation(makeLayerAdd('user-a', 'A'))
+  engine.appendOperation(fillStroke('user-a', 'A', 6, 6, 4))
+  const original = readLayerPixels(engine, 'A')!
+  expect(original.some(value => value > 0)).toBe(true)
+  engine.appendOperation(makeLayerDuplicate('user-b', 'copy', 'A'))
+  clearCheckpoints(engine)
+  expect(engine.undo()?.type).toBe('stroke')
+  expectPixelsEqual(readLayerPixels(engine, 'copy'), original)
+})

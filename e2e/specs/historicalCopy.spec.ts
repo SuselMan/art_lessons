@@ -11,7 +11,9 @@ async function duplicate(page: Page, source: string) {
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click()
   await waitForOperations(page, 'layer_duplicate')
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-  return (await operations(page)).find(op => op.type === 'layer_duplicate')!.layerId
+  const id = (await operations(page)).find(op => op.type === 'layer_duplicate')!.layerId
+  await expect.poll(() => activeLayerId(page)).toBe(id)
+  return id
 }
 
 /** Hash decoded tiles, including their positions; a null bake is empty paint. */
@@ -59,12 +61,21 @@ test('another author copy keeps its pixels through original Undo, Redo and cold 
     expect(await pixels(peer, copy, true)).toEqual(expected)
     expect(await pixels(page, copy, true)).toEqual(expected)
     expect(await pixels(peer, copy)).toEqual(expected)
-    await joinRoom(peer, room, 'Copy author')
-    expect(await pixels(peer, copy, true)).toEqual(expected)
-    expect(await pixels(peer, copy)).toEqual(expected)
-    await page.keyboard.press('Control+Shift+z')
-    await waitForOperations(peer, 'operation_redo')
-    expect(await pixels(peer, copy, true)).toEqual(expected)
+    // Returning participants rejoin automatically. Use a fresh browser
+    // context so neither local pixels nor a saved identity can mask a bug.
+    await peer.close()
+    const fresh = await browser.newPage()
+    try {
+      const freshErrors = watchErrors(fresh)
+      await joinRoom(fresh, room, 'New participant')
+      await waitForOperations(fresh, 'layer_duplicate')
+      expect(await pixels(fresh, copy, true)).toEqual(expected)
+      expect(await pixels(fresh, copy)).toEqual(expected)
+      await page.keyboard.press('Control+Shift+z')
+      await waitForOperations(fresh, 'operation_redo')
+      expect(await pixels(fresh, copy, true)).toEqual(expected)
+      expect(freshErrors).toEqual([])
+    } finally { await fresh.close() }
     expect(peerErrors).toEqual([])
   } finally { await context.close() }
   expect(errors).toEqual([])

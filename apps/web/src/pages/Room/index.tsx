@@ -681,7 +681,7 @@ function RoomEditor() {
   const { onProtectedUndo, onProtectedRedo, allowUndoKey } = useProtectedUndo(engineRef)
   const { runtime: assignmentRuntime, wanted: wantedAssignment } = useAssignmentCanvases({
     boardId, lessonId: knownLessonId, ready: roomContentReady, engineEpoch, engineRef, socketRef, assignmentBaseRef,
-    onProtectedRedo, setShown: setShownAssignment, syncLayers: syncFromLogNow, resolveTransform: resolveTransformCommit,
+    onProtectedUndo, onProtectedRedo, setShown: setShownAssignment, syncLayers: syncFromLogNow, resolveTransform: resolveTransformCommit,
   })
   syncFromLogRef.current = syncFromLog
   // (#289 §17, #312) Work the server refused as `target_gone`, brought back on

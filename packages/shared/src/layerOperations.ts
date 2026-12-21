@@ -184,6 +184,7 @@ export type LayerClearOperation = OperationBase & {
 
 export type LayerMergeOperation = OperationBase & {
   type: 'layer_merge'
+  visibleSeq?: number // required on new requests, optional for historical replay
   layerId: string       // id of the new merged layer
   name: string
   // Bottom→top, with each source's effective opacity captured at merge time
@@ -223,6 +224,7 @@ export type LayerMergeOperation = OperationBase & {
  *  nothing here for it to copy. */
 export type LayerDuplicateOperation = OperationBase & {
   type: 'layer_duplicate'
+  visibleSeq?: number // required on new requests, optional for historical replay
   layerId: string        // id of the new copy
   sourceId: string       // layer being copied; stays alive
   name: string

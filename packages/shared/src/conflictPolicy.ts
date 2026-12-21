@@ -59,12 +59,12 @@ export function describeConflict(request: Request, target?: Entry & { restoredAt
   const { op } = target
   if (!canMoveHistory(target, request.type, request.targetOpId, request.userId)) return { kind: 'invalid' }
   if (request.type === 'operation_undo' &&
-      (op.type === 'layer_add' || op.type === 'folder_add' || op.type === 'layer_duplicate')) {
+      (op.type === 'layer_add' || op.type === 'folder_add' || op.type === 'layer_duplicate' || op.type === 'layer_merge')) {
     return !validSeq(op.seq) ? { kind: 'incomplete' } : { kind: 'remove', targets: [op.layerId], since: op.seq }
   }
-  if (request.type === 'operation_redo' && op.type === 'layer_delete') {
+  if (request.type === 'operation_redo' && (op.type === 'layer_delete' || op.type === 'layer_merge')) {
     if (!validSeq(target.restoredAt) || !validSeq(op.seq) || target.restoredAt <= op.seq) return { kind: 'incomplete' }
-    return { kind: 'remove', targets: op.layerIds, since: target.restoredAt }
+    return { kind: 'remove', targets: op.type === 'layer_delete' ? op.layerIds : op.sources.map(s => s.id), since: target.restoredAt }
   }
   return { kind: 'unsupported' }
 }
@@ -117,22 +117,29 @@ export function decideConflict(effect: Effect, layers: ReadonlyMap<string, Layer
  * A snapshot may have evicted part of it. Missing evidence cannot authorize
  * destruction. A new review at the current head needs no history scan. */
 export function canClearLayer(layerId: string, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]): boolean {
-  return reviewedTargets(new Set([layerId]), false, visibleSeq, nextSeq, operations)
+  return reviewedTargets(new Set([layerId]), 'clear', visibleSeq, nextSeq, operations)
 }
 
 export function canDeleteLayers(ids: readonly string[], visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]) {
-  return ids.length > 0 && reviewedTargets(new Set(ids), true, visibleSeq, nextSeq, operations)
+  return ids.length > 0 && reviewedTargets(new Set(ids), 'delete', visibleSeq, nextSeq, operations)
 }
 
-function reviewedTargets(ids: Set<string>, deleting: boolean, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]) {
+export function canReadSources(ids: readonly string[], visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance: ReadonlySet<string> = new Set(ids)) {
+  return ids.length > 0 && reviewedTargets(new Set(ids), 'source', visibleSeq, nextSeq, operations, appearance)
+}
+
+function reviewedTargets(ids: Set<string>, mode: 'source' | 'delete' | 'clear', visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance?: ReadonlySet<string>) {
   const touches = (id: string) => ids.has(id)
   if (visibleSeq === undefined || !Number.isSafeInteger(visibleSeq) || visibleSeq < 0 || visibleSeq >= nextSeq) return false
   let expected = nextSeq - 1
   for (let i = operations.length - 1; expected > visibleSeq; i--, expected--) {
     const op = operations[i]
     if (op?.seq !== expected) return false
-    if (deleting && 'parentId' in op && op.parentId && ids.has(op.parentId)) return false
-    if (deleting && op.type === 'layer_move' && operationLayerIds(op).some(touches)) return false
+    // A folder's opacity or position can change the composite of its descendants.
+    if (mode === 'source' && (op.type === 'layer_move' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
+        operationLayerIds(op).some(id => appearance?.has(id))) return false
+    if (mode === 'delete' && 'parentId' in op && op.parentId && ids.has(op.parentId)) return false
+    if (mode === 'delete' && op.type === 'layer_move' && operationLayerIds(op).some(touches)) return false
     switch (op.type) {
       // History can change several gesture members or downstream pixel reads.
       // Without a complete dependency proof, require a fresh review.

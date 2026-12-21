@@ -8,7 +8,8 @@ export interface OutboxVerdictDeps {
   onProtectedRedo?: (id: string, reason: RejectReason) => boolean
   onDeleteRejected?: (stale: boolean) => void
   onClearRejected?: (stale: boolean) => void
-  onProtectedUndo?: (id: string, reason: 'peer_work' | 'dependent_work') => void
+  onProtectedUndo?: (id: string, reason: RejectReason) => boolean
+  onSourceRejected?: (type: 'layer_merge' | 'layer_duplicate', reason: RejectReason) => void
   onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
@@ -36,7 +37,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo, onProtectedRedo, onDeleteRejected, onClearRejected,
+  resolveTransformCommit, setLostWork, onHistoryExpired, onSourceRejected, onProtectedUndo, onProtectedRedo, onDeleteRejected, onClearRejected,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -53,6 +54,10 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
+        if (op.type === 'layer_merge' || op.type === 'layer_duplicate') {
+          onSourceRejected?.(op.type, result.reason)
+          return
+        }
         if (op.type === 'layer_delete') {
           onDeleteRejected?.(result.reason === 'stale_delete')
           return
@@ -62,9 +67,8 @@ export function createOutboxVerdicts({
           onClearRejected?.(result.reason === 'stale_clear')
           return // Server-gated, never applied or recoverable on another layer.
         }
-        if (op.type === 'operation_undo' && (result.reason === 'peer_work' || result.reason === 'dependent_work')) {
-          onProtectedUndo?.(op.targetOpId, result.reason)
-        } else if (result.reason === 'history_expired') onHistoryExpired?.()
+        if (op.type === 'operation_undo' && onProtectedUndo?.(op.targetOpId, result.reason)) return
+        if (result.reason === 'history_expired') onHistoryExpired?.()
         else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user

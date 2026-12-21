@@ -374,6 +374,11 @@ export class OperationLog {
     const protectedIds = new Set<string>()
     for (const e of this._entries) {
       if (e.state !== 'undone' || e.op.userId !== userId || preservesRedo(e.op.type)) continue
+      if (e.op.type === 'layer_merge' && this.skippedRedo.has(e.op.id)) {
+        protectedIds.add(e.op.layerId)
+        for (const source of e.op.sources) protectedIds.add(source.id)
+        continue
+      }
       if (e.op.type === 'layer_delete' && this.skippedRedo.has(e.op.id)) {
         for (const id of e.op.layerIds) protectedIds.add(id)
         continue

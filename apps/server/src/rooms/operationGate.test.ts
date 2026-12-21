@@ -280,3 +280,60 @@ describe('reviewed deletion and protected Redo', () => {
     expect(reason(after([remove, undo, paint, { ...redo, seq: 4 }, { ...undo, id: 'again', seq: 5 }]), lesson(), redo)).toBeNull()
   })
 })
+
+describe('reviewed sources and merge history', () => {
+  const sources = ['layer-1', 'upper']
+  const result = { ...base(STUDENT), name: 'Result', layerId: 'result', parentId: null, index: 0, visibleSeq: 0 }
+  const merge = { ...result, type: 'layer_merge', sources: sources.map(id => ({ id, opacity: 1 })), seq: 1 } satisfies Operation
+  const copy = { ...result, type: 'layer_duplicate', sourceId: 'layer-1', sourceOpacity: 1, sourceVisible: true } satisfies Operation
+  const undo = { ...base(STUDENT), type: 'operation_undo', id: 'undo', targetOpId: merge.id, seq: 2 } satisfies Operation
+  const redo = { ...base(STUDENT), type: 'operation_redo', id: 'redo', targetOpId: merge.id } satisfies Operation
+  function state(operations: Operation[], alive = sources) {
+    return board({ operations, nextSeq: operations.length + 1, aliveIds: new Set(alive), structuralLog: buildStructuralLog(operations) })
+  }
+
+  it.each([merge, copy])('checks the reviewed version for $type', op => {
+    expect(reason(state([]), lesson(), op)).toBeNull()
+    expect(reason(state([]), lesson(), { ...op, visibleSeq: undefined })).toBe('stale_source')
+    expect(reason(state([{ ...stroke(OWNER), seq: 1 }]), lesson(), op)).toBe('stale_source')
+    expect(reason(state([{ ...opacity(OWNER), seq: 1 }]), lesson(), op)).toBe('stale_source')
+    expect(reason(state([{ ...stroke(OWNER, 'other'), seq: 1 }]), lesson(), op)).toBeNull()
+    expect(reason({ ...state([]), nextSeq: 2 }, lesson(), op)).toBe('stale_source')
+    expect(reason({ ...state([]), nextSeq: 2 }, lesson(), { ...op, visibleSeq: 1 })).toBeNull()
+  })
+
+  it('checks every source, including owner locks, but permits a read-only copy', () => {
+    expect(reason(state([{ ...stroke(OWNER, 'upper'), seq: 1 }]), lesson(), merge)).toBe('stale_source')
+    const locked = { ...state([]), lockedLayerIds: new Set(sources) }
+    expect(reason(locked, lesson(), merge)).toBe('layer_owner_locked')
+    expect(reason(locked, lesson(), copy)).toBeNull()
+    expect(reason(state([]), lesson(), { ...merge, sources: [merge.sources[0], merge.sources[0]] })).toBe('invalid_operation')
+  })
+
+  it('tracks the source folder appearance, ignoring unrelated layers', () => {
+    const folder = { ...base(OWNER), id: 'f', type: 'folder_add', layerId: 'folder', name: 'F', seq: 1 } satisfies Operation
+    const move = { ...base(OWNER), id: 'm', type: 'layer_move', layerIds: ['upper'], parentId: 'folder', index: 0, seq: 2 } satisfies Operation
+    const change = { ...base(OWNER), id: 'a', type: 'layer_opacity', layerIds: ['folder'], opacity: 0.3, seq: 3 } satisfies Operation
+    const reviewed = { ...merge, visibleSeq: 2 }
+    expect(reason(state([folder, move, change]), lesson(), reviewed)).toBe('stale_source')
+    expect(reason(state([folder, move, { ...change, layerIds: ['other'] }]), lesson(), reviewed)).toBeNull()
+  })
+
+  it('protects the result against Undo after peer paint or a dependent copy', () => {
+    expect(reason(state([merge], ['result']), lesson(), undo)).toBeNull()
+    const peer = { ...stroke(OWNER, 'result'), id: 'peer', seq: 2 }
+    expect(reason(state([merge, peer], ['result']), lesson(), undo)).toBe('peer_work')
+    const dependent = { ...copy, id: 'copy', sourceId: 'result', layerId: 'new', seq: 2, userId: OWNER }
+    expect(reason(state([merge, dependent], ['result', 'new']), lesson(), undo)).toBe('dependent_work')
+    expect(reason(state([merge], ['result']), lesson(), { ...undo, userId: OWNER })).toBe('invalid_operation')
+  })
+
+  it('checks restored sources from the latest Undo and refuses missing evidence', () => {
+    expect(reason(state([merge, undo]), lesson(), redo)).toBeNull()
+    const peer = { ...stroke(OWNER, 'upper'), id: 'peer', seq: 3 }
+    expect(reason(state([merge, undo, peer]), lesson(), redo)).toBe('peer_work')
+    expect(reason(state([merge, undo, { ...peer, layerId: 'other' }]), lesson(), redo)).toBeNull()
+    expect(reason({ ...state([merge, undo]), nextSeq: 4 }, lesson(), redo)).toBe('history_expired')
+    expect(reason({ ...state([merge, undo]), lockedLayerIds: new Set(['upper']) }, lesson(), redo)).toBe('layer_owner_locked')
+  })
+})

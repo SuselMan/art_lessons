@@ -124,7 +124,7 @@ function layerDelete(overrides: Partial<LayerDeleteOperation> = {}): LayerDelete
 function layerMerge(overrides: Partial<LayerMergeOperation> = {}): LayerMergeOperation {
   return {
     id: overrides.id ?? 'op-merge-1',
-    type: 'layer_merge',
+    type: 'layer_merge', visibleSeq: 0,
     userId: overrides.userId ?? 'user-a',
     timestamp: overrides.timestamp ?? 0,
     layerId: overrides.layerId ?? 'layer-merged',
@@ -139,7 +139,7 @@ function layerMerge(overrides: Partial<LayerMergeOperation> = {}): LayerMergeOpe
 function layerDuplicate(overrides: Partial<LayerDuplicateOperation> = {}): LayerDuplicateOperation {
   return {
     id: overrides.id ?? 'op-dup-1',
-    type: 'layer_duplicate',
+    type: 'layer_duplicate', visibleSeq: 0,
     userId: overrides.userId ?? 'user-a',
     timestamp: overrides.timestamp ?? 0,
     layerId: overrides.layerId ?? 'layer-copy',

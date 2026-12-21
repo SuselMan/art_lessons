@@ -633,6 +633,21 @@ export const LayerPanel = memo(function LayerPanel({
 
   // ── duplicate (#449) ─────────────────────────────────────────────────────────
 
+  // The result only exists after admission. Keep drawing on a real layer
+  // while waiting, and respect a different selection made in the meantime.
+  const pendingSelection = useRef<{ id: string; previous: string } | null>(null)
+  useEffect(() => {
+    const pending = pendingSelection.current
+    if (!pending) return
+    if (activeId !== pending.previous && items[pending.previous]) {
+      pendingSelection.current = null
+      return
+    }
+    if (!items[pending.id]) return
+    pendingSelection.current = null
+    onChange(p => p.items[pending.id] ? { ...p, activeId: pending.id, selectedIds: [] } : p)
+  }, [items, activeId, onChange])
+
   /** Duplicates one row, placing the copy directly above the original — in the
    *  original's own container, so duplicating something inside a folder keeps
    *  it there rather than ejecting the copy to root (the same rule
@@ -658,21 +673,25 @@ export const LayerPanel = memo(function LayerPanel({
     const { ops, newId } = buildDuplicateOps(
       items, sourceId, containerId, idx, t('layers.copyName', { name: source.name }),
     )
-    for (const op of ops) onOp(op)
-    onChange(p => ({ ...p, activeId: newId, selectedIds: [] }))
-  }, [activeId, items, layerState, rootOrder, onOp, onChange, t])
+    const visibleSeq = captureReview?.()()
+    if (captureReview && visibleSeq === undefined) return
+    for (const op of ops) onOp(op.type === 'layer_duplicate' ? { ...op, visibleSeq } : op)
+    pendingSelection.current = { id: newId, previous: activeId }
+  }, [activeId, items, layerState, rootOrder, onOp, t, captureReview])
 
   // ── merge ────────────────────────────────────────────────────────────────────
 
   const emitMerge = useCallback((ids: string[], name: string, parentId: string | null, index: number) => {
+    const visibleSeq = captureReview?.()()
+    if (captureReview && visibleSeq === undefined) return
     const newId = newLayerId()
     onOp({
-      type: 'layer_merge', layerId: newId, name,
+      type: 'layer_merge', visibleSeq, layerId: newId, name,
       sources: computeMergeOrder(layerState, ids),
       parentId, index,
     })
-    onChange(p => ({ ...p, activeId: newId, selectedIds: [] }))
-  }, [layerState, onChange, onOp])
+    pendingSelection.current = { id: newId, previous: activeId }
+  }, [layerState, activeId, onOp, captureReview])
 
   const handleMergeSelected = useCallback(() => {
     const ids = selectedIds.filter(id => id !== BACKGROUND_LAYER_ID && items[id]?.kind === 'layer')

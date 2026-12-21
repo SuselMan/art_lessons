@@ -531,3 +531,17 @@ describe('refused delete Redo', () => {
     expect(log.doneOperations()).toEqual([])
   })
 })
+
+describe('refused merge Redo', () => {
+  for (const layerId of ['top', 'bottom', 'merged', 'other']) it('checks the next gesture on ' + layerId, () => {
+    const log = new OperationLog()
+    log.append({ type: 'layer_merge', id: 'merge', layerId: 'merged', userId: 'user-a', timestamp: 0,
+      name: 'Merged', parentId: null, index: 0, sources: ['top', 'bottom'].map(id => ({ id, opacity: 1 })) })
+    log.append(stroke({ id: 'next', layerId }))
+    log.applyUndo('next', 'user-a')
+    log.applyUndo('merge', 'user-a')
+    log.skipRedo('merge')
+    expect(log.redoTarget('user-a')?.id).toBe(layerId === 'other' ? 'next' : undefined)
+    expect(log.doneOperations()).toEqual([])
+  })
+})

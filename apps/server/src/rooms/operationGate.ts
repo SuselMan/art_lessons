@@ -7,8 +7,8 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { deleteRejection, type DeleteBoard } from './deletePolicy.js'
-import { canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { sourceAppearanceIds, deleteRejection, type DeleteBoard } from './deletePolicy.js'
+import { BACKGROUND_LAYER_ID, canReadSources, canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
@@ -71,6 +71,9 @@ export function operationRejectReason(
   const isOwner = participant?.role === 'owner'
 
   if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
+  if (op.type === 'layer_merge' && (!Array.isArray(op.sources) || op.sources.length < 2 ||
+      op.sources.some(s => !s || typeof s.id !== 'string' || !Number.isFinite(s.opacity) || s.opacity < 0 || s.opacity > 1) ||
+      new Set(op.sources.map(s => s.id)).size !== op.sources.length)) return 'invalid_operation'
   if (op.type === 'layer_delete' && !Array.isArray(op.layerIds)) return 'invalid_operation'
   if (op.type === 'operation_revoke') return 'invalid_operation'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
@@ -125,7 +128,22 @@ export function operationRejectReason(
     if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
     if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   }
-  if (op.type === 'layer_delete' || op.type === 'operation_redo') return deleteRejection(record, op, userId, isOwner)
+  if (op.type === 'layer_merge' || op.type === 'layer_duplicate') {
+    const ids = operationReadLayerIds(op)
+    const folders = new Set(record.structuralLog.flatMap(e => e.op.type === 'folder_add' ? [e.op.layerId] : []))
+    const root = record.assignmentFolder && assignmentLayerId(record.assignmentFolder.id, '')
+    const background = record.assignmentFolder ? assignmentLayerId(record.assignmentFolder.id, BACKGROUND_LAYER_ID) : BACKGROUND_LAYER_ID
+    if (ids.some(id => id === background || id === root || folders.has(id))) return 'invalid_operation'
+    if (typeof op.layerId !== 'string' || !op.layerId || record.aliveIds.has(op.layerId) || record.deletedIds.has(op.layerId)) return 'invalid_operation'
+    if (op.parentId && op.parentId !== root &&
+        (!record.aliveIds.has(op.parentId) || !folders.has(op.parentId))) return 'target_gone'
+    if (op.type === 'layer_merge' && !isOwner && ids.some(id => record.lockedLayerIds.has(id))) return 'layer_owner_locked'
+    const appearance = op.type === 'layer_merge' ? sourceAppearanceIds(record, ids) : undefined
+    return canReadSources(ids, op.visibleSeq, record.nextSeq, record.operations, appearance) ? null : 'stale_source'
+  }
+  if (op.type === 'layer_delete' || op.type === 'operation_redo' || op.type === 'operation_undo') {
+    return deleteRejection(record, op, userId, isOwner, !!record.assignmentFolder)
+  }
   if (op.type === 'layer_clear' && !canClearLayer(op.layerId, op.visibleSeq, record.nextSeq, record.operations)) return 'stale_clear'
   // Older clients discard unknown reasons. Reuse an existing transient
   // response so the original ID remains durable while creation is in flight.

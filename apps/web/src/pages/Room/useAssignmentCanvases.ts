@@ -5,7 +5,7 @@ import type { LayerState, Operation, RejectReason } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../engine'
 import { prepareBrushPresets } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
-import { notifyClearRejected, notifyDeleteRejected } from './useBoardOutbox'
+import { notifySourceRejected, notifyClearRejected, notifyDeleteRejected } from './useBoardOutbox'
 import { AssignmentCanvasViews } from './assignmentCanvasViews'
 import { createAssignmentCanvasOutbox } from './net/assignmentCanvasOutbox'
 import { subscribeToAssignmentCanvases } from './net/assignmentCanvasStream'
@@ -13,6 +13,7 @@ import type { Outbox } from './net/outbox'
 import type { RoomSocket } from './net/roomSocket'
 
 interface Dependencies {
+  onProtectedUndo: (id: string, reason: RejectReason) => boolean
   onProtectedRedo: (id: string, reason: RejectReason) => boolean
   boardId: string | null
   lessonId: string | null
@@ -28,7 +29,7 @@ interface Dependencies {
 
 export function useAssignmentCanvases(deps: Dependencies) {
   const { boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef,
-    onProtectedRedo, setShown, syncLayers, resolveTransform } = deps
+    onProtectedUndo, onProtectedRedo, setShown, syncLayers, resolveTransform } = deps
   const runtime = useRef<{
     visibleSeq: () => number
     active: () => string | null
@@ -118,7 +119,10 @@ export function useAssignmentCanvases(deps: Dependencies) {
         () => socketRef.current === socket ? socket : null,
         (op, result) => {
           if (views.activeId === id) resolveTransform(op.id)
-          if (!result.ok && op.type === 'layer_delete' && views.activeId === id) notifyDeleteRejected(result.reason === 'stale_delete')
+          if (!result.ok && views.activeId === id && (op.type === 'layer_merge' || op.type === 'layer_duplicate')) notifySourceRejected(op.type, result.reason)
+          else if (!result.ok && op.type === 'operation_undo' && views.activeId === id &&
+            onProtectedUndo(op.targetOpId, result.reason)) return
+          else if (!result.ok && op.type === 'layer_delete' && views.activeId === id) notifyDeleteRejected(result.reason === 'stale_delete')
           else if (!result.ok && op.type === 'operation_redo' && views.activeId === id &&
             onProtectedRedo(op.targetOpId, result.reason)) return
           else if (!result.ok && op.type === 'layer_clear' && views.activeId === id) notifyClearRejected(result.reason === 'stale_clear')
@@ -206,7 +210,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
       useRoomStore.setState({ assignmentCanvasId: null })
       setShown(null)
     }
-  }, [boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef, setShown, syncLayers, resolveTransform, onProtectedRedo])
+  }, [boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef, setShown, syncLayers, resolveTransform, onProtectedUndo, onProtectedRedo])
   return { runtime, wanted }
 }
 

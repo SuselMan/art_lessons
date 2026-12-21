@@ -1,3 +1,4 @@
+import type { RejectReason } from '@grafetto/shared'
 import { isBoardObserver } from './observerMode'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
@@ -9,6 +10,11 @@ import { Outbox } from './net/outbox'
 import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
+
+export function notifySourceRejected(type: 'layer_merge' | 'layer_duplicate', reason: RejectReason) {
+  const key = reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : type === 'layer_merge' ? 'room.mergeDenied' : 'room.duplicateDenied'
+  notifyWarning(translate(useSettingsStore.getState().locale, key), { key })
+}
 
 export function notifyDeleteRejected(stale: boolean) {
   notifyWarning(translate(useSettingsStore.getState().locale, stale ? 'room.staleDelete' : 'room.deleteDenied'), { key: 'room.deleteDenied' })
@@ -90,7 +96,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
       resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
-      onClearRejected: notifyClearRejected, onDeleteRejected: notifyDeleteRejected,
+      onSourceRejected: notifySourceRejected, onClearRejected: notifyClearRejected, onDeleteRejected: notifyDeleteRejected,
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),

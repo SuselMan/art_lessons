@@ -54,7 +54,7 @@ export function appendAssignmentCanvasOperation(
       SELECT CASE
         WHEN "data"->>'type' IN (
           'folder_add', 'layer_add', 'layer_delete', 'layer_merge', 'layer_duplicate',
-          'layer_move', 'layer_transform', 'layer_lock', 'layer_owner_lock', 'operation_undo', 'operation_redo', 'operation_revoke'
+          'layer_move', 'layer_visibility', 'layer_opacity', 'layer_transform', 'layer_lock', 'layer_owner_lock', 'operation_undo', 'operation_redo', 'operation_revoke'
         ) THEN "data"
         ELSE jsonb_build_object('type', "data"->>'type', 'id', "id", 'userId', "userId",
           'seq', "seq", 'brushSource', jsonb_build_object('projection', "data"#>'{brushSource,projection}'), 'layerId', "data"->>'layerId')

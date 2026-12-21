@@ -50,9 +50,9 @@ describe('isLocalIslandSafe', () => {
     expect(isLocalIslandSafe(layerDelete(['layer-shared']), new Set())).toBe(false)
   })
 
-  it('is safe for layer_merge only when every source is in the local island', () => {
+  it('waits for layer_merge even when every source is in the local island', () => {
     const pending = new Set(['layer-a', 'layer-b'])
-    expect(isLocalIslandSafe(layerMerge(['layer-a', 'layer-b']), pending)).toBe(true)
+    expect(isLocalIslandSafe(layerMerge(['layer-a', 'layer-b']), pending)).toBe(false)
     expect(isLocalIslandSafe(layerMerge(['layer-a', 'layer-shared']), pending)).toBe(false)
   })
 

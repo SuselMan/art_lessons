@@ -28,7 +28,7 @@ function setup() {
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
     resolveTransformCommit: vi.fn(),
-    setLostWork: vi.fn(), onClearRejected: vi.fn(), onDeleteRejected: vi.fn(), onProtectedRedo: vi.fn(),
+    setLostWork: vi.fn(), onSourceRejected: vi.fn(), onProtectedUndo: vi.fn(), onClearRejected: vi.fn(), onDeleteRejected: vi.fn(), onProtectedRedo: vi.fn(),
   }
   return { deps, ...createOutboxVerdicts(deps) }
 }
@@ -136,6 +136,21 @@ it('keeps the reviewed layer in place on rejected deletion and protected Redo', 
   onSettled({ ...common, id: 'redo', type: 'operation_redo', targetOpId: 'remove' }, { ok: false, reason: 'peer_work' })
   expect(deps.onDeleteRejected).toHaveBeenCalledWith(true)
   expect(deps.onProtectedRedo).toHaveBeenCalledWith('remove', 'peer_work')
+  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.setLostWork).not.toHaveBeenCalled()
+})
+
+it('keeps the original pixels for refused source reads and merge Undo', () => {
+  const { deps, onSettled } = setup()
+  const common = { userId: 'me', timestamp: 0, layerId: 'new', name: 'New', parentId: null, index: 0 }
+  onSettled({ ...common, id: 'copy', type: 'layer_duplicate', sourceId: 'ink', sourceVisible: true, sourceOpacity: 1 },
+    { ok: false, reason: 'stale_source' })
+  onSettled({ ...common, id: 'merge', type: 'layer_merge', sources: ['ink', 'other'].map(id => ({ id, opacity: 1 })) },
+    { ok: false, reason: 'layer_owner_locked' })
+  deps.onProtectedUndo.mockReturnValue(true)
+  onSettled({ id: 'undo', type: 'operation_undo', userId: 'me', timestamp: 0, targetOpId: 'merge' }, { ok: false, reason: 'peer_work' })
+  expect(deps.onSourceRejected.mock.calls).toEqual([['layer_duplicate', 'stale_source'], ['layer_merge', 'layer_owner_locked']])
+  expect(deps.onProtectedUndo).toHaveBeenCalledWith('merge', 'peer_work')
   expect(deps.discardOperation).not.toHaveBeenCalled()
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })

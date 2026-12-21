@@ -203,7 +203,8 @@ export function useOperationDispatch({
       return
     }
     const target = engineRef.current?.historyTarget('undo')?.op
-    if (!store.assignmentCanvasId && target && (target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'layer_duplicate')) {
+    if (target && (target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
+      (!store.assignmentCanvasId && (target.type === 'layer_add' || target.type === 'folder_add')))) {
       if (outbox.hasPendingHistory(target.id)) return
       // Only a server verdict may hide a shared layer. Do not offer a
       // confirmation dialog that promises a way around peer protection.
@@ -239,7 +240,7 @@ export function useOperationDispatch({
     }
     if (!roomContentReady || editingBlocked) return
     const target = engineRef.current?.historyTarget('redo')?.op
-    if (target?.type === 'layer_delete') {
+    if (target?.type === 'layer_delete' || target?.type === 'layer_merge') {
       if (!outbox.hasPendingHistory(target.id)) dispatchOp({ type: 'operation_redo', targetOpId: target.id }, true)
       return
     }
@@ -266,19 +267,28 @@ export function useOperationDispatch({
 // A refusal consumes this keypress, including repeats until the next keydown.
 export function useProtectedUndo(engineRef: RefObject<PencilEngineAPI | null>) {
   const stopUndoRepeat = useRef(false)
-  const onProtectedUndo = useCallback((targetId: string, reason: 'peer_work' | 'dependent_work') => {
+  const onProtectedUndo = useCallback((targetId: string, reason: RejectReason) => {
+    const target = engineRef.current?.historyTarget('undo')?.op
+    const merge = target?.type === 'layer_merge' && target.id === targetId
+    if (reason !== 'peer_work' && reason !== 'dependent_work' && !merge &&
+        !(target?.type === 'layer_duplicate' && target.id === targetId)) return false
     engineRef.current?.skipUndo(targetId)
     stopUndoRepeat.current = true
     notifyWarning(translate(useSettingsStore.getState().locale,
+      reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : reason === 'history_expired' ? 'room.structuralHistoryExpired' :
+      merge ? (reason === 'peer_work' ? 'room.undoMergePeer' : 'room.undoMergeDenied') :
       reason === 'peer_work' ? 'room.undoPeerWork' : 'room.undoDependentWork'), { key: 'room.undoProtected' })
+    return true
   }, [engineRef])
   const onProtectedRedo = useCallback((targetId: string, reason: RejectReason) => {
     const target = engineRef.current?.historyTarget('redo')?.op
     if (reason !== 'peer_work' && reason !== 'dependent_work' &&
-        (target?.type !== 'layer_delete' || target.id !== targetId)) return false
+        ((target?.type !== 'layer_delete' && target?.type !== 'layer_merge') || target.id !== targetId)) return false
     engineRef.current?.skipRedo(targetId)
     stopUndoRepeat.current = true
     notifyWarning(translate(useSettingsStore.getState().locale,
+      reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : reason === 'history_expired' ? 'room.structuralHistoryExpired' :
+      target?.type === 'layer_merge' ? 'room.redoMergeDenied' :
       reason === 'peer_work' ? 'room.redoPeerWork' : reason === 'dependent_work'
         ? 'room.redoDeleteDenied' : 'room.deleteDenied'), { key: 'room.redoProtected' })
     return true
