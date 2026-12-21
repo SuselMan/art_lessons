@@ -52,7 +52,11 @@ for (const long of [false,true]) {
     assert(modes[mode] && why)
     if (scope===1) assert.equal(mode,0)
   }
-  assert.equal(brushDecision('pencil','digitalBrush',2,long)[0],3)
+  for (const first of instruments) for (const [second,scope] of [['digitalBrush',2],['smudge',0],['watercolor',0],['marker',0],['digitalBrush',0]]) {
+    const [mode,why]=brushDecision(first,second,scope,long)
+    assert.equal(mode,long?3:1)
+    assert.match(why,long?/предложить копию комнаты/:/в порядке сервера/)
+  }
   for (const first of instruments) {
     const [mode,why]=brushDecision(first,'eraser',0,long)
     assert.equal(mode,long?3:1)
