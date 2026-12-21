@@ -1,0 +1,106 @@
+// ADR 019. Pure rules for a single accepted event or a proposed layer operation.
+// Authentication, locks, deduplication and durable recovery belong to the callers.
+import type { Operation } from './operations.js'
+import { operationReadLayerIds } from './pixelReadDependencies.js'
+
+export const HISTORY_CONTROL_TYPES = ['operation_undo', 'operation_redo', 'operation_revoke', 'paper_dry'] as const
+const controls = new Set<Operation['type']>(HISTORY_CONTROL_TYPES)
+export function preservesRedo(type: Operation['type']): boolean {
+  return controls.has(type)
+}
+
+export type HistoryState = 'done' | 'undone' | 'gone'
+type Entry = { readonly op: Operation; readonly state: HistoryState }
+
+export function canMoveHistory(entry: Entry, type: 'operation_undo' | 'operation_redo', targetOpId: string, userId: string): boolean {
+  return entry.op.id === targetOpId && entry.op.userId === userId &&
+    entry.state === (type === 'operation_undo' ? 'done' : 'undone')
+}
+
+/** Receives an accepted event, including legacy revocations during replay.
+ * Gesture expansion is the engine's responsibility. */
+export function advanceHistory(entry: Entry, event: Operation): HistoryState {
+  const { op, state } = entry
+  if (state === 'gone') return state
+  if (event.type === 'operation_revoke') return event.targetOpId === op.id ? 'gone' : state
+  if (event.type === 'operation_undo' || event.type === 'operation_redo') {
+    if (!canMoveHistory(entry, event.type, event.targetOpId, event.userId)) return state
+    return event.type === 'operation_undo' ? 'undone' : 'done'
+  }
+  return state === 'undone' && event.userId === op.userId && !preservesRedo(event.type) ? 'gone' : state
+}
+
+export type LayerFacts =
+  | { status: 'pending' | 'undone' | 'deleted' }
+  | {
+    status: 'alive'
+    /** Highest accepted content edit by another author, including clearing.
+     * Zero means verified absence. Omit the layer from the map for incomplete history. */
+    lastPeerEdit: number
+    dependency: 'none' | 'child' | 'copy' | 'history'
+  }
+
+type Request = Extract<Operation, { type: 'stroke' | 'operation_undo' | 'operation_redo' }>
+type Effect =
+  | { kind: 'paint'; target: string; sources: readonly string[] }
+  | { kind: 'remove'; targets: readonly string[]; since: number }
+  | { kind: 'incomplete' | 'invalid' | 'unsupported' }
+
+function validSeq(seq: number | undefined): seq is number {
+  return seq !== undefined && Number.isSafeInteger(seq) && seq > 0
+}
+
+export function describeConflict(request: Request, target?: Entry & { restoredAt?: number }): Effect {
+  if (request.type === 'stroke') {
+    return { kind: 'paint', target: request.layerId, sources: operationReadLayerIds(request) }
+  }
+  if (!target) return { kind: 'incomplete' }
+  const { op } = target
+  if (!canMoveHistory(target, request.type, request.targetOpId, request.userId)) return { kind: 'invalid' }
+  if (request.type === 'operation_undo' &&
+      (op.type === 'layer_add' || op.type === 'folder_add' || op.type === 'layer_duplicate')) {
+    return !validSeq(op.seq) ? { kind: 'incomplete' } : { kind: 'remove', targets: [op.layerId], since: op.seq }
+  }
+  if (request.type === 'operation_redo' && op.type === 'layer_delete') {
+    if (!validSeq(target.restoredAt) || !validSeq(op.seq) || target.restoredAt <= op.seq) return { kind: 'incomplete' }
+    return { kind: 'remove', targets: op.layerIds, since: target.restoredAt }
+  }
+  return { kind: 'unsupported' }
+}
+
+type Decision =
+  | { action: 'apply' }
+  | { action: 'wait'; reason: 'missing_history'; layerId?: string }
+  | { action: 'reject'; reason: 'invalid_history' | 'peer_work' | 'dependent_work' | 'target_gone'; layerId?: string }
+  | { action: 'recover'; reason: 'target_gone'; layerId: string }
+  | { action: 'unsupported' }
+
+/** Scope: layer existence and protection of peer work only. An unsupported
+ * request must go through its own policy, never fall through to approval. */
+export function decideConflict(effect: Effect, layers: ReadonlyMap<string, LayerFacts>): Decision {
+  switch (effect.kind) {
+    case 'incomplete': return { action: 'wait', reason: 'missing_history' }
+    case 'invalid': return { action: 'reject', reason: 'invalid_history' }
+    case 'unsupported': return { action: 'unsupported' }
+    case 'paint':
+      for (const layerId of [effect.target, ...effect.sources]) {
+        const layer = layers.get(layerId)
+        if (!layer || layer.status === 'pending') return { action: 'wait', reason: 'missing_history', layerId }
+        if (layer.status !== 'alive') return { action: 'recover', reason: 'target_gone', layerId }
+      }
+      break
+    case 'remove':
+      if (!effect.targets.length) return { action: 'reject', reason: 'invalid_history' }
+      for (const layerId of effect.targets) {
+        const layer = layers.get(layerId)
+        if (!layer || layer.status === 'pending') return { action: 'wait', reason: 'missing_history', layerId }
+        if (layer.status !== 'alive') return { action: 'reject', reason: 'target_gone', layerId }
+        if (layer.lastPeerEdit !== 0 && !validSeq(layer.lastPeerEdit)) {
+          return { action: 'wait', reason: 'missing_history', layerId }
+        }
+        if (layer.lastPeerEdit > effect.since) return { action: 'reject', reason: 'peer_work', layerId }
+        if (layer.dependency !== 'none') return { action: 'reject', reason: 'dependent_work', layerId }
+      }
+  }
+  return { action: 'apply' }
+}

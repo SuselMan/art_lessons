@@ -12,11 +12,11 @@ import type {
   ImageImportOperation, LayerTransformOperation, AreaTransformOperation, AreaClearOperation,
   AreaPasteOperation, AreaFillOperation, ShapeOperation, LayerFilterOperation,
 } from '@grafetto/shared'
-import { operationReadLayerIds,operationLayerIds } from '@grafetto/shared'
+import { advanceHistory, canMoveHistory, preservesRedo, operationReadLayerIds, operationLayerIds, type HistoryState } from '@grafetto/shared'
 
 import { captureControlBefore, initialControlStates, type ControlBeforeState, type HistoryGoneReason } from './controlHistory'
 
-export type OperationState = 'done' | 'undone' | 'gone'
+export type OperationState = HistoryState
 
 export interface LogEntry {
   op: Operation
@@ -118,16 +118,6 @@ function coalesces(prev: Operation, next: Operation): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i])
 }
 
-/** Meta-operations that only ever move *another* entry between states —
- *  they never represent undoable content themselves. Excluded from
- *  undo/redo candidate scans (#103): without this, a second Ctrl+Z would
- *  find the operation_undo entry the first Ctrl+Z just appended and try to
- *  "undo the undo" instead of reaching further back into real content. */
-//  (#536, §17.48) `paper_dry` rides along: it is not undoable (there is no
-//  "wet it again"), so a Ctrl+Z must reach past it to the stroke before, and
-//  pressing it is not "doing something new" that should cost the redo stack.
-const META_OP_TYPES = new Set<Operation['type']>(['operation_revoke', 'operation_undo', 'operation_redo', 'paper_dry'])
-
 /** (#537) The log holds two regions, in this order:
  *
  *   - **confirmed** — every operation the server has ordered, sorted by the
@@ -223,9 +213,9 @@ export class OperationLog {
   append(op: Operation, placement: Placement = {}, coalesce = true): LogEntry[] {
     this._revision++;this.onRevision?.()
     const branchBefore: ControlBeforeState[] = []
-    if (!META_OP_TYPES.has(op.type) && this._usersWithUndone.has(op.userId)) {
+    if (!preservesRedo(op.type) && this._usersWithUndone.has(op.userId)) {
       for (const e of this._entries) {
-        if (e.state === 'undone' && e.op.userId === op.userId) {
+        if (e.state === 'undone' && advanceHistory(e, op) === 'gone') {
           if (placement.pending) branchBefore.push({id:e.op.id,state:e.state,goneReason:e.goneReason})
           e.state = 'gone'; e.goneReason = 'branch'
         }
@@ -244,7 +234,7 @@ export class OperationLog {
       }
       this._entries.push({ op: { ...op, seq: this._nextSeq++ }, state: 'done', pending: true,
         ...(branchBefore.length ? {branchBefore} : {}),
-        ...(META_OP_TYPES.has(op.type) ? {controlBefore: captureControlBefore(this._entries,op)} : {}) })
+        ...(preservesRedo(op.type) ? {controlBefore: captureControlBefore(this._entries,op)} : {}) })
       this._bumpPixelOpCount(op, 1)
       return []
     }
@@ -357,7 +347,7 @@ export class OperationLog {
   }
 
   /** Read-only: the user's latest `done` op eligible for undo (excludes
-   *  meta-ops — see META_OP_TYPES). Doesn't mutate anything — the caller
+   *  meta-ops — see preservesRedo). Doesn't mutate anything — the caller
    *  (PencilEngine#undo, #103) wraps the result's id into a broadcastable
    *  `operation_undo` and applies it via `applyUndo()` below, so the
    *  author's own client converges through the exact same path as every
@@ -365,7 +355,7 @@ export class OperationLog {
   undoTarget(userId: string): Operation | null {
     for (let i = this._entries.length - 1; i >= 0; i--) {
       const e = this._entries[i]
-      if (e.state === 'done' && e.op.userId === userId && !META_OP_TYPES.has(e.op.type)) return e.op
+      if (e.state === 'done' && e.op.userId === userId && !preservesRedo(e.op.type)) return e.op
     }
     return null
   }
@@ -376,7 +366,7 @@ export class OperationLog {
    *  one). */
   redoTarget(userId: string): Operation | null {
     for (const e of this._entries) {
-      if (e.state === 'undone' && e.op.userId === userId && !META_OP_TYPES.has(e.op.type)) return e.op
+      if (e.state === 'undone' && e.op.userId === userId && !preservesRedo(e.op.type)) return e.op
     }
     return null
   }
@@ -391,7 +381,7 @@ export class OperationLog {
    *  auth (#41) yet, a client can never undo an op it didn't author. */
   applyUndo(targetOpId: string, userId: string): Operation | null {
     this._revision++;this.onRevision?.()
-    const target = this._entries.find(e => e.op.id === targetOpId && e.state === 'done' && e.op.userId === userId)
+    const target = this._entries.find(e => e.op.id === targetOpId && canMoveHistory(e, 'operation_undo', targetOpId, userId))
     if (!target) return null
     this._usersWithUndone.add(userId)
     for (const e of this._gestureEntries(target, 'done')) {
@@ -458,7 +448,7 @@ export class OperationLog {
   /** Symmetric with `applyUndo`: undone → done for one specific entry. */
   applyRedo(targetOpId: string, userId: string): Operation | null {
     this._revision++;this.onRevision?.()
-    const target = this._entries.find(e => e.op.id === targetOpId && e.state === 'undone' && e.op.userId === userId)
+    const target = this._entries.find(e => e.op.id === targetOpId && canMoveHistory(e, 'operation_redo', targetOpId, userId))
     if (!target) return null
     for (const e of this._gestureEntries(target, 'undone')) {
       e.state = 'done'

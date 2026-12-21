@@ -65,7 +65,7 @@ beforeAll(async () => {
 
 it.fails('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
 it.fails('a late stroke needs a live layer or a recovery verdict', () => expect(lateStrokeProtected).toBe(true))
-it.fails('paper_dry between Undo and Redo must leave server and client in agreement', () => expect(redoAgrees).toBe(true))
+it('paper_dry between Undo and Redo must leave server and client in agreement', () => expect(redoAgrees).toBe(true))
 
 let recoverable: boolean
 let clearProtected: boolean

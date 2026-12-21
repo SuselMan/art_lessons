@@ -286,6 +286,6 @@ async function resolveUndoneEntries(roomId: string, entries: StructuralEntry[]):
   const latestByAuthor = new Map(latest.map(row => [row.userId, row._max.seq ?? 0]))
 
   for (const entry of undone) {
-    if ((latestByAuthor.get(entry.op.userId) ?? 0) > (entry.op.seq ?? 0)) entry.state = 'gone'
+    if ((latestByAuthor.get(entry.op.userId) ?? 0) > (entry.undoneAt ?? entry.op.seq ?? 0)) entry.state = 'gone'
   }
 }

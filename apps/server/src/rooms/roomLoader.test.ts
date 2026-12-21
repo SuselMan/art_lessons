@@ -221,3 +221,17 @@ it('forgets a live deleted lesson and every resident board, retaining unrelated 
   expect(() => recordOperation(board, stroke(2))).toThrow()
   expect(getRoomSnapshot(other)?.participants.map(p => p.userId)).toEqual(['other'])
 })
+
+it('keeps Redo through drying and edits made before the latest Undo on cold load', async () => {
+  const del: Operation = { ...base(2), type: 'layer_delete', layerIds: ['layer-1'] }
+  const undo: Operation = { ...base(5), type: 'operation_undo', targetOpId: del.id }
+  const id = seed([del, undo, { ...base(6), type: 'paper_dry' }])
+  // A prior ordinary action (itself since undone) was outside the resident window.
+  mockPrisma.operation.groupBy.mockResolvedValue([{ userId: OWNER, _max: { seq: 3 } }])
+  await ensureRoomLoaded(id)
+  expect(mockPrisma.operation.groupBy).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({ type: { notIn: expect.arrayContaining(['paper_dry']) } }),
+  }))
+  updateAliveIds(id, { ...base(0), type: 'operation_redo', targetOpId: del.id })
+  expect(getOperationRejectReason(id, OWNER, stroke(0))).toBe('target_gone')
+})
