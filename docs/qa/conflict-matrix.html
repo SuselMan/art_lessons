@@ -15,10 +15,22 @@ table{width:100%;border-spacing:2px;white-space:nowrap;font-size:12px}th{font-we
 </style>
 <header><div class="kicker">Grafetto　/　Проект правил</div><a href="../nine-rules/" id="rules">Девять заветов ↗</a></header>
 <h1>Матрица конфликтов</h1>
-<div>29 действий · 841 вариант порядка. Цвет показывает, что предлагаем сделать со второй командой. Реальные ошибки отмечены отдельно.</div>
+<div><span id="counts"></span> · по одному примеру на пару. Цвет показывает, что предлагаем сделать со второй командой. Реальные ошибки отмечены отдельно.</div>
 <div class="presets" id="presets"></div>
 <div class="layout"><div class="left">
 <div class="row compact"><label>Связь　<select id="net"><option>До 60 секунд или в сети</option><option>Обрыв дольше минуты</option></select></label><button id="next">Следующий вопрос →</button></div>
+<details id="brushPanel"><summary>Два штриха · как влияет выбор кисти?</summary>
+<p>Первый штрих уже принят. Второй художник его не видел. Выше можно изменить длительность обрыва.</p>
+<div class="row"><label>Сначала <select id="toolA"></select></label><button id="reverseTools" aria-label="Поменять кисти местами">⇄</button><label>Затем <select id="toolB"></select></label></div>
+<p><label>Где рисуют　<select id="scope"><option>На одном слое</option><option>На независимых слоях</option><option>Клон с первого слоя</option></select></label></p>
+<div id="brushResult" aria-live="polite"></div>
+<p class="muted">На одном слое в примере затронут один участок. В третьем случае второй инструмент берёт образец из изменённого слоя. Это варианты для обсуждения. Подсчёта пересечений в редакторе здесь нет.</p></details>
+<details><summary>Что упускает таблица из двух действий?</summary>
+<p><b>Отмена по цепочке.</b> Ты рисуешь на первом слое, создаёшь второй, Соня рисует на нём кота. Отмена сохраняет слой и объясняет причину. Отпусти клавишу и нажми снова — теперь отменяется твой первый штрих. Повтор возвращает только его.</p>
+<p><b>Зависимость через копию.</b> Соня скопировала слой и смешала краску на копии. При отмене исходного мазка проверяем, сохранится ли вид копии и после перезахода.</p>
+<p><b>Потерянный ответ.</b> Сервер принял штрих, связь оборвалась до подтверждения. После перезапуска повторная отправка с тем же идентификатором должна оставить один штрих и один шаг отмены.</p>
+<p><b>Изменение после подтверждения.</b> Пока ты подтверждал слияние, один из слоёв заблокировали. Повторно проверяем все источники. Частичное слияние недопустимо.</p>
+<p><b>Составной мазок.</b> Связь пропала между частями мазка. После подключения проверяем пропуски и дубли частей, границы отмены и результат после сушки.</p></details>
 <details id="issues"><summary id="issueTitle"></summary><div id="issueList"></div></details>
 <div class="legend" id="legend"></div>
 <div class="scroll"><table aria-label="Строка приходит первой, столбец вторым" id="grid"></table></div>
@@ -78,8 +90,60 @@ const evidence={
  A4:'Запоздалая очистка слоя стёрла новый штрих.',
  A5:'После отмены создания слоя, сушки и повтора слой вернулся только на клиенте.'
 }
+const profiles={
+ stroke:{slot:0,kind:'paint',reads:'параметры кисти и её источники',changes:'краска на слое'},
+ shape:{slot:1,kind:'paint',reads:'геометрия и стиль',changes:'пиксели фигуры'},
+ image_import:{slot:2,kind:'paint',reads:'файл изображения',changes:'пиксели снимка'},
+ area_paste:{slot:3,kind:'paint',reads:'сохранённый фрагмент',changes:'пиксели вставки'},
+ area_fill:{slot:4,kind:'fill',reads:'записанная область',changes:'цвет области'},
+ area_clear:{slot:5,kind:'edit',reads:'маска выделения',changes:'удаление пикселей'},
+ layer_clear:{slot:6,kind:'edit',reads:'состав слоя',changes:'удаление всего рисунка'},
+ area_transform:{slot:7,kind:'edit',reads:'исходное выделение',changes:'исходная и целевая области'},
+ layer_transform:{slot:8,kind:'edit',reads:'исходные слои',changes:'положение пикселей'},
+ layer_filter:{slot:9,kind:'edit',reads:'исходные пиксели',changes:'цвета на слое'},
+ layer_add:{slot:10,kind:'create',reads:'родитель и позиция',changes:'новый слой'},
+ folder_add:{slot:11,kind:'create',reads:'родитель и позиция',changes:'новая папка'},
+ layer_duplicate:{slot:12,kind:'copy',reads:'версия источника',changes:'самостоятельная копия'},
+ layer_move:{slot:13,kind:'move',reads:'родитель и соседи',changes:'положение в дереве'},
+ layer_merge:{slot:14,kind:'gone',reads:'все источники слияния',changes:'общий результат и состав дерева'},
+ layer_delete:{slot:15,kind:'gone',reads:'слой и его потомки',changes:'удаление из дерева'},
+ layer_rename:{slot:16,kind:'property',reads:'слой',changes:'название'},
+ layer_opacity:{slot:17,kind:'property',reads:'слой',changes:'непрозрачность'},
+ layer_visibility:{slot:18,kind:'property',reads:'слой',changes:'видимость'},
+ layer_background_color:{slot:19,kind:'property',reads:'фон',changes:'цвет фона'},
+ layer_lock:{slot:20,kind:'lock',reads:'слой и права',changes:'общий замок'},
+ layer_owner_lock:{slot:21,kind:'lock',reads:'владелец и слой',changes:'замок владельца'},
+ operation_undo:{slot:22,kind:'history',reads:'запись и её зависимости',changes:'отмена эффекта'},
+ operation_redo:{slot:23,kind:'history',reads:'отменённая запись и её зависимости',changes:'возврат эффекта'},
+ operation_revoke:{slot:24,kind:'history',reads:'запись, права и зависимости',changes:'окончательный отзыв'},
+ paper_dry:{slot:25,kind:'dry',reads:'влажность бумаги',changes:'сушка листа'},
+ annotation_add:{slot:26,kind:'note',reads:'доска и автор',changes:'новая заметка'},
+ annotation_update:{slot:27,kind:'note',reads:'версия заметки',changes:'содержимое заметки'},
+ annotation_delete:{slot:28,kind:'note',reads:'версия заметки',changes:'удаление заметки'},
+}
+const tools={
+ pencil:['Карандаш','paint'],eraser:['Ластик','erase'],smudge:['Растушёвка','mix'],
+ liner:['Линер','paint'],marker:['Маркер','sample'],charcoal:['Уголь','paint'],
+ brushPen:['Брашпен','paint'],watercolor:['Акварель','wet'],digitalBrush:['Цифровая кисть','preset']
+}
+const effects={
+ paint:'добавляет цвет',erase:'стирает пиксели',mix:'смешивает исходные цвета',
+ sample:'использует снимок слоя до мазка',wet:'зависит от влажности бумаги',
+ preset:'зависит от настроек пресета'
+}
+function brushDecision(a,b,scope,long){
+ const second=tools[b][1]
+ if(scope===1)return [0,'У слоёв нет общих зависимостей. Синхронизировать молча даже после долгого обрыва.']
+ if(scope===2)return [3,'Изменился источник образца. Сохранить исходный вид у автора и предложить копию комнаты. Пустой слой не восстановит источник.']
+ if(second==='erase')return [2,'Ластик может стереть чужой мазок, которого автор не видел. Сохранить локальный вариант и запросить подтверждение на актуальном рисунке.']
+ if(second==='preset')return [5,'Нужен режим пресета. Для обычной краски действует правило карандаша, для смешивания — растушёвки. Клонирование требует проверки источника.']
+ if(second!=='paint')return [3,'Изменилась '+(second==='wet'?'поверхность бумаги':'подложка')+'. Сохранить вид у автора до сверки. Если его нельзя воспроизвести на новом слое, предложить копию комнаты.']
+ if(long)return [3,'Сохранить второй рисунок на отдельном слое, если вид сохранится, или предложить копию комнаты.']
+ return [1,tools[a][1]==='erase'?'Сначала применить ластик. Новый мазок ложится поверх очищенного участка.':'Воспроизвести оба мазка в порядке сервера и обновить предварительную картинку.']
+}
+const kind=x=>profiles[ops[x][0]].kind
 const has=(x,...values)=>values.includes(x)
-const hist=x=>x>=22&&x<=24, lock=x=>has(x,20,21), gone=x=>has(x,14,15), create=x=>has(x,10,11)
+const hist=x=>kind(x)==='history', lock=x=>kind(x)==='lock', gone=x=>kind(x)==='gone', create=x=>kind(x)==='create'
 function decide(a,b,long=false){
  const pair=(x,y)=>(a===x&&b===y)||(a===y&&b===x)
  const one=x=>a===x||b===x
@@ -111,7 +175,7 @@ function decide(a,b,long=false){
    context=(h===24?'Владелец отзывает создание пустого слоя.':'Один автор создал пустой слой.')+(h===23?' Создание уже отменено.':'')
    return result(1,h===23?'Сушка сохраняет возможность повтора. В итоге слой есть у всех, в том числе после перезахода.':h===22?'Слой исчезает, его можно вернуть. Сушка сама не попадает в очередь отмены.':'Слой остаётся отозванным. Сушка не возвращает его и не позволяет повтор.',[1,9],a===25&&b===23?'A5':'')
   }
-  if(x>=26){
+  if(kind(x)==='note'){
    label(h===23?'повторяет удаление заметки':h===22?'отменяет добавление заметки':'отзывает добавление заметки')
    if(x===26)return independent('Речь о двух разных заметках. Удаление первой не затрагивает вторую.')
    context='Одна заметка в рецензии. Проверяем права автора и владельца.'
@@ -146,8 +210,8 @@ function decide(a,b,long=false){
   if(x<=4)return result(2,h===22?'Оставить слой. Показать «На слое уже рисовали другие участники». Остановить автоповтор до отпускания кнопки. Следующее отдельное нажатие отменяет более раннее действие. Повтор пропускает этот слой.':'Не повторять удаление. После возврата слоя на нём появилась новая работа. Оставить её видимой и объяснить отказ.',[4,5,9],pair(22,0)?'A1':'')
   return ask('Пока зависимость не проверена, оставить слой. Вторая команда не должна автоматически перейти к другому действию.','Защищать ли весь слой от удаления после такой правки?',[4,5])
  }
- if(a>=26||b>=26){
-  if(a<26||b<26)return independent('Заметка хранится отдельно от пикселей и дерева слоёв. Обе команды применяются в своей области.')
+ if(kind(a)==='note'||kind(b)==='note'){
+  if(kind(a)!=='note'||kind(b)!=='note')return independent('Заметка хранится отдельно от пикселей и дерева слоёв. Обе команды применяются в своей области.')
   if(a===26&&b===26)return independent('У заметок разные идентификаторы. Обе остаются в рецензии.')
   context='Одна и та же заметка. У участников есть право на эти действия.'
   if(one(26))context='Создание и зависимая команда относятся к одной заметке. Сравниваем порядок доставки.'
@@ -207,18 +271,37 @@ function decide(a,b,long=false){
   if(a===b)return stop('Один слой уже переместили. Показать новое положение, проверить родителя и исключить цикл до повторного переноса.')
   return result(1,'Адресовать вторую команду по идентификатору слоя. Пересчитать позицию в дереве, проверить родителя и отсутствие циклов.',[1,7])
  }
- if(a>=16||b>=16)return a===b?result(1,'Для одного свойства остаётся последнее принятое сервером значение. Отмена первой правки не должна вернуть прежнее значение поверх второй.',[1,4,9]):independent('Изменения затрагивают разные данные. Сохраняются и пиксели, и значения свойств, даже если слой временно скрыт.')
+ if(kind(a)==='property'||kind(b)==='property')return a===b?result(1,'Для одного свойства остаётся последнее принятое сервером значение. Отмена первой правки не должна вернуть прежнее значение поверх второй.',[1,4,9]):independent('Изменения затрагивают разные данные. Сохраняются и пиксели, и значения свойств, даже если слой временно скрыт.')
  if(a>=5||b>=5)context+=' Для выделения считаем, что изменённый участок попадает в его границы.'
- if(b>=5)return stop('В область изменения попали новые пиксели или изменился источник. Сохранить текущее состояние и показать результат перед повторным решением. Для независимых областей остановка не нужна.',a===0&&b===6?'A4':'')
+ if(kind(b)==='edit')return stop('В область изменения попали новые пиксели или изменился источник. Сохранить текущее состояние и показать результат перед повторным решением. Для независимых областей остановка не нужна.',a===0&&b===6?'A4':'')
  if(a>=5&&b<4&&long)return recover('После долгого обрыва исходный слой уже изменён. Предложить отдельный слой для независимого рисунка или копию комнаты.')
  if(a>=5)return b===4?ask('Не вычислять границы заливки заново. Исходная область уже изменилась.','Когда заливка перекрывает новую работу, требовать ли просмотра перед публикацией?'):result(1,'Первая правка завершена. Добавить независимое изображение в записанных координатах поверх результата. Для зависимой кисти проверить исходные пиксели.',[1,6])
  if(a===4&&b!==4)return long?recover('После долгого обрыва не смешивать правки одного слоя. Поместить независимый рисунок на новый слой или создать копию комнаты.'):result(1,'Сначала воспроизвести сохранённую область заливки, затем добавить независимый мазок или изображение поверх неё. Не искать границы повторно.',[1,2])
  if(one(4))return ask('Сохранить записанную область заливки. Повторный поиск границ может закрасить весь лист.','Когда заливка перекрывает новую работу, требовать ли просмотра перед публикацией?')
+ if(kind(a)!=='paint'||kind(b)!=='paint')throw Error('Нет правила для пары '+a+' / '+b)
  if(long)return result(3,'Связи не было больше минуты. Оба рисовали на одном слое. До публикации предложить отдельные слои, если вид сохранится, или копию комнаты. Не смешивать с оригиналами.',[3,6,7])
  return result(1,'Показать свой вклад сразу. Молча собрать оба изображения в порядке сервера. В месте пересечения верхним будет второе. При изменении порядка обновить затронутый слой.',[1,2])
 }
 
 const $=id=>document.getElementById(id)
+$('counts').textContent=ops.length+' действий · '+ops.length**2+' пар'
+for(const id of ['toolA','toolB'])for(const [key,[name]] of Object.entries(tools))$(id).add(new Option(name,key))
+$('toolB').value='eraser'
+function showBrush(){
+ const clone=$('scope').selectedIndex===2
+ if(clone)$('toolB').value='digitalBrush'
+ $('toolB').disabled=$('reverseTools').disabled=clone
+ const a=$('toolA').value,b=$('toolB').value
+ const [mode,why]=brushDecision(a,b,$('scope').selectedIndex,$('net').selectedIndex)
+ $('brushResult').innerHTML='<div class="muted">'+[a,b].map(t=>tools[t][0]+' '+effects[tools[t][1]]).join(' → ')+'</div><p><span class="badge m'+mode+'">'+modes[mode]+'</span> '+why+'</p>'
+}
+$('toolA').onchange=$('toolB').onchange=$('scope').onchange=showBrush
+$('reverseTools').onclick=()=>{
+ const a=$('toolA').value
+ $('toolA').value=$('toolB').value
+ $('toolB').value=a
+ showBrush()
+}
 const examples=[['Кот и отмена',0,22],['Два мазка',0,0],['Очистка',0,6],['Потеря при выходе',15,0],['Сушка и повтор',25,23],['Две правки заметки',27,27]]
 const labels=ops.map(([id,name],i)=>'<option value="'+i+'">'+name+'</option>').join('')
 $('first').innerHTML=$('last').innerHTML=labels
@@ -228,6 +311,7 @@ const size=ops.length
 let selected=0,filter=-1,all=[],cells=[],groups=[]
 const mobile=()=>matchMedia('(max-width:980px)').matches
 function draw(){
+ showBrush()
  const counts=modes.map(()=>0)
  all=ops.flatMap((_,i)=>ops.map((_,j)=>decide(i,j,$('net').selectedIndex===1)))
  groups=[...new Set(all.map(d=>d.question).filter(Boolean))].map(q=>({q,keys:all.map((d,k)=>d.question===q?k:-1).filter(k=>k>=0)}))
@@ -274,6 +358,7 @@ function choose(k,origin=''){
  (d.question?'<div class="question"><b>На обсуждение · '+(groups.findIndex(g=>g.q===d.question)+1)+' из '+groups.length+'</b><br>'+d.question+'<br><button id="related">Другой пример этого вопроса</button></div>':'')+
  (d.bug?'<div class="warn"><b>'+d.bug+' · Воспроизведено в аудите</b><br>'+evidence[d.bug]+'</div>':'')+extra+variant+
  (i===j?'':'<div class="foot"><b>Если наоборот · '+modes[back.mode].toLowerCase()+'</b><p>'+back.why+'</p></div>')+brush+
+ '<details class="foot"><summary>Что читают и меняют эти действия?</summary>'+[...new Set([i,j])].map(x=>{const p=profiles[ops[x][0]];return '<p><b>'+ops[x][1]+'</b> · источник — '+p.reads+'. Изменение — '+p.changes+'.</p>'}).join('')+'</details>'+
  '<details class="foot"><summary>Заветы '+d.g.map(n=>'G'+n).join(', ')+'</summary>'+d.g.map(n=>'<div>G'+n+' · '+rules[n-1]+'</div>').join('')+'</details><div class="muted"><code>'+ops[i][0]+' → '+ops[j][0]+'</code></div>'
  if($('related')){
   const keys=groups.find(g=>g.q===d.question).keys

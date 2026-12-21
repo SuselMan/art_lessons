@@ -22,7 +22,7 @@ async function check() {
     for (const index of [0, 1]) {
       await page.selectOption('#net', { index })
       const stats = await page.evaluate(() => {
-        if (cells.length !== 841) throw Error('grid size')
+        if (cells.length !== size**2) throw Error('grid size')
         for (let k = 0; k < cells.length; k++) {
           cells[k].click()
           const d = all[k]
@@ -75,6 +75,18 @@ async function check() {
       assert.match(await page.innerText('#detail'),/A3 ·/)
       await page.locator('#presets button').first().click()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width)
+      await page.click('#brushPanel summary')
+      await page.selectOption('#toolA','pencil')
+      await page.selectOption('#toolB','eraser')
+      assert.match(await page.innerText('#brushResult'),/Остановить/)
+      await page.click('#reverseTools')
+      assert.match(await page.innerText('#brushResult'),/По порядку/)
+      await page.selectOption('#scope',{index:2})
+      assert.equal(await page.inputValue('#toolB'),'digitalBrush')
+      assert.match(await page.innerText('#brushResult'),/Изменился источник/)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width)
+      await page.selectOption('#scope',{index:0})
+      await page.click('#brushPanel summary')
       console.log('width', width)
     }
     assert.deepEqual(errors, [])

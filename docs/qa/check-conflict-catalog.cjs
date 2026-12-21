@@ -1,0 +1,61 @@
+// Run the same pure rules as the standalone review page, without launching a browser.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const ts = require('typescript')
+const src = name => path.resolve(__dirname, '../../packages/shared/src', name + '.ts')
+const program = ts.createProgram(['operations','stroke','brushSource','brushes'].map(src),
+  { module: ts.ModuleKind.NodeNext, skipLibCheck: true, types: [] })
+const checker = program.getTypeChecker()
+function alias(file, name) {
+  const node = program.getSourceFile(src(file)).statements.find(n => ts.isTypeAliasDeclaration(n) && n.name.text === name)
+  assert(node, name)
+  return checker.getTypeAtLocation(node)
+}
+const html = fs.readFileSync(path.join(__dirname,'conflict-matrix.html'),'utf8')
+const model = html.split('<script>')[1].split('const $=')[0]
+const { ops, profiles, tools, effects, decide, brushDecision, modes, rules } = vm.runInNewContext(
+  model + '\n;({ops,profiles,tools,effects,decide,brushDecision,modes,rules})', {}, {timeout: 2000})
+const operations = alias('operations','Operation').types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)
+const instruments = alias('stroke','ToolType').types.map(t => t.value)
+function match(actual, expected, what) {
+  assert.deepEqual([...actual].sort(), [...expected].sort(), what + ' — проверьте правила в docs/qa/conflict-matrix.html')
+}
+match(ops.map(o=>o[0]),operations,'Operation')
+match(Object.keys(profiles),operations,'Профили действий')
+match(Object.keys(tools),instruments,'ToolType')
+match(alias('brushes','BrushModel').types.map(t=>t.value), ['stamp','ribbon','mixer'],'Модели кистей')
+match(alias('brushSource','BrushSourceContext').getProperties().map(p=>p.name),
+  ['version','pattern','background','dynaCanvas','normalRotation','projection','gradient','clone'],'Источники кисти')
+// Numeric special cases in decide are tied to the original slots. Never silently
+// route an appended operation through an existing numeric range.
+const slots = 'stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color layer_lock layer_owner_lock operation_undo operation_redo operation_revoke paper_dry annotation_add annotation_update annotation_delete'.split(' ')
+assert.deepEqual(Array.from(ops,o=>o[0]),slots,'Проверьте адресацию специальных правил decide')
+for (const [i,[id,...examples]] of ops.entries()) {
+  const p = profiles[id]
+  assert.equal(p.slot,i)
+  assert(p.reads && p.changes && examples.length===3 && examples.every(Boolean),id)
+  assert('paint fill edit create copy move gone property lock history dry note'.split(' ').includes(p.kind),id)
+}
+for (const [name,kind] of Object.values(tools)) assert(name && effects[kind],name)
+for (const long of [false,true]) {
+  for (const i of ops.keys()) for (const j of ops.keys()) {
+    const d = decide(i,j,long)
+    assert(modes[d.mode] && d.why && d.context && d.first && d.last && d.g.length && d.g.every(n=>rules[n-1]))
+    assert.equal(d.mode===5,Boolean(d.question))
+  }
+  for (const a of instruments) for (const b of instruments) for (const scope of [0,1]) {
+    const [mode,why] = brushDecision(a,b,scope,long)
+    assert(modes[mode] && why)
+    if (scope===1) assert.equal(mode,0)
+  }
+  assert.equal(brushDecision('pencil','digitalBrush',2,long)[0],3)
+  assert.equal(brushDecision('pencil','eraser',0,long)[0],2)
+  assert.equal(brushDecision('eraser','pencil',0,long)[0],long?3:1)
+  assert.equal(decide(0,22,long).bug,'A1')
+  assert.equal(decide(22,0,long).bug,'A2')
+  assert.equal(decide(0,6,long).mode,2)
+  assert.equal(decide(15,0,long).mode,3)
+}
+console.log(operations.length+' actions, '+instruments.length+' tools, both network modes OK')
