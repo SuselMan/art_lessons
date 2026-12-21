@@ -1,6 +1,6 @@
 // ADR 019. Pure rules for a single accepted event or a proposed layer operation.
 // Authentication, locks, deduplication and durable recovery belong to the callers.
-import type { Operation } from './operations.js'
+import { paintedLayerIds, type Operation } from './operations.js'
 import { operationReadLayerIds } from './pixelReadDependencies.js'
 
 export const HISTORY_CONTROL_TYPES = ['operation_undo', 'operation_redo', 'operation_revoke', 'paper_dry'] as const
@@ -110,4 +110,33 @@ export function decideConflict(effect: Effect, layers: ReadonlyMap<string, Layer
       }
   }
   return { action: 'apply' }
+}
+
+/** A4. Only inspect the suffix the author had not seen when opening Clear.
+ * A snapshot may have evicted part of it. Missing evidence cannot authorize
+ * destruction. A new review at the current head needs no history scan. */
+export function canClearLayer(layerId: string, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]): boolean {
+  if (visibleSeq === undefined || !Number.isSafeInteger(visibleSeq) || visibleSeq < 0 || visibleSeq >= nextSeq) return false
+  let expected = nextSeq - 1
+  for (let i = operations.length - 1; expected > visibleSeq; i--, expected--) {
+    const op = operations[i]
+    if (op?.seq !== expected) return false
+    switch (op.type) {
+      // History can change several gesture members or downstream pixel reads.
+      // Without a complete dependency proof, require a fresh review.
+      case 'operation_undo':
+      case 'operation_redo':
+      case 'operation_revoke': return false
+      case 'layer_delete': if (op.layerIds.includes(layerId)) return false
+        break
+      case 'layer_merge':
+        if (op.layerId === layerId || op.sources.some(source => source.id === layerId)) return false
+        break
+      case 'layer_add':
+      case 'layer_duplicate': if (op.layerId === layerId) return false
+        break
+      default: if (paintedLayerIds(op).includes(layerId)) return false
+    }
+  }
+  return true
 }

@@ -689,7 +689,7 @@ function RoomEditor() {
     useLostWork({ engineRef, restoredLayerStateRef })
   // (#493) Per-board operation stream — see useBoardStream.
   const { stream, resetStream } = useBoardStream()
-  const { appliedOpIdsRef, pendingIdsRef, latestKnownSeqRef, deferredOpsQueueRef, pendingPreviewsRef } = stream
+  const { appliedOpIdsRef, pendingIdsRef, latestKnownSeqRef, restoredSeqRef, deferredOpsQueueRef, pendingPreviewsRef } = stream
   const strokeActiveRef   = useRef(false)
   // A joiner's first room_state can arrive before the engine exists — we need
   // that very event to learn `config` in the first place, and the engine only
@@ -1006,7 +1006,7 @@ function RoomEditor() {
       bindEngineBrushRoom(engine, board)
       replayIncompleteRef.current = false
       restoredLayerStateRef.current = folder.base
-      latestKnownSeqRef.current = folder.watermark
+      restoredSeqRef.current = latestKnownSeqRef.current = folder.watermark
       for (const id of folder.seen) appliedOpIdsRef.current.add(id)
       for (const op of folder.operations) if (op.seq !== undefined) noteOperationSeq(op, op.seq)
       snapshotGateRef.current = createSnapshotGate(reportInvariant)
@@ -1019,13 +1019,13 @@ function RoomEditor() {
   // (#493) Stable: a `useCallback` with no dependencies inside useDrawingActivity,
   // so naming it keeps this callback exactly as stable as it was with the
   // bare state setter it replaces.
-  }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork, activateDrawingFolder, appliedOpIdsRef, latestKnownSeqRef,
+  }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork, activateDrawingFolder, appliedOpIdsRef, latestKnownSeqRef, restoredSeqRef,
     noteOperationSeq, snapshotGateRef, replayIncompleteRef, syncFromLogNow, finishOpenTimer, pendingIdsRef, backfillHistory])
 
   const recoverStagedGenerator = useGeneratorRecovery264(outboxRef, socketRef, appliedOpIdsRef)
   const restoreRoom = useRoomRestore({
     restoreFromSnapshot, backfillHistory, applyRemoteOp, syncFromLogNow, markJoinRestoreDone, dispatchParticipants,
-    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
+    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, restoredSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
     replayGate: replayGateRef.current, recoverGenerator264: recoverStagedGenerator,
   })
 
@@ -1228,7 +1228,7 @@ function RoomEditor() {
 
   // (#263/#608) LayerPanel has no direct engine access — the callbacks it
   // needs from the engine and the editor come through this bridge instead.
-  const layerPanelBridge = useLayerPanelBridge(engineRef)
+  const layerPanelBridge = useLayerPanelBridge(engineRef, stream, assignmentRuntime, replayIncompleteRef)
 
   // (#313, #377, #400) Every way out of the room — confirmed, guarded
   // against a reload with work unsent, and Back disarmed — see useLeaveGuard.

@@ -7,12 +7,14 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
 export interface GateBoard {
+  operations: readonly Operation[]
+  nextSeq: number
   room: Pick<Room, 'boardOwnerId'>
   assignmentFolder?: {
     id: string
@@ -127,6 +129,7 @@ export function operationRejectReason(
     if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
     if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   }
+  if (op.type === 'layer_clear' && !canClearLayer(op.layerId, op.visibleSeq, record.nextSeq, record.operations)) return 'stale_clear'
   // Older clients discard unknown reasons. Reuse an existing transient
   // response so the original ID remains durable while creation is in flight.
   if (strokeAction === 'wait') return 'server_error'
@@ -204,10 +207,10 @@ function sharedLockedTargets(record: GateBoard, op: Operation): boolean {
  *  Two classes, deliberately gated against different sets:
  *
  *  1. *Destructive* operations on someone else's reference
- *     (`layer_delete`/`layer_merge`/`layer_duplicate`/`layer_transform`) are gated on
+ *     (`layer_delete`/`layer_merge`/`layer_duplicate`/`layer_transform`/`layer_clear`) are gated on
  *     `aliveIds`: a target that isn't positively alive must not be acted
  *     on, whatever the reason (#289 §8).
- *  2. *Content-bearing* operations (`image_import`/`layer_clear`)
+ *  2. *Content-bearing* operations (`image_import`)
  *     are gated on `deletedIds` — a positively-destroyed target only
  *     (#311, revising #289 §4's classification). Ordinary strokes use
  *     paintTargetAction to also handle pending ids.
@@ -238,8 +241,8 @@ function hasMissingAliveTarget(record: GateBoard, op: Operation): boolean {
     case 'layer_transform': return op.transforms.some(t => !record.aliveIds.has(t.layerId))
     // Ordinary strokes use the three-way decision above.
     case 'stroke': return !!record.assignmentFolder && record.deletedIds.has(op.layerId)
+    case 'layer_clear': return !record.aliveIds.has(op.layerId)
     case 'image_import':
-    case 'layer_clear':
     // (#446) Class 2 as well: a selection operation carries content (pixels
     // moved, erased or pasted) and degrades gracefully client-side, so it is
     // gated on a positively-destroyed target only, never on "not positively

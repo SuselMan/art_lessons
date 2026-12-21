@@ -26,6 +26,25 @@ function setup() {
 }
 
 describe('durable recovery', () => {
+  it('retries Clear with the reviewed version after a lost ack and stops on stale_clear', async () => {
+    const { storage, open, send, recovery } = setup()
+    const clear = { type: 'layer_clear', id: 'clear', userId: 'A', timestamp: 2, layerId: 'old', visibleSeq: 3 } as const
+    send.mockRejectedValueOnce(new Error('lost ack')).mockResolvedValueOnce({ ok: false, reason: 'stale_clear' })
+    const first = open()
+    await first.enqueue(clear)
+    await flush()
+    first.dispose()
+    const next = open()
+    await next.resendAll()
+    await flush()
+    await next.resendAll()
+    await flush()
+    expect(send.mock.calls.map(([op]) => op)).toEqual([clear, clear])
+    expect(await storage.getAll()).toEqual([])
+    expect(recovery.plan).not.toHaveBeenCalled()
+    next.dispose()
+  })
+
   it('resumes before the timer, waits for the layer, reuses the same copy after a lost ack', async () => {
     vi.useFakeTimers()
     try {
@@ -121,4 +140,17 @@ describe('durable recovery', () => {
       next.dispose()
     } finally { vi.useRealTimers() }
   })
+})
+
+it('retires a legacy rejected clear without erasing any recovered marks', async () => {
+  const { storage, open, send, recovery } = setup()
+  await storage.put({ op: { id: 'legacy', type: 'layer_clear', layerId: 'old', userId: 'A', timestamp: 0 },
+    roomId: 'room', recovery: 'source', attempts: 0, nextRetryAt: 0 })
+  const box = open()
+  await box.resendAll()
+  await flush()
+  expect(await storage.getAll()).toEqual([])
+  expect(send).not.toHaveBeenCalled()
+  expect(recovery.plan).not.toHaveBeenCalled()
+  box.dispose()
 })

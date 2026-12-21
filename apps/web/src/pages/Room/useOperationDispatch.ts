@@ -64,6 +64,9 @@ export function useOperationDispatch({
   roomContentReady, editingBlocked, historyBlocked, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
   syncFromLog, transformSessionRef, resetTransformSessionRef,
 }: OperationDispatchDeps) {
+  // A layer dialog can outlive the connection on which it opened.
+  const connectedRef = useRef(connected)
+  connectedRef.current = connected
   const historyBlockedRef = useRef(historyBlocked)
   historyBlockedRef.current = historyBlocked
   const t = useT()
@@ -136,7 +139,7 @@ export function useOperationDispatch({
     // since moved on. Refuse it up front, visibly, rather than appearing to
     // accept it. Operations confined to this client's own local island are
     // unaffected — they took the optimistic branch above and work offline.
-    if (!connected) {
+    if (!connectedRef.current) {
       // Fire-and-forget (#310): nothing here waits on the dismissal, the
       // operation is refused either way.
       void showAlert({ message: t('room.offlineSharedAction') })

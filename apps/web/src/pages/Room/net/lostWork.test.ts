@@ -36,7 +36,7 @@ function layerState(items: Record<string, { name: string }>): LayerState {
 const EMPTY = layerState({})
 
 describe('isRecoverableContentOp', () => {
-  it('accepts the three content-bearing types', () => {
+  it('recovers paint and imports, never a destructive clear', () => {
     expect(isRecoverableContentOp(stroke())).toBe(true)
     expect(isRecoverableContentOp({
       id: 'i', type: 'image_import', userId: 'u', timestamp: 0, layerId: 'l',
@@ -44,7 +44,7 @@ describe('isRecoverableContentOp', () => {
     })).toBe(true)
     expect(isRecoverableContentOp({
       id: 'c', type: 'layer_clear', userId: 'u', timestamp: 0, layerId: 'l',
-    })).toBe(true)
+    })).toBe(false)
   })
 
   it('recovers self-contained shapes, pastes and fills without losing their payload', () => {
@@ -88,8 +88,7 @@ describe('groupLostOpsByLayer', () => {
   })
 
   // The outbox drains 2 at a time (#298), so onSettled fires in ack order,
-  // not draw order. Replaying a stroke before the layer_clear meant to wipe
-  // it would restore something the user had already erased.
+  // not draw order. Overlapping strokes must keep their original order.
   it('restores original draw order from timestamp, not arrival order', () => {
     const grouped = groupLostOpsByLayer([
       stroke({ id: 'late',   timestamp: 300 }),

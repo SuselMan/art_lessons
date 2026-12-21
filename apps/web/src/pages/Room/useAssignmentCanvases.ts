@@ -5,6 +5,7 @@ import type { LayerState, Operation } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../engine'
 import { prepareBrushPresets } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
+import { notifyClearRejected } from './useBoardOutbox'
 import { AssignmentCanvasViews } from './assignmentCanvasViews'
 import { createAssignmentCanvasOutbox } from './net/assignmentCanvasOutbox'
 import { subscribeToAssignmentCanvases } from './net/assignmentCanvasStream'
@@ -28,6 +29,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
   const { boardId, lessonId, ready, engineEpoch, engineRef, socketRef, assignmentBaseRef,
     setShown, syncLayers, resolveTransform } = deps
   const runtime = useRef<{
+    visibleSeq: () => number
     active: () => string | null
     route: (id: string) => boolean
     restoreTransport: () => Promise<void>
@@ -115,7 +117,8 @@ export function useAssignmentCanvases(deps: Dependencies) {
         () => socketRef.current === socket ? socket : null,
         (op, result) => {
           if (views.activeId === id) resolveTransform(op.id)
-          if (!result.ok) console.warn('Assignment operation refused', result.reason)
+          if (!result.ok && op.type === 'layer_clear' && views.activeId === id) notifyClearRejected(result.reason === 'stale_clear')
+          else if (!result.ok) console.warn('Assignment operation refused', result.reason)
         })
       outboxes.set(id, outbox)
 
@@ -164,6 +167,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
     syncRoster()
 
     runtime.current = {
+      visibleSeq: () => views.visibleSeq,
       active: () => views.activeId,
       route(id) {
         const scope = useRoomStore.getState().boards.find(board => board.id === id && board.canvasFolder)

@@ -57,6 +57,7 @@ export interface RestoreRoomStateDeps {
    *  catch-up caller reads it through a ref at the moment the bootstrap needs
    *  it — which is at the end of an `await`-laden restore, not at its start. */
   getSnapshotUploader: () => ReturnType<typeof createSnapshotUploader> | null
+  restoredSeqRef?: RefObject<number>
   latestKnownSeqRef: RefObject<number>
   replayIncompleteRef: RefObject<boolean>
   pendingPreviewsRef: RefObject<ReturnType<typeof createPendingPreviews>>
@@ -288,10 +289,9 @@ export async function restoreRoomState(
     // overwrite live pixels with older snapshots and skip their deduped tail.
     // A failed transfer/replay must not claim history this engine lacks.
     if (engine && failed === 0) {
-      deps.latestKnownSeqRef.current = tailOperations.reduce(
-        (seq, op) => Math.max(seq, op.seq ?? 0),
-        Math.max(deps.latestKnownSeqRef.current, latestSnapshotSeq ?? 0),
-      )
+      const restored = tailOperations.reduce((seq, op) => Math.max(seq, op.seq ?? 0), latestSnapshotSeq ?? 0)
+      if (deps.restoredSeqRef) deps.restoredSeqRef.current = Math.max(deps.restoredSeqRef.current, restored)
+      deps.latestKnownSeqRef.current = Math.max(deps.latestKnownSeqRef.current, restored)
     }
 
     if (engine && restoredFromSnapshot && latestSnapshotSeq !== null) {

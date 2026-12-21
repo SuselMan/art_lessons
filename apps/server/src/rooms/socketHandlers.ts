@@ -916,7 +916,7 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         }
         let existing = findDuplicateOperation(roomId, op.id)
         if (!existing && ((op.type === 'stroke' && op.generatorInput264 !== undefined)
-          || op.type === 'operation_undo' || op.type === 'operation_redo')) {
+          || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear')) {
           existing = await findStoredDuplicateOperation(roomId, op.id)
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
             ack?.({ ok: false, reason: 'not_joined' })

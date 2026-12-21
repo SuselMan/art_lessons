@@ -2,13 +2,28 @@ import { useCallback, type RefObject } from 'react'
 
 import { isToolEnabledInRoom } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../engine'
+import type { BoardStream } from './useBoardStream'
+import type { useAssignmentCanvases } from './useAssignmentCanvases'
 import { useRoomStore } from '../../stores/roomStore'
 
 /** What the layer panel needs from the engine and the editor, without knowing
  *  either exists. Each callback is stable (it reads through the ref and the
  *  store at call time), which is what keeps the memo'd panel from re-rendering
  *  with the Room — see LayerPanel's own note on #127. */
-export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>) {
+export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>, stream: BoardStream,
+  assignment: ReturnType<typeof useAssignmentCanvases>['runtime'], incomplete: RefObject<boolean>) {
+  const captureClear = useCallback(() => {
+    const { boardId, assignmentCanvasId, userId } = useRoomStore.getState()
+    const engine = engineRef.current
+    const visibleSeq = assignmentCanvasId ? assignment.current?.visibleSeq() : visibleBoardSeq(stream)
+    return () => {
+      const current = useRoomStore.getState()
+      if (!engine || engine !== engineRef.current || current.boardId !== boardId || current.userId !== userId ||
+          current.assignmentCanvasId !== assignmentCanvasId || (!assignmentCanvasId && incomplete.current)) return undefined
+      return visibleSeq
+    }
+  }, [engineRef, stream, assignment, incomplete])
+
   // (#263) Does this layer have any painted content? Gates the panel's delete
   // confirm the same way Clear-layer's own confirm (#171) is gated.
   const hasLayerContent = useCallback((layerId: string): boolean =>
@@ -32,5 +47,14 @@ export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>
     setTool('transform')
   }, [])
 
-  return { hasLayerContent, preloadImage, onImageImported }
+  return { captureClear, hasLayerContent, preloadImage, onImageImported }
+}
+
+// An ACK can run ahead of the ordered stream. A received stroke can still
+// be animating, and a history control can be waiting for its target.
+export function visibleBoardSeq(stream: Pick<BoardStream, 'restoredSeqRef' | 'lastConfirmedSeqRef' | 'pendingPreviewsRef' | 'deferredOpsQueueRef'>) {
+  let seq = Math.max(stream.restoredSeqRef.current, stream.lastConfirmedSeqRef.current)
+  for (const pending of stream.pendingPreviewsRef.current.commitSeqs()) seq = Math.min(seq, pending - 1)
+  for (const op of stream.deferredOpsQueueRef.current) seq = Math.min(seq, (op.seq ?? 1) - 1)
+  return seq
 }

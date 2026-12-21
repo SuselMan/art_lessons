@@ -19,7 +19,7 @@ const lesson = {
   targetFrozen: false, frozenUserIds: new Set<string>(),
 }
 function board(ops: Operation[]) {
-  return { room: {}, lockedLayerIds: new Set<string>(), sharedLockedLayerIds: new Set<string>(),
+  return { room: {}, operations: ops, nextSeq: ops.length + 1, lockedLayerIds: new Set<string>(), sharedLockedLayerIds: new Set<string>(),
     ...deriveLayerIds(buildStructuralLog(ops)) }
 }
 
@@ -87,18 +87,21 @@ beforeAll(async () => {
   expect(plan).not.toHaveBeenCalled()
   recoverable = (await storage.getAll('room')).some(entry => entry.op.id === source.id)
 
-  const add = makeLayerAdd('A', 'L')
-  const paint = fillStroke('B', 'L', 4, 4, 3)
-  const clear: Operation = { type: 'layer_clear', id: 'clear', userId: 'A', layerId: 'L', timestamp: 3 }
+  const add = { ...makeLayerAdd('A', 'L'), seq: 1 }
+  const paint = { ...fillStroke('B', 'L', 4, 4, 3), seq: 2 }
+  const clear: Operation = { type: 'layer_clear', visibleSeq: 1, id: 'clear', userId: 'A', layerId: 'L', timestamp: 3 }
   const b = createTestEngine({ userId: 'B' }).engine
   b.appendOperation(add, 'remote')
   b.appendOperation(paint, 'remote')
   expect(readLayerPixels(b, 'L')?.some(value => value > 0)).toBe(true)
-  if (isLocalIslandSafe(clear, new Set()) && !operationRejectReason(board([add, paint]), lesson, 'A', clear)) {
+  expect(isLocalIslandSafe(clear, new Set())).toBe(false)
+  const refusal = operationRejectReason(board([add, paint]), lesson, 'A', clear)
+  expect(refusal).toBe('stale_clear')
+  if (!refusal) {
     b.appendOperation(clear, 'remote')
   }
   clearProtected = !!readLayerPixels(b, 'L')?.some(value => value > 0)
 })
 
 it('a rejected stroke must survive leaving during recovery', () => expect(recoverable).toBe(true))
-it.fails('an offline clear must not silently erase unseen peer pixels', () => expect(clearProtected).toBe(true))
+it('an offline clear must not silently erase unseen peer pixels', () => expect(clearProtected).toBe(true))

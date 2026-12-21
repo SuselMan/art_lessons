@@ -32,6 +32,7 @@ export function useBoardStream() {
   // can't tell "the live stream skipped something" from "we just replayed a
   // batch". Reset on every full resync, since the stream restarts there.
   const lastConfirmedSeqRef = useRef(0)
+  const restoredSeqRef = useRef(0)
   // Highest operation seq this client has definitely seen — from ack'd local
   // operations and from operation_confirmed's envelopes (#149/#289). Sent back as
   // lastKnownSeq on every join_room/create_room (including reconnects), so
@@ -76,6 +77,7 @@ export function useBoardStream() {
     appliedOpIdsRef.current = new Set()
     pendingIdsRef.current = new Set()
     lastConfirmedSeqRef.current = 0
+    restoredSeqRef.current = 0
     latestKnownSeqRef.current = 0
     catchingUpRef.current = false
     deferredOpsQueueRef.current = []
@@ -86,7 +88,7 @@ export function useBoardStream() {
   // One object for the handler factories, which take these by name. Stable:
   // its members are ref objects.
   const stream = useMemo(() => ({
-    appliedOpIdsRef, pendingIdsRef, lastConfirmedSeqRef, latestKnownSeqRef, catchingUpRef, deferredOpsQueueRef,
+    appliedOpIdsRef, pendingIdsRef, lastConfirmedSeqRef, restoredSeqRef, latestKnownSeqRef, catchingUpRef, deferredOpsQueueRef,
     pendingPreviewsRef, streamedStrokeIdsRef,
   }), [])
 

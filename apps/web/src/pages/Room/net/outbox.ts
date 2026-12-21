@@ -424,8 +424,12 @@ export class Outbox {
           continue
         }
         if (entry.recovery === 'source') {
-          if (isRecoverableContentOp(entry.op)) this.batch?.add(entry, entry.op)
-          continue
+          if (isRecoverableContentOp(entry.op)) {
+            this.batch?.add(entry, entry.op)
+            continue
+          }
+          // Legacy clears can still be parked here by a previous build.
+          if (entry.op.type !== 'layer_clear') continue
         }
         if (entry.after && this.pending.has(entry.after)) {
           this.successors.set(entry.after, opId)
@@ -463,7 +467,9 @@ export class Outbox {
       if (!entry) return // already settled (by this attempt's own earlier sibling, or resendAll racing enqueue)
 
       try {
-        const result = await this.send(entry.op)
+        const result: SendResult = entry.op.type === 'layer_clear' && entry.recovery
+          ? { ok: false, reason: 'stale_clear' }
+          : await this.send(entry.op)
         // (#358) The room was left while this was on the wire. Whatever the
         // server made of it, this queue no longer speaks for anybody: don't
         // clear the durable copy and don't report a settlement to a UI that
@@ -495,7 +501,7 @@ export class Outbox {
           this.settleIdleWaiters()
           return
         }
-        if (!result.ok && this.recovery && (entry.recovery === 'replacement' ||
+        if (!result.ok && entry.op.type !== 'layer_clear' && this.recovery && (entry.recovery === 'replacement' ||
           (result.reason === 'target_gone' && isRecoverableContentOp(entry.op)))) {
           const saved: OutboxEntry = { ...entry, recovery: entry.recovery ? 'blocked' : 'source' }
           const stored = this.unmirrored.has(opId)

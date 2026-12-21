@@ -2,13 +2,17 @@ import { isBoardObserver } from './observerMode'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
 import { translate } from '../../i18n'
-import { notifyError } from '../../stores/noticeStore'
+import { notifyError, notifyWarning } from '../../stores/noticeStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import type { Recovery } from './net/recoveryQueue'
 import { Outbox } from './net/outbox'
 import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
+
+export function notifyClearRejected(stale: boolean) {
+  notifyWarning(translate(useSettingsStore.getState().locale, stale ? 'room.staleClear' : 'room.clearDenied'), { key: 'room.clearDenied' })
+}
 
 export interface BoardOutboxDeps {
   recovery: Recovery
@@ -82,6 +86,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
       resolveTransformCommit, setLostWork, onProtectedUndo,
+      onClearRejected: notifyClearRejected,
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),

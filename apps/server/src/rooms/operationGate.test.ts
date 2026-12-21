@@ -15,7 +15,7 @@ const STUDENT = 'student'
 
 function board(patch: Partial<GateBoard> = {}): GateBoard {
   return {
-    room: {},
+    room: {}, operations: [], nextSeq: 1,
     lockedLayerIds: new Set(), sharedLockedLayerIds: new Set(),
     aliveIds: new Set(['layer-1', 'background']), deletedIds: new Set(),
     ...patch,
@@ -36,7 +36,7 @@ const stroke = (userId: string, layerId = 'layer-1'): StrokeOperation => ({
   ...base(userId), type: 'stroke', layerId, tool: 'pencil', preset: 'HB', color: [0, 0, 0], dabs: [],
 })
 const del = (userId: string, layerId: string): Operation => ({ ...base(userId), type: 'layer_delete', layerIds: [layerId] })
-const clear = (userId: string): Operation => ({ ...base(userId), type: 'layer_clear', layerId: 'layer-1' })
+const clear = (userId: string): Operation => ({ ...base(userId), type: 'layer_clear', visibleSeq: 0, layerId: 'layer-1' })
 const opacity = (userId: string): Operation => ({ ...base(userId), type: 'layer_opacity', layerIds: ['layer-1'], opacity: 0.5 })
 const revoke = (userId: string): Operation => ({ ...base(userId), type: 'operation_revoke', targetOpId: 'y' })
 
@@ -196,5 +196,40 @@ describe('assignment folder operation scope', () => {
     expect(reason(folder, lesson(), undo(STUDENT, 'student-stroke'))).toBeNull()
     expect(reason(folder, lesson(), undo(OWNER, 'student-stroke'))).toBe('invalid_operation')
     expect(reason(folder, lesson(), undo(STUDENT, 'unknown'))).toBe('invalid_operation')
+  })
+})
+
+describe('A4: consent belongs to the reviewed layer', () => {
+  const change = { ...stroke(STUDENT), seq: 1 }
+  const after = board({ operations: [change], nextSeq: 2 })
+  const request = (visibleSeq?: number, userId = OWNER): Operation => ({
+    ...base(userId), type: 'layer_clear', layerId: 'layer-1', visibleSeq,
+  })
+  it('requires fresh consent for every edit, including another edit during review', () => {
+    expect(reason(after, lesson(), request(0))).toBe('stale_clear')
+    expect(reason(after, lesson(), request(1))).toBeNull()
+    const again = board({ nextSeq: 3, operations: [change, { ...change, seq: 2, id: 'again' }] })
+    expect(reason(again, lesson(), request(1))).toBe('stale_clear')
+    expect(reason(again, lesson(), request(2))).toBeNull()
+    expect(reason(again, lesson({ targetFrozen: true }), request(2, STUDENT))).toBe('room_frozen')
+    expect(reason(board({ lockedLayerIds: new Set(['layer-1']) }), lesson(), request(0, STUDENT))).toBe('layer_owner_locked')
+  })
+  it('allows independent marks and metadata, but never a gap or an invalid cursor', () => {
+    const other = { ...change, layerId: 'other' }
+    expect(reason(board({ operations: [other, { ...opacity(OWNER), seq: 2 }], nextSeq: 3 }), lesson(), request(0))).toBeNull()
+    for (const seq of [undefined, -1, NaN, 0.5, 2]) expect(reason(after, lesson(), request(seq))).toBe('stale_clear')
+    const evicted = board({ nextSeq: 3, operations: [{ ...other, seq: 2 }] })
+    expect(reason(evicted, lesson(), request(0))).toBe('stale_clear')
+    expect(reason(evicted, lesson(), request(2))).toBeNull()
+    expect(reason(board({ aliveIds: new Set() }), lesson(), request(0))).toBe('target_gone')
+  })
+  it('checks multi-layer transforms and history changes too', () => {
+    const transform: Operation = { ...base(OWNER), type: 'layer_transform', seq: 1,
+      transforms: [{ layerId: 'layer-1', matrix: [1, 0, 0, 1, 3, 5] }] }
+    expect(reason(board({ operations: [transform], nextSeq: 2 }), lesson(), request(0))).toBe('stale_clear')
+    for (const type of ['operation_undo', 'operation_redo'] as const) {
+      const control = { ...base(STUDENT), type, seq: 2, targetOpId: change.id }
+      expect(reason(board({ operations: [change, control], nextSeq: 3 }), lesson(), request(1))).toBe('stale_clear')
+    }
   })
 })

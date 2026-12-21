@@ -996,7 +996,7 @@ describe('getOperationRejectReason \u2014 the shared lock', () => {
   // not a check.
   it('lets layer_clear through', () => {
     const clear: LayerClearOperation = {
-      id: 'op-clear', type: 'layer_clear', userId: 'student-1', timestamp: 0, layerId: 'layer-locked',
+      id: 'op-clear', type: 'layer_clear', visibleSeq: 0, userId: 'student-1', timestamp: 0, layerId: 'layer-locked',
     }
     expect(getOperationRejectReason(room(), 'student-1', clear)).toBeNull()
   })

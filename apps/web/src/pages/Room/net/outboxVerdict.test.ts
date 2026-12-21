@@ -28,7 +28,7 @@ function setup() {
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
     resolveTransformCommit: vi.fn(),
-    setLostWork: vi.fn(),
+    setLostWork: vi.fn(), onClearRejected: vi.fn(),
   }
   return { deps, ...createOutboxVerdicts(deps) }
 }
@@ -116,4 +116,14 @@ describe('a stalled operation', () => {
     onStalled(stroke('s1'))
     expect(deps.resolveTransformCommit).toHaveBeenCalledWith('s1')
   })
+})
+
+it('requests a fresh review only for a stale Clear, with no optimistic rollback', () => {
+  const { deps, onSettled } = setup()
+  const clear = { id: 'clear', type: 'layer_clear', layerId: 'ink', userId: 'me', timestamp: 0 } as const
+  onSettled(clear, { ok: false, reason: 'stale_clear' })
+  onSettled(clear, { ok: false, reason: 'layer_owner_locked' })
+  expect(deps.onClearRejected.mock.calls).toEqual([[true], [false]])
+  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.setLostWork).not.toHaveBeenCalled()
 })

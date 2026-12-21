@@ -14,14 +14,14 @@ import type { LayerState, Operation } from '@grafetto/shared'
  *  replayed on a new layer. Transforms and filters depend on the deleted
  *  layer's existing pixels and cannot reconstruct them. */
 const CONTENT_OP_TYPES: ReadonlySet<Operation['type']> = new Set([
-  'stroke', 'image_import', 'layer_clear', 'shape', 'area_paste', 'area_fill',
+  'stroke', 'image_import', 'shape', 'area_paste', 'area_fill',
 ])
 
 /** An operation that both targets a single layer and carries content — what
  *  `isRecoverableContentOp` narrows to, and the only thing recovery ever
  *  re-emits. */
 export type LostContentOp = Extract<Operation, {
-  type: 'stroke' | 'image_import' | 'layer_clear' | 'shape' | 'area_paste' | 'area_fill'
+  type: 'stroke' | 'image_import' | 'shape' | 'area_paste' | 'area_fill'
 }>
 
 type ContentOp = LostContentOp
@@ -37,9 +37,7 @@ export function isRecoverableContentOp(op: Operation): op is ContentOp {
  *
  *  Order matters and cannot be taken from arrival: the outbox drains up to
  *  MAX_CONCURRENT_SENDS at a time (#298), so `onSettled` fires in whatever
- *  order the acks come back. Replaying a stroke before the `layer_clear`
- *  that was meant to wipe it would restore something the user had already
- *  erased. `timestamp` is stamped once at dispatch and never changes across
+ *  order the acks come back. Reversing overlapping strokes changes blending. `timestamp` is stamped once at dispatch and never changes across
  *  retries, so it's the authoritative original order. */
 export function groupLostOpsByLayer(ops: readonly ContentOp[]): Map<string, ContentOp[]> {
   const byLayer = new Map<string, ContentOp[]>()

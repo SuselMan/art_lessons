@@ -176,6 +176,8 @@ export type LayerLockOperation = OperationBase & {
 
 export type LayerClearOperation = OperationBase & {
   type: 'layer_clear'
+  /** Captured before confirmation. Absent only in legacy replay. */
+  visibleSeq?: number
   layerId: string
 }
 

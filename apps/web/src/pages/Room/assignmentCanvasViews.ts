@@ -9,6 +9,7 @@ interface Canvas {
   name: string
   base: LayerState
   state: LayerState
+  visibleSeq: number
   pending: Operation[]
   loaded: boolean
   resident: boolean
@@ -30,6 +31,7 @@ export class AssignmentCanvasViews {
     this.transportBoard = transportBoard
   }
 
+  get visibleSeq() { return this.folders.get(this.activeFolder ?? '')?.visibleSeq ?? 0 }
   get activeId() { return this.activeFolder }
 
   add(id: string, name: string) {
@@ -40,7 +42,7 @@ export class AssignmentCanvasViews {
     delete base.items[INITIAL_LAYER_ID]
     base.rootOrder = [initial, BACKGROUND_LAYER_ID]
     base.activeId = initial
-    this.folders.set(id, { name, base, state: base, pending: [], loaded: false, resident: false, initialized: false })
+    this.folders.set(id, { name, base, state: base, visibleSeq: 0, pending: [], loaded: false, resident: false, initialized: false })
   }
 
   enqueue(id: string, operation: Operation) {
@@ -57,6 +59,7 @@ export class AssignmentCanvasViews {
       if (op.seq === undefined || !this.engine.confirmOperation(op.id, op.seq)) {
         this.engine.appendOperation(op, 'remote')
       }
+      if (op.seq !== undefined) folder.visibleSeq = op.seq
     }
     folder.state = replayLayerState(folder.base, this.engine.getOperations())
     this.lessonLayers = insertAssignmentLayers(this.lessonLayers, id, folder.name, folder.state)

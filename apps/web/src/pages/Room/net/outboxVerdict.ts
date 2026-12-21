@@ -5,6 +5,7 @@ import type { Operation, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
+  onClearRejected?: (stale: boolean) => void
   onProtectedUndo?: (id: string, reason: 'peer_work' | 'dependent_work') => void
   onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
@@ -33,7 +34,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo,
+  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo, onClearRejected,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -50,6 +51,10 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
+        if (op.type === 'layer_clear') {
+          onClearRejected?.(result.reason === 'stale_clear')
+          return // Server-gated, never applied or recoverable on another layer.
+        }
         if (op.type === 'operation_undo' && (result.reason === 'peer_work' || result.reason === 'dependent_work')) {
           onProtectedUndo?.(op.targetOpId, result.reason)
         } else if (result.reason === 'history_expired') onHistoryExpired?.()

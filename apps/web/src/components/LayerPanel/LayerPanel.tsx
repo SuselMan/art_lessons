@@ -61,6 +61,7 @@ export interface LayerPanelProps {
   // any painted content? Gates handleDelete's confirm() the same way
   // Clear-layer's own confirm (#171) is gated, except per-layer rather than
   // always-on: an empty layer/selection still deletes with no prompt.
+  captureClear?: () => () => number | undefined
   hasLayerContent: (layerId: string) => boolean
   /** (#557) The viewer's solo — local view state that lives beside
    *  `layerState` rather than in it (see the store slice for why), so it
@@ -118,7 +119,7 @@ class LayerTouchSensor extends TouchSensor {
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  initialBackgroundColor, layerState, onChange, onOp, isOwner, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
+  initialBackgroundColor, layerState, onChange, onOp, isOwner, captureClear, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -715,14 +716,17 @@ export const LayerPanel = memo(function LayerPanel({
   // what it means and names its target. Same confirm-only-if-there's-something
   // -to-lose gate as handleDelete above (#263).
   const handleClear = useCallback(async (id: string) => {
+    const reviewed = captureClear?.()
     if (hasLayerContent(id) && !await confirm({
       title: t('layers.clearLayer'),
       message: t('layers.confirmClear', { name: items[id]?.name ?? '' }),
       confirmLabel: t('layers.clearLayer'),
       danger: true,
     })) return
-    onOp({ type: 'layer_clear', layerId: id })
-  }, [items, onOp, hasLayerContent, confirm, t])
+    const visibleSeq = reviewed?.()
+    if (reviewed && visibleSeq === undefined) return
+    onOp({ type: 'layer_clear', layerId: id, visibleSeq })
+  }, [items, onOp, hasLayerContent, captureClear, confirm, t])
 
   // ── DnD ──────────────────────────────────────────────────────────────────────
 

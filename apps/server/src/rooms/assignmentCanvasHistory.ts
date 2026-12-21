@@ -43,7 +43,7 @@ export function registerAssignmentCanvasHistory(
         || !hasRequiredOperationBrushContext(lessonId, userId, op)) {
         return ack({ ok: false, reason: 'invalid_operation' })
       }
-      const result = await appendAssignmentCanvasOperation(folderId, op, history => {
+      const result = await appendAssignmentCanvasOperation(folderId, op, (history, nextSeq) => {
         const lesson = rooms.get(lessonId)
         if (!lesson || !socket.connected || socket.data.lessonId !== lessonId) return 'not_joined'
         if (!canSeeLessonBoard(lessonId, folderId, userId)) return 'board_not_yours'
@@ -62,7 +62,7 @@ export function registerAssignmentCanvasHistory(
         const reason = operationRejectReason({
           room: { boardOwnerId: access.canvas.ownerId },
           assignmentFolder: { id: folderId, findOperation: id => history.find(entry => entry.id === id) },
-          aliveIds, deletedIds, lockedLayerIds, sharedLockedLayerIds,
+          operations: history, nextSeq, aliveIds, deletedIds, lockedLayerIds, sharedLockedLayerIds,
         }, {
           room: lesson.room, participants: lesson.participants,
           targetFrozen: lesson.frozenBoardIds.has(folderId), frozenUserIds: lesson.frozenUserIds,

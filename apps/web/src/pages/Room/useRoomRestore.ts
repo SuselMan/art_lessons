@@ -31,7 +31,7 @@ export function useRoomRestore(deps: RoomRestoreDeps) {
   tRef.current = t
   const {
     restoreFromSnapshot, backfillHistory, applyRemoteOp, syncFromLogNow, markJoinRestoreDone, dispatchParticipants,
-    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
+    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, restoredSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
     replayGate, diagnosticClearPrefixElision, recoverGenerator264,
   } = deps
   return useCallback((
@@ -44,10 +44,10 @@ export function useRoomRestore(deps: RoomRestoreDeps) {
     notifyReplayIncomplete: () => notifyError(tRef.current('room.replayIncomplete'), {
       key: 'replay-incomplete', durationMs: null,
     }),
-    latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef, replayGate, diagnosticClearPrefixElision, recoverGenerator264,
+    latestKnownSeqRef, restoredSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef, replayGate, diagnosticClearPrefixElision, recoverGenerator264,
   }), [
     restoreFromSnapshot, backfillHistory, applyRemoteOp, syncFromLogNow, markJoinRestoreDone, dispatchParticipants,
-    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
+    setRestoreFailure, setRoomContentReady, latestKnownSeqRef, restoredSeqRef, replayIncompleteRef, pendingPreviewsRef, openTimerRef,
     replayGate, diagnosticClearPrefixElision, recoverGenerator264,
   ])
 }

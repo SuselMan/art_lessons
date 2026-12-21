@@ -31,7 +31,7 @@ type AppendResult =
 export function appendAssignmentCanvasOperation(
   folderId: string,
   op: Operation,
-  validate: (history: Operation[]) => RejectReason | null,
+  validate: (history: Operation[], nextSeq: number) => RejectReason | null,
 ): Promise<AppendResult> {
   return prisma.$transaction(async tx => {
     const [folder] = await tx.$queryRaw<{ nextSeq: number }[]>`
@@ -54,15 +54,16 @@ export function appendAssignmentCanvasOperation(
       SELECT CASE
         WHEN "data"->>'type' IN (
           'folder_add', 'layer_add', 'layer_delete', 'layer_merge', 'layer_duplicate',
-          'layer_lock', 'layer_owner_lock', 'operation_undo', 'operation_redo', 'operation_revoke'
+          'layer_transform', 'layer_lock', 'layer_owner_lock', 'operation_undo', 'operation_redo', 'operation_revoke'
         ) THEN "data"
-        ELSE jsonb_build_object('type', "data"->>'type', 'id', "id", 'userId', "userId")
+        ELSE jsonb_build_object('type', "data"->>'type', 'id', "id", 'userId', "userId",
+          'seq', "seq", 'layerId', "data"->>'layerId')
       END AS data
       FROM "AssignmentCanvasOperation"
       WHERE "folderId" = ${folderId}
       ORDER BY "seq"
     `
-    const reason = validate(history.map(row => row.data))
+    const reason = validate(history.map(row => row.data), folder.nextSeq)
     if (reason) return { reason }
 
     const stamped = { ...op, seq: folder.nextSeq }

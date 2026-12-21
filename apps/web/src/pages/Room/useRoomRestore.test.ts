@@ -38,7 +38,7 @@ it('forwards opt-in through the real Room hook without duplicating restore on un
     diagnosticClearPrefixElision: true,
     restoreFromSnapshot: vi.fn().mockResolvedValue('none'), backfillHistory: vi.fn().mockResolvedValue(undefined),
     applyRemoteOp: apply, syncFromLogNow: vi.fn(), markJoinRestoreDone: vi.fn(), dispatchParticipants: vi.fn(),
-    setRestoreFailure: vi.fn(), setRoomContentReady: vi.fn(), latestKnownSeqRef: { current: 3 }, replayIncompleteRef: { current: false },
+    setRestoreFailure: vi.fn(), setRoomContentReady: vi.fn(), latestKnownSeqRef: { current: 3 }, restoredSeqRef: { current: 0 }, replayIncompleteRef: { current: false },
     pendingPreviewsRef: { current: createPendingPreviews() }, openTimerRef: { current: null }, replayGate: createReplayGate(),
   }
   const state = { latestSnapshotSeq: null, tailOperations: ops, participants: [], palette: [], frozen: false }
@@ -50,6 +50,7 @@ it('forwards opt-in through the real Room hook without duplicating restore on un
   expect(apply).not.toHaveBeenCalled()
   const onPaint = vi.spyOn(on as unknown as { _paintDabs: (...args: unknown[]) => unknown }, '_paintDabs')
   await restore(on, state, occasion, call)
+  expect(deps.restoredSeqRef?.current).toBe(3)
   expect(onPaint).toHaveBeenCalledTimes(1)
   expect(on.getOperations().map(op => op.id)).toEqual(ops.map(op => op.id))
   hooks.cursor = 0
