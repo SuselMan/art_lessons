@@ -7,7 +7,9 @@ import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialo
 import type { PencilEngineAPI } from '../../engine'
 import { isReviewAnnotationDraft, reviewEntries } from '../../lib/annotations/reviewHistory'
 import { isLockedAgainst } from '../../lib/layers/layers'
-import { useT } from '../../i18n'
+import { translate, useT } from '../../i18n'
+import { notifyWarning } from '../../stores/noticeStore'
+import { useSettingsStore } from '../../stores/settingsStore'
 import { useRoomStore } from '../../stores/roomStore'
 import { isLocalIslandSafe } from './net/optimism'
 import type { Outbox } from './net/outbox'
@@ -250,4 +252,20 @@ export function useOperationDispatch({
       engineRef, resetTransformSessionRef])
 
   return { dispatchOp, handleUndo, handleRedo }
+}
+
+// A refusal consumes this keypress, including repeats until the next keydown.
+export function useProtectedUndo(engineRef: RefObject<PencilEngineAPI | null>) {
+  const stopUndoRepeat = useRef(false)
+  const onProtectedUndo = useCallback((targetId: string, reason: 'peer_work' | 'dependent_work') => {
+    engineRef.current?.skipUndo(targetId)
+    stopUndoRepeat.current = true
+    notifyWarning(translate(useSettingsStore.getState().locale,
+      reason === 'peer_work' ? 'room.undoPeerWork' : 'room.undoDependentWork'), { key: 'room.undoProtected' })
+  }, [engineRef])
+  const allowUndoKey = useCallback((repeat: boolean) => {
+    if (!repeat) stopUndoRepeat.current = false
+    return !stopUndoRepeat.current
+  }, [])
+  return { onProtectedUndo, allowUndoKey }
 }
