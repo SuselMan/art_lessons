@@ -67,6 +67,15 @@ for (const long of [false,true]) {
     assert.match(copy.why,/после перезахода.*оставить исходник.*тост/)
     assert.equal(decide(h,12,long).mode,3)
   }
+  for (const x of [6,15]) {
+    const menu=decide(20,x,long)
+    assert.equal(menu.mode,1)
+    assert.match(menu.why,/после подтверждения.*запросить подтверждение заново/)
+  }
+  assert.equal(decide(6,20,long).mode,1)
+  assert.equal(decide(15,20,long).mode,2)
+  for (const x of [0,4]) assert.equal(decide(20,x,long).mode,3)
+  assert.equal(decide(21,6,long).mode,2)
   assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
