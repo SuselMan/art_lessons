@@ -334,6 +334,7 @@ groupings:
         а клиент их зовёт (lib/api/api.ts).
       files:
         - packages/shared/src/index.ts
+        - packages/shared/src/conflictPolicy.ts
         - packages/shared/src/layers.ts
         - packages/shared/src/paper.ts
         - packages/shared/src/room.ts
@@ -556,8 +557,8 @@ flows:
     intro: >-
       Ты создал слой и нажал Undo. У тебя слой пуст, а сервер уже принял чужой рисунок.
       Сегодня проверки разделены между клиентом и сервером. В таком порядке Undo может
-      скрыть рисунок. ADR 002 описывает персональную отмену. ADR 019 предлагает общие
-      правила ConflictPolicy в packages/shared. Они ещё не подключены.
+      скрыть рисунок. ADR 002 описывает персональную отмену. По ADR 019 клиент и сервер уже
+      используют общие правила ветвления истории. Проверка чужих правок пока работает только в тестах.
     steps:
       - id: request
         title: Клиент выбирает своё действие
@@ -588,8 +589,9 @@ flows:
         side: client
         detail: >-
           OperationLog ведёт историю на клиенте, advanceStructuralLog на сервере.
-          Сейчас они по-разному обрабатывают сушку между Undo и Redo. ADR 019 предлагает
-          общую функцию перехода истории. При восстановлении удалённого слоя по ID
+          Оба используют advanceHistory и preservesRedo из conflictPolicy.ts. Сушка сохраняет
+          Redo. При загрузке комнаты сервер учитывает обычные действия автора после последнего
+          Undo. При восстановлении удалённого слоя по ID
           для возврата пикселей нужны также сохранённые данные RoomLayerState.
       - id: refusal
         title: При отказе очередь разбирает причину
