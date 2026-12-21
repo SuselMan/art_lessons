@@ -19,7 +19,8 @@ import type { StrokeOperation } from './stroke.js'
 // (#613) The union of every operation, the meta operations that act on other
 // entries (revoke, undo, redo), and the helpers that read the union.
 
-/** Teacher-only: marks the target operation `gone` for everyone. Not an undo —
+/** Legacy replay only. New submissions are rejected for every role.
+ *  Marks the target operation `gone` for everyone. Not an undo —
  *  it bypasses the author's history and cannot be redone (ADR 002 §6). */
 export type OperationRevokeOperation = OperationBase & {
   type: 'operation_revoke'
@@ -77,7 +78,11 @@ export type PaperDryOperation = OperationBase & {
  *  Historical paper_dry markers remain replay barriers after this window. */
 export const WATERCOLOR_WET_DRY_MS = 120000
 
-export type Operation =
+/** Existing journals must still reproduce revoked content correctly. */
+export type Operation = ActiveOperation | OperationRevokeOperation
+
+/** Commands supported for new edits. */
+export type ActiveOperation =
   | StrokeOperation
   | LayerAddOperation
   | ImageImportOperation
@@ -100,7 +105,6 @@ export type Operation =
   | AreaFillOperation
   | ShapeOperation
   | LayerFilterOperation
-  | OperationRevokeOperation
   | OperationUndoOperation
   | OperationRedoOperation
   | AnnotationAddOperation

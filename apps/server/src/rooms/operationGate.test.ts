@@ -53,9 +53,9 @@ it('rejects incomplete marker258 geometry before owner permission bypass',()=>{
 })
 
 describe('owner-only operations', () => {
-  it('a revoke from anyone but the owner is refused', () => {
-    expect(reason(board(), lesson(), revoke(STUDENT))).toBe('not_owner')
-    expect(reason(board(), lesson(), revoke(OWNER))).toBeNull()
+  it('legacy revoke is refused even for owners', () => {
+    expect(reason(board(), lesson(), revoke(STUDENT))).toBe('invalid_operation')
+    expect(reason(board(), lesson(), revoke(OWNER))).toBe('invalid_operation')
   })
 })
 

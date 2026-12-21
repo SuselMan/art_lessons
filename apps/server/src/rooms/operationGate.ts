@@ -6,7 +6,7 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // narrow views of the room record (the board the operation lands on, the
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
-import type { Operation, Participant, RejectReason, Room } from '@grafetto/shared'
+import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
 import { assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
@@ -40,9 +40,7 @@ export interface GateLesson {
  *  epic) — pure and synchronous so it's unit-testable without a live
  *  socket.io harness (see rooms.test.ts). Folds together every owner-only
  *  runtime privilege check added by the epic:
- *   - `operation_revoke` and `layer_owner_lock` themselves are owner-only to
- *     *send at all* (same role-check shape `operation_revoke` already had
- *     before this epic).
+ *   - Revoke is replay-only. Only owners can submit layer_owner_lock.
  *   - the room owner's own operations are never rejected by anything below
  *     (an owner can't freeze or lock-out themselves — see
  *     setParticipantFrozen — but this stays an explicit early return rather
@@ -76,7 +74,7 @@ export function operationRejectReason(
   const isOwner = participant?.role === 'owner'
 
   if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
-  if (op.type === 'operation_revoke' && !isOwner) return 'not_owner'
+  if (op.type === 'operation_revoke') return 'invalid_operation'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
   if (record.assignmentFolder && !targetsAssignmentFolder(record.assignmentFolder, op, userId)) return 'invalid_operation'
 
@@ -131,15 +129,13 @@ export function operationRejectReason(
 
 /** A folder's authority also covers sources and destinations. Even the
  * teacher must submit an operation to the scope that owns its targets. */
-function targetsAssignmentFolder(folder: NonNullable<GateBoard['assignmentFolder']>, op: Operation, userId: string): boolean {
+function targetsAssignmentFolder(folder: NonNullable<GateBoard['assignmentFolder']>, op: ActiveOperation, userId: string): boolean {
   const rootId = assignmentLayerId(folder.id, '')
   const inFolder = (id: unknown) => typeof id === 'string' && id.length > rootId.length && id.startsWith(rootId)
   switch (op.type) {
     case 'operation_undo':
     case 'operation_redo':
       return folder.findOperation(op.targetOpId)?.userId === userId
-    case 'operation_revoke':
-      return folder.findOperation(op.targetOpId) !== undefined
   }
   if ('parentId' in op && op.parentId != null && op.parentId !== rootId && !inFolder(op.parentId)) return false
   const structuralIds = 'layerId' in op || 'layerIds' in op ? operationLayerIds(op) : []

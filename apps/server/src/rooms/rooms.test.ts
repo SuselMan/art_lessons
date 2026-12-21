@@ -712,12 +712,12 @@ describe('isOperationAllowed', () => {
     expect(isOperationAllowed(roomId, 'student-1', revoke)).toBe(false)
   })
 
-  it('allows operation_revoke from the owner', () => {
+  it('rejects operation_revoke even from the owner', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
 
     const revoke: Operation = { id: 'r1', type: 'operation_revoke', userId: 'owner-1', timestamp: 0, targetOpId: 'x' }
-    expect(isOperationAllowed(roomId, 'owner-1', revoke)).toBe(true)
+    expect(isOperationAllowed(roomId, 'owner-1', revoke)).toBe(false)
   })
 
   it('rejects layer_owner_lock from a non-owner', () => {
@@ -879,13 +879,13 @@ describe('getOperationRejectReason', () => {
       .toBe('layer_owner_locked')
   })
 
-  it('reports not_owner for operation_revoke/layer_owner_lock from a non-owner', () => {
+  it('distinguishes retired operations from owner privileges', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     joinRoom(roomId, 'student-1', 'Alice', sock('student-1'))
 
     const revoke: Operation = { id: 'r1', type: 'operation_revoke', userId: 'student-1', timestamp: 0, targetOpId: 'x' }
-    expect(getOperationRejectReason(roomId, 'student-1', revoke)).toBe('not_owner')
+    expect(getOperationRejectReason(roomId, 'student-1', revoke)).toBe('invalid_operation')
     expect(getOperationRejectReason(roomId, 'student-1', layerOwnerLock({ userId: 'student-1' }))).toBe('not_owner')
   })
 
@@ -1081,8 +1081,6 @@ describe('closed for editing', () => {
     expect(getOperationRejectReason(roomId, 'owner-1', stroke({ userId: 'owner-1' }))).toBeNull()
   })
 
-  // Not just strokes: undo of your own work and the owner's own revoke both
-  // change content, so a closed lesson has to refuse them as well.
   it('rejects undo and revoke, not only drawing', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
@@ -1091,7 +1089,7 @@ describe('closed for editing', () => {
     const undo: Operation = { id: 'u1', type: 'operation_undo', userId: 'owner-1', timestamp: 0, targetOpId: 'x' }
     const revoke: Operation = { id: 'r1', type: 'operation_revoke', userId: 'owner-1', timestamp: 0, targetOpId: 'x' }
     expect(getOperationRejectReason(roomId, 'owner-1', undo)).toBe('room_closed')
-    expect(getOperationRejectReason(roomId, 'owner-1', revoke)).toBe('room_closed')
+    expect(getOperationRejectReason(roomId, 'owner-1', revoke)).toBe('invalid_operation')
   })
 
   it('lets operations through again once reopened', () => {

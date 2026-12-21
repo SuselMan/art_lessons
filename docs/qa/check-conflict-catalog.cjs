@@ -17,7 +17,9 @@ const html = fs.readFileSync(path.join(__dirname,'conflict-matrix.html'),'utf8')
 const model = html.split('<script>')[1].split('const $=')[0]
 const { ops, profiles, tools, effects, decide, brushDecision, modes, rules } = vm.runInNewContext(
   model + '\n;({ops,profiles,tools,effects,decide,brushDecision,modes,rules})', {}, {timeout: 2000})
-const operations = alias('operations','Operation').types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)
+const operationTypes = name => alias('operations',name).types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)
+const operations = operationTypes('ActiveOperation')
+match(operationTypes('Operation'), [...operations,'operation_revoke'], 'Только для чтения истории')
 const instruments = alias('stroke','ToolType').types.map(t => t.value)
 function match(actual, expected, what) {
   assert.deepEqual([...actual].sort(), [...expected].sort(), what + ' — проверьте правила в docs/qa/conflict-matrix.html')
@@ -30,7 +32,7 @@ match(alias('brushSource','BrushSourceContext').getProperties().map(p=>p.name),
   ['version','pattern','background','dynaCanvas','normalRotation','projection','gradient','clone'],'Источники кисти')
 // Numeric special cases in decide are tied to the original slots. Never silently
 // route an appended operation through an existing numeric range.
-const slots = 'stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color layer_lock layer_owner_lock operation_undo operation_redo operation_revoke paper_dry annotation_add annotation_update annotation_delete'.split(' ')
+const slots = 'stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color layer_lock layer_owner_lock operation_undo operation_redo paper_dry annotation_add annotation_update annotation_delete'.split(' ')
 assert.deepEqual(Array.from(ops,o=>o[0]),slots,'Проверьте адресацию специальных правил decide')
 for (const [i,[id,...examples]] of ops.entries()) {
   const p = profiles[id]
@@ -59,7 +61,7 @@ for (const long of [false,true]) {
     assert.equal(blocked.mode,2)
     assert.match(blocked.why,/тост.*Следующее отдельное нажатие Undo.*более раннее действие/)
   }
-  for (const h of [23,24]) assert.equal(decide(16,h,long).mode,5)
+  assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
   assert.equal(decide(0,6,long).mode,2)

@@ -7,7 +7,7 @@ const { chromium } = require('@playwright/test')
 const file = path.resolve('packages/shared/src/operations.ts')
 const program = ts.createProgram([file], { module: ts.ModuleKind.NodeNext, skipLibCheck: true, types: [] })
 const checker = program.getTypeChecker()
-const alias = program.getSourceFile(file).statements.find(n => ts.isTypeAliasDeclaration(n) && n.name.text === 'Operation')
+const alias = program.getSourceFile(file).statements.find(n => ts.isTypeAliasDeclaration(n) && n.name.text === 'ActiveOperation')
 const types = checker.getTypeAtLocation(alias).types.map(t => checker.getTypeOfPropertyOfType(t, 'type').value).sort()
 async function check() {
   const browser = await chromium.launch()
@@ -18,7 +18,7 @@ async function check() {
     const url = pathToFileURL(path.resolve(__dirname, 'conflict-matrix.html')).href
     await page.goto(url)
     assert.deepEqual(await page.evaluate(() => ops.map(o => o[0]).sort()), types)
-    assert.equal(new Set(types).size, 29)
+    assert.equal(new Set(types).size, 28)
     for (const index of [0, 1]) {
       await page.selectOption('#net', { index })
       const stats = await page.evaluate(() => {
@@ -37,9 +37,9 @@ async function check() {
       })
       console.log(index,stats)
       assert.equal(await page.evaluate(() => all[0].mode), index ? 3 : 1)
-      assert.deepEqual(await page.evaluate(() => [all[22].bug,all[22*29].bug,all[6].bug,all[25*29+23].bug]), ['A1','A2','A4','A5'])
+      assert.deepEqual(await page.evaluate(() => [all[22].bug,all[22*size].bug,all[6].bug,all[24*size+23].bug]), ['A1','A2','A4','A5'])
       assert.equal(await page.evaluate(() => all[15].mode), 2)
-      assert.equal(await page.evaluate(() => all[15*29].mode), 3)
+      assert.equal(await page.evaluate(() => all[15*size].mode), 3)
     }
     const count = await page.locator('#issueList button').count()
     const seen = new Set()
