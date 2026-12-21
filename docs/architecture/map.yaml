@@ -594,6 +594,16 @@ flows:
           по visibleSeq. Для Redo отсчёт начинается с последнего восстановления слоя
           через Undo по undoneAt. Чужой штрих сохраняет слой. После отказа skipRedo
           позволяет отдельным нажатием вернуть независимый штрих на другом слое.
+      - id: reviewed_sources
+        title: При объединении Undo и Redo защищают разные слои
+        module: apps/server/src/rooms
+        side: server
+        detail: >-
+          Для layer_merge и layer_duplicate функция canReadSources проверяет изменения
+          с момента просмотра. При Undo объединения deleteRejection защищает рисунок
+          на результате. При Redo она проверяет исходники с момента восстановления
+          по undoneAt. После отказа skipRedo пропускает объединение только для
+          независимого штриха за пределами этих слоёв.
       - id: accepted
         title: Принятая отмена получает место в истории
         module: apps/server/src/rooms
