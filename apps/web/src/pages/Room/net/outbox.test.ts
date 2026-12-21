@@ -912,9 +912,9 @@ it('recognizes repeat Undo for the same target until the server verdict', async 
     roomId: ROOM, storage: createInMemoryOutboxStorage(), send: async () => ({ ok: false, reason: 'peer_work' }),
   })
   const pending = outbox.enqueue({ type: 'operation_undo', userId: 'A', targetOpId: 'layer', id: 'cmd', timestamp: 0 })
-  expect(outbox.hasPendingUndo('layer')).toBe(true)
-  expect(outbox.hasPendingUndo('other')).toBe(false)
+  expect(outbox.hasPendingHistory('layer')).toBe(true)
+  expect(outbox.hasPendingHistory('other')).toBe(false)
   await pending
   await flushMicrotasks()
-  expect(outbox.hasPendingUndo('layer')).toBe(false)
+  expect(outbox.hasPendingHistory('layer')).toBe(false)
 })

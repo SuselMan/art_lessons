@@ -250,6 +250,7 @@ export type RejectReason =
   | 'peer_work'
   | 'dependent_work'
   | 'stale_clear'
+  | 'stale_delete'
   /** A preceding generator-input chunk has not reached this room yet. */
   | 'generator_waiting'
   /** The server finalized the durable prefix; the saved late input needs recovery. */

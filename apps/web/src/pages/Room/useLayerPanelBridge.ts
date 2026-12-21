@@ -12,7 +12,7 @@ import { useRoomStore } from '../../stores/roomStore'
  *  with the Room — see LayerPanel's own note on #127. */
 export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>, stream: BoardStream,
   assignment: ReturnType<typeof useAssignmentCanvases>['runtime'], incomplete: RefObject<boolean>) {
-  const captureClear = useCallback(() => {
+  const captureReview = useCallback(() => {
     const { boardId, assignmentCanvasId, userId } = useRoomStore.getState()
     const engine = engineRef.current
     const visibleSeq = assignmentCanvasId ? assignment.current?.visibleSeq() : visibleBoardSeq(stream)
@@ -47,7 +47,7 @@ export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>
     setTool('transform')
   }, [])
 
-  return { captureClear, hasLayerContent, preloadImage, onImageImported }
+  return { captureReview, hasLayerContent, preloadImage, onImageImported }
 }
 
 // An ACK can run ahead of the ordered stream. A received stroke can still

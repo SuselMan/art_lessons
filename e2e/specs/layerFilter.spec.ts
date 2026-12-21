@@ -192,6 +192,7 @@ test('a deleted filter target stays dismissed when its owner undoes the deletion
     await setNumber(page, 'Radius', 6)
     await peer.evaluate(id => window.__engine!.appendOperation({
       id: crypto.randomUUID(), type: 'layer_delete', layerIds: [id],
+      visibleSeq: window.__engine!.getOperations().at(-1)?.seq,
       userId: window.__roomStore!.getState().userId, timestamp: Date.now(),
     }), layerId)
     await waitForOperations(page, 'layer_delete')

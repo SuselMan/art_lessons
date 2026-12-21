@@ -114,6 +114,11 @@ describe('A1: undoing creation on a shared board', () => {
     db.rooms.set('A1', record)
     return record
   }
+  it('refuses Redo if the deletion lost its structural history', async () => {
+    const room = mount([], { ...author, type: 'layer_delete', id: 'delete', layerIds: ['paint'], seq: 1 })
+    room.structuralLog = []
+    expect(await checkStrokeUndoExpiry('A1', { ...change, type: 'operation_redo', targetOpId: 'delete' })).toBe('history_expired')
+  })
   it('allows empty, renamed and unrelated layers, and checks authorship', async () => {
     mount([])
     expect(await checkStrokeUndoExpiry('A1', change)).toEqual([])

@@ -78,6 +78,9 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   })
   const target = resident ?? (stored?.data as Operation | undefined)
   if (!target || target.userId !== change.userId) return 'invalid_operation'
+  // A stored deletion without its structural entry has no trusted restoration boundary.
+  if (change.type === 'operation_redo' && target.type === 'layer_delete' &&
+      !record.structuralLog.some(entry => entry.op.id === target.id)) return 'history_expired'
   if (change.type === 'operation_undo' && (target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'layer_duplicate')) {
     const reason = await checkCreationUndo(roomId, record, change, head, target)
     if (rooms.get(roomId) !== record || record.nextSeq !== head + 1) return 'server_error'

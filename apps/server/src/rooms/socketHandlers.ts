@@ -910,13 +910,13 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       }
 
       try {
-        if ((op.type === 'operation_undo' || op.type === 'operation_redo') && op.userId !== userId) {
+        if ((op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_delete') && op.userId !== userId) {
           ack?.({ ok: false, reason: 'invalid_operation' })
           return
         }
         let existing = findDuplicateOperation(roomId, op.id)
         if (!existing && ((op.type === 'stroke' && op.generatorInput264 !== undefined)
-          || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear')) {
+          || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear' || op.type === 'layer_delete')) {
           existing = await findStoredDuplicateOperation(roomId, op.id)
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
             ack?.({ ok: false, reason: 'not_joined' })
@@ -1030,7 +1030,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         releaseLockOnUndo(roomId, op)
         // (#289 epic) Same reasoning, for the aliveIds mirror
         // getOperationRejectReason's target_gone check above just read.
-        updateAliveIds(roomId, op)
+        // Only the server can set the restoration boundary used by Redo.
+        updateAliveIds(roomId, op.seq === undefined ? op : { ...op, seq: undefined })
 
         const stamped = recordOperation(roomId, op)
         if (stamped.type === 'stroke' && stamped.generatorInput264 && stamped.strokeId) {

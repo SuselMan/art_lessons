@@ -517,3 +517,17 @@ describe('unconfirmed paper dry blocks every snapshot layer (#728)', () => {
     expect(log.hasPendingPixelOps('layer-1')).toBe(true)
   })
 })
+
+describe('refused delete Redo', () => {
+  for (const layerId of ['protected', 'other']) it('checks the next gesture on ' + layerId, () => {
+    const log = new OperationLog()
+    log.append({ type: 'layer_delete', id: 'delete', layerIds: ['protected'], userId: 'user-a', timestamp: 0 })
+    log.append(stroke({ id: 'next', layerId }))
+    log.applyUndo('next', 'user-a')
+    log.applyUndo('delete', 'user-a')
+    expect(log.redoTarget('user-a')?.id).toBe('delete')
+    log.skipRedo('delete')
+    expect(log.redoTarget('user-a')?.id).toBe(layerId === 'other' ? 'next' : undefined)
+    expect(log.doneOperations()).toEqual([])
+  })
+})

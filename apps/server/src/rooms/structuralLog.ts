@@ -1,5 +1,5 @@
 // (#612) A room's structural log, out of rooms.ts: the operations that create
-// or destroy a layer/folder id, the three-state fold the client runs over them
+// move or destroy a layer/folder id, the three-state fold the client runs over them
 // (done / undone / gone — OperationLog.ts), and the alive/deleted ids that
 // fold produces. Pure: no room record, no database. rooms.ts keeps the parts
 // that touch either — the cold load's one Postgres question
@@ -7,13 +7,13 @@
 
 import { advanceHistory, HISTORY_CONTROL_TYPES, IMPLICIT_LAYER_IDS, preservesRedo, type HistoryState, type Operation } from '@grafetto/shared'
 
-/** The operations that create or destroy a layer/folder id — the only ones
+/** Creation, removal and folder membership — the only ones
  *  `aliveIds`/`deletedIds` are derived from (#368). */
-export type StructuralOperation = Extract<Operation, { type: 'layer_add' | 'folder_add' | 'layer_delete' | 'layer_merge' | 'layer_duplicate' }>
+export type StructuralOperation = Extract<Operation, { type: 'layer_add' | 'folder_add' | 'layer_delete' | 'layer_merge' | 'layer_duplicate' | 'layer_move' }>
 
 export function isStructuralOperation(op: Operation): op is StructuralOperation {
   return op.type === 'layer_add' || op.type === 'folder_add'
-    || op.type === 'layer_delete' || op.type === 'layer_merge'
+    || op.type === 'layer_move' || op.type === 'layer_delete' || op.type === 'layer_merge'
     || op.type === 'layer_duplicate'
 }
 
@@ -58,6 +58,7 @@ export function deriveLayerIds(entries: readonly StructuralEntry[], implicitLaye
   const aliveIds = new Set<string>(implicitLayerIds)
   const deletedIds = new Set<string>()
   for (const entry of entries) {
+    if (entry.op.type === 'layer_move') continue // membership only, no lifetime change
     if (entry.state !== 'done') {
       // A2: Undo (including a subsequently abandoned branch) is positive
       // evidence that the output once existed. Never tombstone its inputs.

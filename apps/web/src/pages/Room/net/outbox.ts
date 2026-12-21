@@ -156,9 +156,9 @@ export class Outbox {
     this.schedule = deps.schedule ?? ((fn, ms) => { setTimeout(fn, ms) })
   }
 
-  hasPendingUndo(targetOpId: string): boolean {
+  hasPendingHistory(targetOpId: string): boolean {
     for (const { op } of this.pending.values()) {
-      if (op.type === 'operation_undo' && op.targetOpId === targetOpId) return true
+      if ((op.type === 'operation_undo' || op.type === 'operation_redo') && op.targetOpId === targetOpId) return true
     }
     return false
   }

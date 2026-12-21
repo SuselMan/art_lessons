@@ -1,7 +1,7 @@
 import { useCallback, useRef, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
 
-import type { Operation, OperationDraft } from '@grafetto/shared'
+import type { Operation, OperationDraft, RejectReason } from '@grafetto/shared'
 
 import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import type { PencilEngineAPI } from '../../engine'
@@ -33,7 +33,7 @@ export interface OperationDispatchDeps {
   /** The assignment overview covers the drawing and its history. */
   historyBlocked: boolean
   connected: boolean
-  outbox: Pick<Outbox, 'enqueue' | 'hasPendingUndo'>
+  outbox: Pick<Outbox, 'enqueue' | 'hasPendingHistory'>
   engineRef: RefObject<PencilEngineAPI | null>
   /** Ids this client created and the server has not confirmed yet — the
    *  "local island" an operation may act on optimistically. */
@@ -204,7 +204,7 @@ export function useOperationDispatch({
     }
     const target = engineRef.current?.historyTarget('undo')?.op
     if (!store.assignmentCanvasId && target && (target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'layer_duplicate')) {
-      if (outbox.hasPendingUndo(target.id)) return
+      if (outbox.hasPendingHistory(target.id)) return
       // Only a server verdict may hide a shared layer. Do not offer a
       // confirmation dialog that promises a way around peer protection.
       dispatchOp({ type: 'operation_undo', targetOpId: target.id }, true)
@@ -238,6 +238,11 @@ export function useOperationDispatch({
       return
     }
     if (!roomContentReady || editingBlocked) return
+    const target = engineRef.current?.historyTarget('redo')?.op
+    if (target?.type === 'layer_delete') {
+      if (!outbox.hasPendingHistory(target.id)) dispatchOp({ type: 'operation_redo', targetOpId: target.id }, true)
+      return
+    }
     const peek = engineRef.current?.peekRedo()
     if (peek?.hasOtherContent && !await confirm({
       title: t('room.redo'),
@@ -246,12 +251,13 @@ export function useOperationDispatch({
       danger: true,
     })) return
     if (historyBlockedRef.current) return
+    if (engineRef.current?.historyTarget('redo')?.op.id !== target?.id) return
     // Same ordering as handleUndo above.
     if (requestStrokeHistory('redo')) return
     const redone = engineRef.current?.redo()
     resetTransformSessionRef.current()
     if (redone) syncFromLog()
-  }, [dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, resetTransformSessionRef])
 
   return { dispatchOp, handleUndo, handleRedo }
@@ -266,9 +272,20 @@ export function useProtectedUndo(engineRef: RefObject<PencilEngineAPI | null>) {
     notifyWarning(translate(useSettingsStore.getState().locale,
       reason === 'peer_work' ? 'room.undoPeerWork' : 'room.undoDependentWork'), { key: 'room.undoProtected' })
   }, [engineRef])
+  const onProtectedRedo = useCallback((targetId: string, reason: RejectReason) => {
+    const target = engineRef.current?.historyTarget('redo')?.op
+    if (reason !== 'peer_work' && reason !== 'dependent_work' &&
+        (target?.type !== 'layer_delete' || target.id !== targetId)) return false
+    engineRef.current?.skipRedo(targetId)
+    stopUndoRepeat.current = true
+    notifyWarning(translate(useSettingsStore.getState().locale,
+      reason === 'peer_work' ? 'room.redoPeerWork' : reason === 'dependent_work'
+        ? 'room.redoDeleteDenied' : 'room.deleteDenied'), { key: 'room.redoProtected' })
+    return true
+  }, [engineRef])
   const allowUndoKey = useCallback((repeat: boolean) => {
     if (!repeat) stopUndoRepeat.current = false
     return !stopUndoRepeat.current
   }, [])
-  return { onProtectedUndo, allowUndoKey }
+  return { onProtectedUndo, onProtectedRedo, allowUndoKey }
 }

@@ -678,9 +678,10 @@ function RoomEditor() {
   // useLogDerivedState.
   const assignmentBaseRef = useRef<LayerState | null>(null)
   const { restoredLayerStateRef, syncFromLog, syncFromLogNow } = useLogDerivedState({ engineRef, assignmentBaseRef })
+  const { onProtectedUndo, onProtectedRedo, allowUndoKey } = useProtectedUndo(engineRef)
   const { runtime: assignmentRuntime, wanted: wantedAssignment } = useAssignmentCanvases({
     boardId, lessonId: knownLessonId, ready: roomContentReady, engineEpoch, engineRef, socketRef, assignmentBaseRef,
-    setShown: setShownAssignment, syncLayers: syncFromLogNow, resolveTransform: resolveTransformCommit,
+    onProtectedRedo, setShown: setShownAssignment, syncLayers: syncFromLogNow, resolveTransform: resolveTransformCommit,
   })
   syncFromLogRef.current = syncFromLog
   // (#289 §17, #312) Work the server refused as `target_gone`, brought back on
@@ -736,7 +737,6 @@ function RoomEditor() {
     (op: Operation, seq: number) => confirmOwnOperation(op, seq, false),
     [confirmOwnOperation],
   )
-  const { onProtectedUndo, allowUndoKey } = useProtectedUndo(engineRef)
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
   const { outbox, outboxRef, outboxState } = useBoardOutbox({
@@ -745,7 +745,7 @@ function RoomEditor() {
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
       confirmOperation: confirmOwnOperationFromAck, discardOperation: discardOwnOperation,
-      resolveTransformCommit, setLostWork, onProtectedUndo,
+      resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
     },
   })
   // The credentials a joiner's gate submission used, replayed verbatim on a
@@ -1209,11 +1209,15 @@ function RoomEditor() {
   // outbox, or refused — and undo/redo, in useOperationDispatch.
   const { dispatchOp, handleUndo, handleRedo } = useOperationDispatch({
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
-      hasPendingUndo: id => outbox.hasPendingUndo(id),
+      hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id),
       enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
   })
+
+  // (#263/#608) LayerPanel has no direct engine access — the callbacks it
+  // needs from the engine and the editor come through this bridge instead.
+  const layerPanelBridge = useLayerPanelBridge(engineRef, stream, assignmentRuntime, replayIncompleteRef)
 
   // (#312) The banner's "undo" — drops the replacement layers again, for
   // when the deletion was right and the recovered strokes aren't wanted.
@@ -1223,12 +1227,8 @@ function RoomEditor() {
   const undoLostWorkRecovery = useCallback(() => {
     const ids = lostWork?.restoredLayerIds ?? []
     setLostWork(null)
-    if (ids.length) dispatchOp({ type: 'layer_delete', layerIds: ids })
-  }, [lostWork, dispatchOp, setLostWork])
-
-  // (#263/#608) LayerPanel has no direct engine access — the callbacks it
-  // needs from the engine and the editor come through this bridge instead.
-  const layerPanelBridge = useLayerPanelBridge(engineRef, stream, assignmentRuntime, replayIncompleteRef)
+    if (ids.length) dispatchOp({ type: 'layer_delete', layerIds: ids, visibleSeq: layerPanelBridge.captureReview()() })
+  }, [lostWork, dispatchOp, setLostWork, layerPanelBridge])
 
   // (#313, #377, #400) Every way out of the room — confirmed, guarded
   // against a reload with work unsent, and Back disarmed — see useLeaveGuard.
@@ -1498,7 +1498,7 @@ function RoomEditor() {
     pasteClipboard: () => { void pasteClipboard() },
     deleteSelectionContents,
     undo: repeat => { if (allowUndoKey(repeat)) void handleUndo() },
-    redo: () => { void handleRedo() },
+    redo: repeat => { if (allowUndoKey(repeat)) void handleRedo() },
     zoomBy, resetZoom, toggleMinimalUi: toggleUI,
     mirrorView,
     rotateView: radians => setVp(v => ({ ...v, angle: radians === null ? 0 : v.angle + radians })),

@@ -113,7 +113,7 @@ function layerAdd(overrides: Partial<LayerAddOperation> = {}): LayerAddOperation
 function layerDelete(overrides: Partial<LayerDeleteOperation> = {}): LayerDeleteOperation {
   return {
     id: overrides.id ?? 'op-del-1',
-    type: 'layer_delete',
+    type: 'layer_delete', visibleSeq: 0,
     userId: overrides.userId ?? 'user-a',
     timestamp: overrides.timestamp ?? 0,
     layerIds: overrides.layerIds ?? ['layer-1'],
@@ -1531,7 +1531,7 @@ describe('RESIDENT_OP_TYPES', () => {
 
   it('still keeps the structural operations themselves', () => {
     expect(RESIDENT_OP_TYPES).toEqual(expect.arrayContaining([
-      'layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_owner_lock',
+      'layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_move', 'layer_owner_lock',
     ]))
   })
 

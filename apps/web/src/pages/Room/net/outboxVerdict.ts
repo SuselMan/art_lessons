@@ -1,10 +1,12 @@
 import type { RefObject } from 'react'
 
-import type { Operation, SendResult } from '@grafetto/shared'
+import type { Operation, RejectReason, SendResult } from '@grafetto/shared'
 
 import { isRecoverableContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
+  onProtectedRedo?: (id: string, reason: RejectReason) => boolean
+  onDeleteRejected?: (stale: boolean) => void
   onClearRejected?: (stale: boolean) => void
   onProtectedUndo?: (id: string, reason: 'peer_work' | 'dependent_work') => void
   onHistoryExpired?: () => void
@@ -34,7 +36,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo, onClearRejected,
+  resolveTransformCommit, setLostWork, onHistoryExpired, onProtectedUndo, onProtectedRedo, onDeleteRejected, onClearRejected,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -51,6 +53,11 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
+        if (op.type === 'layer_delete') {
+          onDeleteRejected?.(result.reason === 'stale_delete')
+          return
+        }
+        if (op.type === 'operation_redo' && onProtectedRedo?.(op.targetOpId, result.reason)) return
         if (op.type === 'layer_clear') {
           onClearRejected?.(result.reason === 'stale_clear')
           return // Server-gated, never applied or recoverable on another layer.

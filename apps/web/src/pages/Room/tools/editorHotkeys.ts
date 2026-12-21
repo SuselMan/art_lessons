@@ -38,7 +38,7 @@ export interface EditorKeyContext {
   pasteClipboard: () => void
   deleteSelectionContents: () => void
   undo: (repeat: boolean) => void
-  redo: () => void
+  redo: (repeat: boolean) => void
   zoomBy: (factor: number) => void
   resetZoom: () => void
   toggleMinimalUi: () => void
@@ -142,7 +142,7 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
     return
   }
   if (is('undo')) { ctx.undo(e.repeat); e.preventDefault(); return }
-  if (is('redo')) { ctx.redo(); e.preventDefault(); return }
+  if (is('redo')) { ctx.redo(e.repeat); e.preventDefault(); return }
   // (#440) Zoom is settled here, ahead of every other action, because two
   // things have to happen on the same press: our camera moves, and the
   // browser's own page zoom does not. Missing the preventDefault doesn't

@@ -1,5 +1,6 @@
 // ADR 019. Pure rules for a single accepted event or a proposed layer operation.
 // Authentication, locks, deduplication and durable recovery belong to the callers.
+import { operationLayerIds } from './layers.js'
 import { paintedLayerIds, type Operation } from './operations.js'
 import { operationReadLayerIds } from './pixelReadDependencies.js'
 
@@ -116,26 +117,38 @@ export function decideConflict(effect: Effect, layers: ReadonlyMap<string, Layer
  * A snapshot may have evicted part of it. Missing evidence cannot authorize
  * destruction. A new review at the current head needs no history scan. */
 export function canClearLayer(layerId: string, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]): boolean {
+  return reviewedTargets(new Set([layerId]), false, visibleSeq, nextSeq, operations)
+}
+
+export function canDeleteLayers(ids: readonly string[], visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]) {
+  return ids.length > 0 && reviewedTargets(new Set(ids), true, visibleSeq, nextSeq, operations)
+}
+
+function reviewedTargets(ids: Set<string>, deleting: boolean, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]) {
+  const touches = (id: string) => ids.has(id)
   if (visibleSeq === undefined || !Number.isSafeInteger(visibleSeq) || visibleSeq < 0 || visibleSeq >= nextSeq) return false
   let expected = nextSeq - 1
   for (let i = operations.length - 1; expected > visibleSeq; i--, expected--) {
     const op = operations[i]
     if (op?.seq !== expected) return false
+    if (deleting && 'parentId' in op && op.parentId && ids.has(op.parentId)) return false
+    if (deleting && op.type === 'layer_move' && operationLayerIds(op).some(touches)) return false
     switch (op.type) {
       // History can change several gesture members or downstream pixel reads.
       // Without a complete dependency proof, require a fresh review.
       case 'operation_undo':
       case 'operation_redo':
       case 'operation_revoke': return false
-      case 'layer_delete': if (op.layerIds.includes(layerId)) return false
+      case 'layer_delete': if (op.layerIds.some(touches)) return false
         break
       case 'layer_merge':
-        if (op.layerId === layerId || op.sources.some(source => source.id === layerId)) return false
+        if (ids.has(op.layerId) || op.sources.some(source => ids.has(source.id))) return false
         break
+      case 'folder_add':
       case 'layer_add':
-      case 'layer_duplicate': if (op.layerId === layerId) return false
+      case 'layer_duplicate': if (ids.has(op.layerId)) return false
         break
-      default: if (paintedLayerIds(op).includes(layerId)) return false
+      default: if (paintedLayerIds(op).some(touches)) return false
     }
   }
   return true

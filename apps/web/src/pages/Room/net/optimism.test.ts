@@ -36,9 +36,9 @@ describe('isLocalIslandSafe', () => {
     expect(isLocalIslandSafe(stroke(), new Set())).toBe(true)
   })
 
-  it('is safe for layer_delete when every target is in the local island', () => {
+  it('waits for delete approval even if all targets are pending', () => {
     const pending = new Set(['layer-a', 'layer-b'])
-    expect(isLocalIslandSafe(layerDelete(['layer-a', 'layer-b']), pending)).toBe(true)
+    expect(isLocalIslandSafe(layerDelete(['layer-a', 'layer-b']), pending)).toBe(false)
   })
 
   it('is not safe for layer_delete when any target predates the local island', () => {

@@ -65,6 +65,7 @@ export type FolderAddOperation = OperationBase & {
 
 export type LayerDeleteOperation = OperationBase & {
   type: 'layer_delete'
+  visibleSeq?: number // required for new requests, absent on legacy replay
   layerIds: string[]    // targets plus their folder children, resolved at emission
 }
 

@@ -348,6 +348,8 @@ export class OperationLog {
 
   // Session-local cursor only. A refusal never changes replay or opens Redo.
   private readonly skippedUndo = new Set<string>()
+  private readonly skippedRedo = new Set<string>()
+  skipRedo(id: string): void { this.skippedRedo.add(id) }
   skipUndo(id: string): void { this.skippedUndo.add(id) }
 
   /** Read-only: the user's latest `done` op eligible for undo (excludes
@@ -369,8 +371,18 @@ export class OperationLog {
    *  form a suffix of their history — the redo target is the lowest-seq
    *  one). */
   redoTarget(userId: string): Operation | null {
+    const protectedIds = new Set<string>()
     for (const e of this._entries) {
-      if (e.state === 'undone' && e.op.userId === userId && !preservesRedo(e.op.type)) return e.op
+      if (e.state !== 'undone' || e.op.userId !== userId || preservesRedo(e.op.type)) continue
+      if (e.op.type === 'layer_delete' && this.skippedRedo.has(e.op.id)) {
+        for (const id of e.op.layerIds) protectedIds.add(id)
+        continue
+      }
+      // Only cross a refused deletion for an independent drawing gesture.
+      // Structural operations can depend on the absent layer or its position.
+      if (protectedIds.size && (e.op.type !== 'stroke' || protectedIds.has(e.op.layerId) ||
+          operationReadLayerIds(e.op).some(id => protectedIds.has(id)))) return null
+      return e.op
     }
     return null
   }

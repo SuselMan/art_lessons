@@ -26,12 +26,15 @@ function setup() {
 }
 
 describe('durable recovery', () => {
-  it('retries Clear with the reviewed version after a lost ack and stops on stale_clear', async () => {
+  it.each(['stale_clear', 'stale_delete'] as const)('retries the reviewed version after a lost ack and stops on %s', async reason => {
     const { storage, open, send, recovery } = setup()
-    const clear = { type: 'layer_clear', id: 'clear', userId: 'A', timestamp: 2, layerId: 'old', visibleSeq: 3 } as const
-    send.mockRejectedValueOnce(new Error('lost ack')).mockResolvedValueOnce({ ok: false, reason: 'stale_clear' })
+    const common = { id: 'reviewed', userId: 'A', timestamp: 2, visibleSeq: 3 }
+    const reviewed = reason === 'stale_clear'
+      ? { ...common, type: 'layer_clear' as const, layerId: 'old' }
+      : { ...common, type: 'layer_delete' as const, layerIds: ['old'] }
+    send.mockRejectedValueOnce(new Error('lost ack')).mockResolvedValueOnce({ ok: false, reason })
     const first = open()
-    await first.enqueue(clear)
+    await first.enqueue(reviewed)
     await flush()
     first.dispose()
     const next = open()
@@ -39,7 +42,7 @@ describe('durable recovery', () => {
     await flush()
     await next.resendAll()
     await flush()
-    expect(send.mock.calls.map(([op]) => op)).toEqual([clear, clear])
+    expect(send.mock.calls.map(([op]) => op)).toEqual([reviewed, reviewed])
     expect(await storage.getAll()).toEqual([])
     expect(recovery.plan).not.toHaveBeenCalled()
     next.dispose()

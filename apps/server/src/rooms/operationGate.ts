@@ -7,12 +7,15 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
+import { deleteRejection } from './deletePolicy.js'
+import type { StructuralEntry } from './structuralLog.js'
 import { canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
 export interface GateBoard {
+  structuralLog: readonly StructuralEntry[]
   operations: readonly Operation[]
   nextSeq: number
   room: Pick<Room, 'boardOwnerId'>
@@ -76,6 +79,7 @@ export function operationRejectReason(
   const isOwner = participant?.role === 'owner'
 
   if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
+  if (op.type === 'layer_delete' && !Array.isArray(op.layerIds)) return 'invalid_operation'
   if (op.type === 'operation_revoke') return 'invalid_operation'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
   if (record.assignmentFolder && !targetsAssignmentFolder(record.assignmentFolder, op, userId)) return 'invalid_operation'
@@ -129,6 +133,7 @@ export function operationRejectReason(
     if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
     if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   }
+  if (op.type === 'layer_delete' || op.type === 'operation_redo') return deleteRejection(record, op, userId, isOwner)
   if (op.type === 'layer_clear' && !canClearLayer(op.layerId, op.visibleSeq, record.nextSeq, record.operations)) return 'stale_clear'
   // Older clients discard unknown reasons. Reuse an existing transient
   // response so the original ID remains durable while creation is in flight.
@@ -170,11 +175,8 @@ function targetsAssignmentFolder(folder: NonNullable<GateBoard['assignmentFolder
  *  left open, answered. It carries its targets in `transforms`, so the
  *  `'layerId' in op` test could never see them, and the result was that the
  *  one operation able to move a whole layer bodily across the sheet was the
- *  one operation an owner lock did not stop. `layer_delete` stays out, and
- *  that is still deliberate: destroying a layer is not the same act as
- *  quietly rewriting one, and #289's `aliveIds` gate is what governs it.
- *
- *  Deliberately unchanged for everything else. */
+ *  one operation an owner lock did not stop. Delete and its Redo check
+ *  every target together in deleteRejection. */
 function ownerLockedTargets(record: GateBoard, op: Operation): boolean {
   if (op.type === 'layer_opacity' || op.type === 'layer_visibility' || op.type === 'layer_move') {
     return operationLayerIds(op).some(id => record.lockedLayerIds.has(id))

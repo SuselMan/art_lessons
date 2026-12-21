@@ -18,9 +18,18 @@ test('A3: a late stroke survives reload before recovery and returns exactly once
     const userId = window.__roomStore!.getState().userId
     const layerId = crypto.randomUUID()
     engine.appendOperation({ id: crypto.randomUUID(), userId, type: 'layer_add', layerId, name: 'Sky', timestamp: Date.now() })
-    engine.appendOperation({ id: crypto.randomUUID(), userId, type: 'layer_delete', layerIds: [layerId], timestamp: Date.now() })
     return { ...template, userId, layerId, seq: undefined, id: crypto.randomUUID(), strokeId: crypto.randomUUID() }
   })
+  // The previous Saved toast can still be visible before the new layer's ACK.
+  await page.waitForFunction(id => window.__engine!.getOperations().some(op =>
+    op.type === 'layer_add' && op.layerId === id && op.seq !== undefined), source.layerId)
+  await page.evaluate(layerId => {
+    const engine = window.__engine!
+    const visibleSeq = engine.getOperations().find(op => op.type === 'layer_add' && op.layerId === layerId)?.seq
+    if (!visibleSeq) throw new Error('missing confirmed layer')
+    engine.appendOperation({ id: crypto.randomUUID(), userId: window.__roomStore!.getState().userId,
+      type: 'layer_delete', layerIds: [layerId], visibleSeq, timestamp: Date.now() })
+  }, source.layerId)
   await expect(saved).toBeVisible()
   await page.evaluate(async ({ source, room }) => {
     const url = '/src/pages/Room/net/outboxStorage.ts'

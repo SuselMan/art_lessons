@@ -61,7 +61,7 @@ export interface LayerPanelProps {
   // any painted content? Gates handleDelete's confirm() the same way
   // Clear-layer's own confirm (#171) is gated, except per-layer rather than
   // always-on: an empty layer/selection still deletes with no prompt.
-  captureClear?: () => () => number | undefined
+  captureReview?: () => () => number | undefined
   hasLayerContent: (layerId: string) => boolean
   /** (#557) The viewer's solo — local view state that lives beside
    *  `layerState` rather than in it (see the store slice for why), so it
@@ -119,7 +119,7 @@ class LayerTouchSensor extends TouchSensor {
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  initialBackgroundColor, layerState, onChange, onOp, isOwner, captureClear, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
+  initialBackgroundColor, layerState, onChange, onOp, isOwner, captureReview, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -614,6 +614,7 @@ export const LayerPanel = memo(function LayerPanel({
       for (const d of collectDescendants(layerState, id)) idSet.add(d)
     }
 
+    const reviewed = captureReview?.()
     // (#263) Mirrors Clear-layer's own confirm (#171): only prompt when
     // there's actually something to lose — an empty layer/selection still
     // deletes silently, same as today.
@@ -624,9 +625,11 @@ export const LayerPanel = memo(function LayerPanel({
       danger: true,
     })) return
 
-    onOp({ type: 'layer_delete', layerIds: [...idSet] })
+    const visibleSeq = reviewed?.()
+    if (reviewed && visibleSeq === undefined) return
+    onOp({ type: 'layer_delete', layerIds: [...idSet], visibleSeq })
     onChange(p => ({ ...p, selectedIds: [] }))
-  }, [activeId, selectedIds, layerState, onChange, onOp, hasLayerContent, t, confirm])
+  }, [activeId, selectedIds, layerState, onChange, onOp, hasLayerContent, captureReview, t, confirm])
 
   // ── duplicate (#449) ─────────────────────────────────────────────────────────
 
@@ -716,7 +719,7 @@ export const LayerPanel = memo(function LayerPanel({
   // what it means and names its target. Same confirm-only-if-there's-something
   // -to-lose gate as handleDelete above (#263).
   const handleClear = useCallback(async (id: string) => {
-    const reviewed = captureClear?.()
+    const reviewed = captureReview?.()
     if (hasLayerContent(id) && !await confirm({
       title: t('layers.clearLayer'),
       message: t('layers.confirmClear', { name: items[id]?.name ?? '' }),
@@ -726,7 +729,7 @@ export const LayerPanel = memo(function LayerPanel({
     const visibleSeq = reviewed?.()
     if (reviewed && visibleSeq === undefined) return
     onOp({ type: 'layer_clear', layerId: id, visibleSeq })
-  }, [items, onOp, hasLayerContent, captureClear, confirm, t])
+  }, [items, onOp, hasLayerContent, captureReview, confirm, t])
 
   // ── DnD ──────────────────────────────────────────────────────────────────────
 

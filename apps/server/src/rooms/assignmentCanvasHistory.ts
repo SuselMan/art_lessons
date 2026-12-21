@@ -55,14 +55,15 @@ export function registerAssignmentCanvasHistory(
           if (entry.locked) targets.add(entry.layerId)
           else targets.delete(entry.layerId)
         }
+        const structuralLog = buildStructuralLog(history)
         const { aliveIds, deletedIds } = deriveLayerIds(
-          buildStructuralLog(history),
+          structuralLog,
           IMPLICIT_LAYER_IDS.map(id => assignmentLayerId(folderId, id)),
         )
         const reason = operationRejectReason({
           room: { boardOwnerId: access.canvas.ownerId },
           assignmentFolder: { id: folderId, findOperation: id => history.find(entry => entry.id === id) },
-          operations: history, nextSeq, aliveIds, deletedIds, lockedLayerIds, sharedLockedLayerIds,
+          operations: history, structuralLog, nextSeq, aliveIds, deletedIds, lockedLayerIds, sharedLockedLayerIds,
         }, {
           room: lesson.room, participants: lesson.participants,
           targetFrozen: lesson.frozenBoardIds.has(folderId), frozenUserIds: lesson.frozenUserIds,

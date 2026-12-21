@@ -1,3 +1,4 @@
+import { buildStructuralLog } from './structuralLog.js'
 import { describe, expect, it } from 'vitest'
 
 import { assignmentLayerId, createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
@@ -15,7 +16,7 @@ const STUDENT = 'student'
 
 function board(patch: Partial<GateBoard> = {}): GateBoard {
   return {
-    room: {}, operations: [], nextSeq: 1,
+    room: {}, structuralLog: [], operations: [], nextSeq: 1,
     lockedLayerIds: new Set(), sharedLockedLayerIds: new Set(),
     aliveIds: new Set(['layer-1', 'background']), deletedIds: new Set(),
     ...patch,
@@ -35,7 +36,7 @@ const base = (userId: string) => ({ id: 'x', userId, timestamp: 0 })
 const stroke = (userId: string, layerId = 'layer-1'): StrokeOperation => ({
   ...base(userId), type: 'stroke', layerId, tool: 'pencil', preset: 'HB', color: [0, 0, 0], dabs: [],
 })
-const del = (userId: string, layerId: string): Operation => ({ ...base(userId), type: 'layer_delete', layerIds: [layerId] })
+const del = (userId: string, layerId: string): Operation => ({ ...base(userId), type: 'layer_delete', visibleSeq: 0, layerIds: [layerId] })
 const clear = (userId: string): Operation => ({ ...base(userId), type: 'layer_clear', visibleSeq: 0, layerId: 'layer-1' })
 const opacity = (userId: string): Operation => ({ ...base(userId), type: 'layer_opacity', layerIds: ['layer-1'], opacity: 0.5 })
 const revoke = (userId: string): Operation => ({ ...base(userId), type: 'operation_revoke', targetOpId: 'y' })
@@ -231,5 +232,51 @@ describe('A4: consent belongs to the reviewed layer', () => {
       const control = { ...base(STUDENT), type, seq: 2, targetOpId: change.id }
       expect(reason(board({ operations: [change, control], nextSeq: 3 }), lesson(), request(1))).toBe('stale_clear')
     }
+  })
+})
+
+describe('reviewed deletion and protected Redo', () => {
+  const remove = { ...base(STUDENT), id: 'delete', type: 'layer_delete', layerIds: ['layer-1'], visibleSeq: 0, seq: 1 } satisfies Operation
+  const undo = { ...base(STUDENT), id: 'restore', type: 'operation_undo', targetOpId: remove.id, seq: 2 } satisfies Operation
+  const redo = { ...base(STUDENT), id: 'repeat', type: 'operation_redo', targetOpId: remove.id } satisfies Operation
+  const after = (operations: Operation[], patch: Partial<GateBoard> = {}) => board({
+    structuralLog: buildStructuralLog(operations), operations, nextSeq: operations.length + 1, ...patch,
+  })
+  it('requires a new review for content, missing versions or gaps but ignores a neighbouring stroke', () => {
+    const paint = { ...stroke(OWNER), seq: 1 }
+    expect(reason(after([paint]), lesson(), remove)).toBe('stale_delete')
+    expect(reason(after([paint]), lesson(), { ...remove, visibleSeq: 1 })).toBeNull()
+    expect(reason(after([]), lesson(), { ...remove, visibleSeq: undefined })).toBe('stale_delete')
+    expect(reason(after([], { nextSeq: 2 }), lesson(), remove)).toBe('stale_delete')
+    expect(reason(after([{ ...paint, layerId: 'other' }]), lesson(), remove)).toBeNull()
+  })
+  it('protects the entire selection, including moved children outside the resident window', () => {
+    const folder = { ...base(OWNER), id: 'f', type: 'folder_add', layerId: 'folder', name: 'F', seq: 1 } satisfies Operation
+    const move = { ...base(OWNER), id: 'm', type: 'layer_move', layerIds: ['layer-1'], parentId: 'folder', index: 0, seq: 2 } satisfies Operation
+    const tree = after([folder, move], { aliveIds: new Set(['folder', 'layer-1']) })
+    const group = { ...remove, layerIds: ['folder', 'layer-1'], visibleSeq: 2 }
+    expect(reason(tree, lesson(), { ...group, visibleSeq: 1 })).toBe('stale_delete')
+    expect(reason({ ...tree, operations: [] }, lesson(), { ...group, layerIds: ['folder'] })).toBe('stale_delete')
+    expect(reason(tree, lesson(), group)).toBeNull()
+    expect(reason({ ...tree, lockedLayerIds: new Set(['layer-1']) }, lesson(), group)).toBe('layer_owner_locked')
+  })
+  it('protects an older peer stroke brought back after the layer was restored', () => {
+    const old = { ...stroke(OWNER), id: 'old', seq: 1 }
+    const hide = { ...base(OWNER), id: 'hide', type: 'operation_undo', targetOpId: old.id, seq: 2 } satisfies Operation
+    const show = { ...hide, id: 'show', type: 'operation_redo', seq: 5 } satisfies Operation
+    const restored = after([old, hide, { ...remove, seq: 3, visibleSeq: 2 }, { ...undo, seq: 4 }, show])
+    expect(reason(restored, lesson(), redo)).toBe('peer_work')
+  })
+  it('counts from the latest restoration and checks authorship, locks and missing evidence', () => {
+    const restored = after([remove, undo])
+    expect(reason(restored, lesson(), redo)).toBeNull()
+    expect(reason(restored, lesson(), { ...redo, userId: OWNER })).toBe('invalid_operation')
+    expect(reason({ ...restored, lockedLayerIds: new Set(['layer-1']) }, lesson(), redo)).toBe('layer_owner_locked')
+    expect(reason({ ...restored, nextSeq: 4 }, lesson(), redo)).toBe('history_expired')
+    const paint = { ...stroke(OWNER), seq: 3 }
+    expect(reason(after([remove, undo, paint]), lesson(), redo)).toBe('peer_work')
+    expect(reason(after([remove, undo, { ...clear(OWNER), seq: 3 }]), lesson(), redo)).toBe('peer_work')
+    expect(reason(after([remove, undo, { ...opacity(OWNER), seq: 3 }]), lesson(), redo)).toBeNull()
+    expect(reason(after([remove, undo, paint, { ...redo, seq: 4 }, { ...undo, id: 'again', seq: 5 }]), lesson(), redo)).toBeNull()
   })
 })

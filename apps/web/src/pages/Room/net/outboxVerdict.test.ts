@@ -28,7 +28,7 @@ function setup() {
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
     resolveTransformCommit: vi.fn(),
-    setLostWork: vi.fn(), onClearRejected: vi.fn(),
+    setLostWork: vi.fn(), onClearRejected: vi.fn(), onDeleteRejected: vi.fn(), onProtectedRedo: vi.fn(),
   }
   return { deps, ...createOutboxVerdicts(deps) }
 }
@@ -124,6 +124,18 @@ it('requests a fresh review only for a stale Clear, with no optimistic rollback'
   onSettled(clear, { ok: false, reason: 'stale_clear' })
   onSettled(clear, { ok: false, reason: 'layer_owner_locked' })
   expect(deps.onClearRejected.mock.calls).toEqual([[true], [false]])
+  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.setLostWork).not.toHaveBeenCalled()
+})
+
+it('keeps the reviewed layer in place on rejected deletion and protected Redo', () => {
+  const { deps, onSettled } = setup()
+  const common = { userId: 'me', timestamp: 0 }
+  onSettled({ ...common, id: 'remove', type: 'layer_delete', layerIds: ['ink'] }, { ok: false, reason: 'stale_delete' })
+  deps.onProtectedRedo.mockReturnValue(true)
+  onSettled({ ...common, id: 'redo', type: 'operation_redo', targetOpId: 'remove' }, { ok: false, reason: 'peer_work' })
+  expect(deps.onDeleteRejected).toHaveBeenCalledWith(true)
+  expect(deps.onProtectedRedo).toHaveBeenCalledWith('remove', 'peer_work')
   expect(deps.discardOperation).not.toHaveBeenCalled()
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })

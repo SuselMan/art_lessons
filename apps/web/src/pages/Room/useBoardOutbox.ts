@@ -10,6 +10,10 @@ import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
 
+export function notifyDeleteRejected(stale: boolean) {
+  notifyWarning(translate(useSettingsStore.getState().locale, stale ? 'room.staleDelete' : 'room.deleteDenied'), { key: 'room.deleteDenied' })
+}
+
 export function notifyClearRejected(stale: boolean) {
   notifyWarning(translate(useSettingsStore.getState().locale, stale ? 'room.staleClear' : 'room.clearDenied'), { key: 'room.clearDenied' })
 }
@@ -48,7 +52,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
   const [outboxState, setOutboxState] = useState({ pending: 0, stalled: 0 })
   const {
     pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-    resolveTransformCommit, setLostWork, onProtectedUndo,
+    resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
   } = verdicts
   // (#176) The queue's key is the board, not the URL: operations are content,
   // and a page turn hands the next board a queue of its own (see the effect
@@ -85,8 +89,8 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     // dispatch paths (optimistic and confirmation-gated).
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-      resolveTransformCommit, setLostWork, onProtectedUndo,
-      onClearRejected: notifyClearRejected,
+      resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
+      onClearRejected: notifyClearRejected, onDeleteRejected: notifyDeleteRejected,
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),
@@ -97,7 +101,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     onPendingChange: (pending, stalled) => setOutboxState({ pending, stalled }),
   }), [
     recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
-    confirmOperation, discardOperation, resolveTransformCommit, setLostWork, onProtectedUndo,
+    confirmOperation, discardOperation, resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
   ])
   // (#176) For the socket effect, which must not list `outbox` as a
   // dependency — see snapshotUploaderRef.

@@ -19,7 +19,7 @@ const lesson = {
   targetFrozen: false, frozenUserIds: new Set<string>(),
 }
 function board(ops: Operation[]) {
-  return { room: {}, operations: ops, nextSeq: ops.length + 1, lockedLayerIds: new Set<string>(), sharedLockedLayerIds: new Set<string>(),
+  return { room: {}, structuralLog: buildStructuralLog(ops), operations: ops, nextSeq: ops.length + 1, lockedLayerIds: new Set<string>(), sharedLockedLayerIds: new Set<string>(),
     ...deriveLayerIds(buildStructuralLog(ops)) }
 }
 

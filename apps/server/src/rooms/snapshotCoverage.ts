@@ -56,7 +56,7 @@ export function deletableOperations(
  *  resident window rather than guess at it — currently forkRoutes.ts (#317),
  *  which copies exactly what a cold load would consider resident. */
 export const RESIDENT_OP_TYPES: readonly string[] = [
-  'layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_owner_lock',
+  'layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_move', 'layer_owner_lock',
   'operation_undo', 'operation_redo', 'operation_revoke',
   // (#508) The annotation operations, and they are resident for a reason no
   // other entry here has: they are the only ones whose effect *nothing* else
