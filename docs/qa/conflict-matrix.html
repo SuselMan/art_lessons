@@ -1,0 +1,321 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Матрица конфликтов · Grafetto</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px clamp(14px,3vw,48px) 48px;max-width:1550px;background:#faf8f1;color:#242b28;font:15px/1.48 system-ui,sans-serif}
+header,.row,.legend,.presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}small,.kicker{font-size:12px;font-weight:700;letter-spacing:.07em;color:#85522e}.kicker{text-transform:uppercase}h1{font-size:clamp(28px,3vw,42px);line-height:1.13;letter-spacing:-.04em;margin:10px 0}h2{font-size:21px;line-height:1.22;margin:12px 0}p{margin:8px 0 14px}a{color:#176255}button,select{font:inherit;color:inherit;background:#fffefa;border:1px solid #d6d6c9;border-radius:8px;padding:8px 11px;cursor:pointer}button:hover,select:hover{border-color:#24665b}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #b45b18;outline-offset:2px}button[aria-pressed=true]{background:#194f45;color:white;border-color:#194f45}.presets{font-size:14px;margin:17px 0}.presets button{border-radius:24px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,440px);gap:22px;align-items:start}.left,aside{min-width:0}aside{background:#fffefa;border:1px solid #deded1;border-radius:16px;padding:clamp(15px,1.65vw,25px);position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto;box-shadow:0 6px 24px #42321a08}
+.legend{gap:6px;margin:10px 0}.legend button{font-size:13px;padding:5px 8px;display:flex;gap:6px;align-items:center}.legend b,.badge{display:inline-block;padding:3px 7px;border-radius:5px;font-weight:700}.legend b{min-width:23px;padding:1px 3px}.legend span{font-variant-numeric:tabular-nums;opacity:.85}
+.m0{background:#c9e6d9;color:#134e41}.m1{background:#d8e6f4;color:#214d74}.m2{background:#f5cdc5;color:#8e2d24}.m3{background:#dfd7f4;color:#553986}.m4{background:#e2e3db;color:#3d4841}.m5{background:#fae3aa;color:#744600}
+.scroll{overflow:auto;max-height:76vh;border:1px solid #deded1;border-radius:12px;background:#fffefa;scroll-padding:115px 15px 22px 145px}
+table{width:100%;border-spacing:2px;white-space:nowrap;font-size:12px}th{font-weight:550;background:#fffefa;text-align:left}thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}thead th div{writing-mode:vertical-rl;transform:rotate(180deg);margin:auto;padding:5px 0}tr th:first-child{position:sticky;left:0;z-index:1;min-width:133px;padding:3px 6px}thead tr th:first-child{z-index:3;color:#52625b}td{padding:0}td button{width:100%;min-width:21px;height:24px;display:block;font:bold 14px system-ui;border:none;padding:0;border-radius:4px;position:relative}td button:hover,td button.on,td button:focus-visible{outline:2px solid #163b34;outline-offset:-2px;opacity:1}td button.on{background:#143f36;color:white}th.active{background:#e4efe8;color:#16483d;font-weight:750}.dim{opacity:.17}.bug:after{content:'';position:absolute;right:1px;top:1px;background:#ab3021;width:5px;height:5px;border-radius:100%}
+.muted,details,.note{font-size:13px;color:#515e57}.chooser{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}.chooser label{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;color:#697069}.chooser select{width:100%;color:#21342f;font-weight:600}.chooser button{grid-row:1/3;grid-column:2;font-size:20px;height:100%}.case{border-left:3px solid #bdcfc4;padding-left:12px;margin:14px 0}.case div+div{margin-top:5px}.warn,.question{background:#fbeddf;color:#79341f;border-radius:9px;padding:12px;margin:12px 0;font-size:14px}.question{background:#fff1cf;color:#624311}.foot{border-top:1px solid #deded1;padding-top:12px;margin-top:12px}summary{cursor:pointer;font-weight:650;padding:7px 0}code{overflow-wrap:anywhere}#next{font-size:13px}.row{justify-content:space-between}.compact{font-size:14px}.compact select{max-width:100%}#jump{display:none}
+@media(max-width:980px){.layout{display:flex;flex-direction:column}aside,.left{width:100%;position:static;max-height:none;overflow:visible}aside{order:-1}.scroll{max-height:65vh}#jump{display:inline}.presets{flex-wrap:nowrap;overflow:auto;padding:3px}.presets button{white-space:nowrap}body{padding-top:15px}#card{scroll-margin:10px}td button{min-width:32px;height:32px}}
+#issueList{display:grid;gap:6px;padding:5px 0 12px}#issueList button{text-align:left}#issueList b{color:#85522e}
+#issues summary{font-size:14px;color:#664719}#issues summary:hover{text-decoration:underline}
+@media(min-width:981px){#detail .case{margin-top:12px}}
+</style>
+<header><div class="kicker">Grafetto　/　Проект правил</div><a href="../nine-rules/" id="rules">Девять заветов ↗</a></header>
+<h1>Матрица конфликтов</h1>
+<div>29 действий · 841 вариант порядка. Цвет показывает, что предлагаем сделать со второй командой. Реальные ошибки отмечены отдельно.</div>
+<div class="presets" id="presets"></div>
+<div class="layout"><div class="left">
+<div class="row compact"><label>Связь　<select id="net"><option>До 60 секунд или в сети</option><option>Обрыв дольше минуты</option></select></label><button id="next">Следующий вопрос →</button></div>
+<details id="issues"><summary id="issueTitle"></summary><div id="issueList"></div></details>
+<div class="legend" id="legend"></div>
+<div class="scroll"><table aria-label="Строка приходит первой, столбец вторым" id="grid"></table></div>
+<p class="muted">Строка приходит первой, столбец вторым. Красная точка отмечает пример с воспроизведённой ошибкой. Нажми на цвет в легенде, чтобы выделить исход. Стрелки перемещают выбор.</p>
+<details open><summary>Границы матрицы</summary>
+<p>В ячейке разобран один конкретный случай. По умолчанию это разные участники с правом на действие, одна доска, общая цель и разные запросы. Для независимых объектов сохраняем обе правки, если у них нет общих источников, папок или зависимостей.</p>
+<p>До любой записи проверяем автора, права, существование цели и версию. Повторная доставка того же действия не даёт второго эффекта. При отказе общая история не меняется. Работа автора должна пережить перезапуск в пределах доступного хранилища.</p>
+<p>Переключатель времени относится к независимым от подложки мазкам, фигурам, импорту и вставке на общий слой. Порог не разрешает устаревшие удаления. Если конфликта нет, синхронизация всегда тихая.</p></details>
+<details><summary>Пять ошибок аудита · 20 декабря 2026</summary><div id="audit"></div><p>Проверки отдельных компонентов на версии 402d82276. A3 требует выхода из приложения, A5 — цепочки из четырёх событий. Одна пара не воспроизводит их целиком.</p></details>
+</div>
+<aside id="card">
+<div class="row"><small>ПОРЯДОК НА СЕРВЕРЕ</small><a id="jump" href="#grid">К таблице ↓</a></div>
+<h2 id="heading">Разбор пары</h2>
+<div class="chooser"><label>1<select aria-label="Первое действие" id="first"></select></label><button id="swap" aria-label="Поменять порядок" title="Поменять порядок">⇅</button><label>2<select aria-label="Второе действие" id="last"></select></label></div>
+<div id="detail" aria-live="polite"></div>
+</aside></div>
+<script>
+// Порядок строк и столбцов совпадает. Короткие ключи используются только в этом документе.
+const ops = [
+['stroke','Штрих','проводит кистью по небу','рисует облако'],
+['shape','Фигура','рисует круг','добавляет звезду'],
+['image_import','Импорт','добавляет фотографию','помещает снимок на слой'],
+['area_paste','Вставка','вставляет фрагмент неба','вставляет вырезанный дом'],
+['area_fill','Заливка','заливает небо синим','заливает область жёлтым'],
+['area_clear','Очистка области','стирает выделенный угол','очищает выделение'],
+['layer_clear','Очистка слоя','очищает слой','стирает всё со слоя'],
+['area_transform','Сдвиг области','сдвигает выделение вправо','поворачивает выделение'],
+['layer_transform','Поворот слоя','поворачивает слой','растягивает слой'],
+['layer_filter','Фильтр','размывает слой','меняет контраст слоя'],
+['layer_add','Новый слой','создаёт слой «Небо»','создаёт слой «Море»'],
+['folder_add','Новая папка','создаёт папку «Фон»','добавляет папку «Эскизы»'],
+['layer_duplicate','Копия слоя','делает копию слоя','дублирует слой'],
+['layer_move','Перемещение','переносит слой в папку','поднимает слой выше'],
+['layer_merge','Слияние','объединяет слой с нижним','объединяет слой с соседним'],
+['layer_delete','Удаление слоя','удаляет слой','удаляет слой'],
+['layer_rename','Название','называет слой «Утро»','называет слой «Вечер»'],
+['layer_opacity','Прозрачность','задаёт непрозрачность 40 %','задаёт непрозрачность 80 %'],
+['layer_visibility','Видимость','скрывает слой','показывает слой'],
+['layer_background_color','Цвет фона','делает фон розовым','делает фон серым'],
+['layer_lock','Общий замок','включает общий замок','включает общий замок'],
+['layer_owner_lock','Замок владельца','включает замок владельца','включает замок владельца'],
+['operation_undo','Отмена','отменяет создание слоя','отменяет создание слоя'],
+['operation_redo','Повтор','повторяет удаление слоя','повторяет удаление слоя'],
+['operation_revoke','Отзыв','отзывает создание слоя','отзывает создание слоя'],
+['paper_dry','Сушка','сушит бумагу','сушит бумагу'],
+['annotation_add','Новая заметка','оставляет заметку','добавляет замечание'],
+['annotation_update','Правка заметки','пишет в заметке «Светлее»','меняет текст на «Темнее»'],
+['annotation_delete','Удаление заметки','удаляет заметку','убирает заметку']
+]
+const modes=['Вместе','По порядку','Остановить','Восстановить','Ждать','Есть вопрос']
+const signs=['✓','↻','×','↗','…','?']
+const rules=['Мгновенный отклик и единый результат','Одно действие — один эффект','Сохранность после перезапуска','Защита чужой работы при отмене и повторе','Защита от устаревших разрушительных команд','Доступный слой или восстановление','Права и границы документа','Отказ без скрытых последствий','Общие правила истории']
+const evidence={
+ A1:'Отмена создания слоя скрыла уже принятый чужой штрих.',
+ A2:'Сервер принял поздний штрих в слой, исчезнувший после отмены создания.',
+ A3:'При выходе между отказом и отложенным восстановлением потерялись обе копии штриха.',
+ A4:'Запоздалая очистка слоя стёрла новый штрих.',
+ A5:'После отмены создания слоя, сушки и повтора слой вернулся только на клиенте.'
+}
+const has=(x,...values)=>values.includes(x)
+const hist=x=>x>=22&&x<=24, lock=x=>has(x,20,21), gone=x=>has(x,14,15), create=x=>has(x,10,11)
+function decide(a,b,long=false){
+ const pair=(x,y)=>(a===x&&b===y)||(a===y&&b===x)
+ const one=x=>a===x||b===x
+ const other=x=>a===x?b:a
+ let first=ops[a][2],last=ops[b][3],context='Участники начали с одной версии. Второй не видел правок первого.'
+ const result=(mode,why,g,bug='',question='')=>({mode,why,g,bug,question,first,last,context})
+ const independent=(why)=>result(0,why,[1,2])
+ const stop=(why,bug='')=>result(2,why,[5,8],bug)
+ const recover=(why,bug='')=>result(3,why,[3,6,8],bug)
+ const ask=(why,q,g=[5,6])=>result(5,why,g,'',q)
+ const wait=why=>result(4,why,[2,6,8])
+ const same=' Оба действия касаются одного слоя.'
+ const dry=one(25)
+ if(hist(a)&&hist(b)){
+  context='Одна запись истории. Отмена и повтор доступны автору, отзыв — владельцу.'
+  first=['отменяет свой штрих','возвращает свой штрих','отзывает штрих'][a-22]
+  last=['отменяет тот же штрих','возвращает тот же штрих','отзывает тот же штрих'][b-22]
+  if(a===24)return result(2,'Запись уже отозвана. Повторный отзыв ничего не меняет. Отменить или вернуть её больше нельзя.',[2,9])
+  if(b===24)return result(1,'После проверки прав и зависимостей отзыв окончателен. Даже отменённый штрих больше нельзя вернуть.',[7,9])
+  if(a===b)return result(2,'Первый переход уже выполнен. Вторая команда не меняет состояние повторно и не переходит к соседнему штриху.',[2,4,9])
+  context='Один автор последовательно нажимает обе кнопки для одного штриха. Вторая команда зависит от первой.'
+  return result(1,b===23?'Сначала штрих исчезает, затем возвращается ровно один раз.':'Штрих возвращается, затем снова исчезает. Обе команды адресованы одному штриху.',[2,4,9])
+ }
+ if(hist(a)||hist(b)){
+  const h=hist(a)?a:b,x=other(h),early=h===a
+  const label=t=>{if(early)first=t;else last=t}
+  if(dry){
+   label(['отменяет создание слоя','возвращает отменённое создание слоя','отзывает создание слоя'][h-22])
+   context=(h===24?'Владелец отзывает создание пустого слоя.':'Один автор создал пустой слой.')+(h===23?' Создание уже отменено.':'')
+   return result(1,h===23?'Сушка сохраняет возможность повтора. В итоге слой есть у всех, в том числе после перезахода.':h===22?'Слой исчезает, его можно вернуть. Сушка сама не попадает в очередь отмены.':'Слой остаётся отозванным. Сушка не возвращает его и не позволяет повтор.',[1,9],a===25&&b===23?'A5':'')
+  }
+  if(x>=26){
+   label(h===23?'повторяет удаление заметки':h===22?'отменяет добавление заметки':'отзывает добавление заметки')
+   if(x===26)return independent('Речь о двух разных заметках. Удаление первой не затрагивает вторую.')
+   context='Одна заметка в рецензии. Проверяем права автора и владельца.'
+   if(x===28)return result(2,'После первой команды заметки уже нет. Второй запрос не должен затронуть другую заметку.',[2,8,9])
+   return early?recover('Заметка исчезла. Оставить текст правки автору, не воскрешать заметку.'):result(2,'Нельзя молча убрать новую редакцию заметки. Показать её и сохранить текст.',[4,5])
+  }
+  if(create(x)&&h!==23){
+   const object=x===10?'слоя':'папки'
+   label((h===22?'отменяет создание ':'отзывает создание ')+object)
+   context=h===22?'Один автор создал пустой объект и сразу отменил создание. Сравниваем порядок доставки.':'Владелец отзывает создание пустого объекта. Сравниваем порядок доставки.'
+   if(early)return wait('Дождаться записи о создании, проверить автора и зависимости. Если создание отклонено, не применять команду к другому объекту.')
+   return result(1,'После проверки зависимостей пустой объект исчезает.'+(h===22?' Автор может вернуть его через повтор.':' Отзыв окончателен.'),[4,7,9])
+  }
+  if(x===19||create(x)){
+   label(h===22?'отменяет свой мазок':h===23?'возвращает свой мазок':'отзывает мазок')
+   return independent('Мазок на прежнем слое и независимая правка другого участника сохраняют свои эффекты. Чужое действие не обрывает цепочку повтора.')
+  }
+  if(lock(x)){
+   label(h===22?'отменяет свой мазок':h===23?'возвращает свой мазок':'отзывает мазок')
+   return early?result(1,'Завершённое изменение истории остаётся. Замок действует на последующие команды.',[7,9]):ask('Проверить права на саму цель команды. Для обычного участника предлагается запретить изменение защищённых пикселей.','Может ли автор убрать свой старый мазок под замком? Отдельно решить случай отзыва владельцем.',[4,7])
+  }
+  context+=same+(h===23?' Ранее удалённый слой вернули отменой.':' Слой существовал до обеих команд.')
+  if(x===0){if(early)last='рисует кота';else first='рисует кота'}
+  if(gone(x))return result(2,'Первая команда уже убрала исходный слой. Не применять вторую к соседу или результату слияния. Проверить состояние истории и показать причину.',[4,6,9])
+  if(early){
+   if(x===12)return recover('Исходник исчез. Сохранить доступную локальную копию и её правки. Не подменять источник другим слоем.')
+   if(x<=9)return recover('Слоя больше нет. Сохранить локальную версию до подтверждения восстановления. Для самостоятельных штрихов подойдёт новый слой. Для ластика нужен исходный рисунок.',pair(22,0)?'A2':'')
+   return result(2,'Цели уже нет. Не менять одноимённый слой и не воскрешать старый. Оставить автору сведения о неприменённой правке.',[6,8])
+  }
+  if(x===12)return ask('Уже созданная копия должна сохранить исходный вид, даже если исходник исчезнет.','Достаточно ли сохранённой копии для разрешения отмены или нужно остановить её до проверки снимка?',[4,6])
+  if(h===24)return ask('Сначала показать владельцу затронутую работу. Без решения оставить слой и зависимые правки.','В каких случаях владелец вправе убрать слой вместе с чужой работой?',[5,7])
+  if(x<=4)return result(2,h===22?'Оставить слой. Показать «На слое уже рисовали другие участники». Остановить автоповтор до отпускания кнопки. Следующее отдельное нажатие отменяет более раннее действие. Повтор пропускает этот слой.':'Не повторять удаление. После возврата слоя на нём появилась новая работа. Оставить её видимой и объяснить отказ.',[4,5,9],pair(22,0)?'A1':'')
+  return ask('Пока зависимость не проверена, оставить слой. Вторая команда не должна автоматически перейти к другому действию.','Защищать ли весь слой от удаления после такой правки?',[4,5])
+ }
+ if(a>=26||b>=26){
+  if(a<26||b<26)return independent('Заметка хранится отдельно от пикселей и дерева слоёв. Обе команды применяются в своей области.')
+  if(a===26&&b===26)return independent('У заметок разные идентификаторы. Обе остаются в рецензии.')
+  context='Одна и та же заметка. У участников есть право на эти действия.'
+  if(one(26))context='Создание и зависимая команда относятся к одной заметке. Сравниваем порядок доставки.'
+  if(one(26))return a===26?result(1,'Сначала зарегистрировать заметку. Затем применить адресованную ей правку или удаление.',[2,7]):wait('Создание ещё в пути. Отложить зависимую команду. Если создание отклонят, сохранить локальную правку отдельно.')
+  if(a===28)return b===28?result(2,'Заметки уже нет. Ничего больше не удалять.',[2,8]):recover('Оставить текст автору. Запоздалая правка не воскрешает заметку.')
+  return b===28?stop('Показать обновлённый текст до удаления. Старое подтверждение не охватывает эту правку.'):recover('Сохранить обе версии текста для выбора. Если изменились разные поля, можно применить обе правки автоматически.')
+ }
+ if(dry){
+  if(one(0)){
+   if(a===0)first='кладёт влажную акварель';else last='рисует акварелью по влажной бумаге'
+   return a===0?stop('Не сушить новую краску, которой автор команды ещё не видел. Предложить проверить бумагу и повторить сушку.'):ask('Бумага уже сухая. Сохранить исходный вид мазка до пересчёта.','Достаточно ли воспроизведения по сухой бумаге или художнику нужен выбор версии?',[1,3,6])
+  }
+  if(a===25&&b===25)return result(1,'Бумага остаётся сухой. Обе команды сохраняют своё место в истории и не лишают автора возможности повтора.',[1,9])
+  return independent('В этом примере нет новой влажной краски. Сушка действует на весь лист и не сбрасывает возможность повтора.')
+ }
+ if(one(19)&&a!==b)return independent('Фон документа меняется отдельно. В примере инструмент не берёт образец цвета с общей картинки.')
+ if(create(a)||create(b)){
+  if(create(a)&&create(b))return independent('Оба новых объекта остаются в общей папке. Позиции определяет порядок сервера, имена могут совпадать.')
+  const c=create(a)?a:b,x=other(c)
+  if(x===15||x===13){
+   context='Создание и другая команда относятся к одной родительской папке «Проект».'
+   if(a===15||b===15){if(a===15)first='удаляет папку «Проект»';else last='удаляет папку «Проект»'
+    return a===15?recover('Папка исчезла. Сохранить новую ветку с её содержимым и предложить другое место.'):stop('В папке появился новый объект. Перед удалением показать её обновлённый состав.')}
+   if(a===13)first='перемещает папку «Проект»';else last='перемещает папку «Проект»'
+   return result(1,'Сохранить привязку к идентификатору папки. Проверить права и отсутствие циклов. Новый объект окажется внутри перемещённой папки.',[1,7])
+  }
+  if(c===11)return independent('Папка создаётся рядом с существующим слоем. Другая команда работает с этим слоем, не меняя родителя папки.')
+  context='Создание и зависимая команда пришли разными путями. Команда ссылается именно на новый слой.'
+  return a===10?result(1,'Слой уже существует. Применить вторую команду после проверки прав и остальных источников. Не создавать слой повторно.',[2,6,7]):wait('Дождаться создания слоя до применения первой команды. При отказе сохранить всю зависимую цепочку у автора. Если создание отменено, ждать уже нечего.')
+ }
+ if(lock(a)||lock(b)){
+  if(lock(a)&&lock(b))return a===b?result(1,'Оба запроса включают один замок. Слой останется заблокированным. Старое снятие замка не должно отменять новую блокировку.',[2,7]):result(1,'У замков разные полномочия. Проверить право менять каждый из них. Снятие общего замка не отменяет запрет владельца.',[7,8])
+  const l=lock(a)?a:b,x=other(l)
+  context='Один слой. Замок владельца включает только владелец. Другая команда принадлежит обычному участнику.'
+  if(l===21&&has(x,12,14,15))return ask('Замок владельца защищает исходник. До проверки прав не публиковать результат.','Распространяется ли запрет владельца на использование слоя как источника и на удаление целой группы?',[5,7])
+  if(x>9&&l===20)return independent('Общий замок ограничивает рисование. Для этой команды отдельно проверяются права и зависимости дерева.')
+  if(!lock(a))return result(1,'Первая правка уже принята. Замок действует с момента включения и не откатывает прежние действия.',[1,7])
+  if(x===6&&l===20)return ask('Сейчас общий замок допускает очистку. Предлагается проверять разрешение на очистку отдельно.','Нужно ли запретить очистку слоя под общим замком так же, как рисование?',[5,7])
+  return x<=4?result(3,'Оставить непринятую работу у автора. Не снимать замок и не публиковать штрихи в обход запрета.',[3,7,8]):result(2,'Замок уже действует. Не выполнять запрещённую правку даже частично. Сохранить локальный вариант у автора.',[7,8])
+ }
+ context+=same
+ if(gone(a)){
+  if(b===15&&a===15)return result(2,'Слой уже удалён. Повторный запрос не затрагивает соседний слой.',[2,8])
+  if(b<=9||b===12)return recover((a===14?'Исходный слой вошёл в объединённый. Не переносить правку на результат автоматически.':'Исходный слой удалён. Не подставлять соседний слой.')+' Сохранить локальную версию. Если команда зависит от прежних пикселей, нужен и исходник.')
+  return result(2,'Исходного слоя уже нет. Не подменять его другим. Групповую команду остановить целиком и сохранить непринятые правки.',[5,6,8])
+ }
+ if(gone(b)){
+  if(a===12)return result(1,'Сохранить уже созданную самостоятельную копию. Проверить, что вторая команда затрагивает только прежние источники.',[1,5,6])
+  return stop(b===15?'Изменился объект удаления. Сначала показать его актуальное содержимое и состав. Повторно проверить их при подтверждении.':'Источник слияния изменился. Обновить предпросмотр и заново проверить весь набор слоёв перед объединением.')
+ }
+ if(one(12)){
+  if(a===12&&b===12)return independent('Две копии одного источника получают разные идентификаторы. Ни одна не заменяет другую.')
+  if(a===12)return independent('Готовая копия сохраняет прежний вид. Следующее действие меняет только оригинал.')
+  return result(1,'Воспроизвести копию в том виде, который видел автор. Если исходную версию получить нельзя, предложить копирование актуальной версии.',[1,3,6])
+ }
+ if(one(13)){
+  if(a===b)return stop('Один слой уже переместили. Показать новое положение, проверить родителя и исключить цикл до повторного переноса.')
+  return result(1,'Адресовать вторую команду по идентификатору слоя. Пересчитать позицию в дереве, проверить родителя и отсутствие циклов.',[1,7])
+ }
+ if(a>=16||b>=16)return a===b?result(1,'Для одного свойства остаётся последнее принятое сервером значение. Отмена первой правки не должна вернуть прежнее значение поверх второй.',[1,4,9]):independent('Изменения затрагивают разные данные. Сохраняются и пиксели, и значения свойств, даже если слой временно скрыт.')
+ if(a>=5||b>=5)context+=' Для выделения считаем, что изменённый участок попадает в его границы.'
+ if(b>=5)return stop('В область изменения попали новые пиксели или изменился источник. Сохранить текущее состояние и показать результат перед повторным решением. Для независимых областей остановка не нужна.',a===0&&b===6?'A4':'')
+ if(a>=5&&b<4&&long)return recover('После долгого обрыва исходный слой уже изменён. Предложить отдельный слой для независимого рисунка или копию комнаты.')
+ if(a>=5)return b===4?ask('Не вычислять границы заливки заново. Исходная область уже изменилась.','Когда заливка перекрывает новую работу, требовать ли просмотра перед публикацией?'):result(1,'Первая правка завершена. Добавить независимое изображение в записанных координатах поверх результата. Для зависимой кисти проверить исходные пиксели.',[1,6])
+ if(a===4&&b!==4)return long?recover('После долгого обрыва не смешивать правки одного слоя. Поместить независимый рисунок на новый слой или создать копию комнаты.'):result(1,'Сначала воспроизвести сохранённую область заливки, затем добавить независимый мазок или изображение поверх неё. Не искать границы повторно.',[1,2])
+ if(one(4))return ask('Сохранить записанную область заливки. Повторный поиск границ может закрасить весь лист.','Когда заливка перекрывает новую работу, требовать ли просмотра перед публикацией?')
+ if(long)return result(3,'Связи не было больше минуты. Оба рисовали на одном слое. До публикации предложить отдельные слои, если вид сохранится, или копию комнаты. Не смешивать с оригиналами.',[3,6,7])
+ return result(1,'Показать свой вклад сразу. Молча собрать оба изображения в порядке сервера. В месте пересечения верхним будет второе. При изменении порядка обновить затронутый слой.',[1,2])
+}
+
+const $=id=>document.getElementById(id)
+const examples=[['Кот и отмена',0,22],['Два мазка',0,0],['Очистка',0,6],['Потеря при выходе',15,0],['Сушка и повтор',25,23],['Две правки заметки',27,27]]
+const labels=ops.map(([id,name],i)=>'<option value="'+i+'">'+name+'</option>').join('')
+$('first').innerHTML=$('last').innerHTML=labels
+$('presets').innerHTML=examples.map(([name,a,b])=>'<button data-a="'+a+'" data-b="'+b+'">'+name+'</button>').join('')
+$('audit').innerHTML=Object.entries(evidence).map(([id,t])=>'<p><b>'+id+'</b> · '+t+'</p>').join('')
+const size=ops.length
+let selected=0,filter=-1,all=[],cells=[],groups=[]
+const mobile=()=>matchMedia('(max-width:980px)').matches
+function draw(){
+ const counts=modes.map(()=>0)
+ all=ops.flatMap((_,i)=>ops.map((_,j)=>decide(i,j,$('net').selectedIndex===1)))
+ groups=[...new Set(all.map(d=>d.question).filter(Boolean))].map(q=>({q,keys:all.map((d,k)=>d.question===q?k:-1).filter(k=>k>=0)}))
+ $('issueTitle').textContent='На обсуждение · '+groups.length+' вопросов по '+all.filter(d=>d.question).length+' ячейкам'
+ $('issueList').innerHTML=groups.map(({q,keys},n)=>'<button data-group="'+n+'"><b>'+String(n+1).padStart(2,'0')+'　</b>'+q+' ('+keys.length+')</button>').join('')
+ let html='<thead><tr><th scope="col">Второе →<br>Первое ↓</th>'+ops.map(o=>'<th scope="col"><div>'+o[1]+'</div></th>').join('')+'</tr></thead><tbody>'
+ for(let i=0;i<size;i++){
+  html+='<tr><th scope="row">'+ops[i][1]+'</th>'
+  for(let j=0;j<size;j++){
+   const k=i*size+j,{mode,bug}=all[k],title=ops[i][1]+' → '+ops[j][1]+' · '+modes[mode]
+   counts[mode]++
+   html+='<td><button tabindex="-1" data-k="'+k+'" title="'+title+'" aria-label="'+title+'" class="m'+mode+(bug?' bug':'')+'">'+signs[mode]+'</button></td>'
+  }
+  html+='</tr>'
+ }
+ $('grid').innerHTML=html+'</tbody>'
+ cells=[...$('grid').querySelectorAll('button')]
+ $('legend').innerHTML=modes.map((m,i)=>'<button data-f="'+i+'"><b class="m'+i+'">'+signs[i]+'</b>'+m+' <span>'+counts[i]+'</span></button>').join('')
+ shade()
+}
+function shade(){
+ for(const el of $('legend').children)el.setAttribute('aria-pressed',+el.dataset.f===filter)
+ cells.forEach((c,i)=>c.classList.toggle('dim',filter!==-1&&all[i].mode!==filter))
+}
+function choose(k,origin=''){
+ if(!Number.isInteger(k)||k<0||k>=all.length)return
+ cells[selected].classList.remove('on')
+ cells[selected].tabIndex=-1
+ selected=k
+ const i=Math.floor(k/size),j=k%size,d=all[k],back=all[j*size+i]
+ $('first').value=i;$('last').value=j
+ cells[k].tabIndex=0;cells[k].classList.add('on')
+ $('grid').querySelectorAll('th.active').forEach(el=>el.classList.remove('active'))
+ $('grid').rows[0].cells[j+1].classList.add('active')
+ $('grid').rows[i+1].cells[0].classList.add('active')
+ for(const el of $('presets').children)el.setAttribute('aria-pressed',+el.dataset.a===i&&+el.dataset.b===j)
+ if(!mobile())$('card').scrollTop=0
+ const extra=i===15&&j===0?'<div class="warn"><b>A3 · Если закрыть приложение</b><br>'+evidence.A3+' Сначала надёжно записать задание на восстановление и только потом убирать исходник из очереди.</div>':''
+ const variant=(i===0&&j===22||i===22&&j===0)?'<p class="note"><b>А если отменяют свой штрих?</b> Убрать только его. Независимые линии другого художника остаются. Если он смешивал краску с этим мазком, сначала проверить, как изменится результат.</p>':''
+ const brush=(i===0||j===0)&&i!==25&&j!==25?'<p class="note"><b>Кисть.</b> В примере обычный мазок. Для ластика, растушёвки и акварели нужно проверить, не изменились ли исходные пиксели или влажность. Перенос на пустой слой может исказить результат.</p>':''
+ const time=i<10&&j<4?'<p class="note">'+($('net').selectedIndex?'Обрыв дольше минуты.':'В сети или обрыв до 60 секунд включительно.')+' Если участники рисовали на независимых слоях, оба вклада синхронизируются молча.</p>':''
+ $('detail').innerHTML='<div class="case"><div><b>1.</b> Первый участник '+d.first+'.</div><div><b>2.</b> '+(d.context.startsWith('Один автор')&&i!==24&&j!==24?'Он же':i===j&&has(i,22,23)?'Тот же автор с другого устройства':(i===21&&j===21||i===24&&j===24?'Владелец с другого устройства':'Второй участник'))+' '+d.last+'.</div></div><p class="muted">'+d.context+'</p>'+
+ '<span class="badge m'+d.mode+'">'+signs[d.mode]+' '+modes[d.mode]+'</span><p>'+d.why+'</p>'+time+
+ (d.question?'<div class="question"><b>На обсуждение · '+(groups.findIndex(g=>g.q===d.question)+1)+' из '+groups.length+'</b><br>'+d.question+'<br><button id="related">Другой пример этого вопроса</button></div>':'')+
+ (d.bug?'<div class="warn"><b>'+d.bug+' · Воспроизведено в аудите</b><br>'+evidence[d.bug]+'</div>':'')+extra+variant+
+ (i===j?'':'<div class="foot"><b>Если наоборот · '+modes[back.mode].toLowerCase()+'</b><p>'+back.why+'</p></div>')+brush+
+ '<details class="foot"><summary>Заветы '+d.g.map(n=>'G'+n).join(', ')+'</summary>'+d.g.map(n=>'<div>G'+n+' · '+rules[n-1]+'</div>').join('')+'</details><div class="muted"><code>'+ops[i][0]+' → '+ops[j][0]+'</code></div>'
+ if($('related')){
+  const keys=groups.find(g=>g.q===d.question).keys
+  $('related').hidden=keys.length<2
+  $('related').onclick=()=>choose(keys[(keys.indexOf(k)+1)%keys.length])
+ }
+ const hash='#'+ops[i][0]+'/'+ops[j][0]+($('net').selectedIndex?'/long':'')
+ if(location.hash!==hash)history.replaceState(null,'',hash)
+ if(origin==='cell'&&mobile())$('card').scrollIntoView()
+ if(origin==='key')cells[k].focus({preventScroll:true})
+ if(origin!=='cell'&&(!mobile()||origin==='key')){
+  const sc=$('grid').parentElement,el=cells[k],box=sc.getBoundingClientRect(),r=el.getBoundingClientRect()
+  if(r.left<box.left+138||r.right>box.right-5)sc.scrollLeft+=r.left-box.left-140-(box.width-140)/2
+  if(r.top<box.top+$('grid').rows[0].offsetHeight||r.bottom>box.bottom-5)sc.scrollTop+=r.top-box.top-box.height/2
+ }
+}
+$('grid').onclick=e=>{const el=e.target.closest('button');if(el)choose(+el.dataset.k,'cell')}
+$('grid').onkeydown=e=>{
+ const delta={ArrowDown:size,ArrowUp:-size,ArrowLeft:-1,ArrowRight:1}[e.key]
+ if(!delta)return
+ e.preventDefault()
+ if(Math.abs(delta)===1&&Math.floor(selected/size)!==Math.floor((selected+delta)/size))return
+ choose(selected+delta,'key')
+}
+$('legend').onclick=e=>{const el=e.target.closest('button');if(el){filter=filter===+el.dataset.f?-1:+el.dataset.f;shade()}}
+$('presets').onclick=e=>{const el=e.target.closest('button');if(el)choose(+el.dataset.a*size+Number(el.dataset.b))}
+$('net').onchange=()=>{draw();choose(selected)}
+$('first').onchange=$('last').onchange=()=>choose(+$('first').value*size+Number($('last').value))
+$('swap').onclick=()=>choose(selected%size*size+Math.floor(selected/size))
+function openQuestion(n){
+ filter=5;shade();choose(groups[n].keys[0])
+ if(mobile())$('card').scrollIntoView()
+}
+$('next').onclick=()=>openQuestion((groups.findIndex(g=>g.q===all[selected].question)+1)%groups.length)
+$('issueList').onclick=e=>{const el=e.target.closest('button');if(el)openQuestion(+el.dataset.group)}
+function openPair(){
+ const [x,y,t]=location.hash.slice(1).split('/'),i=ops.findIndex(o=>o[0]===x),j=ops.findIndex(o=>o[0]===y)
+ $('net').selectedIndex=t==='long'?1:0
+ draw();choose(i<0||j<0?22:i*size+j)
+}
+if(location.protocol==='file:')$('rules').href='https://pecni.com/watercolor-mini-latest/nine-rules/'
+window.onhashchange=()=>{if(location.hash!=='#grid')openPair()}
+$('jump').onclick=e=>{e.preventDefault();$('grid').parentElement.scrollIntoView()}
+openPair()
+</script></html>
