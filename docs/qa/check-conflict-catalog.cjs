@@ -75,6 +75,13 @@ for (const long of [false,true]) {
   assert.equal(decide(6,20,long).mode,1)
   assert.equal(decide(15,20,long).mode,2)
   for (const x of [0,4]) assert.equal(decide(20,x,long).mode,3)
+  for (const history of [22,23]) {
+    assert.equal(decide(20,history,long).mode,1)
+    const refused=decide(21,history,long)
+    assert.equal(refused.mode,2)
+    assert.match(refused.why,/Слой заблокирован владельцем.*Следующее отдельное нажатие Undo/)
+    for (const lock of [20,21]) assert.equal(decide(history,lock,long).mode,1)
+  }
   assert.equal(decide(21,6,long).mode,2)
   assert.equal(decide(21,0,long).mode,3)
   for (const [a,b] of [[12,21],[21,12]]) {
