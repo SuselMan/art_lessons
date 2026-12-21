@@ -61,6 +61,12 @@ for (const long of [false,true]) {
     assert.equal(blocked.mode,2)
     assert.match(blocked.why,/тост.*Следующее отдельное нажатие Undo.*более раннее действие/)
   }
+  for (const h of [22,23]) {
+    const copy = decide(12,h,long)
+    assert.equal(copy.mode,1)
+    assert.match(copy.why,/после перезахода.*оставить исходник.*тост/)
+    assert.equal(decide(h,12,long).mode,3)
+  }
   assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
