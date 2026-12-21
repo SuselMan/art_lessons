@@ -46,6 +46,7 @@ for (const long of [false,true]) {
     const d = decide(i,j,long)
     assert(modes[d.mode] && d.why && d.context && d.first && d.last && d.g.length && d.g.every(n=>rules[n-1]))
     assert.equal(d.mode===5,Boolean(d.question))
+    assert.equal(d.question,"",ops[i][0]+" → "+ops[j][0]+": "+d.question)
   }
   for (const a of instruments) for (const b of instruments) for (const scope of [0,1]) {
     const [mode,why] = brushDecision(a,b,scope,long)
@@ -118,7 +119,13 @@ for (const long of [false,true]) {
   assert.match(afterDry.context,/Если вид не меняется, синхронизировать молча/)
   assert.equal(decide(0,24,long).mode,2)
   assert.equal(decide(24,1,long).mode,0)
-  assert.equal(decide(16,23,long).mode,5)
+  for (const x of [13,16,17,18]) assert.equal(decide(x,23,long).mode,1)
+  for (let x=0;x<=9;x++) {
+    const redo=decide(x,23,long)
+    assert.equal(redo.mode,2)
+    assert.match(redo.why,/Не удалось повторить удаление слоя.*отдельное нажатие Redo.*не зависит от удаления/)
+    assert.equal(decide(23,x,long).mode,3)
+  }
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
   assert.equal(decide(0,6,long).mode,2)
