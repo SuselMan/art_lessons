@@ -535,6 +535,7 @@ export const en = {
   'room.confirmUndo': 'Undo will remove a layer that has content from other participants. Continue?',
   'room.confirmRedo': 'Redo will remove a layer that has content from other participants. Continue?',
   'room.structuralHistoryExpired': 'There is not enough history to undo or redo safely. The layers were preserved.',
+  'room.moveDenied': 'Cannot move. Check the positions of the layers and folders.',
   'room.mergeDenied': 'Cannot merge. Check the source layers and try again.',
   'room.duplicateDenied': 'Cannot duplicate. Check the source layer and try again.',
   'room.undoMergePeer': 'Cannot undo merge. Other participants have drawn on the merged layer.',

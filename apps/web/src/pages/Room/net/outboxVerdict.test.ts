@@ -154,3 +154,12 @@ it('keeps the original pixels for refused source reads and merge Undo', () => {
   expect(deps.discardOperation).not.toHaveBeenCalled()
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })
+
+it('reports a refused move without starting pixel recovery or rolling back another operation', () => {
+  const { deps, onSettled } = setup()
+  onSettled({ id: 'm', userId: 'me', timestamp: 0, type: 'layer_move', layerIds: ['a'],
+    parentId: null, index: 0, beforeId: null, visibleSeq: 2 }, { ok: false, reason: 'stale_move' })
+  expect(deps.onSourceRejected).toHaveBeenCalledWith('layer_move', 'stale_move')
+  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.setLostWork).not.toHaveBeenCalled()
+})

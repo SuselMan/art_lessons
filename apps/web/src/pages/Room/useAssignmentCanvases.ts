@@ -119,7 +119,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
         () => socketRef.current === socket ? socket : null,
         (op, result) => {
           if (views.activeId === id) resolveTransform(op.id)
-          if (!result.ok && views.activeId === id && (op.type === 'layer_merge' || op.type === 'layer_duplicate')) notifySourceRejected(op.type, result.reason)
+          if (!result.ok && views.activeId === id && (op.type === 'layer_move' || op.type === 'layer_merge' || op.type === 'layer_duplicate')) notifySourceRejected(op.type, result.reason)
           else if (!result.ok && op.type === 'operation_undo' && views.activeId === id &&
             onProtectedUndo(op.targetOpId, result.reason)) return
           else if (!result.ok && op.type === 'layer_delete' && views.activeId === id) notifyDeleteRejected(result.reason === 'stale_delete')

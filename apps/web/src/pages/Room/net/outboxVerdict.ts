@@ -9,7 +9,7 @@ export interface OutboxVerdictDeps {
   onDeleteRejected?: (stale: boolean) => void
   onClearRejected?: (stale: boolean) => void
   onProtectedUndo?: (id: string, reason: RejectReason) => boolean
-  onSourceRejected?: (type: 'layer_merge' | 'layer_duplicate', reason: RejectReason) => void
+  onSourceRejected?: (type: 'layer_merge' | 'layer_duplicate' | 'layer_move', reason: RejectReason) => void
   onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
@@ -54,7 +54,7 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
-        if (op.type === 'layer_merge' || op.type === 'layer_duplicate') {
+        if (op.type === 'layer_move' || op.type === 'layer_merge' || op.type === 'layer_duplicate') {
           onSourceRejected?.(op.type, result.reason)
           return
         }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { isModalOpen } from '../../../components/Modal/modalSlot'
 import { browserZoomIntent, matchesHotkey, type HotkeyBinding } from '../../../lib/input/hotkeys'
-import { isDismissLayerOpen } from '../../../lib/input/useDismissOnOutside'
+import { blocksEditorKey } from '../../../lib/input/useDismissOnOutside'
 import { useClipboardStore } from '../../../stores/clipboardStore'
 import { useRoomStore } from '../../../stores/roomStore'
 import type { DrawingTool, EditorTool } from '../../../stores/slices/toolSlice'
@@ -285,7 +285,7 @@ export function useEditorHotkeys(ctx: EditorKeyContext): void {
         defaultPrevented: e.defaultPrevented,
         modalOpen: isModalOpen(),
         typing: isTypingTarget(e.target),
-        popoverOpen: isDismissLayerOpen(),
+        popoverOpen: blocksEditorKey(e.key),
       })) return
       // Keep ordinary focus navigation on controls; the canvas owns bare Tab.
       if (e.code === 'Tab' && e.target instanceof HTMLElement

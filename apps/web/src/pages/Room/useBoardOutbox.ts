@@ -11,8 +11,8 @@ import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
 
-export function notifySourceRejected(type: 'layer_merge' | 'layer_duplicate', reason: RejectReason) {
-  const key = reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : type === 'layer_merge' ? 'room.mergeDenied' : 'room.duplicateDenied'
+export function notifySourceRejected(type: 'layer_merge' | 'layer_duplicate' | 'layer_move', reason: RejectReason) {
+  const key = reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : type === 'layer_move' ? 'room.moveDenied' : type === 'layer_merge' ? 'room.mergeDenied' : 'room.duplicateDenied'
   notifyWarning(translate(useSettingsStore.getState().locale, key), { key })
 }
 

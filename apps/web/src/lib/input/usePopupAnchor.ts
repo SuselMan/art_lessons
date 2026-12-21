@@ -10,6 +10,7 @@ const VIEWPORT_MARGIN = 8
 const ANCHOR_GAP = 4
 
 interface PopupAnchorOptions<T extends HTMLElement> {
+  passive?: boolean
   /** Which of the trigger's edges the popup lines up with. Only the preferred
    *  alignment — the clamp below overrides it when the popup wouldn't fit
    *  either way. */
@@ -66,7 +67,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
   open: boolean,
   onDismiss: () => void,
   {
-    align = 'right', matchTriggerWidth = false, remeasureKey,
+    passive = false, align = 'right', matchTriggerWidth = false, remeasureKey,
     triggerRef: externalTriggerRef, placement = 'below', dismissOnUnrelatedScroll = true,
   }: PopupAnchorOptions<T> = {},
 ): PopupAnchor<T, P> {
@@ -80,7 +81,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
 
-  useDismissOnOutside(open, [triggerRef, popupRef], onDismiss)
+  useDismissOnOutside(open, [triggerRef, popupRef], onDismiss, passive)
 
   useLayoutEffect(() => {
     if (!open) { setPos(null); return }

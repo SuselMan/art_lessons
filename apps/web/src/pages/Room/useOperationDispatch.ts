@@ -203,7 +203,7 @@ export function useOperationDispatch({
       return
     }
     const target = engineRef.current?.historyTarget('undo')?.op
-    if (target && (target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
+    if (target && (target.type === 'layer_move' || target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
       (!store.assignmentCanvasId && (target.type === 'layer_add' || target.type === 'folder_add')))) {
       if (outbox.hasPendingHistory(target.id)) return
       // Only a server verdict may hide a shared layer. Do not offer a
@@ -240,7 +240,7 @@ export function useOperationDispatch({
     }
     if (!roomContentReady || editingBlocked) return
     const target = engineRef.current?.historyTarget('redo')?.op
-    if (target?.type === 'layer_delete' || target?.type === 'layer_merge') {
+    if (target?.type === 'layer_move' || target?.type === 'layer_delete' || target?.type === 'layer_merge') {
       if (!outbox.hasPendingHistory(target.id)) dispatchOp({ type: 'operation_redo', targetOpId: target.id }, true)
       return
     }
@@ -269,26 +269,27 @@ export function useProtectedUndo(engineRef: RefObject<PencilEngineAPI | null>) {
   const stopUndoRepeat = useRef(false)
   const onProtectedUndo = useCallback((targetId: string, reason: RejectReason) => {
     const target = engineRef.current?.historyTarget('undo')?.op
+    const move = target?.type === 'layer_move' && target.id === targetId
     const merge = target?.type === 'layer_merge' && target.id === targetId
-    if (reason !== 'peer_work' && reason !== 'dependent_work' && !merge &&
+    if (reason !== 'peer_work' && reason !== 'dependent_work' && !move && !merge &&
         !(target?.type === 'layer_duplicate' && target.id === targetId)) return false
     engineRef.current?.skipUndo(targetId)
     stopUndoRepeat.current = true
     notifyWarning(translate(useSettingsStore.getState().locale,
       reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : reason === 'history_expired' ? 'room.structuralHistoryExpired' :
-      merge ? (reason === 'peer_work' ? 'room.undoMergePeer' : 'room.undoMergeDenied') :
+      move ? 'room.moveDenied' : merge ? (reason === 'peer_work' ? 'room.undoMergePeer' : 'room.undoMergeDenied') :
       reason === 'peer_work' ? 'room.undoPeerWork' : 'room.undoDependentWork'), { key: 'room.undoProtected' })
     return true
   }, [engineRef])
   const onProtectedRedo = useCallback((targetId: string, reason: RejectReason) => {
     const target = engineRef.current?.historyTarget('redo')?.op
     if (reason !== 'peer_work' && reason !== 'dependent_work' &&
-        ((target?.type !== 'layer_delete' && target?.type !== 'layer_merge') || target.id !== targetId)) return false
+        ((target?.type !== 'layer_move' && target?.type !== 'layer_delete' && target?.type !== 'layer_merge') || target.id !== targetId)) return false
     engineRef.current?.skipRedo(targetId)
     stopUndoRepeat.current = true
     notifyWarning(translate(useSettingsStore.getState().locale,
       reason === 'layer_owner_locked' ? 'layers.lockedByOwner' : reason === 'history_expired' ? 'room.structuralHistoryExpired' :
-      target?.type === 'layer_merge' ? 'room.redoMergeDenied' :
+      target?.type === 'layer_move' ? 'room.moveDenied' : target?.type === 'layer_merge' ? 'room.redoMergeDenied' :
       reason === 'peer_work' ? 'room.redoPeerWork' : reason === 'dependent_work'
         ? 'room.redoDeleteDenied' : 'room.deleteDenied'), { key: 'room.redoProtected' })
     return true

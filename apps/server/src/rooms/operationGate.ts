@@ -1,3 +1,4 @@
+import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // (#612) Whether an operation may be applied, out of rooms.ts: every gate a
 // submitted operation passes — owner-only types, a target that is gone, a
@@ -74,6 +75,7 @@ export function operationRejectReason(
   if (op.type === 'layer_merge' && (!Array.isArray(op.sources) || op.sources.length < 2 ||
       op.sources.some(s => !s || typeof s.id !== 'string' || !Number.isFinite(s.opacity) || s.opacity < 0 || s.opacity > 1) ||
       new Set(op.sources.map(s => s.id)).size !== op.sources.length)) return 'invalid_operation'
+  if (op.type === 'layer_move' && !validMove(op)) return 'invalid_operation'
   if (op.type === 'layer_delete' && !Array.isArray(op.layerIds)) return 'invalid_operation'
   if (op.type === 'operation_revoke') return 'invalid_operation'
   if (op.type === 'layer_owner_lock' && !isOwner) return 'not_owner'
@@ -128,6 +130,7 @@ export function operationRejectReason(
     if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
     if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   }
+  if (op.type === 'layer_move') return moveRejection(record, op, userId, isOwner)
   if (op.type === 'layer_merge' || op.type === 'layer_duplicate') {
     const ids = operationReadLayerIds(op)
     const folders = new Set(record.structuralLog.flatMap(e => e.op.type === 'folder_add' ? [e.op.layerId] : []))
@@ -142,6 +145,10 @@ export function operationRejectReason(
     return canReadSources(ids, op.visibleSeq, record.nextSeq, record.operations, appearance) ? null : 'stale_source'
   }
   if (op.type === 'layer_delete' || op.type === 'operation_redo' || op.type === 'operation_undo') {
+    if (op.type !== 'layer_delete') {
+      const reason = moveRejection(record, op, userId, isOwner)
+      if (reason) return reason
+    }
     return deleteRejection(record, op, userId, isOwner, !!record.assignmentFolder)
   }
   if (op.type === 'layer_clear' && !canClearLayer(op.layerId, op.visibleSeq, record.nextSeq, record.operations)) return 'stale_clear'
@@ -237,7 +244,7 @@ function sharedLockedTargets(record: GateBoard, op: Operation): boolean {
  *  instead hands the operations back intact so the client can re-target
  *  them onto a fresh layer (#312).
  *
- *  Property-only operations (`layer_move`/`layer_opacity`/
+ *  Property-only operations (`layer_opacity`/
  *  `layer_visibility`/`layer_rename`) stay ungated: they carry nothing that
  *  can be lost and are fine as last-write-wins, exactly as §4 classified. */
 function hasMissingAliveTarget(record: GateBoard, op: Operation): boolean {

@@ -62,3 +62,8 @@ describe('isLocalIslandSafe', () => {
     expect(isLocalIslandSafe(layerTransform(['layer-a', 'layer-shared']), pending)).toBe(false)
   })
 })
+
+it('waits for the server even when moving pending layers into a new folder', () => {
+  expect(isLocalIslandSafe({ type: 'layer_move', id: 'm', timestamp: 0, userId: 'me',
+    layerIds: ['a'], parentId: 'f', beforeId: null, visibleSeq: 0, index: 0 }, new Set(['a', 'f']))).toBe(false)
+})

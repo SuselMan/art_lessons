@@ -252,6 +252,7 @@ export type RejectReason =
   | 'stale_clear'
   | 'stale_delete'
   | 'stale_source'
+  | 'stale_move'
   /** A preceding generator-input chunk has not reached this room yet. */
   | 'generator_waiting'
   /** The server finalized the durable prefix; the saved late input needs recovery. */

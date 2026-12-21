@@ -910,13 +910,13 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       }
 
       try {
-        if ((op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_delete' || op.type === 'layer_merge' || op.type === 'layer_duplicate') && op.userId !== userId) {
+        if ((op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_delete' || op.type === 'layer_merge' || op.type === 'layer_duplicate' || op.type === 'layer_move') && op.userId !== userId) {
           ack?.({ ok: false, reason: 'invalid_operation' })
           return
         }
         let existing = findDuplicateOperation(roomId, op.id)
         if (!existing && ((op.type === 'stroke' && op.generatorInput264 !== undefined)
-          || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear' || op.type === 'layer_delete' || op.type === 'layer_merge' || op.type === 'layer_duplicate')) {
+          || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear' || op.type === 'layer_delete' || op.type === 'layer_merge' || op.type === 'layer_duplicate' || op.type === 'layer_move')) {
           existing = await findStoredDuplicateOperation(roomId, op.id)
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
             ack?.({ ok: false, reason: 'not_joined' })

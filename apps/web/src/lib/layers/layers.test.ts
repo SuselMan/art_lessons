@@ -1330,3 +1330,12 @@ describe('soloKeepSet / isVisibleUnderSolo', () => {
     expect(soloKeepSet(state(), ['inner', 'loose'])).toEqual(new Set(['inner', 'loose']))
   })
 })
+
+it('places a moved group before the reviewed sibling after an independent insertion', () => {
+  const order = ['new', 'x', 'y', 'a', 'b', BACKGROUND_LAYER_ID]
+  const state = stateOf(Object.fromEntries(order.map(id => [id, layer(id)])), order)
+  const move = { ...baseOp, type: 'layer_move', layerIds: ['a', 'b'], parentId: null, index: 1 } satisfies LayerMoveOperation
+  expect(applyContentOp(state, { ...move, beforeId: 'y' }).rootOrder).toEqual(['new', 'x', 'a', 'b', 'y', BACKGROUND_LAYER_ID])
+  expect(applyContentOp(state, move).rootOrder).toEqual(['new', 'a', 'b', 'x', 'y', BACKGROUND_LAYER_ID])
+  expect(applyContentOp(state, { ...move, beforeId: null }).rootOrder).toEqual(order)
+})

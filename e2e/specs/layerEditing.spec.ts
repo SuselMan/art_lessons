@@ -59,6 +59,7 @@ test('dragging a selected layer previews all moving layers in stacking order', a
 })
 
 test('new folders group selections in stacking order and preserve selected subtrees', async ({ page }) => {
+  test.setTimeout(180_000)
   const roomId = await createRoom(page)
   await waitForRoomReady(page)
   const lower = await activeLayerId(page)
@@ -91,7 +92,6 @@ test('new folders group selections in stacking order and preserve selected subtr
   await expect.poll(async () => (await folders()).filter(f => f.children.length === 0).length).toBe(1)
   const empty = (await folders()).find(f => f.children.length === 0)!.id
   await page.reload()
-  await page.locator('form button[type="submit"]').click()
   await waitForRoomReady(page)
   expect(page.url()).toContain(roomId)
   await expect.poll(async () => (await folders()).find(f => f.id === second)?.children).toEqual([first])

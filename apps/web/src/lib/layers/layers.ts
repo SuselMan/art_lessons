@@ -523,10 +523,14 @@ function applyMove(state: LayerState, op: LayerMoveOperation): LayerState {
   // selection would arrive interleaved with the rows it travelled past instead
   // of contiguous — which is the one thing this operation promises.
   let next = detachAll(state, roots)
+  const folder = op.parentId ? next.items[op.parentId] : undefined
+  const siblings = folder && isFolder(folder) ? folder.children : next.rootOrder
+  const anchor = op.beforeId === null ? siblings.length : op.beforeId ? siblings.indexOf(op.beforeId) : -1
+  const index = anchor < 0 ? op.index : anchor
   roots.forEach((id, i) => {
     // `insertAt` clamps, so an index past the end appends; the run stays
     // together either way.
-    next = insertAt(next, next.items, next.rootOrder, id, op.parentId, op.index + i)
+    next = insertAt(next, next.items, next.rootOrder, id, op.parentId, index + i)
   })
   return next
 }

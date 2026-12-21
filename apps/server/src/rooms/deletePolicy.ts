@@ -1,3 +1,4 @@
+import { projectTree } from './movePolicy.js'
 import {
   canDeleteLayers, decideConflict, describeConflict, operationLayerIds, operationReadLayerIds, paintedLayerIds,
   type LayerFacts, type Operation, type RejectReason,
@@ -19,12 +20,7 @@ type History = Extract<Operation, { type: 'operation_redo' | 'operation_undo' }>
 // on the server, including moves that were subsequently undone. The structural
 // log retains moves even after a snapshot trims the operation window.
 function layerParents(board: DeleteBoard) {
-  const parents = new Map<string, string | null>()
-  for (const { op, state } of board.structuralLog) {
-    if (state !== 'done' || op.type === 'layer_delete') continue
-    for (const id of operationLayerIds(op)) parents.set(id, op.parentId ?? null)
-  }
-  return parents
+  return projectTree(board.structuralLog).parents
 }
 
 export function sourceAppearanceIds(board: DeleteBoard, sources: readonly string[]) {

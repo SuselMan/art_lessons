@@ -128,13 +128,25 @@ export function canReadSources(ids: readonly string[], visibleSeq: number | unde
   return ids.length > 0 && reviewedTargets(new Set(ids), 'source', visibleSeq, nextSeq, operations, appearance)
 }
 
-function reviewedTargets(ids: Set<string>, mode: 'source' | 'delete' | 'clear', visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance?: ReadonlySet<string>) {
+export function canMoveLayers(ids: Set<string>, visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[]) {
+  return reviewedTargets(ids, 'move', visibleSeq, nextSeq, operations)
+}
+
+function reviewedTargets(ids: Set<string>, mode: 'move' | 'source' | 'delete' | 'clear', visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance?: ReadonlySet<string>) {
   const touches = (id: string) => ids.has(id)
   if (visibleSeq === undefined || !Number.isSafeInteger(visibleSeq) || visibleSeq < 0 || visibleSeq >= nextSeq) return false
   let expected = nextSeq - 1
   for (let i = operations.length - 1; expected > visibleSeq; i--, expected--) {
     const op = operations[i]
     if (op?.seq !== expected) return false
+    if (mode === 'move') {
+      // Only changes of membership matter. A just-created destination folder
+      // and independent insertions are legal. History may reparent a group.
+      if (op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'operation_revoke') return false
+      if ((op.type === 'layer_move' || op.type === 'layer_delete') && operationLayerIds(op).some(touches)) return false
+      if (op.type === 'layer_merge' && op.sources.some(s => touches(s.id))) return false
+      continue
+    }
     // A folder's opacity or position can change the composite of its descendants.
     if (mode === 'source' && (op.type === 'layer_move' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
         operationLayerIds(op).some(id => appearance?.has(id))) return false

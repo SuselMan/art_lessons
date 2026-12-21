@@ -78,6 +78,10 @@ export type LayerDeleteOperation = OperationBase & {
  *  not only where the gesture is made. */
 export type LayerMoveOperation = OperationBase & {
   type: 'layer_move'
+  /** Captured at drag start. Older recordings only contain index. */
+  visibleSeq?: number
+  /** Following sibling after detaching the group, or null to append. */
+  beforeId?: string | null
   /** Pre-#413 single-target form, still in recorded logs. Read both through
    *  `operationLayerIds`. */
   layerId?: string

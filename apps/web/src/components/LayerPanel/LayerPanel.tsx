@@ -543,6 +543,8 @@ export const LayerPanel = memo(function LayerPanel({
     // changes stacking order and selected descendants ride with their folder.
     const ordered = rootOrder.flatMap(id => collectDescendants(layerState, id))
     const movingIds = normalizeMoveSet(layerState, ordered.filter(id => selection.has(id)))
+    const visibleSeq = movingIds.length ? captureReview?.()() : undefined
+    if (movingIds.length && captureReview && visibleSeq === undefined) return
     const placement = movingIds.length > 0
       ? placementAbove(layerState, movingIds[0])
       : placeAbove()
@@ -551,12 +553,12 @@ export const LayerPanel = memo(function LayerPanel({
       ...placement,
     })
     if (movingIds.length > 0) {
-      onOp({ type: 'layer_move', layerIds: movingIds, parentId: folderId, index: 0 })
+      onOp({ type: 'layer_move', layerIds: movingIds, parentId: folderId, index: 0, beforeId: null, visibleSeq })
       onChange(p => placement.parentId === null
         ? p
         : patchItem(placement.parentId, { collapsed: false })(p))
     }
-  }, [selectedIds, items, rootOrder, layerState, placeAbove, onOp, onChange, t])
+  }, [captureReview, selectedIds, items, rootOrder, layerState, placeAbove, onOp, onChange, t])
 
   // Reference image import (#88) — always its own new layer (never onto an
   // existing one), so image_import can assume a blank target with nothing
@@ -761,13 +763,15 @@ export const LayerPanel = memo(function LayerPanel({
     return hits.length > 0 ? hits : closestCenter(args)
   }, [])
 
+  const dragReview = useRef<(() => number | undefined) | undefined>(undefined)
   const onDragStart = useCallback((e: DragStartEvent) => {
+    dragReview.current = captureReview?.()
     handlePointerUp() // a started drag is not a long-press — cancel the pending select
     setDragId(String(e.active.id))
     dragMovedRef.current = false
     setDragMoved(false)
     setDragOverFolderId(null)
-  }, [handlePointerUp])
+  }, [handlePointerUp, captureReview])
 
   const onDragMove = useCallback((e: DragMoveEvent) => {
     if (Math.hypot(e.delta.x, e.delta.y) <= LONG_PRESS_TOLERANCE_PX) return
@@ -955,8 +959,15 @@ export const LayerPanel = memo(function LayerPanel({
         break
       }
     }
-    onOp({ type: 'layer_move', layerIds: movingIds, parentId, index })
-  }, [items, onOp, computeInsertIndex, openSelectionAt])
+    const visibleSeq = dragReview.current?.()
+    if (captureReview && visibleSeq === undefined) return
+    const folder = parentId ? nextItems[parentId] : undefined
+    const siblings = folder && isFolder(folder) ? folder.children : nextOrder
+    if (index < 0 || !movingIds.every((id, i) => siblings[index + i] === id)) return
+    const neighbor = siblings[index + movingIds.length]
+    const beforeId = neighbor === BACKGROUND_LAYER_ID ? null : neighbor ?? null
+    onOp({ type: 'layer_move', layerIds: movingIds, parentId, index, beforeId, visibleSeq })
+  }, [captureReview, items, onOp, computeInsertIndex, openSelectionAt])
 
   // ── toolbar state ────────────────────────────────────────────────────────────
 

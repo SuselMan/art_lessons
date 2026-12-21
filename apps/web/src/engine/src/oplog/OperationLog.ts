@@ -379,8 +379,12 @@ export class OperationLog {
         for (const source of e.op.sources) protectedIds.add(source.id)
         continue
       }
-      if (e.op.type === 'layer_delete' && this.skippedRedo.has(e.op.id)) {
-        for (const id of e.op.layerIds) protectedIds.add(id)
+      if ((e.op.type === 'layer_delete' || e.op.type === 'layer_move') && this.skippedRedo.has(e.op.id)) {
+        for (const id of operationLayerIds(e.op)) protectedIds.add(id)
+        if (e.op.type === 'layer_move') {
+          if (e.op.parentId) protectedIds.add(e.op.parentId)
+          if (e.op.beforeId) protectedIds.add(e.op.beforeId)
+        }
         continue
       }
       // Only cross a refused deletion for an independent drawing gesture.

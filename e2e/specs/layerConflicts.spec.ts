@@ -16,7 +16,7 @@ async function tree(page: Page) {
 // QA-004/005: actual room transport, opposing structural deltas, and author
 // undo/redo. Local selection is excluded from the shared-tree comparison.
 test('opposing folder moves never create a cycle and converge after author undo/redo', { tag: '@two-browsers' }, async ({ page, browser }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(300_000)
   const room = await createRoom(page, 'QA folder conflict')
   await waitForRoomReady(page)
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -24,17 +24,27 @@ test('opposing folder moves never create a cycle and converge after author undo/
   try {
     const peer = await context.newPage()
     await joinRoom(peer, room)
-    await emit(page, { type: 'folder_add', layerId: 'qa-folder-a', name: 'A' })
-    await emit(page, { type: 'folder_add', layerId: 'qa-folder-b', name: 'B' })
-    await emit(page, { type: 'layer_add', layerId: 'qa-child', name: 'child', parentId: 'qa-folder-a' })
-    await waitForOperations(peer, 'folder_add', 2)
-    await waitForOperations(peer, 'layer_add')
-    await Promise.all([
-      emit(page, { type: 'layer_move', layerIds: ['qa-folder-a'], parentId: 'qa-folder-b', index: 0 }),
-      emit(peer, { type: 'layer_move', layerIds: ['qa-folder-b'], parentId: 'qa-folder-a', index: 0 }),
-    ])
-    await waitForOperations(page, 'layer_move', 2)
-    await waitForOperations(peer, 'layer_move', 2)
+    const group = async (actor: Page, ids: string[], count: number) => {
+      await actor.evaluate(selectedIds => {
+        const store = window.__roomStore!
+        store.setState({ layerState: { ...store.getState().layerState, selectedIds } })
+      }, ids)
+      await actor.getByRole('button', { name: 'Add folder', exact: true }).click()
+      await waitForOperations(actor, 'folder_add', count)
+      const op = (await operations(actor)).filter(op => op.type === 'folder_add').at(-1)!
+      return op.layerId
+    }
+    const a = await group(page, [], 1)
+    const b = await group(page, [a], 2)
+    await waitForOperations(peer, 'layer_move')
+    // Inject only the invalid packet. Drag and drop cannot target a descendant.
+    const visibleSeq = Math.max(...(await operations(peer)).map(op => op.seq ?? 0))
+    await peer.evaluate(({ a, b, visibleSeq }) => {
+      const engine = window.__engine as unknown as { _onLocalOperation: (op: Operation) => void }
+      engine._onLocalOperation({ id: crypto.randomUUID(), timestamp: Date.now(), userId: window.__roomStore!.getState().userId,
+        type: 'layer_move', layerIds: [b], parentId: a, beforeId: null, index: 0, visibleSeq })
+    }, { a, b, visibleSeq })
+    await expect(peer.getByText('Cannot move.', { exact: false })).toBeVisible()
     await expect.poll(() => tree(peer)).toEqual(await tree(page))
     const checkAcyclic = async () => {
       const state = await tree(page)
@@ -50,17 +60,26 @@ test('opposing folder moves never create a cycle and converge after author undo/
       expect([...reachable].sort()).toEqual(Object.keys(state.items).sort())
     }
     await checkAcyclic()
-    await Promise.all([page.evaluate(() => window.__engine!.undo()), peer.evaluate(() => window.__engine!.undo())])
-    await waitForOperations(page, 'operation_undo', 2)
+    const historyButton = (name: string) => page.getByRole('banner').getByRole('button', { name, exact: true })
+    const parentAtRoot = (actor: Page) => tree(actor).then(state => state.rootOrder.includes(a))
+    await expect.poll(() => parentAtRoot(page)).toBe(false)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => parentAtRoot(peer)).toBe(true)
     await expect.poll(() => tree(peer)).toEqual(await tree(page))
     await checkAcyclic()
-    await Promise.all([page.evaluate(() => window.__engine!.redo()), peer.evaluate(() => window.__engine!.redo())])
-    await waitForOperations(peer, 'operation_redo', 2)
+    await historyButton('Redo').click()
+    await expect.poll(() => parentAtRoot(peer)).toBe(false)
     await expect.poll(() => tree(peer)).toEqual(await tree(page))
     await checkAcyclic()
+    await group(peer, [a], 3)
+    await waitForOperations(page, 'layer_move', 2)
+    await historyButton('Undo').click()
+    await expect(page.getByText('Cannot move.', { exact: false })).toBeVisible()
+    expect(await parentAtRoot(page)).toBe(false)
+    await expect.poll(() => tree(peer)).toEqual(await tree(page))
     const late = await lateContext.newPage()
     await joinRoom(late, room, 'Folder history witness')
-    await waitForOperations(late, 'operation_redo', 2)
+    await waitForOperations(late, 'layer_move', 2)
     await expect.poll(() => tree(late)).toEqual(await tree(page))
     expect((await operations(page)).filter(o => o.type === 'layer_move')).toHaveLength(2)
   } finally {

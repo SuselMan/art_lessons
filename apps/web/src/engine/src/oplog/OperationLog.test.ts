@@ -545,3 +545,19 @@ describe('refused merge Redo', () => {
     expect(log.doneOperations()).toEqual([])
   })
 })
+
+describe('refused move history', () => {
+  for (const layerId of ['moved', 'neighbor', 'other']) it('only crosses a refused move for independent strokes on ' + layerId, () => {
+    const log = new OperationLog()
+    log.append(stroke({ id: 'previous', layerId: 'other' }))
+    log.append({ type: 'layer_move', id: 'move', userId: 'user-a', timestamp: 0,
+      layerIds: ['moved'], parentId: null, index: 0, beforeId: 'neighbor' })
+    log.skipUndo('move')
+    expect(log.undoTarget('user-a')?.id).toBe('previous')
+    log.append(stroke({ id: 'next', layerId }))
+    log.applyUndo('next', 'user-a')
+    log.applyUndo('move', 'user-a')
+    log.skipRedo('move')
+    expect(log.redoTarget('user-a')?.id).toBe(layerId === 'other' ? 'next' : undefined)
+  })
+})

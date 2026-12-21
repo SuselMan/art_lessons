@@ -41,6 +41,7 @@ export function Tooltip({ content, children, touch, interactiveLabel, placement 
   const { triggerRef, popupRef, style } = usePopupAnchor<HTMLElement, HTMLSpanElement>(open, dismiss, {
     placement, align: 'center', remeasureKey: tip, triggerRef: touch ? buttonRef : undefined,
     dismissOnUnrelatedScroll: !touch,
+    passive: !interactiveLabel,
   })
   if (interactiveLabel) {
     return (

@@ -1,4 +1,4 @@
-import { buildStructuralLog } from './structuralLog.js'
+import { buildStructuralLog, deriveLayerIds } from './structuralLog.js'
 import { describe, expect, it } from 'vitest'
 
 import { assignmentLayerId, createBrushRandomStrokeId, packDabs, type Operation, type StrokeOperation } from '@grafetto/shared'
@@ -335,5 +335,57 @@ describe('reviewed sources and merge history', () => {
     expect(reason(state([merge, undo, { ...peer, layerId: 'other' }]), lesson(), redo)).toBeNull()
     expect(reason({ ...state([merge, undo]), nextSeq: 4 }, lesson(), redo)).toBe('history_expired')
     expect(reason({ ...state([merge, undo]), lockedLayerIds: new Set(['upper']) }, lesson(), redo)).toBe('layer_owner_locked')
+  })
+})
+
+describe('reviewed moves', () => {
+  const folder = (id: string, parentId: string | null = null) =>
+    ({ ...base(OWNER), id, type: 'folder_add', layerId: id, name: id, parentId } satisfies Operation)
+  const move = (id: string, parentId: string | null, visibleSeq: number, user = OWNER) =>
+    ({ ...base(user), id: 'm' + id, type: 'layer_move', layerIds: [id], parentId, index: 0, visibleSeq, beforeId: null } satisfies Operation)
+  const room = (...ops: Operation[]) => {
+    const operations = ops.map((op, i) => ({ ...op, seq: i + 1 }))
+    const structuralLog = buildStructuralLog(operations)
+    return board({ operations, structuralLog, nextSeq: operations.length + 1, ...deriveLayerIds(structuralLog) })
+  }
+  const a = folder('a'), b = folder('b'), ab = move('a', 'b', 2)
+  const undo = { ...base(OWNER), type: 'operation_undo', targetOpId: ab.id } satisfies Operation
+  const redo = { ...undo, type: 'operation_redo' } satisfies Operation
+  it('refuses cycles even at the current head and stale reorders without a cycle', () => {
+    const current = room(a, b, ab)
+    expect(reason(current, lesson(), move('b', 'a', 3, STUDENT))).toBe('stale_move')
+    expect(reason(current, lesson(), move('a', null, 2, STUDENT))).toBe('stale_move')
+    expect(reason(current, lesson(), move('a', null, 3, STUDENT))).toBeNull()
+    expect(reason(current, lesson(), { ...ab, layerIds: ['a', 'b'], parentId: null, visibleSeq: 3 })).toBe('stale_move')
+  })
+  it('keeps independent insertions and paint, but requires a complete review and a live sibling', () => {
+    const current = room(a, b, folder('c'), stroke(STUDENT))
+    const reorder = { ...move('a', null, 2), beforeId: 'b' }
+    expect(reason(current, lesson(), reorder)).toBeNull()
+    expect(reason({ ...current, operations: [] }, lesson(), reorder)).toBe('stale_move')
+    expect(reason(current, lesson(), { ...reorder, visibleSeq: 5 })).toBe('stale_move')
+    expect(reason(current, lesson(), { ...reorder, beforeId: undefined })).toBe('stale_move')
+    expect(reason(current, lesson(), { ...reorder, beforeId: 'missing' })).toBe('stale_move')
+    expect(reason(room(a, b, move('b', null, 2)), lesson(), reorder)).toBe('stale_move')
+    expect(reason(current, lesson(), { ...ab, parentId: 'layer-1' })).toBe('target_gone')
+    expect(reason(current, lesson(), { ...ab, layerIds: ['a', 'missing'] })).toBe('target_gone')
+    expect(reason(current, lesson(), { ...ab, layerIds: ['a', 'a'] })).toBe('invalid_operation')
+    expect(reason(current, lesson(), { ...ab, layerIds: ['background'] })).toBe('invalid_operation')
+    expect(reason(current, lesson(), { ...ab, index: -1 })).toBe('invalid_operation')
+  })
+  it('protects later moves on Undo and Redo, permits drawing and checks authorship and locks', () => {
+    const peer = { ...move('a', null, 3, STUDENT), id: 'peer' }
+    expect(reason(room(a, b, ab, peer), lesson(), undo)).toBe('dependent_work')
+    expect(reason(room(a, b, ab, undo, peer), lesson(), redo)).toBe('dependent_work')
+    expect(reason(room(a, b, ab, stroke(STUDENT)), lesson(), undo)).toBeNull()
+    expect(reason(room(a, b, ab, undo), lesson(), redo)).toBeNull()
+    expect(reason(room(a, b, ab), lesson(), { ...undo, userId: STUDENT })).toBe('invalid_operation')
+    expect(reason({ ...room(a, b), lockedLayerIds: new Set(['b']) }, lesson(), { ...ab, userId: STUDENT })).toBe('layer_owner_locked')
+  })
+  it('does not orphan a subtree or invalidate a later move by restoring the old parent', () => {
+    const nested = folder('a', 'b'), out = move('a', null, 2)
+    expect(reason(room(b, nested, out, del(STUDENT, 'b')), lesson(), undo)).toBe('target_gone')
+    expect(reason(room(b, nested, out, move('b', 'a', 3, STUDENT)), lesson(), undo)).toBe('dependent_work')
+    expect(reason(room(a, b, ab, move('b', 'a', 3, STUDENT)), lesson(), undo)).toBe('dependent_work')
   })
 })

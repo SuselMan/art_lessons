@@ -14,6 +14,12 @@ import { useEffect, useRef, type RefObject } from 'react'
 // each call site because "a dismissable layer is open" is exactly what this
 // hook means; see modalSlot.ts for the same pattern one level up.
 let openDismissLayers = 0
+let passiveLayers = 0
+
+/** Passive hints only take precedence for Escape. */
+export function blocksEditorKey(key: string): boolean {
+  return key === 'Escape' ? isDismissLayerOpen() : openDismissLayers > passiveLayers
+}
 
 /** True while at least one `useDismissOnOutside` popover is open. */
 export function isDismissLayerOpen(): boolean {
@@ -40,6 +46,7 @@ export function useDismissOnOutside(
   open: boolean,
   ref: RefObject<HTMLElement | null> | RefObject<HTMLElement | null>[],
   onDismiss: () => void,
+  passive = false,
 ): void {
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
@@ -54,6 +61,7 @@ export function useDismissOnOutside(
   useEffect(() => {
     if (!open) return
     openDismissLayers++
+    if (passive) passiveLayers++
     function onPointerDown(e: PointerEvent) {
       const refs = Array.isArray(refsRef.current) ? refsRef.current : [refsRef.current]
       const attached = refs.filter(r => r.current)
@@ -69,8 +77,9 @@ export function useDismissOnOutside(
     document.addEventListener('keydown', onKeyDown)
     return () => {
       openDismissLayers--
+      if (passive) passiveLayers--
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, passive])
 }
