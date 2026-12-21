@@ -35,7 +35,7 @@ beforeAll(() => {
   expect(pixels).toBeDefined()
   survives = !!pixels?.some(v => v > 0)
 })
-gap('a stale selection clear must leave the unseen stroke visible', () => expect(survives).toBe(true))
+gap('[short stroke area_clear] Движок · сохранность пикселей при очистке области', () => expect(survives).toBe(true))
 
 for (const rejection of ['target_gone', 'layer_locked', 'layer_owner_locked', 'room_frozen', 'participant_frozen', 'room_closed'] as const) {
   let retained: boolean
@@ -56,7 +56,11 @@ for (const rejection of ['target_gone', 'layer_locked', 'layer_owner_locked', 'r
     } finally { restored.dispose() }
   })
   const test = rejection === 'target_gone' ? it : gap
-  test(rejection + ' must preserve rejected work across queue restart', () => expect(retained).toBe(true))
+  const source = { target_gone: 'layer_delete', layer_locked: 'layer_lock', layer_owner_locked: 'layer_owner_lock',
+    room_frozen: null, participant_frozen: null, room_closed: null }[rejection]
+  const title = source ? `[short ${source} stroke] Очередь · сохранность после перезапуска при отказе ${rejection}`
+    : '[outside] ' + rejection + ' must preserve rejected work across queue restart'
+  test(title, () => expect(retained).toBe(true))
 }
 
 const addNote: Operation = { type: 'annotation_add', annotationId: 'n', id: 'a', userId: 'A', timestamp: 1,
@@ -65,7 +69,7 @@ const update: Operation = { type: 'annotation_update', annotationId: 'n', id: 'b
 it('note fixture applies in causal order', () => {
   expect(replayAnnotations([addNote, update]).items.n).toMatchObject({ text: 'new' })
 })
-gap('update arriving before creation must wait or survive replay', () => {
+gap('[short annotation_update annotation_add] Заметка · правка пришла раньше создания', () => {
   const blocked = reason([], update)
   if (!blocked) expect(replayAnnotations([update, addNote]).items.n).toMatchObject({ text: 'new' })
   else expect(blocked).toBe('server_error')
@@ -77,7 +81,7 @@ const base = { items: {}, rootOrder: [], activeId: '', selectedIds: [] }
 it('folder fixture holds the child when present', () => {
   expect(replayLayerState(base, [folder, child]).rootOrder).toEqual(['F'])
 })
-gap('a vanished folder must not silently relocate its child to root', () => {
+gap('[short layer_delete layer_add] Дерево · слой не перемещается в корень', () => {
   const ops = [folder, deletion]
   if (!reason(ops, child)) expect(replayLayerState(base, [...ops, child]).rootOrder).not.toContain('child')
   else expect(reason(ops, child)).toBe('target_gone')

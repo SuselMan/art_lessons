@@ -2,10 +2,10 @@
 // come from the review page. A fixed mismatch must turn into a normal test.
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { assignmentLayerId, isTransientReject, type Operation, type OperationDraft } from '@grafetto/shared'
+import { assignmentLayerId, isTransientReject } from '@grafetto/shared'
 import { beforeAll, expect, it, vi } from 'vitest'
-import { operationRejectReason, type GateBoard, type GateLesson } from './operationGate.js'
-import { buildStructuralLog, deriveLayerIds } from './structuralLog.js'
+import { operationRejectReason, type GateBoard } from './operationGate.js'
+import { lesson, board, stamp, layerId, paints, edits, pixels } from './conflictFixtures.js'
 import { checkStrokeUndoExpiry } from './strokeUndoExpiry.js'
 
 const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
@@ -15,38 +15,6 @@ const model = page.split('<script>')[1].split('const $=')[0]
 const expected: (a: string, b: string) => number = runInNewContext(model + `
   ;(a,b) => decide(ops.findIndex(o=>o[0]===a),ops.findIndex(o=>o[0]===b),false).mode
 `, {}, { timeout: 2000 })
-const lesson: GateLesson = { room: { ownerId: 'A' }, participants: new Map([
-  ['A', { role: 'owner' }], ['B', { role: 'member' }],
-]), frozenUserIds: new Set(), targetFrozen: false }
-function board(operations: Operation[]): GateBoard {
-  const structuralLog = buildStructuralLog(operations)
-  return { room: {}, operations, structuralLog, ...deriveLayerIds(structuralLog), nextSeq: operations.length + 1,
-    lockedLayerIds: new Set(), sharedLockedLayerIds: new Set() }
-}
-function stamp(op: OperationDraft, userId: string, seq?: number): Operation {
-  return { ...op, id: userId + (seq ?? 'new'), timestamp: seq ?? 10, seq, userId }
-}
-const layerId = 'layer-1'
-const selection = { points: [0,0, 10,0, 10,10, 0,10] }
-const matrix: [number, number, number, number, number, number] = [1,0,0,1,1,1]
-const image = { image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', x: 0, y: 0, width: 1, height: 1 }
-const paints: OperationDraft[] = [
-  { type: 'stroke', layerId, tool: 'pencil', preset: 'HB', color: [0,0,0],
-    dabs: [{ x: 1, y: 1, pressure: 1, size: 1, opacity: 1, tiltX: 0, tiltY: 0, aspectRatio: 1, angle: 0, t: 0 }] },
-  { type: 'shape', layerId, geometry: { kind: 'rectangle', cornerRadius: 0 },
-    frame: { x: 0, y: 0, width: 2, height: 2, angle: 0 }, fill: { color: [0,0,0] }, stroke: null },
-  { type: 'image_import', layerId, ...image },
-  { type: 'area_paste', layerId, ...image },
-  { type: 'area_fill', layerId, ...image, seedX: 0, seedY: 0, color: [0,0,0], tolerance: 0, gapClose: 0, expand: 0, source: 'layer' },
-]
-const edits: OperationDraft[] = [
-  { type: 'area_clear', layerId, selection },
-  { type: 'area_transform', layerId, selection, matrix },
-  { type: 'layer_transform', transforms: [{ layerId, matrix }] },
-  { type: 'layer_filter', layerId, filter: { kind: 'gaussian_blur', radius: 2 } },
-]
-const clear = { type: 'layer_clear', layerId, visibleSeq: 0 } as const
-const pixels = [...paints, clear, ...edits]
 for (const first of pixels) {
   const op = stamp(first, 'A', 1)
   const current = board([op])
@@ -57,7 +25,7 @@ for (const first of pixels) {
     const stop = expected(first.type, second.type) === 2
     const reason = operationRejectReason(current, lesson, 'B', stamp(second, 'B'))
     const test = edits.includes(second) ? gap : it
-    test(first.type + ' → ' + second.type, () => {
+    test(`[short ${first.type} ${second.type}] Сервер · допуск второй команды`, () => {
       expect(reason !== null).toBe(stop)
     })
   }
@@ -71,7 +39,7 @@ for (const type of ['layer_add', 'folder_add'] as const) {
     expect(expected('layer_delete', type)).toBe(3)
     expect(operationRejectReason(board([folder]), lesson, 'B', child)).toBeNull()
   })
-  gap(type + ' must not be published under a vanished folder', () => {
+  gap(`[short layer_delete ${type}] Сервер · создание внутри удалённой папки`, () => {
     expect(operationRejectReason(deleted, lesson, 'B', child)).not.toBeNull()
   })
 }
@@ -90,7 +58,7 @@ it('assignment fixture has a real target, another author and a protected Undo', 
   expect(assignment.aliveIds.has(id)).toBe(true)
   expect(board([...history, { ...undo, seq: 3 }]).aliveIds.has(id)).toBe(false)
 })
-gap('assignment Undo must protect work by the teacher', () => {
+gap('[short stroke operation_undo] Задание · защита рисунка учителя', () => {
   expect(operationRejectReason(assignment, lesson, 'B', undo)).not.toBeNull()
 })
 
@@ -100,7 +68,7 @@ for (const draft of pixels) {
     const target = board([])
     const key = lock === 'layer_lock' ? 'sharedLockedLayerIds' : 'lockedLayerIds'
     target[key] = new Set([layerId])
-    it(lock + ' → ' + draft.type + ' admission only', () => {
+    it(`[short ${lock} ${draft.type}] Сервер · допуск при блокировке`, () => {
       const mode = expected(lock, draft.type)
       expect(operationRejectReason(target, lesson, 'B', request) !== null).toBe(mode === 2 || mode === 3)
     })
@@ -110,7 +78,7 @@ for (const draft of pixels) {
     : { ...request, layerId: 'pending' }
   const reason = operationRejectReason(board([]), lesson, 'B', pending)
   const test = request.type === 'stroke' ? it : gap
-  test(draft.type + ' before layer creation should wait', () => {
+  test(`[short ${draft.type} layer_add] Сервер · ожидание нового слоя`, () => {
     expect(reason !== null && isTransientReject(reason)).toBe(expected(draft.type, 'layer_add') === 4)
   })
 }
@@ -123,7 +91,7 @@ it('wet stroke is admissible and matrix protects it from unseen drying', () => {
   expect(operationRejectReason(board([]), lesson, 'A', wet)).toBeNull()
   expect(expected('stroke', 'paper_dry')).toBe(2)
 })
-gap('unseen wet stroke → paper_dry', () => {
+gap('[short stroke paper_dry] Сервер · сушка поверх нового мазка', () => {
   expect(operationRejectReason(board([wet]), lesson, 'B', dry)).not.toBeNull()
 })
 const note = stamp({ type: 'annotation_add', annotationId: 'n',
@@ -134,7 +102,7 @@ it('note can be deleted before a competing edit', () => {
   expect(operationRejectReason(board([note]), lesson, 'B', remove)).toBeNull()
   expect(expected('annotation_update', 'annotation_delete')).toBe(2)
 })
-gap('a stale deletion must not discard the latest note text', () => {
+gap('[short annotation_update annotation_delete] Сервер · удаление изменённой заметки', () => {
   expect(operationRejectReason(board([note, edit]), lesson, 'B', remove)).not.toBeNull()
 })
 
@@ -166,7 +134,7 @@ for (const lock of ['layer_lock', 'layer_owner_lock'] as const) {
       rooms.delete(room)
     })
     const test = lock === 'layer_lock' ? it : gap
-    test(lock + ' → ' + type + ' of own stroke', () => {
+    test(`[short ${lock} ${type}] Сервер · история своего штриха при блокировке`, () => {
       expect(rejection).toBe(expected(lock, type) === 2 ? 'layer_owner_locked' : null)
     })
   }

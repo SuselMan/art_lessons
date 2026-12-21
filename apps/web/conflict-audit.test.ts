@@ -67,9 +67,9 @@ beforeAll(async () => {
   redoAgrees = !!redo && server.aliveIds.has('L') && hasLayerBuffer(a, 'L')
 })
 
-it('a stale Undo must not hide a peer’s painted layer without consent', () => expect(visible).toBe(true))
-it('a late stroke needs a live layer or a recovery verdict', () => expect(lateStrokeProtected).toBe(true))
-it('paper_dry between Undo and Redo must leave server and client in agreement', () => expect(redoAgrees).toBe(true))
+it('[short stroke operation_undo] Обычная комната · видимость чужого рисунка после Undo', () => expect(visible).toBe(true))
+it('[short operation_undo stroke] Сервер · поздний штрих после отмены слоя', () => expect(lateStrokeProtected).toBe(true))
+it('[short paper_dry operation_redo] Движок и сервер · возврат слоя после сушки', () => expect(redoAgrees).toBe(true))
 
 let recoverable: boolean
 let clearProtected: boolean
@@ -103,5 +103,5 @@ beforeAll(async () => {
   clearProtected = !!readLayerPixels(b, 'L')?.some(value => value > 0)
 })
 
-it('a rejected stroke must survive leaving during recovery', () => expect(recoverable).toBe(true))
-it('an offline clear must not silently erase unseen peer pixels', () => expect(clearProtected).toBe(true))
+it('[short layer_delete stroke] Очередь · выход до восстановления при потере слоя', () => expect(recoverable).toBe(true))
+it('[short stroke layer_clear] Движок · сохранность пикселей при очистке слоя', () => expect(clearProtected).toBe(true))

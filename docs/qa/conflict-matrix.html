@@ -6,19 +6,24 @@ header,.row,.legend,.presets{display:flex;align-items:center;gap:8px;flex-wrap:w
 .legend{gap:6px;margin:10px 0}.legend button{font-size:13px;padding:5px 8px;display:flex;gap:6px;align-items:center}.legend b,.badge{display:inline-block;padding:3px 7px;border-radius:5px;font-weight:700}.legend b{min-width:23px;padding:1px 3px}.legend span{font-variant-numeric:tabular-nums;opacity:.85}
 .m0{background:#c9e6d9;color:#134e41}.m1{background:#d8e6f4;color:#214d74}.m2{background:#f5cdc5;color:#8e2d24}.m3{background:#dfd7f4;color:#553986}.m4{background:#e2e3db;color:#3d4841}.m5{background:#fae3aa;color:#744600}
 .scroll{overflow:auto;max-height:76vh;border:1px solid #deded1;border-radius:12px;background:#fffefa;scroll-padding:115px 15px 22px 145px}
-table{width:100%;border-spacing:2px;white-space:nowrap;font-size:12px}th{font-weight:550;background:#fffefa;text-align:left}thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}thead th div{writing-mode:vertical-rl;transform:rotate(180deg);margin:auto;padding:5px 0}tr th:first-child{position:sticky;left:0;z-index:1;min-width:133px;padding:3px 6px}thead tr th:first-child{z-index:3;color:#52625b}td{padding:0}td button{width:100%;min-width:21px;height:24px;display:block;font:bold 14px system-ui;border:none;padding:0;border-radius:4px;position:relative}td button:hover,td button.on,td button:focus-visible{outline:2px solid #163b34;outline-offset:-2px;opacity:1}td button.on{background:#143f36;color:white}th.active{background:#e4efe8;color:#16483d;font-weight:750}.dim{opacity:.17}.bug:after{content:'';position:absolute;right:1px;top:1px;background:#ab3021;width:5px;height:5px;border-radius:100%}
+table{width:100%;border-spacing:2px;white-space:nowrap;font-size:12px}th{font-weight:550;background:#fffefa;text-align:left}thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}thead th div{writing-mode:vertical-rl;transform:rotate(180deg);margin:auto;padding:5px 0}tr th:first-child{position:sticky;left:0;z-index:1;min-width:133px;padding:3px 6px}thead tr th:first-child{z-index:3;color:#52625b}td{padding:0}td button{width:100%;min-width:21px;height:24px;display:block;font:bold 14px system-ui;border:none;padding:0;border-radius:4px;position:relative}td button:hover,td button.on,td button:focus-visible{outline:2px solid #163b34;outline-offset:-2px;opacity:1}th.active{background:#e4efe8;color:#16483d;font-weight:750}.dim{opacity:.17}.bug:after{content:'';position:absolute;right:1px;top:1px;background:#ab3021;width:5px;height:5px;border-radius:100%}
 .muted,details,.note{font-size:13px;color:#515e57}.chooser{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}.chooser label{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;color:#697069}.chooser select{width:100%;color:#21342f;font-weight:600}.chooser button{grid-row:1/3;grid-column:2;font-size:20px;height:100%}.case{border-left:3px solid #bdcfc4;padding-left:12px;margin:14px 0}.case div+div{margin-top:5px}.warn,.question{background:#fbeddf;color:#79341f;border-radius:9px;padding:12px;margin:12px 0;font-size:14px}.question{background:#fff1cf;color:#624311}.foot{border-top:1px solid #deded1;padding-top:12px;margin-top:12px}summary{cursor:pointer;font-weight:650;padding:7px 0}code{overflow-wrap:anywhere}#next{font-size:13px}.row{justify-content:space-between}.compact{font-size:14px}.compact select{max-width:100%}#jump{display:none}
 @media(max-width:980px){.layout{display:flex;flex-direction:column}aside,.left{width:100%;position:static;max-height:none;overflow:visible}aside{order:-1}.scroll{max-height:65vh}#jump{display:inline}.presets{flex-wrap:nowrap;overflow:auto;padding:3px}.presets button{white-space:nowrap}body{padding-top:15px}#card{scroll-margin:10px}td button{min-width:32px;height:32px}}
 #issueList{display:grid;gap:6px;padding:5px 0 12px}#issueList button{text-align:left}#issueList b{color:#85522e}
 #issues summary{font-size:14px;color:#664719}#issues summary:hover{text-decoration:underline}
 @media(min-width:981px){#detail .case{margin-top:12px}}
+.v0{background:#fff;color:#68736e;box-shadow:inset 0 0 0 1px #deded1}.v1{background:#c9e6d9;color:#134e41}.v2{background:#f5cdc5;color:#8e2d24}
+#proof{margin:12px 0;overflow-wrap:anywhere}#proof div{margin-top:5px;font-size:13px}
+#proof strong{display:inline-block;margin-right:5px}
+#grid td button.on{outline:2px solid #143f36;outline-offset:-2px}
+#grid td button:focus-visible{outline:3px double #143f36;outline-offset:-3px}
 </style>
 <header><div class="kicker">Grafetto　/　Проект правил</div><a href="../nine-rules/" id="rules">Девять заветов ↗</a></header>
 <h1>Матрица конфликтов</h1>
-<div><span id="counts"></span> · по одному примеру на пару. Цвет показывает, что предлагаем сделать со второй командой. Реальные ошибки отмечены отдельно.</div>
+<div><span id="counts"></span> · по одному примеру на пару. Выбери пару, чтобы увидеть правило и результаты проверок.</div>
 <div class="presets" id="presets"></div>
 <div class="layout"><div class="left">
-<div class="row compact"><label>Связь　<select id="net"><option>До 60 секунд или в сети</option><option>Обрыв дольше минуты</option></select></label><button id="next">Следующий вопрос →</button></div>
+<div class="row compact"><label>Связь　<select id="net"><option>До 60 секунд или в сети</option><option>Обрыв дольше минуты</option></select></label><label>Вид　<select id="view"><option>Автотесты</option><option>Правила</option></select></label><button id="next">Следующий вопрос →</button></div>
 <details id="undoRule"><summary>Решено · когда можно отменить создание слоя?</summary>
 <p><b>Можно</b>, если слой пуст и от него ничего не зависит. Чужое переименование, смена прозрачности, скрытие или перенос слоя в папку сами по себе отмене не мешают.</p>
 <p><b>Смотрим на историю.</b> Соня отменила свой штрих — слой можно убрать, только если она сможет вернуть штрих через Redo. Соня стёрла его ластиком — слой сохраняем, ведь она может отменить стирание.</p>
@@ -68,13 +73,15 @@ table{width:100%;border-spacing:2px;white-space:nowrap;font-size:12px}th{font-we
 <p><b>Составной мазок.</b> Связь пропала между частями мазка. После подключения проверяем пропуски и дубли частей, границы отмены и результат после сушки.</p></details>
 <details id="issues"><summary id="issueTitle"></summary><div id="issueList"></div></details>
 <div class="legend" id="legend"></div>
+<p class="muted" id="guide"></p>
+<details id="outside"><summary>Отказы вне матрицы</summary><p>Что останется от штриха после перезапуска очереди, если сервер отклонил его по причине, не связанной со второй командой?</p><div id="outsideList"></div></details>
 <div class="scroll"><table aria-label="Строка приходит первой, столбец вторым" id="grid"></table></div>
-<p class="muted">Строка приходит первой, столбец вторым. Красная точка отмечает пример с воспроизведённой ошибкой. Нажми на цвет в легенде, чтобы выделить исход. Стрелки перемещают выбор.</p>
+<p class="muted">Строка приходит первой, столбец вторым. Нажми на цвет в легенде, чтобы выделить исход. Стрелки перемещают выбор.</p>
 <details open><summary>Границы матрицы</summary>
 <p>В ячейке разобран один конкретный случай. По умолчанию это разные участники с правом на действие, одна доска, общая цель и разные запросы. Для независимых объектов сохраняем обе правки, если у них нет общих источников, папок или зависимостей.</p>
 <p>До любой записи проверяем автора, права, существование цели и версию. Повторная доставка того же действия не даёт второго эффекта. При отказе общая история не меняется. Работа автора должна пережить перезапуск в пределах доступного хранилища.</p>
 <p>Переключатель времени относится к обычным мазкам, кистям с чтением цвета, ластику, фигурам, импорту, вставке и заливке на общий слой, а также к акварели после сушки. Порог не разрешает устаревшие удаления. Если конфликта нет, синхронизация всегда тихая.</p></details>
-<details><summary>Пять ошибок аудита · 20 декабря 2026</summary><div id="audit"></div><p>Проверки отдельных компонентов на версии 402d82276. A3 требует выхода из приложения, A5 — цепочки из четырёх событий. Одна пара не воспроизводит их целиком.</p></details>
+<details><summary>Архив · пять ошибок на 20 декабря 2026</summary><div id="audit"></div><p>Проверки отдельных компонентов на версии 402d82276. A3 требует выхода из приложения, A5 — цепочки из четырёх событий. Одна пара не воспроизводит их целиком.</p></details>
 </div>
 <aside id="card">
 <div class="row"><small>ПОРЯДОК НА СЕРВЕРЕ</small><a id="jump" href="#grid">К таблице ↓</a></div>
@@ -352,6 +359,200 @@ function decide(a,b,long=false){
 }
 
 const $=id=>document.getElementById(id)
+const coverage=/* BEGIN RESULTS */{"modelHash":"f9fee6027fdaf8c1b441c3d3091445086b672d51fe7af8009b9c184dec3a76c7","short":{"stroke/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"stroke/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"stroke/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"stroke/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"stroke/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"stroke/layer_clear":[[true,"Сервер · допуск второй команды"],[true,"Движок · сохранность пикселей при очистке слоя"]],
+"stroke/area_clear":[[false,"Сервер · допуск второй команды"],[false,"Движок · сохранность пикселей при очистке области"]],
+"stroke/area_transform":[[false,"Сервер · допуск второй команды"]],
+"stroke/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"stroke/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"shape/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"shape/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"shape/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"shape/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"shape/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"shape/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"shape/area_clear":[[false,"Сервер · допуск второй команды"]],
+"shape/area_transform":[[false,"Сервер · допуск второй команды"]],
+"shape/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"shape/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"image_import/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"image_import/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"image_import/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"image_import/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"image_import/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"image_import/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"image_import/area_clear":[[false,"Сервер · допуск второй команды"]],
+"image_import/area_transform":[[false,"Сервер · допуск второй команды"]],
+"image_import/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"image_import/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"area_paste/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_paste/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_paste/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_paste/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_paste/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_paste/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"area_paste/area_clear":[[false,"Сервер · допуск второй команды"]],
+"area_paste/area_transform":[[false,"Сервер · допуск второй команды"]],
+"area_paste/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"area_paste/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"area_fill/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_fill/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_fill/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_fill/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_fill/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_fill/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"area_fill/area_clear":[[false,"Сервер · допуск второй команды"]],
+"area_fill/area_transform":[[false,"Сервер · допуск второй команды"]],
+"area_fill/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"area_fill/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"layer_clear/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_clear/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_clear/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_clear/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_clear/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_clear/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"layer_clear/area_clear":[[false,"Сервер · допуск второй команды"]],
+"layer_clear/area_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_clear/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_clear/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"area_clear/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_clear/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_clear/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_clear/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_clear/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_clear/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"area_clear/area_clear":[[false,"Сервер · допуск второй команды"]],
+"area_clear/area_transform":[[false,"Сервер · допуск второй команды"]],
+"area_clear/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"area_clear/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"area_transform/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_transform/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_transform/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_transform/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_transform/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"area_transform/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"area_transform/area_clear":[[false,"Сервер · допуск второй команды"]],
+"area_transform/area_transform":[[false,"Сервер · допуск второй команды"]],
+"area_transform/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"area_transform/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"layer_transform/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_transform/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_transform/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_transform/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_transform/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_transform/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"layer_transform/area_clear":[[false,"Сервер · допуск второй команды"]],
+"layer_transform/area_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_transform/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_transform/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"layer_filter/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_filter/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_filter/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_filter/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_filter/area_fill":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+"layer_filter/layer_clear":[[true,"Сервер · допуск второй команды"]],
+"layer_filter/area_clear":[[false,"Сервер · допуск второй команды"]],
+"layer_filter/area_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_filter/layer_transform":[[false,"Сервер · допуск второй команды"]],
+"layer_filter/layer_filter":[[false,"Сервер · допуск второй команды"]],
+"layer_delete/layer_add":[[false,"Сервер · создание внутри удалённой папки"],[false,"Дерево · слой не перемещается в корень"]],
+"layer_delete/folder_add":[[false,"Сервер · создание внутри удалённой папки"]],
+"stroke/operation_undo":[[false,"Задание · защита рисунка учителя"],[true,"Обычная комната · видимость чужого рисунка после Undo"]],
+"layer_lock/stroke":[[true,"Сервер · допуск при блокировке"],[false,"Очередь · сохранность после перезапуска при отказе layer_locked"]],
+"layer_owner_lock/stroke":[[true,"Сервер · допуск при блокировке"],[false,"Очередь · сохранность после перезапуска при отказе layer_owner_locked"]],
+"stroke/layer_add":[[true,"Сервер · ожидание нового слоя"]],
+"layer_lock/shape":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/shape":[[true,"Сервер · допуск при блокировке"]],
+"shape/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/image_import":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/image_import":[[true,"Сервер · допуск при блокировке"]],
+"image_import/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/area_paste":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/area_paste":[[true,"Сервер · допуск при блокировке"]],
+"area_paste/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/area_fill":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/area_fill":[[true,"Сервер · допуск при блокировке"]],
+"area_fill/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/layer_clear":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/layer_clear":[[true,"Сервер · допуск при блокировке"]],
+"layer_clear/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/area_clear":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/area_clear":[[true,"Сервер · допуск при блокировке"]],
+"area_clear/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/area_transform":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/area_transform":[[true,"Сервер · допуск при блокировке"]],
+"area_transform/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/layer_transform":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/layer_transform":[[true,"Сервер · допуск при блокировке"]],
+"layer_transform/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"layer_lock/layer_filter":[[true,"Сервер · допуск при блокировке"]],
+"layer_owner_lock/layer_filter":[[true,"Сервер · допуск при блокировке"]],
+"layer_filter/layer_add":[[false,"Сервер · ожидание нового слоя"]],
+"stroke/paper_dry":[[false,"Сервер · сушка поверх нового мазка"]],
+"annotation_update/annotation_delete":[[false,"Сервер · удаление изменённой заметки"]],
+"layer_lock/operation_undo":[[true,"Сервер · история своего штриха при блокировке"]],
+"layer_lock/operation_redo":[[true,"Сервер · история своего штриха при блокировке"]],
+"layer_owner_lock/operation_undo":[[false,"Сервер · история своего штриха при блокировке"]],
+"layer_owner_lock/operation_redo":[[false,"Сервер · история своего штриха при блокировке"]],
+"operation_undo/stroke":[[true,"Сервер · поздний штрих после отмены слоя"]],
+"paper_dry/operation_redo":[[true,"Движок и сервер · возврат слоя после сушки"]],
+"layer_delete/stroke":[[true,"Очередь · выход до восстановления при потере слоя"],[true,"Очередь · сохранность после перезапуска при отказе target_gone"]],
+"annotation_update/annotation_add":[[false,"Заметка · правка пришла раньше создания"]],
+"paper_dry/stroke":[[true,"Очередь и сервер · публикация через 60000 мс"]]},"long":{"stroke/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"stroke/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"stroke/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"stroke/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"stroke/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"shape/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"shape/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"shape/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"shape/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"shape/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"image_import/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"image_import/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"image_import/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"image_import/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"image_import/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_paste/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_paste/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_paste/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_paste/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_paste/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_fill/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_fill/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_fill/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_fill/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_fill/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_clear/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_clear/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_clear/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_clear/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_clear/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_clear/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_clear/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_clear/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_clear/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_clear/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_transform/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_transform/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_transform/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_transform/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"area_transform/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_transform/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_transform/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_transform/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_transform/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_transform/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_filter/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_filter/shape":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_filter/image_import":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_filter/area_paste":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"layer_filter/area_fill":[[false,"Очередь и сервер · публикация через 60001 мс"]],
+"paper_dry/stroke":[[false,"Очередь и сервер · публикация через 60001 мс"]]},"outside":[[false,"room_frozen must preserve rejected work across queue restart"],[false,"participant_frozen must preserve rejected work across queue restart"],[false,"room_closed must preserve rejected work across queue restart"]]}/* END RESULTS */
 $('counts').textContent=ops.length+' действий · '+ops.length**2+' пар'
 for(const id of ['toolA','toolB'])for(const [key,[name]] of Object.entries(tools))$(id).add(new Option(name,key))
 $('toolB').value='eraser'
@@ -376,12 +577,44 @@ $('first').innerHTML=$('last').innerHTML=labels
 $('presets').innerHTML=examples.map(([name,a,b])=>'<button data-a="'+a+'" data-b="'+b+'">'+name+'</button>').join('')
 $('audit').innerHTML=Object.entries(evidence).map(([id,t])=>'<p><b>'+id+'</b> · '+t+'</p>').join('')
 const size=ops.length
+const verdicts=['Нет теста','Проверки прошли','Есть расхождение'], marks=['·','✓','×']
+const auditView=()=>$('view').selectedIndex===0
+function proof(d){
+ const box=document.createElement('section')
+ box.id='proof'
+ box.innerHTML='<span class="badge v'+d.status+'">'+verdicts[d.status]+'</span>'
+ if(!d.tests.length)box.append(' Для этой пары и режима есть только правило.')
+ for(const [ok,description] of d.tests){
+  const line=document.createElement('div')
+  const icon=document.createElement('strong')
+  icon.className=ok?'v1':'v2'
+  icon.textContent=ok?'✓ Прошло':'× Ошибка'
+  line.append(icon,description)
+  box.append(line)
+ }
+ return box.outerHTML
+}
+const reasons={room_frozen:'Доска заморожена',participant_frozen:'Участник заморожен',room_closed:'Комната закрыта'}
+for(const [ok,name] of coverage.outside){
+ const line=document.createElement('p')
+ line.textContent=(ok?'✓ Сохранён · ':'× Потерян · ')+reasons[name.split(' ')[0]]
+ $('outsideList').append(line)
+}
+$('outside').hidden=!coverage.outside.length
 let selected=0,filter=-1,all=[],cells=[],groups=[]
 const mobile=()=>matchMedia('(max-width:980px)').matches
 function draw(){
  showBrush()
- const counts=modes.map(()=>0)
- all=ops.flatMap((_,i)=>ops.map((_,j)=>decide(i,j,$('net').selectedIndex===1)))
+ const audit=auditView(),long=$('net').selectedIndex===1
+ const names=audit?verdicts:modes, symbols=audit?marks:signs, prefix=audit?'v':'m'
+ const counts=names.map(()=>0)
+ $('guide').textContent=audit?'Зелёный означает, что прошли перечисленные в карточке проверки. Они могут охватывать только часть правила. Красный означает хотя бы одно расхождение. Белый — нет теста для этого режима.':'Цвет показывает, как поступить со второй командой. Результаты тестов есть в карточке.'
+ all=ops.flatMap(([a],i)=>ops.map(([b],j)=>{
+  const tests=coverage[long?'long':'short'][a+'/'+b]||[]
+  const status=tests.length?tests.every(([ok])=>ok)?1:2:0
+  const d=decide(i,j,long)
+  return {...d,tests,status,category:audit?status:d.mode}
+ }))
  groups=[...new Set(all.map(d=>d.question).filter(Boolean))].map(q=>({q,keys:all.map((d,k)=>d.question===q?k:-1).filter(k=>k>=0)}))
  $('next').hidden=$('issues').hidden=!groups.length
  $('issueTitle').textContent='Вопросов на обсуждение — '+groups.length+' · Ячеек — '+all.filter(d=>d.question).length
@@ -390,20 +623,20 @@ function draw(){
  for(let i=0;i<size;i++){
   html+='<tr><th scope="row">'+ops[i][1]+'</th>'
   for(let j=0;j<size;j++){
-   const k=i*size+j,{mode,bug}=all[k],title=ops[i][1]+' → '+ops[j][1]+' · '+modes[mode]
-   counts[mode]++
-   html+='<td><button tabindex="-1" data-k="'+k+'" title="'+title+'" aria-label="'+title+'" class="m'+mode+(bug?' bug':'')+'">'+signs[mode]+'</button></td>'
+   const k=i*size+j,{category,mode,status}=all[k],title=ops[i][1]+' → '+ops[j][1]+' · '+modes[mode]+' · '+verdicts[status]
+   counts[category]++
+   html+='<td><button tabindex="-1" data-k="'+k+'" title="'+title+'" aria-label="'+title+'" class="'+prefix+category+'">'+symbols[category]+'</button></td>'
   }
   html+='</tr>'
  }
  $('grid').innerHTML=html+'</tbody>'
  cells=[...$('grid').querySelectorAll('button')]
- $('legend').innerHTML=modes.map((m,i)=>i===5&&!counts[i]?'':'<button data-f="'+i+'"><b class="m'+i+'">'+signs[i]+'</b>'+m+' <span>'+counts[i]+'</span></button>').join('')
+ $('legend').innerHTML=names.map((m,i)=>i===5&&!counts[i]?'':'<button data-f="'+i+'"><b class="'+prefix+i+'">'+symbols[i]+'</b>'+m+' <span>'+counts[i]+'</span></button>').join('')
  shade()
 }
 function shade(){
  for(const el of $('legend').children)el.setAttribute('aria-pressed',+el.dataset.f===filter)
- cells.forEach((c,i)=>c.classList.toggle('dim',filter!==-1&&all[i].mode!==filter))
+ cells.forEach((c,i)=>c.classList.toggle('dim',filter!==-1&&all[i].category!==filter))
 }
 function choose(k,origin=''){
  if(!Number.isInteger(k)||k<0||k>=all.length)return
@@ -418,14 +651,14 @@ function choose(k,origin=''){
  $('grid').rows[i+1].cells[0].classList.add('active')
  for(const el of $('presets').children)el.setAttribute('aria-pressed',+el.dataset.a===i&&+el.dataset.b===j)
  if(!mobile())$('card').scrollTop=0
- const extra=i===15&&j===0?'<div class="warn"><b>A3 · Если закрыть приложение</b><br>'+evidence.A3+' Сначала надёжно записать задание на восстановление и только потом убирать исходник из очереди.</div>':''
+ const extra=i===15&&j===0?'<div class="warn"><b>A3 · Архив 20 декабря</b><br>'+evidence.A3+' Сначала надёжно записать задание на восстановление и только потом убирать исходник из очереди.</div>':''
  const variant=(i===0&&j===22||i===22&&j===0)?'<p class="note"><b>А если отменяют свой штрих?</b> Убрать только его. Независимые линии другого художника остаются. Если он смешивал краску с этим мазком, сначала проверить, как изменится результат.</p>':''
  const brush=(i===0||j===0)&&i!==24&&j!==24?'<p class="note"><b>Кисть.</b> В примере обычный мазок. Для ластика и кистей, которые читают цвет холста, действует правило одной минуты. Учитываем изменения и на исходном, и на целевом слое. При долгом обрыве с такими изменениями предлагаем копию комнаты.</p>':''
  const time=i<10&&j<=4?'<p class="note">'+($('net').selectedIndex?'Обрыв дольше минуты.':'В сети или обрыв до 60 секунд включительно.')+' Если участники рисовали на независимых слоях, оба вклада синхронизируются молча.</p>':''
  $('detail').innerHTML='<div class="case"><div><b>1.</b> Первый участник '+d.first+'.</div><div><b>2.</b> '+(d.context.startsWith('Один автор')?'Он же':i===j&&has(i,22,23)?'Тот же автор с другого устройства':(i===21&&j===21?'Владелец с другого устройства':'Второй участник'))+' '+d.last+'.</div></div><p class="muted">'+d.context+'</p>'+
- '<span class="badge m'+d.mode+'">'+signs[d.mode]+' '+modes[d.mode]+'</span><p>'+d.why+'</p>'+time+
+ '<span class="badge m'+d.mode+'">'+signs[d.mode]+' '+modes[d.mode]+'</span><p>'+d.why+'</p>'+proof(d)+time+
  (d.question?'<div class="question"><b>На обсуждение · '+(groups.findIndex(g=>g.q===d.question)+1)+' из '+groups.length+'</b><br>'+d.question+'<br><button id="related">Другой пример этого вопроса</button></div>':'')+
- (d.bug?'<div class="warn"><b>'+d.bug+' · Воспроизведено в аудите</b><br>'+evidence[d.bug]+'</div>':'')+extra+variant+
+ (d.bug?'<div class="warn"><b>'+d.bug+' · Архив 20 декабря</b><br>'+evidence[d.bug]+'</div>':'')+extra+variant+
  (i===j?'':'<div class="foot"><b>Если наоборот · '+modes[back.mode].toLowerCase()+'</b><p>'+back.why+'</p></div>')+brush+
  '<details class="foot"><summary>Что читают и меняют эти действия?</summary>'+[...new Set([i,j])].map(x=>{const p=profiles[ops[x][0]];return '<p><b>'+ops[x][1]+'</b> · источник — '+p.reads+'. Изменение — '+p.changes+'.</p>'}).join('')+'</details>'+
  '<details class="foot"><summary>Заветы '+d.g.map(n=>'G'+n).join(', ')+'</summary>'+d.g.map(n=>'<div>G'+n+' · '+rules[n-1]+'</div>').join('')+'</details><div class="muted"><code>'+ops[i][0]+' → '+ops[j][0]+'</code></div>'
@@ -454,12 +687,12 @@ $('grid').onkeydown=e=>{
 }
 $('legend').onclick=e=>{const el=e.target.closest('button');if(el){filter=filter===+el.dataset.f?-1:+el.dataset.f;shade()}}
 $('presets').onclick=e=>{const el=e.target.closest('button');if(el)choose(+el.dataset.a*size+Number(el.dataset.b))}
-$('net').onchange=()=>{draw();choose(selected)}
+$('view').onchange=$('net').onchange=()=>{filter=-1;draw();choose(selected)}
 $('first').onchange=$('last').onchange=()=>choose(+$('first').value*size+Number($('last').value))
 $('swap').onclick=()=>choose(selected%size*size+Math.floor(selected/size))
 function openQuestion(n){
  if(!groups[n])return
- filter=5;shade();choose(groups[n].keys[0])
+ $('view').selectedIndex=1;draw();filter=5;shade();choose(groups[n].keys[0])
  if(mobile())$('card').scrollIntoView()
 }
 $('next').onclick=()=>openQuestion((groups.findIndex(g=>g.q===all[selected].question)+1)%groups.length)
