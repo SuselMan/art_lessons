@@ -53,6 +53,13 @@ for (const long of [false,true]) {
   assert.equal(brushDecision('pencil','digitalBrush',2,long)[0],3)
   assert.equal(brushDecision('pencil','eraser',0,long)[0],2)
   assert.equal(brushDecision('eraser','pencil',0,long)[0],long?3:1)
+  for (const x of [13,16,17,18]) assert.equal(decide(x,22,long).mode,1)
+  for (let x=0;x<=9;x++) {
+    const blocked=decide(x,22,long)
+    assert.equal(blocked.mode,2)
+    assert.match(blocked.why,/тост.*Следующее отдельное нажатие Undo.*более раннее действие/)
+  }
+  for (const h of [23,24]) assert.equal(decide(16,h,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
   assert.equal(decide(0,6,long).mode,2)
