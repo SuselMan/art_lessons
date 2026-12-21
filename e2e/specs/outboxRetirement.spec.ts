@@ -3,7 +3,7 @@ import type { SendResult } from '../../packages/shared/src'
 import { createRoom, drawStroke, waitForOperations, waitForRoomReady } from '../support/room'
 
 interface RetirementFixture {
-  deleteStarted: boolean
+  writeStarted: boolean
   calls: { kind: string; board: string | null; originalEngine: boolean }[]
   release: () => void
   dispose: () => void
@@ -12,7 +12,7 @@ interface RetirementFixture {
 declare global { interface Window { __retirement?: RetirementFixture } }
 
 for (const result of [{ ok: true, seq: 999 }, { ok: false, reason: 'target_gone' }] satisfies SendResult[]) {
-  test(`${result.ok ? 'ACK' : 'recovery'} stays on its board across a real IndexedDB deletion and UI page turn`, async ({ page }) => {
+  test(`${result.ok ? 'ACK' : 'recovery'} stays on its board across a real IndexedDB write and UI page turn`, async ({ page }) => {
     test.setTimeout(180_000)
     const errors: string[] = []
     let ready = false
@@ -40,7 +40,7 @@ for (const result of [{ ok: true, seq: 999 }, { ok: false, reason: 'target_gone'
     const response = await page.request.post(`/api/rooms/${room}/boards`, { data: { name: 'Next board' } })
     expect(response.status()).toBe(201)
     const next = await response.json() as { id: string }
-    // Only transport verdict and the deletion barrier are controlled. Outbox,
+    // Only transport verdict and the storage barrier are controlled. Outbox,
     // verdict handler, browser IndexedDB, engine and board switch are real.
     await page.evaluate(async ({ room, result }) => {
       const queueUrl = '/src/pages/Room/net/outbox.ts', storageUrl = '/src/pages/Room/net/outboxStorage.ts', verdictUrl = '/src/pages/Room/net/outboxVerdict.ts'
@@ -56,31 +56,45 @@ for (const result of [{ ok: true, seq: 999 }, { ok: false, reason: 'target_gone'
       const gate = new Promise<void>(resolve => { release = resolve })
       const calls: RetirementFixture['calls'] = []
       const record = (kind: string) => calls.push({ kind, board: window.__roomStore!.getState().boardId, originalEngine: window.__engine === original })
-      const qa: RetirementFixture = { deleteStarted: false, calls, release, dispose: () => queue.dispose(), remaining: async () => (await storage.getAll(room)).filter(entry => entry.op.id === op.id).length }
+      const qa: RetirementFixture = { writeStarted: false, calls, release, dispose: () => queue.dispose(), remaining: async () => (await storage.getAll(room)).filter(entry => entry.op.id === op.id).length }
       const queue = new Outbox({ roomId: room, canSend: () => window.__roomStore!.getState().boardId === room,
-        storage: { ...storage, delete: async id => { qa.deleteStarted = true; await gate; await storage.delete(id) } },
+        storage: {
+          ...storage,
+          delete: async id => { qa.writeStarted = true; await gate; await storage.delete(id) },
+          replace: async (before, after) => {
+            const committed = await storage.replace(before, after)
+            qa.writeStarted = true
+            await gate
+            return committed
+          },
+        },
+        recovery: {
+          author: () => op.userId,
+          plan: () => { record('recover'); throw new Error('left before recovery') },
+          complete: () => record('complete'),
+        },
         send: async () => result,
         ...createOutboxVerdicts({ pendingIdsRef: { current: new Set() }, latestKnownSeqRef: { current: 0 },
           confirmOperation: (operation, seq) => { record('confirm'); window.__engine!.confirmOperation(operation.id, seq) },
           discardOperation: operation => { record('discard'); window.__engine!.discardOperation(operation.id) },
           checkSnapshotBoundary: () => record('snapshot'), resolveTransformCommit: () => {},
-          scheduleLostWorkRecovery: () => record('recover'), setLostWork: () => record('lost'),
+          setLostWork: () => record('lost'),
         }),
       })
       window.__retirement = qa
       await queue.enqueue(op)
     }, { room, result })
     try {
-      await expect.poll(() => page.evaluate(() => window.__retirement!.deleteStarted)).toBe(true)
+      await expect.poll(() => page.evaluate(() => window.__retirement!.writeStarted)).toBe(true)
       const toggle = page.getByRole('button', { name: /^(Open|Collapse) Boards$/ })
       if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
       await page.getByRole('region', { name: 'Boards' }).locator('[role="button"][aria-pressed]').filter({ hasText: 'Next board' }).click()
       await page.waitForFunction(id => window.__roomStore!.getState().boardId === id, next.id)
       await waitForRoomReady(page)
       await page.evaluate(() => { window.__retirement!.dispose(); window.__retirement!.release() })
-      await expect.poll(() => page.evaluate(() => window.__retirement!.remaining())).toBe(0)
+      await expect.poll(() => page.evaluate(() => window.__retirement!.remaining())).toBe(result.ok ? 0 : 1)
       const calls = await page.evaluate(() => window.__retirement!.calls)
-      expect(calls).toEqual((result.ok ? ['confirm', 'snapshot'] : ['discard', 'recover']).map(kind => ({ kind, board: room, originalEngine: true })))
+      expect(calls).toEqual((result.ok ? ['confirm', 'snapshot'] : []).map(kind => ({ kind, board: room, originalEngine: true })))
       expect(errors).toEqual([])
     } finally { await page.evaluate(() => { window.__retirement?.dispose(); window.__retirement?.release() }) }
   })

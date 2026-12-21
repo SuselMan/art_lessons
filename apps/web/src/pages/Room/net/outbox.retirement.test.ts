@@ -10,14 +10,13 @@ for(const result of [{ok:true,seq:9},{ok:false,reason:'target_gone'}] satisfies 
  let release!:()=>void,started!:()=>void
  const deletionStarted=new Promise<void>(resolve=>{started=resolve})
  const deletionGate=new Promise<void>(resolve=>{release=resolve})
- const deps={pendingIdsRef:{current:new Set<string>()},latestKnownSeqRef:{current:0},confirmOperation:vi.fn(),discardOperation:vi.fn(),checkSnapshotBoundary:vi.fn(),resolveTransformCommit:vi.fn(),scheduleLostWorkRecovery:vi.fn(),setLostWork:vi.fn()}
+ const deps={pendingIdsRef:{current:new Set<string>()},latestKnownSeqRef:{current:0},confirmOperation:vi.fn(),discardOperation:vi.fn(),checkSnapshotBoundary:vi.fn(),resolveTransformCommit:vi.fn(),setLostWork:vi.fn()}
  const outbox=new Outbox({roomId:'old-board',storage:{...backing,delete:async id=>{started();await deletionGate;await backing.delete(id)}},send:async()=>result,...createOutboxVerdicts(deps)})
  const error=vi.spyOn(console,'error').mockImplementation(()=>{})
  try{
   await outbox.enqueue(stroke);await deletionStarted
   expect(deps.confirmOperation).toHaveBeenCalledTimes(result.ok?1:0)
   expect(deps.discardOperation).toHaveBeenCalledTimes(result.ok?0:1)
-  expect(deps.scheduleLostWorkRecovery).toHaveBeenCalledTimes(result.ok?0:1)
   expect(deps.checkSnapshotBoundary).toHaveBeenCalledTimes(result.ok?1:0)
   expect(deps.resolveTransformCommit).toHaveBeenCalledTimes(result.ok?0:1)
   const counts=Object.values(deps).filter(value=>vi.isMockFunction(value)).map(value=>value.mock.calls.length)

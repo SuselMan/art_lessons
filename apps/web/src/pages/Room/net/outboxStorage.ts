@@ -19,6 +19,9 @@ export interface OutboxEntry {
   generatorTerminalReject?: string
   /** Persisted before local history is reconstructed; never send until released. */
   generatorHistoryPending?: true
+  recovery?: 'source' | 'replacement' | 'blocked'
+  after?: string
+  report?: { layerNames: string[]; restoredLayerIds: string[] }
 }
 
 // Storage seam Outbox (outbox.ts) is built against, so its retry/backoff
@@ -32,7 +35,14 @@ export interface OutboxStorage {
   getAll(roomId: string): Promise<OutboxEntry[]>
   put(entry: OutboxEntry): Promise<void>
   putMany(entries: readonly OutboxEntry[]): Promise<void>
+  /** Compare and replace in one transaction. Only one tab can consume a source. */
+  replace(expected: readonly OutboxEntry[], next: readonly OutboxEntry[]): Promise<boolean>
   delete(operationId: string): Promise<void>
+}
+
+function matches(actual: OutboxEntry | undefined, expected: OutboxEntry): boolean {
+  return actual?.roomId === expected.roomId && actual.op.userId === expected.op.userId &&
+    actual.recovery === expected.recovery
 }
 
 const DB_NAME = 'pencil-outbox'
@@ -136,7 +146,7 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         const tx = db.transaction(STORE_NAME, 'readwrite')
         tx.objectStore(STORE_NAME).put(entry)
         tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error as unknown)
+        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
       })
     },
     async putMany(entries) {
@@ -149,13 +159,36 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: batch transaction aborted'))
       })
     },
+    async replace(expected, next) {
+      if (!expected.length) return false
+      const db = await getDb()
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite')
+        const store = tx.objectStore(STORE_NAME)
+        let remaining = expected.length
+        let valid = true
+        tx.oncomplete = () => resolve(valid)
+        tx.onabort = () => reject(tx.error ?? new Error('outbox: recovery aborted'))
+        for (const entry of expected) {
+          const req = store.get(entry.op.id)
+          req.onsuccess = () => {
+            if (!matches(req.result, entry)) valid = false
+            if (--remaining || !valid) return
+            try {
+              for (const old of expected) store.delete(old.op.id)
+              for (const replacement of next) store.add(replacement)
+            } catch { tx.abort() }
+          }
+        }
+      })
+    },
     async delete(operationId) {
       const db = await getDb()
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite')
         tx.objectStore(STORE_NAME).delete(operationId)
         tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error as unknown)
+        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
       })
     },
   }
@@ -182,6 +215,18 @@ export function createInMemoryOutboxStorage(): InMemoryOutboxStorage {
     },
     async put(entry) { entries.set(entry.op.id, entry) },
     async putMany(batch) { for (const entry of batch) entries.set(entry.op.id, entry) },
+    async replace(expected, next) {
+      if (!expected.length || !expected.every(e => matches(entries.get(e.op.id), e))) return false
+      const copy = new Map(entries)
+      for (const old of expected) copy.delete(old.op.id)
+      for (const entry of next) {
+        if (copy.has(entry.op.id)) throw new Error('outbox: duplicate recovery id')
+        copy.set(entry.op.id, entry)
+      }
+      entries.clear()
+      for (const [id, entry] of copy) entries.set(id, entry)
+      return true
+    },
     async delete(operationId) { entries.delete(operationId) },
   }
 }

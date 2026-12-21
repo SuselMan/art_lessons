@@ -685,8 +685,8 @@ function RoomEditor() {
   syncFromLogRef.current = syncFromLog
   // (#289 §17, #312) Work the server refused as `target_gone`, brought back on
   // fresh layers and reported — see useLostWork.
-  const { lostWork, setLostWork, scheduleLostWorkRecovery, resetLostWork } =
-    useLostWork({ engineRef, restoredLayerStateRef, syncFromLog })
+  const { lostWork, setLostWork, recovery, resetLostWork } =
+    useLostWork({ engineRef, restoredLayerStateRef })
   // (#493) Per-board operation stream — see useBoardStream.
   const { stream, resetStream } = useBoardStream()
   const { appliedOpIdsRef, pendingIdsRef, latestKnownSeqRef, deferredOpsQueueRef, pendingPreviewsRef } = stream
@@ -740,10 +740,11 @@ function RoomEditor() {
   // turn and its live size — see useBoardOutbox.
   const { outbox, outboxRef, outboxState } = useBoardOutbox({
     boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
+    recovery,
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
       confirmOperation: confirmOwnOperationFromAck, discardOperation: discardOwnOperation,
-      resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+      resolveTransformCommit, setLostWork,
     },
   })
   // The credentials a joiner's gate submission used, replayed verbatim on a

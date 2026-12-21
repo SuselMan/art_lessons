@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 
 import type { Operation, SendResult } from '@grafetto/shared'
 
-import { isRecoverableContentOp, type LostContentOp } from './lostWork'
+import { isRecoverableContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
   onHistoryExpired?: () => void
@@ -20,8 +20,6 @@ export interface OutboxVerdictDeps {
   checkSnapshotBoundary: () => void
   /** Lets go of a gizmo preview held for an operation that will not land. */
   resolveTransformCommit: (opId: string) => void
-  /** Queues an operation the server handed back for recovery onto a new layer. */
-  scheduleLostWorkRecovery: (op: LostContentOp) => void
   /** Shows the lost-work banner for work that cannot be recovered. */
   setLostWork: (state: { layerNames: string[]; restoredLayerIds: string[] }) => void
 }
@@ -34,7 +32,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, scheduleLostWorkRecovery, setLostWork, onHistoryExpired,
+  resolveTransformCommit, setLostWork, onHistoryExpired,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -68,25 +66,12 @@ export function createOutboxVerdicts({
         // (#537) Every participant has to see the same picture, and nobody
         // else will ever see this. It used to stay on this client's canvas for
         // the rest of the lesson — a stroke refused on a locked layer, say.
-        // Recovery below re-creates the content as a *new* operation, so
+        // The board queue re-creates the content as a *new* operation, so
         // taking the original back first loses nothing.
         discardOperation(op)
-        // (#289 §17, #312) `target_gone` on a content-bearing op is the one
-        // rejection a user can actually perceive as lost work — typically
-        // drawn offline (or during a drop) onto a layer someone deleted in
-        // the meantime. Since #311 the server hands those operations back
-        // intact instead of swallowing them, so they can be recovered onto
-        // a fresh layer rather than merely reported.
-        //
-        // Deliberately still not an automatic room fork: forking on every
-        // conflict was considered and rejected as worse than the problem (a
-        // pile of near-duplicate rooms after any flaky wifi). A replacement
-        // layer is the far smaller intervention — and it doesn't undo the
-        // deletion either, since whoever deleted the layer deleted what they
-        // could see; this only brings back what they couldn't.
-        if (result.reason === 'target_gone') {
-          if (isRecoverableContentOp(op)) scheduleLostWorkRecovery(op)
-          else setLostWork({ layerNames: [], restoredLayerIds: [] })
+        // Recoverable inputs are already owned by the durable board queue.
+        if (result.reason === 'target_gone' && !isRecoverableContentOp(op)) {
+          setLostWork({ layerNames: [], restoredLayerIds: [] })
         }
         return
       }

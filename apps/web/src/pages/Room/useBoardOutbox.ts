@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { translate } from '../../i18n'
 import { notifyError } from '../../stores/noticeStore'
 import { useSettingsStore } from '../../stores/settingsStore'
+import type { Recovery } from './net/recoveryQueue'
 import { Outbox } from './net/outbox'
 import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
 
 export interface BoardOutboxDeps {
+  recovery: Recovery
   /** The board the queue belongs to — or, before the first `room_state`, the
    *  URL id standing in for it. */
   boardId: string
@@ -34,7 +36,7 @@ export interface BoardOutboxDeps {
  *
  *  (#493) Out of Room: the queue for the board, its retirement when the board
  *  changes, and the live count the banners report. */
-export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
+export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
   // (#201) Live size of the outbox — how much drawing exists only on this
   // device so far. Mirrored into state (rather than read off the Outbox on
   // render) because the Outbox is not a React store and its changes come
@@ -42,7 +44,7 @@ export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRe
   const [outboxState, setOutboxState] = useState({ pending: 0, stalled: 0 })
   const {
     pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-    resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+    resolveTransformCommit, setLostWork,
   } = verdicts
   // (#176) The queue's key is the board, not the URL: operations are content,
   // and a page turn hands the next board a queue of its own (see the effect
@@ -50,7 +52,10 @@ export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRe
   // joiner has no board yet; the URL id stands in so the offline screen (#313)
   // can still count a previous visit's unsent work for the common case of a
   // lesson with one board.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const outbox = useMemo(() => new Outbox({
+    recovery,
     storage: createIndexedDbOutboxStorage(),
     // (#358) Binds this queue to this board, in storage as well as in memory.
     // `boardId` is in the dep list below for the same reason: a queue holding
@@ -71,12 +76,12 @@ export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRe
     // for the *lesson* can land after this client has already asked to turn to
     // the teacher's board, and a `resendAll` at that moment would put the
     // first board's leftovers on the second.
-    canSend: () => !isBoardObserver() && hasJoinedRef.current && socketBoardRef.current === boardId,
+    canSend: () => mounted.current && !isBoardObserver() && hasJoinedRef.current && socketBoardRef.current === boardId,
     // `onSettled` is the one place a definitive verdict lands, for both
     // dispatch paths (optimistic and confirmation-gated).
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
-      resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+      resolveTransformCommit, setLostWork,
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),
@@ -86,8 +91,8 @@ export function useBoardOutbox({ boardId, socketRef, hasJoinedRef, socketBoardRe
     // only ever calls this after a real size change.
     onPendingChange: (pending, stalled) => setOutboxState({ pending, stalled }),
   }), [
-    boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
-    confirmOperation, discardOperation, resolveTransformCommit, scheduleLostWorkRecovery, setLostWork,
+    recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
+    confirmOperation, discardOperation, resolveTransformCommit, setLostWork,
   ])
   // (#176) For the socket effect, which must not list `outbox` as a
   // dependency — see snapshotUploaderRef.

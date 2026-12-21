@@ -1,0 +1,124 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Operation, SendResult, StrokeOperation } from '@grafetto/shared'
+import { Outbox } from './outbox'
+import { createInMemoryOutboxStorage } from './outboxStorage'
+
+const stroke: StrokeOperation = { type: 'stroke', id: 's', layerId: 'old', userId: 'A', timestamp: 1,
+  tool: 'pencil', preset: 'HB', color: [0, 0, 0], dabs: [] }
+const gone = { ok: false, reason: 'target_gone' } as const
+const ok = { ok: true, seq: 4 } as const
+const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve() }
+
+function setup() {
+  const storage = createInMemoryOutboxStorage()
+  const send = vi.fn(async (op: Operation): Promise<SendResult> => op.id === 's' ? gone : ok)
+  const recovery = {
+    author: () => 'A',
+    plan: vi.fn(() => ({
+      operations: [{ type: 'layer_add', id: 'add', userId: 'A', timestamp: 2, layerId: 'new', name: 'Recovered' },
+        { ...stroke, id: 'copy', layerId: 'new' }] satisfies Operation[],
+      restoredLayerIds: ['new'], layerNames: ['Sky'],
+    })),
+    complete: vi.fn(),
+  }
+  const open = (roomId = 'room') => new Outbox({ storage, roomId, send, recovery, schedule: () => {} })
+  return { storage, send, recovery, open }
+}
+
+describe('durable recovery', () => {
+  it('resumes before the timer, waits for the layer, reuses the same copy after a lost ack', async () => {
+    vi.useFakeTimers()
+    try {
+      const { storage, open, send, recovery } = setup()
+      const first = open()
+      await first.enqueue(stroke)
+      await flush()
+      first.dispose()
+      expect(await storage.getAll()).toMatchObject([{ op: { id: 's' }, recovery: 'source' }])
+      const other = open('other')
+      await other.resendAll()
+      other.dispose()
+      const next = open()
+      send.mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error('ack lost'))
+      await next.resendAll()
+      await next.resendAll()
+      await vi.advanceTimersByTimeAsync(801)
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'add', 'copy'])
+      next.dispose()
+      const last = open()
+      await last.resendAll()
+      await flush()
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'add', 'copy', 'copy'])
+      expect(recovery.complete).toHaveBeenCalledTimes(1)
+      expect(await storage.getAll()).toEqual([])
+      last.dispose()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps the original when the replacement transaction aborts and can retry later', async () => {
+    vi.useFakeTimers()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { storage, open, send } = setup()
+      const queue = open()
+      await queue.enqueue(stroke)
+      await flush()
+      vi.spyOn(storage, 'replace').mockRejectedValueOnce(new Error('quota'))
+      await vi.advanceTimersByTimeAsync(801)
+      expect(await storage.getAll()).toMatchObject([{ op: stroke, recovery: 'source' }])
+      expect(queue.stalledCount).toBe(1)
+      await queue.resendAll()
+      await vi.advanceTimersByTimeAsync(801)
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'add', 'copy'])
+      expect(await storage.getAll()).toEqual([])
+      queue.dispose()
+    } finally { error.mockRestore(); vi.useRealTimers() }
+  })
+
+  it('isolates the saved author and never publishes two plans from competing tabs', async () => {
+    vi.useFakeTimers()
+    try {
+      const { storage, open, send, recovery } = setup()
+      const initial = open()
+      await initial.enqueue(stroke)
+      await flush()
+      initial.dispose()
+      recovery.author = () => 'B'
+      const other = open()
+      await other.resendAll()
+      await vi.advanceTimersByTimeAsync(801)
+      expect(recovery.plan).not.toHaveBeenCalled()
+      other.dispose()
+      recovery.author = () => 'A'
+      const one = open(), two = open()
+      await Promise.all([one.resendAll(), two.resendAll()])
+      await vi.advanceTimersByTimeAsync(801)
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'add', 'copy'])
+      expect(await storage.getAll()).toEqual([])
+      one.dispose()
+      two.dispose()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps a refused replacement and its dependent stroke without recursive recovery', async () => {
+    vi.useFakeTimers()
+    try {
+      const { storage, open, send, recovery } = setup()
+      send.mockResolvedValue(gone)
+      const queue = open()
+      await queue.enqueue(stroke)
+      await vi.advanceTimersByTimeAsync(801)
+      queue.dispose()
+      const next = open()
+      await next.resendAll()
+      await vi.advanceTimersByTimeAsync(1601)
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'add'])
+      expect(recovery.complete).not.toHaveBeenCalled()
+      expect(next.stalledCount).toBe(2)
+      expect((await storage.getAll()).sort((a, b) => a.op.id.localeCompare(b.op.id))).toMatchObject([
+        { op: { id: 'add' }, recovery: 'blocked' }, { op: { id: 'copy' }, after: 'add' },
+      ])
+      next.dispose()
+    } finally { vi.useRealTimers() }
+  })
+})

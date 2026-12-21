@@ -1,5 +1,7 @@
 import { isTransientReject } from '@grafetto/shared'
 import type { Operation, SendResult } from '@grafetto/shared'
+import { isRecoverableContentOp } from './lostWork'
+import { recoveryQueue, type Recovery } from './recoveryQueue'
 import type { OutboxEntry, OutboxStorage } from './outboxStorage'
 
 const INITIAL_BACKOFF_MS = 1000
@@ -22,6 +24,7 @@ const MAX_CONCURRENT_SENDS = 2
 const MAX_ATTEMPTS = 12
 
 export interface OutboxDeps {
+  recovery?: Recovery
   storage: OutboxStorage
   // (#358) The room this queue belongs to. One Outbox serves exactly one
   // room: it stamps every entry with this id and only ever loads entries
@@ -70,6 +73,8 @@ export interface OutboxDeps {
  *  only a timeout/network failure is — and the transient rejections, which
  *  are neither (#298, #495: see TRANSIENT_REJECT_REASONS, and runAttempt for
  *  where they rejoin the retry path).
+ *  A rejected stroke on a deleted layer stays durable until its replacement
+ *  plan commits. This retries delivery of the plan, never the rejected stroke.
  *
  *  One instance serves one room, in memory and in storage alike (#358) — see
  *  OutboxDeps.roomId.
@@ -117,8 +122,30 @@ export class Outbox {
   // still holds may reach the wire or the UI. See dispose's own comment.
   private disposed = false
 
+  private readonly recovery?: Recovery
+  private readonly batch?: ReturnType<typeof recoveryQueue>
+  private readonly unmirrored = new Set<string>()
+  private readonly successors = new Map<string, string>()
+
   constructor(deps: OutboxDeps) {
     this.storage = deps.storage
+    this.recovery = deps.recovery
+    if (deps.recovery) this.batch = recoveryQueue(deps.recovery, deps.storage,
+      () => !this.disposed && (this.canSend?.() ?? true),
+      (sources, next) => {
+        if (this.disposed) return
+        for (const source of sources) this.pending.delete(source.op.id)
+        if (!next.length) { void this.resendAll(); return }
+        for (const entry of next) this.pending.set(entry.op.id, entry)
+        this.onPendingChange?.(this.pending.size, this.stalled.size)
+        for (const entry of next) this.attempt(entry.op.id)
+      },
+      sources => {
+        if (this.disposed) return
+        for (const source of sources) this.stalled.add(source.op.id)
+        this.onPendingChange?.(this.pending.size, this.stalled.size)
+        this.settleIdleWaiters()
+      })
     this.roomId = deps.roomId
     this.send = deps.send
     this.onSettled = deps.onSettled
@@ -198,6 +225,8 @@ export class Outbox {
    *  claim work it never had. */
   dispose(): void {
     this.disposed = true
+    this.batch?.reset()
+    this.successors.clear()
     this.waiting.length = 0
     this.pending.clear()
     this.stalled.clear()
@@ -315,7 +344,7 @@ export class Outbox {
       for (const entry of persisted) {
         if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
           this.pending.set(entry.op.id, entry)
-          if (entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+          if (entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
         }
       }
     } catch (err) {
@@ -341,7 +370,7 @@ export class Outbox {
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
     for (const entry of this.pending.values()) {
-      if (entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+      if (entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
       else entry.attempts = 0
     }
     this.onPendingChange?.(this.pending.size, this.stalled.size)
@@ -351,7 +380,9 @@ export class Outbox {
   private async persist(entry: OutboxEntry): Promise<void> {
     try {
       await this.storage.put(entry)
+      this.unmirrored.delete(entry.op.id)
     } catch (err) {
+      this.unmirrored.add(entry.op.id)
       // Durability across reloads is lost for this operation; delivery is
       // not. Never rethrow — see `pending`'s doc comment.
       console.error('outbox: could not persist operation', entry.op.id, err)
@@ -376,9 +407,41 @@ export class Outbox {
     while (this.inFlight.size < MAX_CONCURRENT_SENDS && this.waiting.length > 0) {
       if (this.canSend && !this.canSend()) return
       const opId = this.waiting.shift()!
-      if (!this.pending.has(opId) || this.inFlight.has(opId)) continue
+      const entry = this.pending.get(opId)
+      if (!entry || this.inFlight.has(opId) || this.stalled.has(opId)) continue
+      if (entry.recovery) {
+        if (!this.recovery || entry.op.userId !== this.recovery.author() || entry.recovery === 'blocked') {
+          this.stallChain(opId)
+          this.onPendingChange?.(this.pending.size, this.stalled.size)
+          this.settleIdleWaiters()
+          continue
+        }
+        if (entry.recovery === 'source') {
+          if (isRecoverableContentOp(entry.op)) this.batch?.add(entry, entry.op)
+          continue
+        }
+        if (entry.after && this.pending.has(entry.after)) {
+          this.successors.set(entry.after, opId)
+          if (this.stalled.has(entry.after)) {
+            this.stallChain(opId)
+            this.onPendingChange?.(this.pending.size, this.stalled.size)
+            this.settleIdleWaiters()
+          }
+          continue
+        }
+      }
       this.inFlight.add(opId)
       void this.runAttempt(opId)
+    }
+  }
+
+  // A dependent copy cannot make progress until its predecessor does.
+  // Include it in the stalled count so leaving a board need not time out.
+  private stallChain(id: string): void {
+    let current: string | undefined = id
+    while (current && this.pending.has(current) && !this.stalled.has(current)) {
+      this.stalled.add(current)
+      current = this.successors.get(current)
     }
   }
 
@@ -418,14 +481,45 @@ export class Outbox {
           await this.storage.put(rejected)
           if (this.disposed) return
           this.pending.set(opId, rejected)
-          this.stalled.add(opId)
+          this.stallChain(opId)
           this.onSettled?.(entry.op, result)
           this.onStalled?.(entry.op)
           this.onPendingChange?.(this.pending.size, this.stalled.size)
           this.settleIdleWaiters()
           return
         }
+        if (!result.ok && this.recovery && (entry.recovery === 'replacement' ||
+          (result.reason === 'target_gone' && isRecoverableContentOp(entry.op)))) {
+          const saved: OutboxEntry = { ...entry, recovery: entry.recovery ? 'blocked' : 'source' }
+          const stored = this.unmirrored.has(opId)
+            ? await this.storage.put(saved).then(() => true)
+            : await this.storage.replace([entry], [saved])
+          if (this.disposed) return
+          this.unmirrored.delete(opId)
+          if (!stored) {
+            this.pending.delete(opId)
+            void this.resendAll()
+            return
+          }
+          this.pending.set(opId, saved)
+          if (this.canSend && !this.canSend()) return
+          this.onSettled?.(entry.op, result)
+          if (saved.recovery === 'source' && entry.op.userId === this.recovery.author() && isRecoverableContentOp(entry.op)) {
+            this.batch?.add(saved, entry.op)
+          } else {
+            this.stallChain(opId)
+            this.onStalled?.(entry.op)
+            this.onPendingChange?.(this.pending.size, this.stalled.size)
+            this.settleIdleWaiters()
+          }
+          return
+        }
         this.pending.delete(opId)
+        this.unmirrored.delete(opId)
+        if (result.ok && entry.report) this.recovery?.complete(entry.report)
+        const successor = this.successors.get(opId)
+        this.successors.delete(opId)
+        if (successor) this.attempt(successor)
         // Settle against this board before yielding to IndexedDB. A page turn
         // during deletion must neither invoke the next board's refs nor lose
         // a definitive target_gone recovery payload.
@@ -444,13 +538,14 @@ export class Outbox {
       } catch {
         if (this.disposed) return
         entry.attempts += 1
-        await this.persist(entry)
+        // Never overwrite another tab's committed recovery with a stale retry.
+        if (!this.recovery || this.unmirrored.has(opId)) await this.persist(entry)
         if (this.disposed || this.canSend && !this.canSend()) return
         if (entry.attempts >= MAX_ATTEMPTS) {
           // Stop retrying on our own — but keep it queued and persisted, so
           // the next reconnect/join gets to try again rather than the work
           // being thrown away. See MAX_ATTEMPTS.
-          this.stalled.add(opId)
+          this.stallChain(opId)
           this.onStalled?.(entry.op)
           if (!this.disposed) {
             this.onPendingChange?.(this.pending.size, this.stalled.size)

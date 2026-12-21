@@ -1,6 +1,5 @@
 // Audit probes for docs/qa/conflict-audit.md. Keep fixture checks outside
 // expected failures so a broken setup cannot masquerade as reproduction.
-import { createLostWorkBatcher, isRecoverableContentOp } from './src/pages/Room/net/lostWork'
 import { Outbox } from './src/pages/Room/net/outbox'
 import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
 import { isLocalIslandSafe } from './src/pages/Room/net/optimism'
@@ -71,23 +70,17 @@ let recoverable: boolean
 let clearProtected: boolean
 beforeAll(async () => {
   const storage = createInMemoryOutboxStorage()
-  let scheduled: (() => void) | undefined
-  let restored = false
-  const batch = createLostWorkBatcher({
-    onFlush: () => { restored = true }, quietMs: 800, maxWaitMs: 5000, now: () => 0,
-    timers: { set: fn => { scheduled = fn; return 1 }, clear: () => { scheduled = undefined } },
-  })
+  const plan = vi.fn(() => { throw new Error('left before debounce') })
   const outbox = new Outbox({
     roomId: 'room', storage, send: async () => ({ ok: false, reason: 'target_gone' }),
-    onSettled: (op, result) => {
-      if (!result.ok && result.reason === 'target_gone' && isRecoverableContentOp(op)) batch.add(op)
-    },
+    recovery: { author: () => 'B', plan, complete: vi.fn() },
   })
-  await outbox.enqueue(fillStroke('B', 'L', 3, 3, 1))
-  await vi.waitFor(() => expect(scheduled).toBeDefined())
-  batch.reset() // Room unmounted before the quiet period elapsed.
+  const source = fillStroke('B', 'L', 3, 3, 1)
+  await outbox.enqueue(source)
+  await vi.waitFor(async () => expect((await storage.getAll('room'))[0]?.recovery).toBe('source'))
   outbox.dispose()
-  recoverable = restored || !!scheduled || (await storage.getAll('room')).length > 0
+  expect(plan).not.toHaveBeenCalled()
+  recoverable = (await storage.getAll('room')).some(entry => entry.op.id === source.id)
 
   const add = makeLayerAdd('A', 'L')
   const paint = fillStroke('B', 'L', 4, 4, 3)
@@ -102,5 +95,5 @@ beforeAll(async () => {
   clearProtected = !!readLayerPixels(b, 'L')?.some(value => value > 0)
 })
 
-it.fails('a rejected stroke must survive leaving during recovery', () => expect(recoverable).toBe(true))
+it('a rejected stroke must survive leaving during recovery', () => expect(recoverable).toBe(true))
 it.fails('an offline clear must not silently erase unseen peer pixels', () => expect(clearProtected).toBe(true))

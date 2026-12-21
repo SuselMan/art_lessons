@@ -28,7 +28,6 @@ function setup() {
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
     resolveTransformCommit: vi.fn(),
-    scheduleLostWorkRecovery: vi.fn(),
     setLostWork: vi.fn(),
   }
   return { deps, ...createOutboxVerdicts(deps) }
@@ -91,25 +90,22 @@ describe('a rejected operation', () => {
 
   // (#312) Drawn onto a layer someone deleted meanwhile: the server hands
   // it back, and it is recovered onto a fresh layer rather than lost.
-  it('whose layer is gone is queued for recovery when it carries content', () => {
+  it('whose layer is gone waits for recovery before showing success', () => {
     const { deps, onSettled } = setup()
     const op = stroke('s1')
     onSettled(op, { ok: false, reason: 'target_gone' })
-    expect(deps.scheduleLostWorkRecovery).toHaveBeenCalledWith(op)
     expect(deps.setLostWork).not.toHaveBeenCalled()
   })
 
   it('whose target is gone and carries nothing to recover is still reported', () => {
     const { deps, onSettled } = setup()
     onSettled(layerAdd('a1', 'L-x'), { ok: false, reason: 'target_gone' })
-    expect(deps.scheduleLostWorkRecovery).not.toHaveBeenCalled()
     expect(deps.setLostWork).toHaveBeenCalledWith({ layerNames: [], restoredLayerIds: [] })
   })
 
   it('for any other reason is neither recovered nor reported as lost work', () => {
     const { deps, onSettled } = setup()
     onSettled(stroke('s1'), { ok: false, reason: 'not_owner' })
-    expect(deps.scheduleLostWorkRecovery).not.toHaveBeenCalled()
     expect(deps.setLostWork).not.toHaveBeenCalled()
   })
 })
