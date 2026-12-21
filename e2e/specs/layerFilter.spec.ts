@@ -182,6 +182,7 @@ for (const [kind, label, field, value] of [
 // QA-015: deleting the target ends a dialog, rather than merely hiding it
 // until another participant restores the layer with their own undo.
 test('a deleted filter target stays dismissed when its owner undoes the deletion', { tag: '@two-browsers' }, async ({ page, browser }) => {
+  test.setTimeout(180_000)
   const { layerId } = await strokedLayer(page)
   const roomId = page.url().split('/room/')[1]
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -190,11 +191,10 @@ test('a deleted filter target stays dismissed when its owner undoes the deletion
     await joinRoom(peer, roomId)
     await openFilters(page, layerId)
     await setNumber(page, 'Radius', 6)
-    await peer.evaluate(id => window.__engine!.appendOperation({
-      id: crypto.randomUUID(), type: 'layer_delete', layerIds: [id],
-      visibleSeq: window.__engine!.getOperations().at(-1)?.seq,
-      userId: window.__roomStore!.getState().userId, timestamp: Date.now(),
-    }), layerId)
+    await waitForOperations(peer, 'stroke')
+    expect(await activeLayerId(peer)).toBe(layerId)
+    await peer.getByRole('button', { name: /^Delete (layer|selected)$/ }).click()
+    await peer.getByRole('button', { name: 'Delete', exact: true }).click()
     await waitForOperations(page, 'layer_delete')
     await expect(page.getByRole('dialog', { name: 'Filter' })).toBeHidden()
     await peer.evaluate(() => window.__engine!.undo())

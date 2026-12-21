@@ -11,25 +11,19 @@ test('A3: a late stroke survives reload before recovery and returns exactly once
   await expect(saved).toBeVisible()
   // The target really existed and was deleted on the server. Only the late
   // packet is seeded locally, simulating a device reconnecting with a backlog.
+  await page.getByRole('button', { name: 'Add layer', exact: true }).click()
+  await page.waitForFunction(() => window.__engine!.getOperations().some(op =>
+    op.type === 'layer_add' && op.seq !== undefined))
   const source = await page.evaluate(() => {
-    const engine = window.__engine!
-    const template = engine.getOperations().find(op => op.type === 'stroke')
-    if (!template || template.type !== 'stroke') throw new Error('missing stroke')
-    const userId = window.__roomStore!.getState().userId
-    const layerId = crypto.randomUUID()
-    engine.appendOperation({ id: crypto.randomUUID(), userId, type: 'layer_add', layerId, name: 'Sky', timestamp: Date.now() })
-    return { ...template, userId, layerId, seq: undefined, id: crypto.randomUUID(), strokeId: crypto.randomUUID() }
+    const ops = window.__engine!.getOperations()
+    const template = ops.find(op => op.type === 'stroke')
+    const layer = ops.find(op => op.type === 'layer_add')
+    if (!template || !layer) throw new Error('missing stroke or new layer')
+    return { ...template, layerId: layer.layerId, seq: undefined, id: crypto.randomUUID(), strokeId: crypto.randomUUID() }
   })
-  // The previous Saved toast can still be visible before the new layer's ACK.
+  await page.getByRole('button', { name: /^Delete (layer|selected)$/ }).click()
   await page.waitForFunction(id => window.__engine!.getOperations().some(op =>
-    op.type === 'layer_add' && op.layerId === id && op.seq !== undefined), source.layerId)
-  await page.evaluate(layerId => {
-    const engine = window.__engine!
-    const visibleSeq = engine.getOperations().find(op => op.type === 'layer_add' && op.layerId === layerId)?.seq
-    if (!visibleSeq) throw new Error('missing confirmed layer')
-    engine.appendOperation({ id: crypto.randomUUID(), userId: window.__roomStore!.getState().userId,
-      type: 'layer_delete', layerIds: [layerId], visibleSeq, timestamp: Date.now() })
-  }, source.layerId)
+    op.type === 'layer_delete' && op.layerIds.includes(id) && op.seq !== undefined), source.layerId)
   await expect(saved).toBeVisible()
   await page.evaluate(async ({ source, room }) => {
     const url = '/src/pages/Room/net/outboxStorage.ts'
@@ -44,13 +38,14 @@ test('A3: a late stroke survives reload before recovery and returns exactly once
   }, { room, id: source.id }, { polling: 50, timeout: 30_000 })
   await page.reload()
   await waitForRoomReady(page)
-  const recovered = () => page.evaluate(strokeId => {
+  const recovered = () => page.evaluate(({ strokeId, originalId }) => {
     const ops = window.__engine!.getOperations()
     return ops.filter(op => op.type === 'stroke' && op.strokeId === strokeId).map(op => ({
-      id: op.id, layer: op.type === 'stroke' && ops.some(add => add.type === 'layer_add' && add.layerId === op.layerId),
+      id: op.id, original: op.id === originalId, confirmed: op.seq !== undefined, layer: op.type === 'stroke' && ops.some(add => add.type === 'layer_add' && add.layerId === op.layerId),
     }))
-  }, source.strokeId)
-  await expect.poll(recovered).toEqual([{ id: expect.any(String), layer: true }])
+  }, { strokeId: source.strokeId, originalId: source.id })
+  // During rehydration the original may be visible before the replacement is committed.
+  await expect.poll(recovered, { timeout: 45_000 }).toEqual([{ id: expect.any(String), original: false, confirmed: true, layer: true }])
   await expect(saved).toBeVisible()
   const copy = await recovered()
   expect(copy[0].id).not.toBe(source.id)
