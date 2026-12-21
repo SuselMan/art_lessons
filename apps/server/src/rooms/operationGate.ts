@@ -7,28 +7,20 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 // lesson it belongs to) and never writes. rooms.ts looks the records up.
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
-import { deleteRejection } from './deletePolicy.js'
-import type { StructuralEntry } from './structuralLog.js'
+import { deleteRejection, type DeleteBoard } from './deletePolicy.js'
 import { canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
-export interface GateBoard {
-  structuralLog: readonly StructuralEntry[]
-  operations: readonly Operation[]
-  nextSeq: number
+export interface GateBoard extends DeleteBoard {
   room: Pick<Room, 'boardOwnerId'>
   assignmentFolder?: {
     id: string
     findOperation: (id: string) => Pick<Operation, 'userId'> | undefined
   }
-  /** (#258) Layers the owner reserved. */
-  lockedLayerIds: ReadonlySet<string>
   /** (#518) Layers anyone in the room locked. */
   sharedLockedLayerIds: ReadonlySet<string>
-  /** (#289) Ids positively alive, and positively destroyed — see structuralLog. */
-  aliveIds: ReadonlySet<string>
   deletedIds: ReadonlySet<string>
 }
 

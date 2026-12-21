@@ -2,7 +2,15 @@ import {
   canDeleteLayers, decideConflict, describeConflict, operationLayerIds, operationReadLayerIds, paintedLayerIds,
   type LayerFacts, type Operation, type RejectReason,
 } from '@grafetto/shared'
-import type { GateBoard } from './operationGate.js'
+import type { StructuralEntry } from './structuralLog.js'
+
+export interface DeleteBoard {
+  structuralLog: readonly StructuralEntry[]
+  operations: readonly Operation[]
+  nextSeq: number
+  lockedLayerIds: ReadonlySet<string>
+  aliveIds: ReadonlySet<string>
+}
 
 type Delete = Extract<Operation, { type: 'layer_delete' }>
 type Redo = Extract<Operation, { type: 'operation_redo' }>
@@ -10,7 +18,7 @@ type Redo = Extract<Operation, { type: 'operation_redo' }>
 // The client expands folders before confirmation. Independently check closure
 // on the server, including moves that were subsequently undone. The structural
 // log retains moves even after a snapshot trims the operation window.
-function completeSelection(board: GateBoard, ids: Set<string>) {
+function completeSelection(board: DeleteBoard, ids: Set<string>) {
   const parents = new Map<string, string | null>()
   for (const { op, state } of board.structuralLog) {
     if (state !== 'done' || op.type === 'layer_delete') continue
@@ -22,7 +30,7 @@ function completeSelection(board: GateBoard, ids: Set<string>) {
   return true
 }
 
-export function deleteRejection(board: GateBoard, request: Delete | Redo, userId: string, owner: boolean): RejectReason | null {
+export function deleteRejection(board: DeleteBoard, request: Delete | Redo, userId: string, owner: boolean): RejectReason | null {
   const entry = request.type === 'operation_redo'
     ? board.structuralLog.find(e => e.op.id === request.targetOpId) : undefined
   const target = request.type === 'layer_delete' ? request : entry?.op
