@@ -76,6 +76,18 @@ for (const long of [false,true]) {
   assert.equal(decide(15,20,long).mode,2)
   for (const x of [0,4]) assert.equal(decide(20,x,long).mode,3)
   assert.equal(decide(21,6,long).mode,2)
+  assert.equal(decide(21,0,long).mode,3)
+  for (const [a,b] of [[12,21],[21,12]]) {
+    assert.equal(decide(a,b,long).mode,0)
+    assert.match(decide(a,b,long).why,/Замок на копию не переносится/)
+  }
+  for (const x of [14,15]) {
+    assert.equal(decide(21,x,long).mode,2)
+    assert.equal(decide(x,21,long).mode,2)
+    assert.match(decide(x,21,long).why,/Не переносить замок/)
+  }
+  assert.match(decide(21,14,long).why,/слияние целиком/)
+  assert.match(decide(21,15,long).why,/сохранить всю папку/)
   assert.equal(decide(16,23,long).mode,5)
   assert.equal(decide(0,22,long).bug,'A1')
   assert.equal(decide(22,0,long).bug,'A2')
