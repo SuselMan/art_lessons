@@ -236,7 +236,9 @@ topics:
     level: 2
     parent: server
     title: Отмена в общей комнате — не стек
-    adr: [002-collaborative-undo]
+    issue: 993
+    modules: [apps/server/src/rooms, apps/web/src/pages/Room/net, apps/web/src/engine/src/oplog, packages/shared]
+    adr: [002-collaborative-undo, 019-conflict-policy]
     flows: [undo]
 
   - id: auth-identity

@@ -1,7 +1,7 @@
 ---
 layer: engine-internals
 summary: лог операций и снапшоты
-adr: [002-collaborative-undo]
+adr: [019-conflict-policy, 002-collaborative-undo]
 issues: [375, 494]
 tags: [операции, восстановление]
 ---

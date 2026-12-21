@@ -1,7 +1,7 @@
 ---
 layer: server
 summary: комнаты и релей
-adr: [002-collaborative-undo, 014-boards, 015-class-mode]
+adr: [019-conflict-policy, 002-collaborative-undo, 014-boards, 015-class-mode]
 tags: [socket.io, комнаты]
 ---
 # server/src/rooms — комнаты и релей

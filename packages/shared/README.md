@@ -1,6 +1,7 @@
 ---
 layer: shared
 summary: общий контракт
+adr: [019-conflict-policy]
 tags: [контракт]
 ---
 # shared — общий контракт

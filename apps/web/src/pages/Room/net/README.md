@@ -1,7 +1,7 @@
 ---
 layer: editor
 summary: сеть комнаты
-adr: [002-collaborative-undo]
+adr: [019-conflict-policy, 002-collaborative-undo]
 tags: [сеть, надёжность]
 ---
 # pages/Room/net — сетевой слой комнаты
