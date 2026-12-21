@@ -53,7 +53,12 @@ for (const long of [false,true]) {
     if (scope===1) assert.equal(mode,0)
   }
   assert.equal(brushDecision('pencil','digitalBrush',2,long)[0],3)
-  assert.equal(brushDecision('pencil','eraser',0,long)[0],2)
+  for (const first of instruments) {
+    const [mode,why]=brushDecision(first,'eraser',0,long)
+    assert.equal(mode,long?3:1)
+    assert.match(why,long?/предложить копию комнаты/:/в порядке сервера/)
+    assert.equal(brushDecision(first,'eraser',1,long)[0],0)
+  }
   assert.equal(brushDecision('eraser','pencil',0,long)[0],long?3:1)
   for (const x of [13,16,17,18]) assert.equal(decide(x,22,long).mode,1)
   for (let x=0;x<=9;x++) {
