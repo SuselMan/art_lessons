@@ -134,7 +134,7 @@ describe('A1: undoing creation on a shared board', () => {
       { ...add, type: 'layer_duplicate', sourceId: 'old', sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 })
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
   })
-  it('protects imported images, multi-layer transforms, child layers and copies', async () => {
+  it('protects images, transforms and children but permits independent copies', async () => {
     const peer = { id: 'image', seq: 2, userId: 'artist', timestamp: 2, layerId: 'paint' }
     mount([{ ...peer, type: 'image_import', image: 'data:', width: 1, height: 1 }])
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('peer_work')
@@ -143,6 +143,13 @@ describe('A1: undoing creation on a shared board', () => {
     mount([{ ...add, ...peer, parentId: 'paint', layerId: 'child' }], { ...add, type: 'folder_add' })
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('dependent_work')
     mount([{ ...add, ...peer, type: 'layer_duplicate', sourceId: 'paint', layerId: 'copy', sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 }])
+    expect(await checkStrokeUndoExpiry('A1', change)).toEqual([])
+  })
+  it('keeps the replay source of a populated copy even after undoing its paint', async () => {
+    mount([{ ...stroke(2), userId: author.userId },
+      { ...add, id: 'copy', seq: 3, userId: 'artist', type: 'layer_duplicate', sourceId: 'paint',
+        layerId: 'copy', sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 },
+      { ...change, seq: 4, targetOpId: 'stroke-2' }])
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('dependent_work')
   })
   it('allows undoing an empty folder after undoing its own child', async () => {

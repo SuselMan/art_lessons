@@ -127,7 +127,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
             onProtectedRedo(op.targetOpId, result.reason)) return
           else if (!result.ok && op.type === 'layer_clear' && views.activeId === id) notifyClearRejected(result.reason === 'stale_clear')
           else if (!result.ok) console.warn('Assignment operation refused', result.reason)
-        })
+        }, () => views.visibleSeq)
       outboxes.set(id, outbox)
 
       const load = async () => {

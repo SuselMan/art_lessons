@@ -547,6 +547,8 @@ export const en = {
   'room.redoDeleteDenied': 'Cannot repeat deletion. Other actions depend on this layer.',
   'room.undoPeerWork': 'Cannot undo layer creation. Other participants have worked on this layer.',
   'room.undoDependentWork': 'Cannot undo creation. Other layers or actions depend on it.',
+  'room.dryChanged': 'Could not dry the paper. Check the changes on the canvas and try again.',
+  'room.noteChanged': 'This note has changed. Check the latest version before trying again.',
   'room.staleClear': 'Layer not cleared. Check the latest drawing and choose “Clear layer” again.',
   'room.clearDenied': 'Cannot clear this layer. Check access and whether the layer still exists.',
   'room.historyExpired': 'This stroke is too old to undo or redo.',
@@ -759,6 +761,9 @@ export const en = {
   // kept and will go out later is ConnectionBanner's line, and repeating it
   // here in two words would be a promise too short to be believed.
   'room.sync.offline': 'No connection',
+  'room.connection.held': 'Conflicting changes kept on this device ({n}).',
+  'room.connection.separate': 'Move to new layers',
+  'room.connection.export': 'Download JSON',
   'room.connection.stalled': {
     one: '{n} stroke could not be sent yet — it is kept on this device and will be retried.',
     other: '{n} strokes could not be sent yet — they are kept on this device and will be retried.',

@@ -4,7 +4,7 @@ import { board, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
 import { doneOperationsFromHistory } from './src/engine'
 import { reconnectPair } from './conflict-queue.testFixture'
 import { gate } from './conflict-historyGate.testFixture'
-import { add, annotations, background, checkEffects, dry, folder, gap, layerId,
+import { add, annotations, background, checkEffects, dry, folder, layerId,
   locks, note, notes, request, rule, times, tree } from './conflict-cases.testFixture'
 
 const undo = 'operation_undo'
@@ -57,8 +57,7 @@ for (const type of [undo, redo] as const) {
           }
           result = await reconnectPair(gate, base, a, b, elapsed)
         })
-        const test = stop && (notes.includes(peer) || peer === locks[1]) ? gap : it
-        test(key + ' История · допуск и эффект команды с указанной целью', () => {
+        it(key + ' История · допуск и эффект команды с указанной целью', () => {
           const { log, reason } = result
           expect(log.slice(base.length).map(op => op.id)).toEqual(stop ? [a.id] : [a.id, b.id])
           if (!stop) expect(reason).toBeNull()

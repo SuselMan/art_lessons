@@ -28,6 +28,7 @@ function setup() {
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
     resolveTransformCommit: vi.fn(),
+    onReviewRejected: vi.fn(),
     setLostWork: vi.fn(), onSourceRejected: vi.fn(), onProtectedUndo: vi.fn(), onClearRejected: vi.fn(), onDeleteRejected: vi.fn(), onProtectedRedo: vi.fn(),
   }
   return { deps, ...createOutboxVerdicts(deps) }
@@ -161,5 +162,15 @@ it('reports a refused move without starting pixel recovery or rolling back anoth
     parentId: null, index: 0, beforeId: null, visibleSeq: 2 }, { ok: false, reason: 'stale_move' })
   expect(deps.onSourceRejected).toHaveBeenCalledWith('layer_move', 'stale_move')
   expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.setLostWork).not.toHaveBeenCalled()
+})
+
+it('explains skipped drying and note deletion without claiming drawing loss', () => {
+  const { deps, onSettled } = setup()
+  const base = { userId: 'me', timestamp: 0 }
+  onSettled({ ...base, id: 'dry', type: 'paper_dry' }, { ok: false, reason: 'stale_source' })
+  onSettled({ ...base, id: 'del', type: 'annotation_delete', annotationIds: ['n'] }, { ok: false, reason: 'target_gone' })
+  expect(deps.onReviewRejected.mock.calls).toEqual([['paper_dry'], ['annotation_delete']])
+  expect(deps.discardOperation).toHaveBeenCalledTimes(2)
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })

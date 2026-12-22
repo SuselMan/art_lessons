@@ -7,7 +7,6 @@ import { operationRejectReason } from '../server/src/rooms/operationGate'
 import { Outbox } from './src/pages/Room/net/outbox'
 import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
 
-const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 
 async function reconnect(peer: Operation, local: Operation, elapsed: number) {
   let online = false
@@ -50,9 +49,17 @@ for (const [peer, local] of pairs) {
     const short = elapsed === 60000
     let result: Awaited<ReturnType<typeof reconnect>>
     beforeAll(async () => { result = await reconnect(peer, local, elapsed) })
-    const test = short ? it : gap
-    test(`[${short ? 'short' : 'long'} ${peer.type} ${local.type}] Очередь и сервер · публикация через ${elapsed} мс`, () => {
+    it(`[${short ? 'short' : 'long'} ${peer.type} ${local.type}] Очередь и сервер · публикация через ${elapsed} мс`, () => {
       expect(result).toEqual(short ? { ids: [peer.id, local.id], pending: 0 } : { ids: [peer.id], pending: 1 })
     })
   }
 }
+
+it('accepts a long reconnect after my own stroke or a peer stroke on another layer', async () => {
+  const local = stamp(paints[0], 'B')
+  const peer = stamp(paints[0], 'A', 1)
+  if (peer.type !== 'stroke') throw Error('Expected stroke')
+  for (const prior of [{ ...peer, userId: 'B' }, { ...peer, layerId: 'other' }]) {
+    expect(operationRejectReason(board([prior]), lesson, 'B', { ...local, reviewedSeq: 0, longReconnect: true })).toBeNull()
+  }
+})

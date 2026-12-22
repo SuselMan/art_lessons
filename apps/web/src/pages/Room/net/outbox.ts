@@ -1,5 +1,5 @@
-import { isTransientReject } from '@grafetto/shared'
-import type { Operation, SendResult } from '@grafetto/shared'
+import { isTransientReject, paintedLayerIds } from '@grafetto/shared'
+import type { Operation, RejectReason, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
 import { recoveryQueue, type Recovery } from './recoveryQueue'
 import type { OutboxEntry, OutboxStorage } from './outboxStorage'
@@ -23,7 +23,16 @@ const MAX_CONCURRENT_SENDS = 2
 // in the background; losing the drawing instead would be the worse failure.
 const MAX_ATTEMPTS = 12
 
+function shouldRetain(op: Operation, reason: RejectReason): boolean {
+  if (op.type === 'annotation_update' || op.type === 'annotation_add') return true
+  if (op.type === 'layer_add' || op.type === 'folder_add') return reason === 'target_gone'
+  return paintedLayerIds(op).length > 0 && ['target_gone', 'layer_locked', 'layer_owner_locked',
+    'room_frozen', 'participant_frozen', 'room_closed', 'stale_source'].includes(reason)
+}
+
 export interface OutboxDeps {
+  retainRejected?: boolean
+  visibleSeq?: () => number
   recovery?: Recovery
   storage: OutboxStorage
   // (#358) The room this queue belongs to. One Outbox serves exactly one
@@ -85,6 +94,12 @@ export interface OutboxDeps {
  *  duplicate send just comes back `{ ok: true, duplicate: true }` instead
  *  of needing its own client-side guard. */
 export class Outbox {
+  private readonly retainRejected: boolean
+  private readonly visibleSeq?: () => number
+  private disconnectedAt?: number
+
+  noteDisconnect() { this.disconnectedAt ??= this.now() }
+
   private readonly storage: OutboxStorage
   private readonly roomId: string
   private readonly send: (op: Operation) => Promise<SendResult>
@@ -128,13 +143,18 @@ export class Outbox {
   private readonly successors = new Map<string, string>()
 
   constructor(deps: OutboxDeps) {
+    this.retainRejected = !!deps.recovery || !!deps.retainRejected
+    this.visibleSeq = deps.visibleSeq
     this.storage = deps.storage
     this.recovery = deps.recovery
     if (deps.recovery) this.batch = recoveryQueue(deps.recovery, deps.storage,
       () => !this.disposed && (this.canSend?.() ?? true),
       (sources, next) => {
         if (this.disposed) return
-        for (const source of sources) this.pending.delete(source.op.id)
+        for (const source of sources) {
+          this.pending.delete(source.op.id)
+          this.stalled.delete(source.op.id)
+        }
         if (!next.length) { void this.resendAll(); return }
         for (const entry of next) this.pending.set(entry.op.id, entry)
         this.onPendingChange?.(this.pending.size, this.stalled.size)
@@ -163,8 +183,26 @@ export class Outbox {
     return false
   }
 
-  /** How many operations are queued but not yet confirmed, and how many of
-   *  those have stopped retrying on their own (#201). */
+  // Read only entries belonging to the current author, even on a shared device.
+  heldChanges() {
+    const author = this.recovery?.author()
+    const entries = [...this.stalled].map(id => this.pending.get(id))
+      .filter((e): e is OutboxEntry => !!e?.heldReason && !!author && e.op.userId === author)
+    const canSeparate = entries.length > 0 && entries.every(({ op, heldReason }) =>
+      heldReason === 'stale_source' && op.longReconnect && isRecoverableContentOp(op) &&
+      (op.type !== 'stroke' || !['eraser', 'smudge', 'watercolor'].includes(op.tool)))
+    return { entries, canSeparate }
+  }
+
+  separateHeldChanges() {
+    if (this.disposed || this.canSend?.() === false || this.disconnectedAt !== undefined) return
+    const { entries, canSeparate } = this.heldChanges()
+    if (!canSeparate) return
+    for (const entry of entries) {
+      if (isRecoverableContentOp(entry.op)) this.batch?.add(entry, entry.op)
+    }
+  }
+
   get pendingCount(): number { return this.pending.size }
   get stalledCount(): number { return this.stalled.size }
 
@@ -245,7 +283,11 @@ export class Outbox {
   async enqueue(op: Operation): Promise<void> {
     if (this.disposed) return
     if (this.durableWrites.has(op.id)) throw new Error('outbox: durable operation already being written')
-    const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: this.now() }
+    if (this.visibleSeq && op.reviewedSeq === undefined) op = { ...op, reviewedSeq: this.visibleSeq() }
+    const now = this.now()
+    const disconnectedAt = this.disconnectedAt ?? (this.canSend && !this.canSend() ? now : undefined)
+    const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: now,
+      ...(disconnectedAt === undefined ? {} : { disconnectedAt }) }
     this.pending.set(op.id, entry)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     await this.persist(entry)
@@ -351,7 +393,7 @@ export class Outbox {
       for (const entry of persisted) {
         if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
           this.pending.set(entry.op.id, entry)
-          if (entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+          if (entry.heldReason || entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
         }
       }
     } catch (err) {
@@ -376,11 +418,19 @@ export class Outbox {
     // Re-arms anything that gave up: a reconnect (or a completed join) is
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
+    const rejoined = !this.canSend || this.canSend()
+    const now = this.now()
     for (const entry of this.pending.values()) {
-      if (entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
+      const since = entry.disconnectedAt ?? this.disconnectedAt
+      if (rejoined && since !== undefined && now - since > 60_000 && !entry.recovery &&
+          isRecoverableContentOp(entry.op)) {
+        entry.op = { ...entry.op, longReconnect: true }
+      }
+      if (entry.heldReason || entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
       else entry.attempts = 0
     }
     this.onPendingChange?.(this.pending.size, this.stalled.size)
+    if (rejoined) this.disconnectedAt = undefined
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
 
@@ -410,14 +460,14 @@ export class Outbox {
    *  yet — entries stay in `waiting`, and the resendAll that follows a
    *  successful join releases them. */
   private pump(): void {
-    if (this.disposed) return
+    if (this.disposed || this.disconnectedAt !== undefined) return
     while (this.inFlight.size < MAX_CONCURRENT_SENDS && this.waiting.length > 0) {
       if (this.canSend && !this.canSend()) return
       const opId = this.waiting.shift()!
       const entry = this.pending.get(opId)
       if (!entry || this.inFlight.has(opId) || this.stalled.has(opId)) continue
       if (entry.recovery) {
-        if (!this.recovery || entry.op.userId !== this.recovery.author() || entry.recovery === 'blocked') {
+        if (entry.heldReason || !this.recovery || entry.op.userId !== this.recovery.author() || entry.recovery === 'blocked') {
           this.stallChain(opId)
           this.onPendingChange?.(this.pending.size, this.stalled.size)
           this.settleIdleWaiters()
@@ -501,9 +551,11 @@ export class Outbox {
           this.settleIdleWaiters()
           return
         }
-        if (!result.ok && entry.op.type !== 'layer_clear' && this.recovery && (entry.recovery === 'replacement' ||
-          (result.reason === 'target_gone' && isRecoverableContentOp(entry.op)))) {
-          const saved: OutboxEntry = { ...entry, recovery: entry.recovery ? 'blocked' : 'source' }
+        if (!result.ok && (entry.recovery === 'replacement' ||
+          (!entry.recovery && (this.retainRejected || entry.op.longReconnect) && shouldRetain(entry.op, result.reason)))) {
+          const automatic = result.reason === 'target_gone' && isRecoverableContentOp(entry.op) && !!this.recovery
+          const saved: OutboxEntry = { ...entry, recovery: entry.recovery ? 'blocked' : 'source',
+            ...(!automatic ? { heldReason: result.reason } : {}) }
           const stored = this.unmirrored.has(opId)
             ? await this.storage.put(saved).then(() => true)
             : await this.storage.replace([entry], [saved])
@@ -517,11 +569,11 @@ export class Outbox {
           this.pending.set(opId, saved)
           if (this.canSend && !this.canSend()) return
           this.onSettled?.(entry.op, result)
-          if (saved.recovery === 'source' && entry.op.userId === this.recovery.author() && isRecoverableContentOp(entry.op)) {
+          if (automatic && saved.recovery === 'source' && entry.op.userId === this.recovery?.author() && isRecoverableContentOp(entry.op)) {
             this.batch?.add(saved, entry.op)
           } else {
             this.stallChain(opId)
-            this.onStalled?.(entry.op)
+            if (!saved.heldReason) this.onStalled?.(entry.op)
             this.onPendingChange?.(this.pending.size, this.stalled.size)
             this.settleIdleWaiters()
           }

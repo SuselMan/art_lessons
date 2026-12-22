@@ -739,8 +739,8 @@ function RoomEditor() {
   )
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
-  const { outbox, outboxRef, outboxState } = useBoardOutbox({
-    boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
+  const { outbox, outboxRef, outboxState, outboxActions } = useBoardOutbox({
+    stream, boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
     recovery,
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
@@ -1757,7 +1757,7 @@ function RoomEditor() {
           closed={{ busy: closedBusy, onReopen: reopenRoom, onTakeCopy: takeRoomCopy }}
           lostWork={lostWork} onUndoLostWork={undoLostWorkRecovery} onDismissLostWork={() => setLostWork(null)}
           toast={uiHidden && viewportToastVisible ? { zoomPercent, angleDeg, onReset: resetZoomAndRotation, onFit: fitCanvas } : null}
-          connection={{ connected, everConnected, pending: outboxState.pending, stalled: outboxState.stalled }}
+          connection={{ connected, everConnected, pending: outboxState.pending, stalled: outboxState.stalled, ...outboxActions }}
         />
 
         {/* (#574) Mounted only while its layer is a paintable layer: if the

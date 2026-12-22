@@ -13,12 +13,15 @@ export interface OutboxEntry {
   // INITIAL_LAYER_ID, so even the alive-id check passed) and painted for
   // everyone there.
   roomId: string
+  disconnectedAt?: number
   attempts: number
   nextRetryAt: number
   // Experimental generator input must remain recoverable after a final reject.
   generatorTerminalReject?: string
   /** Persisted before local history is reconstructed; never send until released. */
   generatorHistoryPending?: true
+  /** User intervention required. A refused edit must never run on an empty replacement. */
+  heldReason?: import('@grafetto/shared').RejectReason
   recovery?: 'source' | 'replacement' | 'blocked'
   after?: string
   report?: { layerNames: string[]; restoredLayerIds: string[] }

@@ -1,3 +1,5 @@
+import { annotationRejection } from './annotationPolicy.js'
+import { needsReview } from '@grafetto/shared'
 import type { StructuralBoard } from './structuralLog.js'
 import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
@@ -10,13 +12,14 @@ import{hasValidRecordedPenOperation}from '@grafetto/shared'
 
 import type { ActiveOperation, Operation, Participant, RejectReason, Room } from '@grafetto/shared'
 import { sourceAppearanceIds, deleteRejection } from './deletePolicy.js'
-import { BACKGROUND_LAYER_ID, canReadSources, canClearLayer, paintTargetAction, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { BACKGROUND_LAYER_ID, canReadSources, canClearLayer, assignmentLayerId, hasValidBrushRandomContext,hasValidBrushSourceContext, hasValidStrokeEndSample, operationLayerIds, operationReadLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 import { canDrawOnBoard } from './lessons.js'
 
 /** What the gate reads off the board an operation targets. */
 export interface GateBoard extends StructuralBoard {
   room: Pick<Room, 'boardOwnerId'>
+  operationsById?: ReadonlyMap<string, Operation>
   assignmentFolder?: {
     id: string
     findOperation: (id: string) => Pick<Operation, 'userId'> | undefined
@@ -91,10 +94,9 @@ export function operationRejectReason(
   // both and letting every client's own replay resolve the conflict
   // independently — which could (and did, in the reasoning that led here)
   // resolve differently on different clients.
-  const strokeAction = op.type === 'stroke' && !record.assignmentFolder
-    ? paintTargetAction(record.aliveIds.has(op.layerId) ? 'alive' : record.deletedIds.has(op.layerId) ? 'deleted' : 'pending')
-    : null
-  if (strokeAction === 'recover' || hasMissingAliveTarget(record, op)) return 'target_gone'
+  const targets = requiredTargets(op, record.assignmentFolder?.id)
+  if (targets.some(id => record.deletedIds.has(id)) || (op.type === 'layer_delete' &&
+      op.layerIds.some(id => !record.aliveIds.has(id)))) return 'target_gone'
 
   // (#222) Checked *before* the owner short-circuit below — unlike every
   // other privilege here, closing binds the owner too. The point of a closed
@@ -131,6 +133,23 @@ export function operationRejectReason(
     if (lesson.frozenUserIds.has(userId)) return 'participant_frozen'
     if (ownerLockedTargets(record, op)) return 'layer_owner_locked'
   }
+  if (targets.some(id => !record.aliveIds.has(id))) return 'server_error'
+  if ((op.type === 'layer_add' || op.type === 'folder_add') && op.parentId && targets.length &&
+      !record.structuralLog.some(e => e.op.type === 'folder_add' && e.op.layerId === op.parentId)) return 'invalid_operation'
+  if (op.reviewedSeq !== undefined) {
+    if (!Number.isSafeInteger(op.reviewedSeq) || op.reviewedSeq < 0) return 'invalid_operation'
+    // The dependency at the reviewed cursor may arrive on another connection.
+    if (op.reviewedSeq >= record.nextSeq) return 'server_error'
+  }
+  if (needsReview(op, record.nextSeq, record.operations, record.operationsById)) return 'stale_source'
+  const target = op.type === 'operation_undo' || op.type === 'operation_redo'
+    ? (record.operationsById ? record.operationsById.get(op.targetOpId)
+      : record.operations.find(event => event.id === op.targetOpId)) : undefined
+  const noteReason = annotationRejection(record.operations, op, target)
+  if (noteReason) return noteReason
+  if (op.type === 'operation_undo' || op.type === 'operation_redo') {
+    if (target && !isOwner && ownerLockedTargets(record, target)) return 'layer_owner_locked'
+  }
   if (op.type === 'layer_move') return moveRejection(record, op, userId, isOwner)
   if (op.type === 'layer_merge' || op.type === 'layer_duplicate') {
     const ids = operationReadLayerIds(op)
@@ -155,7 +174,6 @@ export function operationRejectReason(
   if (op.type === 'layer_clear' && !canClearLayer(op.layerId, op.visibleSeq, record.nextSeq, record.operations)) return 'stale_clear'
   // Older clients discard unknown reasons. Reuse an existing transient
   // response so the original ID remains durable while creation is in flight.
-  if (strokeAction === 'wait') return 'server_error'
   return null
 }
 
@@ -221,66 +239,21 @@ function sharedLockedTargets(record: GateBoard, op: Operation): boolean {
   return paintedLayerIds(op).some(id => record.sharedLockedLayerIds.has(id))
 }
 
-/** True if `op` targets an id that can no longer receive it — see
- *  RoomRecord.aliveIds/deletedIds for the two mirrors this reads.
- *
- *  Two classes, deliberately gated against different sets:
- *
- *  1. *Destructive* operations on someone else's reference
- *     (`layer_delete`/`layer_merge`/`layer_duplicate`/`layer_transform`/`layer_clear`) are gated on
- *     `aliveIds`: a target that isn't positively alive must not be acted
- *     on, whatever the reason (#289 §8).
- *  2. *Content-bearing* operations (`image_import`)
- *     are gated on `deletedIds` — a positively-destroyed target only
- *     (#311, revising #289 §4's classification). Ordinary strokes use
- *     paintTargetAction to also handle pending ids.
- *
- *  §4 originally left class 2 ungated on the grounds that it degrades
- *  gracefully client-side (see engine/index.ts's appendOperation, which
- *  revokes rather than crashes). That reasoning holds for a three-second
- *  drop and fails for a long offline stretch: the operations are accepted,
- *  recorded, broadcast, and then quietly evaporate on every client — the
- *  one path by which a user silently loses drawing they already did. The
- *  author can't even be told, since `target_gone` never fires. Rejecting
- *  instead hands the operations back intact so the client can re-target
- *  them onto a fresh layer (#312).
- *
- *  Property-only operations (`layer_opacity`/
- *  `layer_visibility`/`layer_rename`) stay ungated: they carry nothing that
- *  can be lost and are fine as last-write-wins, exactly as §4 classified. */
-function hasMissingAliveTarget(record: GateBoard, op: Operation): boolean {
+// A missing dependency may still be in flight. Never retry a known tombstone.
+// Do not look up the new id of a copy, merge or insertion as an existing target.
+function requiredTargets(op: Operation, folder?: string): string[] {
+  const parent = 'parentId' in op && op.parentId && (!folder || op.parentId !== assignmentLayerId(folder, ''))
+    ? [op.parentId] : []
   switch (op.type) {
-    case 'layer_delete': return op.layerIds.some(id => !record.aliveIds.has(id))
-    case 'layer_merge': return op.sources.some(s => !record.aliveIds.has(s.id))
-    // (#449) Class 1, with `sourceId` in the role a merge's sources play: it is
-    // someone else's reference, and reading a layer that is no longer there
-    // would silently produce an empty copy on every client rather than an
-    // error the author can see. The copy's own `layerId` is new by
-    // construction and is not checked — nothing has created it yet.
-    case 'layer_duplicate': return !record.aliveIds.has(op.sourceId)
-    case 'layer_transform': return op.transforms.some(t => !record.aliveIds.has(t.layerId))
-    // Ordinary strokes use the three-way decision above.
-    case 'stroke': return !!record.assignmentFolder && record.deletedIds.has(op.layerId)
-    case 'layer_clear': return !record.aliveIds.has(op.layerId)
-    case 'image_import':
-    // (#446) Class 2 as well: a selection operation carries content (pixels
-    // moved, erased or pasted) and degrades gracefully client-side, so it is
-    // gated on a positively-destroyed target only, never on "not positively
-    // alive".
-    case 'area_transform':
-    case 'area_clear':
-    case 'area_paste':
-    // (#453) The fill is Class 2 for the same reason: it carries its pixels,
-    // so a client that has not caught up simply paints them late rather than
-    // resolving a reference that has gone.
-    case 'area_fill':
-    // (#525) Class 2 as well: a shape carries everything needed to draw it,
-    // so a client behind on layer structure paints it late rather than
-    // resolving a reference that has gone.
-    case 'shape':
-    // (#574) Class 2: the filter is its own parameters, and a layer that is
-    // gone has nothing left to filter.
-    case 'layer_filter': return record.deletedIds.has(op.layerId)
-    default: return false
+    case 'layer_add':
+    case 'folder_add': return parent
+    case 'layer_duplicate': return [op.sourceId, ...parent]
+    case 'layer_merge': return [...op.sources.map(s => s.id), ...parent]
+    case 'layer_visibility':
+    case 'layer_opacity': return operationLayerIds(op)
+    case 'layer_lock':
+    case 'layer_owner_lock':
+    case 'layer_rename': return [op.layerId]
+    default: return paintedLayerIds(op)
   }
 }

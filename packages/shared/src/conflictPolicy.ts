@@ -124,7 +124,7 @@ export function canDeleteLayers(ids: readonly string[], visibleSeq: number | und
   return ids.length > 0 && reviewedTargets(new Set(ids), 'delete', visibleSeq, nextSeq, operations)
 }
 
-export function canReadSources(ids: readonly string[], visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance: ReadonlySet<string> = new Set(ids)) {
+export function canReadSources(ids: readonly string[], visibleSeq: number | undefined, nextSeq: number, operations: readonly Operation[], appearance?: ReadonlySet<string>) {
   return ids.length > 0 && reviewedTargets(new Set(ids), 'source', visibleSeq, nextSeq, operations, appearance)
 }
 
@@ -149,7 +149,11 @@ function reviewedTargets(ids: Set<string>, mode: 'move' | 'source' | 'delete' | 
     }
     // A folder's opacity or position can change the composite of its descendants.
     if (mode === 'source' && (op.type === 'layer_move' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
-        operationLayerIds(op).some(id => appearance?.has(id))) return false
+        operationLayerIds(op).some(id => (appearance ?? ids).has(id))) return false
+    if ((mode === 'delete' || (mode === 'source' && appearance !== undefined)) &&
+        op.type === 'layer_rename' && ids.has(op.layerId)) return false
+    if (mode === 'delete' && (op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
+        operationLayerIds(op).some(touches)) return false
     if (mode === 'delete' && 'parentId' in op && op.parentId && ids.has(op.parentId)) return false
     if (mode === 'delete' && op.type === 'layer_move' && operationLayerIds(op).some(touches)) return false
     switch (op.type) {
@@ -171,4 +175,33 @@ function reviewedTargets(ids: Set<string>, mode: 'move' | 'source' | 'delete' | 
     }
   }
   return true
+}
+
+// Compare with the last actually displayed board, never the head at retry.
+// Ordinary strokes stay O(1). Only stale edits and long reconnects scan a tail.
+export function needsReview(op: Operation, nextSeq: number, history: readonly Operation[], byId?: ReadonlyMap<string, Operation>): boolean {
+  const dry = op.type === 'paper_dry'
+  const edit = op.type === 'area_clear' || op.type === 'area_transform' ||
+    op.type === 'layer_filter' || op.type === 'layer_transform'
+  if (!dry && !edit && !op.longReconnect) return false
+  const targets = paintedLayerIds(op)
+  if (!dry && !targets.length) return false
+  const seen = op.reviewedSeq ?? 0
+  if (!Number.isSafeInteger(seen) || seen < 0 || seen >= nextSeq) return true
+  const ids = new Set(targets)
+  for (let seq = nextSeq - 1, i = history.length - 1; seq > seen; seq--, i--) {
+    const event = history[i]
+    if (event?.seq !== seq) return true
+    if (event.userId === op.userId) continue
+    if (event.type === 'operation_undo' || event.type === 'operation_redo' || event.type === 'operation_revoke') {
+      byId ??= new Map(history.map(item => [item.id, item]))
+      const target = byId.get(event.targetOpId)
+      if (!target || paintedLayerIds(target).some(id => ids.has(id)) ||
+        (dry && target.type === 'stroke' && target.tool === 'watercolor')) return true
+    }
+    if (dry && event.type === 'stroke' && event.tool === 'watercolor') return true
+    if (event.type === 'paper_dry' && op.type === 'stroke' && op.tool === 'watercolor') return true
+    if (paintedLayerIds(event).some(id => ids.has(id))) return true
+  }
+  return false
 }

@@ -1,3 +1,4 @@
+import styles from './ConnectionBanner.module.css'
 import { openFeedback } from '../../../components/Feedback/openFeedback'
 import { useT } from '../../../i18n'
 import { Notice } from '../../../components/Notice'
@@ -5,7 +6,11 @@ import { connectionNotice, type ConnectionNoticeInput } from '../net/connectionN
 
 /** See ConnectionNoticeInput — the wording lives in connectionNotice.ts, and
  *  the field-by-field reasoning with it. */
-type ConnectionBannerProps = ConnectionNoticeInput
+type ConnectionBannerProps = ConnectionNoticeInput & {
+  held?: number
+  separate?: () => void
+  save?: () => void
+}
 
 /** (#201) Connection state, and — the part that actually matters — how much
  *  drawing is not yet saved.
@@ -32,6 +37,14 @@ type ConnectionBannerProps = ConnectionNoticeInput
 export function ConnectionBanner(props: ConnectionBannerProps): React.JSX.Element | null {
   const t = useT()
   const notice = connectionNotice(props)
+  if (props.connected && props.held && props.save) {
+    return <Notice className={styles.conflict} variant="warning" icon="cloud_sync" role="status"
+      message={t('room.connection.held', { n: props.held })}
+      actions={[
+        ...(props.separate ? [{ label: t('room.connection.separate'), onClick: props.separate }] : []),
+        { label: t('room.connection.export'), onClick: props.save },
+      ]} />
+  }
   if (!notice) return null
 
   return (

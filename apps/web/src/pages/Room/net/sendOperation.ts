@@ -3,6 +3,7 @@ import type { Operation, SendResult } from '@grafetto/shared'
 /** The one socket call the outbox makes. Structural, so a test can hand in a
  *  plain object; the room's typed socket satisfies it as is. */
 export interface OperationEmitter {
+  readonly connected?: boolean
   emit(event: 'operation', op: Operation, ack: (result: SendResult) => void): unknown
 }
 

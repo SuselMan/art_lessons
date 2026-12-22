@@ -44,15 +44,24 @@ export async function checkCreationUndo(roomId: string, record: RoomRecord, chan
   const facts: Alive = { status: 'alive', lastPeerEdit: 0, dependency: 'none' }
   const undoneByAuthor = new Set(record.structuralLog
     .filter(e => e.op.userId === change.userId && e.state !== 'done').map(e => e.op.id))
+  // The resident and SQL portions may arrive in different orders. A copy
+  // made before any paint is independent. A populated copy needs its source
+  // during replay, including pixels subsequently undone by the author.
+  let firstPaint = target.type === 'layer_duplicate' ? effect.since : Infinity
+  let lastCopy = -1
   for (const op of tail) {
+    if (paintedLayerIds(op).includes(id)) firstPaint = Math.min(firstPaint, op.seq!)
+
     // Even an erased or undone stroke may be needed for the peer's Redo.
     if (op.userId !== change.userId && paintedLayerIds(op).includes(id)) {
       facts.lastPeerEdit = Math.max(facts.lastPeerEdit, op.seq!)
     }
     if (op.userId === change.userId && undoneByAuthor.has(op.id)) continue
     if (target.type === 'folder_add' && 'parentId' in op && op.parentId === id) facts.dependency = 'child'
-    if (operationReadLayerIds(op).includes(id)) facts.dependency = 'copy'
+    if (op.type === 'layer_duplicate' && op.sourceId === id) lastCopy = Math.max(lastCopy, op.seq!)
+    else if (operationReadLayerIds(op).includes(id)) facts.dependency = 'copy'
   }
+  if (lastCopy > firstPaint) facts.dependency = 'copy'
   const decision = decideConflict(effect, new Map([[id, facts]]))
   if (decision.action === 'apply') return null
   if (decision.action !== 'reject') return 'server_error'

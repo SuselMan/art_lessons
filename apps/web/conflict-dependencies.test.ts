@@ -5,7 +5,7 @@ import { doneOperationsFromHistory } from './src/engine'
 import { Outbox } from './src/pages/Room/net/outbox'
 import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
 import { gate } from './conflict-historyGate.testFixture'
-import { add, checkEffects, folder, gap, layerId, locks, note, notes, properties, request, rule, times, tree } from './conflict-cases.testFixture'
+import { add, checkEffects, folder, layerId, locks, note, notes, properties, request, rule, times, tree } from './conflict-cases.testFixture'
 
 const base = [stamp({ ...add, layerId: 'lower' }, 'A', 1)]
 const place = { parentId: null, index: 0, visibleSeq: 2 }
@@ -72,6 +72,7 @@ async function deliver(creator: Operation, child: Operation, early: boolean, ela
 for (const [source, children] of cases) for (const draft of children) {
   const creator = request(source, 'A', 1, 'creator')
   const child = request(draft, 'A', 2, 'child')
+  child.reviewedSeq = base.length // The creation is optimistic until its server acknowledgement.
   for (const early of [false, true]) for (const [mode, elapsed] of times) {
     const [a, b] = early ? [child, creator] : [creator, child]
     const key = `[${mode} ${a.type} ${b.type}]`
@@ -82,18 +83,14 @@ for (const [source, children] of cases) for (const draft of children) {
         result = await deliver(creator, child, early, elapsed)
       })
       if (early) {
-        const terminal = ['layer_transform', 'layer_clear', 'layer_duplicate', 'layer_merge', 'operation_undo'].includes(child.type)
-        const inOrder = terminal || child.type === 'stroke' ? it : gap
-        const durable = terminal ? gap : it
-        inOrder(key + ' Сервер · до создания цели зависимая команда не попадает в журнал', () => {
+        it(key + ' Сервер · до создания цели зависимая команда не попадает в журнал', () => {
           expect(result.premature).toBe(false)
         })
-        durable(key + ' Сервер · нет окончательного отказа до создания цели', () => {
+        it(key + ' Сервер · нет окончательного отказа до создания цели', () => {
           expect(result.rejected).toBe(false)
         })
       }
-      const test = early && draft.type !== 'stroke' ? gap : it
-      test(key + ' Зависимость · порядок записи, тот же ID и применение ровно один раз', () => {
+      it(key + ' Зависимость · порядок записи, тот же ID и применение ровно один раз', () => {
         expect(result.waiting).toBe(early)
         expect(result.sent).toEqual(early ? ['child', 'child'] : ['child'])
         expect(result.accepted).toBe(true)

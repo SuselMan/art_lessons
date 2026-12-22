@@ -918,3 +918,35 @@ it('recognizes repeat Undo for the same target until the server verdict', async 
   await flushMicrotasks()
   expect(outbox.hasPendingHistory('layer')).toBe(false)
 })
+
+describe('review after reconnect', () => {
+  it.each([60000, 60001])('measures %i ms from disconnect even for the final stroke and across reload', async elapsed => {
+    let now = 0
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: false, reason: 'stale_source' }))
+    const recovery = { author: () => 'user-a', complete: vi.fn(), plan: vi.fn() }
+    const deps = { storage, roomId: ROOM, send, recovery, now: () => now, visibleSeq: () => 4 }
+    const original = new Outbox(deps)
+    original.noteDisconnect()
+    now = 59000
+    await original.enqueue(op('late'))
+    expect(send).not.toHaveBeenCalled()
+    original.dispose()
+    now = elapsed
+    const next = new Outbox({ ...deps, visibleSeq: () => 9 })
+    await next.resendAll()
+    await next.whenIdle(500)
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ reviewedSeq: 4 }))
+    expect((await storage.getAll(ROOM))[0].op.longReconnect).toBe(elapsed > 60000 ? true : undefined)
+    next.dispose()
+    const restored = new Outbox(deps)
+    await restored.resendAll()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(restored.heldChanges().canSeparate).toBe(elapsed > 60000)
+    recovery.author = () => 'another-user'
+    expect(restored.heldChanges().entries).toEqual([])
+    restored.separateHeldChanges()
+    expect(recovery.plan).not.toHaveBeenCalled()
+    restored.dispose()
+  })
+})

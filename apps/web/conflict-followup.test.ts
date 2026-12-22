@@ -1,5 +1,3 @@
-// Findings from the second audit. Keep setup and positive controls outside
-// it.fails, and remove .fails once the corresponding guarantee is implemented.
 import { beforeAll, expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
 import { createTestEngine, fillStroke, makeAreaClear, makeLayerAdd, readLayerPixels } from './src/engine/testing/engineTestUtils'
@@ -10,7 +8,6 @@ import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
 import { operationRejectReason } from '../server/src/rooms/operationGate'
 import { buildStructuralLog, deriveLayerIds } from '../server/src/rooms/structuralLog'
 
-const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 
 const reason = (ops: Operation[], op: Operation) => {
   const structuralLog = buildStructuralLog(ops)
@@ -35,7 +32,7 @@ beforeAll(() => {
   expect(pixels).toBeDefined()
   survives = !!pixels?.some(v => v > 0)
 })
-gap('[short stroke area_clear] Движок · сохранность пикселей при очистке области', () => expect(survives).toBe(true))
+it('[short stroke area_clear] Движок · сохранность пикселей при очистке области', () => expect(survives).toBe(true))
 
 for (const rejection of ['target_gone', 'layer_locked', 'layer_owner_locked', 'room_frozen', 'participant_frozen', 'room_closed'] as const) {
   let retained: boolean
@@ -55,12 +52,11 @@ for (const rejection of ['target_gone', 'layer_locked', 'layer_owner_locked', 'r
       retained = restored.pendingCount > 0 && (await storage.getAll('room')).some(e => e.op.id === source.id)
     } finally { restored.dispose() }
   })
-  const test = rejection === 'target_gone' ? it : gap
   const source = { target_gone: 'layer_delete', layer_locked: 'layer_lock', layer_owner_locked: 'layer_owner_lock',
     room_frozen: null, participant_frozen: null, room_closed: null }[rejection]
   const title = source ? `[short ${source} stroke] Очередь · сохранность после перезапуска при отказе ${rejection}`
     : '[outside] ' + rejection + ' must preserve rejected work across queue restart'
-  test(title, () => expect(retained).toBe(true))
+  it(title, () => expect(retained).toBe(true))
 }
 
 const addNote: Operation = { type: 'annotation_add', annotationId: 'n', id: 'a', userId: 'A', timestamp: 1,
@@ -69,7 +65,7 @@ const update: Operation = { type: 'annotation_update', annotationId: 'n', id: 'b
 it('note fixture applies in causal order', () => {
   expect(replayAnnotations([addNote, update]).items.n).toMatchObject({ text: 'new' })
 })
-gap('[short annotation_update annotation_add] Заметка · правка пришла раньше создания', () => {
+it('[short annotation_update annotation_add] Заметка · правка пришла раньше создания', () => {
   const blocked = reason([], update)
   if (!blocked) expect(replayAnnotations([update, addNote]).items.n).toMatchObject({ text: 'new' })
   else expect(blocked).toBe('server_error')
@@ -81,7 +77,7 @@ const base = { items: {}, rootOrder: [], activeId: '', selectedIds: [] }
 it('folder fixture holds the child when present', () => {
   expect(replayLayerState(base, [folder, child]).rootOrder).toEqual(['F'])
 })
-gap('[short layer_delete layer_add] Дерево · слой не перемещается в корень', () => {
+it('[short layer_delete layer_add] Дерево · слой не перемещается в корень', () => {
   const ops = [folder, deletion]
   if (!reason(ops, child)) expect(replayLayerState(base, [...ops, child]).rootOrder).not.toContain('child')
   else expect(reason(ops, child)).toBe('target_gone')

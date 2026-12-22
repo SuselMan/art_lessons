@@ -65,7 +65,7 @@ export interface JoinFlowDeps {
   latestKnownSeqRef: RefObject<number>
   lastConfirmedSeqRef: RefObject<number>
   /** Only the two things joining needs: drain after a join, wait before a turn. */
-  outboxRef: RefObject<Pick<Outbox, 'resendAll' | 'whenIdle'>>
+  outboxRef: RefObject<Pick<Outbox, 'resendAll' | 'whenIdle'> & Partial<Pick<Outbox, 'noteDisconnect'>>>
   wantedBoardRef: RefObject<string | null>
   boardIdRef: RefObject<string | null>
   socketBoardRef: RefObject<string | null>

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { OperationDraft } from '@grafetto/shared'
 import { edits, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
 import { reconnectPair } from './conflict-queue.testFixture'
-import { add, admit, background, checkEffects, dry, folder, gap, layerId, locks, note,
+import { add, admit, background, checkEffects, dry, folder, layerId, locks, note,
   notes, properties, request, rule, times, tree } from './conflict-cases.testFixture'
 
 const base = [stamp(add, 'B', 1), stamp(note, 'B', 2), stamp(folder, 'A', 3)]
@@ -57,13 +57,9 @@ for (const a of all) for (const b of all) {
         expect(result.log[base.length]).toMatchObject(first)
         expect(result.reason).not.toBe('invalid_operation')
       })
-      const known = (pixels.includes(a) && edits.includes(b)) || (parentRace && a === remove) ||
-        (notes.includes(a) && notes.includes(b) && stop) || (a.type === 'stroke' && b === dry) ||
-        (a === remove && locks.includes(b))
-      const test = known ? gap : it
       const label = stop ? 'Сервер · вторая команда остановлена, результат первой сохранён'
         : 'Очередь и сервер · обе команды применены в порядке доставки'
-      test(key + ' ' + label, () => {
+      it(key + ' ' + label, () => {
         expect(result.reason !== null).toBe(stop)
         expect(result.log.slice(base.length).map(op => op.id)).toEqual(stop ? [first.id] : [first.id, second.id])
         if (creates.includes(a) && creates.includes(b)) {
@@ -86,7 +82,7 @@ for (const a of all) for (const b of all) {
         })
       }
       if (locks.includes(a) && pixels.includes(b) && stop) {
-        gap(key + ' Очередь · отклонённая правка доступна автору', () => expect(result.retained).toBe(true))
+        it(key + ' Очередь · отклонённая правка доступна автору', () => expect(result.retained).toBe(true))
       }
     })
   }

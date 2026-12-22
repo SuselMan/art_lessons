@@ -10,6 +10,7 @@ export interface OutboxVerdictDeps {
   onClearRejected?: (stale: boolean) => void
   onProtectedUndo?: (id: string, reason: RejectReason) => boolean
   onSourceRejected?: (type: 'layer_merge' | 'layer_duplicate' | 'layer_move', reason: RejectReason) => void
+  onReviewRejected?: (type: 'annotation_delete' | 'paper_dry') => void
   onHistoryExpired?: () => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
@@ -37,7 +38,7 @@ export interface OutboxVerdictDeps {
  *  callbacks with every rule below and no test able to reach them. */
 export function createOutboxVerdicts({
   pendingIdsRef, latestKnownSeqRef, confirmOperation, discardOperation, checkSnapshotBoundary,
-  resolveTransformCommit, setLostWork, onHistoryExpired, onSourceRejected, onProtectedUndo, onProtectedRedo, onDeleteRejected, onClearRejected,
+  resolveTransformCommit, setLostWork, onReviewRejected, onHistoryExpired, onSourceRejected, onProtectedUndo, onProtectedRedo, onDeleteRejected, onClearRejected,
 }: OutboxVerdictDeps): {
   onStalled: (op: Operation) => void
   onSettled: (op: Operation, result: SendResult) => void
@@ -68,7 +69,10 @@ export function createOutboxVerdicts({
           return // Server-gated, never applied or recoverable on another layer.
         }
         if (op.type === 'operation_undo' && onProtectedUndo?.(op.targetOpId, result.reason)) return
-        if (result.reason === 'history_expired') onHistoryExpired?.()
+        const needsNotice = (op.type === 'paper_dry' && result.reason === 'stale_source') ||
+          (op.type === 'annotation_delete' && (result.reason === 'stale_source' || result.reason === 'target_gone'))
+        if (needsNotice) onReviewRejected?.(op.type)
+        else if (result.reason === 'history_expired') onHistoryExpired?.()
         else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user
@@ -89,7 +93,7 @@ export function createOutboxVerdicts({
         // taking the original back first loses nothing.
         discardOperation(op)
         // Recoverable inputs are already owned by the durable board queue.
-        if (result.reason === 'target_gone' && !isRecoverableContentOp(op)) {
+        if (result.reason === 'target_gone' && !needsNotice && !isRecoverableContentOp(op)) {
           setLostWork({ layerNames: [], restoredLayerIds: [] })
         }
         return

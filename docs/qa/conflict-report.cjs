@@ -15,7 +15,6 @@ const files = ['apps/server/src/rooms/conflictMatrix.test.ts', 'apps/web/conflic
   'apps/web/conflict-dependencies.test.ts', 'apps/web/conflict-controls.test.ts']
 const run = spawnSync('pnpm', ['exec','vitest','run',...files,'--maxWorkers=2','--reporter=json'], {
   cwd: path.resolve(__dirname, '../..'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-  env: { ...process.env, GRAFETTO_STRICT_AUDIT: '1' },
 })
 if (run.error) throw run.error
 if (run.stderr) process.stderr.write(run.stderr)
@@ -69,4 +68,7 @@ if (process.argv.includes('--write')) {
     assert(report[mode][key]?.length >= prior[mode][key].length, 'Потерян тест: '+mode+' '+key)
   }
   fs.writeFileSync(htmlPath,next)
-} else assert(html===next,'Результаты изменились. Проверьте расхождения и выполните pnpm conflicts:report')
+} else {
+  assert.equal(results.numFailedTests, 0, 'Есть нарушения правил конфликтов')
+  assert(html===next,'Результаты изменились. Проверьте расхождения и выполните pnpm conflicts:report')
+}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 import type { Operation, OperationDraft } from '@grafetto/shared'
 import { board, lesson, stamp } from '../server/src/rooms/conflict.testFixture'
 import { operationRejectReason } from '../server/src/rooms/operationGate'
@@ -8,7 +8,6 @@ import { replayLayerState } from './src/lib/layers/layers'
 import { replayAnnotations } from './src/lib/annotations/annotations'
 import { reviewDoneOperations } from './src/lib/annotations/reviewHistory'
 
-export const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 export const times = [['short', 60000], ['long', 60001]] as const
 const html = readFileSync(new URL('../../docs/qa/conflict-matrix.html', import.meta.url), 'utf8')
 const model = html.split('<script>')[1].split('const $=')[0]
@@ -43,6 +42,7 @@ export const properties: OperationDraft[] = [
 ]
 export function request(draft: OperationDraft, user: string, head: number, id: string) {
   const op = { ...stamp(draft, user), id }
+  op.reviewedSeq = head
   delete op.seq
   if (op.type === 'layer_transform') op.transforms = [{ ...op.transforms[0], layerId }]
   if ('layerId' in op && op.layerId === 'layer-1') op.layerId = layerId

@@ -1,4 +1,6 @@
 import type { RejectReason } from '@grafetto/shared'
+import type { BoardStream } from './useBoardStream'
+import { visibleBoardSeq } from './useLayerPanelBridge'
 import { isBoardObserver } from './observerMode'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
@@ -25,6 +27,7 @@ export function notifyClearRejected(stale: boolean) {
 }
 
 export interface BoardOutboxDeps {
+  stream: BoardStream
   recovery: Recovery
   /** The board the queue belongs to — or, before the first `room_state`, the
    *  URL id standing in for it. */
@@ -50,7 +53,7 @@ export interface BoardOutboxDeps {
  *
  *  (#493) Out of Room: the queue for the board, its retirement when the board
  *  changes, and the live count the banners report. */
-export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
+export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
   // (#201) Live size of the outbox — how much drawing exists only on this
   // device so far. Mirrored into state (rather than read off the Outbox on
   // render) because the Outbox is not a React store and its changes come
@@ -70,6 +73,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const outbox = useMemo(() => new Outbox({
     recovery,
+    visibleSeq: () => visibleBoardSeq(stream),
     storage: createIndexedDbOutboxStorage(),
     // (#358) Binds this queue to this board, in storage as well as in memory.
     // `boardId` is in the dep list below for the same reason: a queue holding
@@ -90,13 +94,17 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     // for the *lesson* can land after this client has already asked to turn to
     // the teacher's board, and a `resendAll` at that moment would put the
     // first board's leftovers on the second.
-    canSend: () => mounted.current && !isBoardObserver() && hasJoinedRef.current && socketBoardRef.current === boardId,
+    canSend: () => socketRef.current?.connected !== false && mounted.current && !isBoardObserver() && hasJoinedRef.current && socketBoardRef.current === boardId,
     // `onSettled` is the one place a definitive verdict lands, for both
     // dispatch paths (optimistic and confirmation-gated).
     ...createOutboxVerdicts({
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
       resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
       onSourceRejected: notifySourceRejected, onClearRejected: notifyClearRejected, onDeleteRejected: notifyDeleteRejected,
+      onReviewRejected: type => {
+        const key = type === 'paper_dry' ? 'room.dryChanged' : 'room.noteChanged'
+        notifyWarning(translate(useSettingsStore.getState().locale, key), { key })
+      },
       onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
         key: 'history-expired',
       }),
@@ -106,7 +114,7 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     // only ever calls this after a real size change.
     onPendingChange: (pending, stalled) => setOutboxState({ pending, stalled }),
   }), [
-    recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
+    stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
     confirmOperation, discardOperation, resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
   ])
   // (#176) For the socket effect, which must not list `outbox` as a
@@ -142,5 +150,20 @@ export function useBoardOutbox({ recovery, boardId, socketRef, hasJoinedRef, soc
     if (!isBoardObserver()) void outbox.hydrate()
   }, [outbox])
 
-  return { outbox, outboxRef, outboxState }
+  const held = outboxState.stalled ? outbox.heldChanges() : undefined
+  const outboxActions = held?.entries.length ? {
+    held: held.entries.length,
+    separate: held.canSeparate && outboxState.pending === outboxState.stalled ? () => outbox.separateHeldChanges() : undefined,
+    save: () => {
+      const changes = outbox.heldChanges().entries.map(({ op, heldReason }) => ({ op, heldReason }))
+      if (!changes.length) return
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(changes)], { type: 'application/json' }))
+      link.download = 'grafetto-changes.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    },
+  } : undefined
+
+  return { outbox, outboxRef, outboxState, outboxActions }
 }

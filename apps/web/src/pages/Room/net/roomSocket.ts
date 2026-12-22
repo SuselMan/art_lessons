@@ -153,6 +153,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   // Room's render tree.
 
   const handleDisconnect = (reason: string) => {
+    deps.outboxRef.current.noteDisconnect?.()
     onConnectionChange(false)
     revival.noteDisconnect(reason)
   }

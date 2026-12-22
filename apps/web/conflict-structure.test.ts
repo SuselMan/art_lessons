@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Operation, OperationDraft, RejectReason } from '@grafetto/shared'
-import { board, lesson, paints, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
+import { board, lesson, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
 import { operationRejectReason } from '../server/src/rooms/operationGate'
 import { projectTree } from '../server/src/rooms/movePolicy'
 import { parentOf, replayLayerState } from './src/lib/layers/layers'
@@ -8,7 +8,6 @@ import { replayAnnotations } from './src/lib/annotations/annotations'
 import { alphaAt, createTestEngine, fillStroke, readLayerPixels } from './src/engine/testing/engineTestUtils'
 import { reconnectPair } from './conflict-queue.testFixture'
 
-const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 const layerId = 'sky'
 const note: OperationDraft = { type: 'annotation_add', annotationId: 'n',
   shape: { kind: 'text', x: 1, y: 1, color: '#000000', size: 12, text: 'initial' } }
@@ -45,6 +44,7 @@ const other: OperationDraft[] = [
 
 function request(draft: OperationDraft, author: string, repeated: boolean) {
   const op = stamp(draft, author)
+  op.reviewedSeq = visibleSeq
   if (op.type === 'layer_transform') op.transforms = [{ ...op.transforms[0], layerId }]
   else if (pixels.includes(draft) && 'layerId' in op) op.layerId = layerId
   if (op.type === 'layer_clear') op.visibleSeq = visibleSeq
@@ -69,7 +69,7 @@ const oneOf = (op: OperationDraft, ...choices: OperationDraft[]) => choices.incl
 function expected(a: OperationDraft, b: OperationDraft): RejectReason | null {
   if (a === ownerLock && (b === merge || b === move)) return 'layer_owner_locked'
   if (a === move && b === move) return 'stale_move'
-  if (a === merge && (structures.includes(b) || pixels.includes(b) || oneOf(b, rename, opacity, hide, ownerLock, remove))) return 'target_gone'
+  if (a === merge && (structures.includes(b) || pixels.includes(b) || (b.type === 'layer_lock' || oneOf(b, rename, opacity, hide, ownerLock, remove)))) return 'target_gone'
   if (a === remove && b === merge) return 'target_gone'
   if ((b === merge || b === copy) && (pixels.includes(a) || oneOf(a, opacity, hide, move))) return 'stale_source'
   if (a === rename && b === merge) return 'stale_source'
@@ -139,16 +139,13 @@ for (const [a, b] of pairs) {
         result = await reconnectPair(admit, base, first, second, mode === 'short' ? 60000 : 60001)
         checkTree(result.log)
       })
-      const mismatch = (a === merge && oneOf(b, rename, opacity, hide, ownerLock)) || (a === rename && b === merge)
-      const test = mismatch ? gap : it
-      test(key + ' Сервер и дерево · допуск, состав слоёв и папки после подключения', () => {
+      it(key + ' Сервер и дерево · допуск, состав слоёв и папки после подключения', () => {
         const reason = expected(a, b)
         expect(result.reason).toBe(reason)
         expect(result.log.slice(visibleSeq).map(o => o.id)).toEqual(reason ? [first.id] : [first.id, second.id])
       })
       if (a === merge && pixels.includes(b)) {
-        const recovery = paints.includes(b) ? it : gap
-        recovery(key + ' Очередь · сохранность правки исходного слоя до восстановления', () => {
+        it(key + ' Очередь · сохранность правки исходного слоя до восстановления', () => {
           expect(result.retained).toBe(true)
         })
       }

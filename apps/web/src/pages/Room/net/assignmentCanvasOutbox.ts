@@ -9,9 +9,10 @@ export function createAssignmentCanvasOutbox(
   folderId: string,
   getJoinedSocket: () => RoomSocket | null,
   onSettled: (operation: Operation, result: SendResult) => void,
+  visibleSeq?: () => number,
 ) {
   return new Outbox({
-    storage: createIndexedDbOutboxStorage(),
+    retainRejected: true, visibleSeq, storage: createIndexedDbOutboxStorage(),
     roomId: `assignment:${lessonId}:${folderId}`,
     canSend: () => getJoinedSocket()?.connected === true,
     async send(operation) {

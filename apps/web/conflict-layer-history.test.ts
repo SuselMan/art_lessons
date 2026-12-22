@@ -11,7 +11,6 @@ import { reconnectPair } from './conflict-queue.testFixture'
 const rooms = vi.hoisted(() => new Map())
 vi.mock('../server/src/rooms/roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
 vi.mock('../server/src/db/prisma.js', () => ({ prisma: {} }))
-const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 const layerId = 'sky'
 const copy: OperationDraft = { type: 'layer_duplicate', sourceId: layerId, layerId: 'copy', name: 'Copy',
   sourceOpacity: 1, sourceVisible: true, parentId: null, index: 0 }
@@ -51,6 +50,7 @@ for (const type of ['operation_undo','operation_redo','layer_delete'] as const) 
   for (const draft of [...pixels, ...properties, copy]) {
     const pixel = pixels.includes(draft)
     const peer = stamp(draft, 'B')
+    peer.reviewedSeq = base.length
     if (peer.type === 'layer_duplicate') peer.visibleSeq = base.length
     else if (peer.type === 'layer_transform') peer.transforms = [{ ...peer.transforms[0], layerId }]
     else if ('layerId' in peer) peer.layerId = layerId
@@ -67,17 +67,13 @@ for (const type of ['operation_undo','operation_redo','layer_delete'] as const) 
             expect(board([...base, { ...change, seq: base.length + 1 }]).aliveIds.has(layerId)).toBe(false)
             result = await race(base, first, second, elapsed)
           })
-          const staleProperty = properties.includes(draft) && draft.type !== 'layer_move'
-          const blockedCopy = draft === copy && !early && type !== 'layer_delete'
-          const test = blockedCopy || (staleProperty && (early || type === 'layer_delete')) ? gap : it
-          test(key + ' Сервер · решение и наличие слоя после подключения', () => {
+          it(key + ' Сервер · решение и наличие слоя после подключения', () => {
             const reason = early ? 'target_gone' : draft === copy ? null : type === 'layer_delete' ? 'stale_delete' : pixel ? 'peer_work' : null
             if (draft === copy) expect(result.copied).toBe(!early)
             expect({ reason: result.reason, alive: result.alive }).toEqual({ reason, alive: !early && !!reason })
           })
           if (early && pixel) {
-            const recovery = paints.includes(draft) ? it : gap
-            recovery(key + ' Очередь · исходная правка сохранена до восстановления', () => {
+            it(key + ' Очередь · исходная правка сохранена до восстановления', () => {
               expect(result.retained).toBe(true)
             })
           }

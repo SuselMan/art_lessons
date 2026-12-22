@@ -96,7 +96,10 @@ export function resolveDeletedLayerName(
  *  original ordering has already been baked into the sequence these are
  *  emitted in. */
 export function retargetToLayer<T extends ContentOp>(op: T, newLayerId: string, newId: string, now: number): T {
-  return { ...op, id: newId, layerId: newLayerId, timestamp: now }
+  const next = { ...op, id: newId, layerId: newLayerId, timestamp: now }
+  delete next.longReconnect
+  delete next.reviewedSeq
+  return next
 }
 
 /** (#312, #493) The operations that bring lost work back: per dead layer, one

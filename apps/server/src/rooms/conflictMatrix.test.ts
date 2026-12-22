@@ -5,10 +5,9 @@ import { runInNewContext } from 'node:vm'
 import { assignmentLayerId, isTransientReject, type Operation } from '@grafetto/shared'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { operationRejectReason, type GateBoard } from './operationGate.js'
-import { lesson, board, stamp, layerId, paints, edits, pixels } from './conflict.testFixture.js'
+import { lesson, board, stamp, layerId, paints, pixels } from './conflict.testFixture.js'
 import { checkStrokeUndoExpiry } from './strokeUndoExpiry.js'
 
-const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
 
 const page = readFileSync(new URL('../../../../docs/qa/conflict-matrix.html', import.meta.url), 'utf8')
 const model = page.split('<script>')[1].split('const $=')[0]
@@ -24,8 +23,7 @@ for (const first of pixels) {
   for (const second of pixels) {
     const stop = expected(first.type, second.type) === 2
     const reason = operationRejectReason(current, lesson, 'B', stamp(second, 'B'))
-    const test = edits.includes(second) ? gap : it
-    test(`[short ${first.type} ${second.type}] Сервер · допуск второй команды`, () => {
+    it(`[short ${first.type} ${second.type}] Сервер · допуск второй команды`, () => {
       expect(reason !== null).toBe(stop)
     })
   }
@@ -39,7 +37,7 @@ for (const type of ['layer_add', 'folder_add'] as const) {
     expect(expected('layer_delete', type)).toBe(3)
     expect(operationRejectReason(board([folder]), lesson, 'B', child)).toBeNull()
   })
-  gap(`[short layer_delete ${type}] Сервер · создание внутри удалённой папки`, () => {
+  it(`[short layer_delete ${type}] Сервер · создание внутри удалённой папки`, () => {
     expect(operationRejectReason(deleted, lesson, 'B', child)).not.toBeNull()
   })
 }
@@ -63,7 +61,7 @@ for (const draft of pixels) {
     expect(assignment(history).aliveIds.has(id)).toBe(true)
     expect(board([...history, { ...undo, seq: 3 }]).aliveIds.has(id)).toBe(false)
   })
-  gap(`[short ${peer.type} operation_undo] Задание · защита рисунка учителя`, () => {
+  it(`[short ${peer.type} operation_undo] Задание · защита рисунка учителя`, () => {
     expect(operationRejectReason(assignment(history), lesson, 'B', undo)).toBe('peer_work')
   })
 }
@@ -83,8 +81,7 @@ for (const draft of pixels) {
     ? { ...request, transforms: [{ ...request.transforms[0], layerId: 'pending' }] }
     : { ...request, layerId: 'pending' }
   const reason = operationRejectReason(board([]), lesson, 'B', pending)
-  const test = request.type === 'stroke' ? it : gap
-  test(`[short ${draft.type} layer_add] Сервер · ожидание нового слоя`, () => {
+  it(`[short ${draft.type} layer_add] Сервер · ожидание нового слоя`, () => {
     expect(reason !== null && isTransientReject(reason)).toBe(expected(draft.type, 'layer_add') === 4)
   })
 }
@@ -97,7 +94,7 @@ it('wet stroke is admissible and matrix protects it from unseen drying', () => {
   expect(operationRejectReason(board([]), lesson, 'A', wet)).toBeNull()
   expect(expected('stroke', 'paper_dry')).toBe(2)
 })
-gap('[short stroke paper_dry] Сервер · сушка поверх нового мазка', () => {
+it('[short stroke paper_dry] Сервер · сушка поверх нового мазка', () => {
   expect(operationRejectReason(board([wet]), lesson, 'B', dry)).not.toBeNull()
 })
 const note = stamp({ type: 'annotation_add', annotationId: 'n',
@@ -108,8 +105,16 @@ it('note can be deleted before a competing edit', () => {
   expect(operationRejectReason(board([note]), lesson, 'B', remove)).toBeNull()
   expect(expected('annotation_update', 'annotation_delete')).toBe(2)
 })
-gap('[short annotation_update annotation_delete] Сервер · удаление изменённой заметки', () => {
+it('[short annotation_update annotation_delete] Сервер · удаление изменённой заметки', () => {
   expect(operationRejectReason(board([note, edit]), lesson, 'B', remove)).not.toBeNull()
+})
+
+it('allows a reviewed deletion and independent note fields, refuses unseen overwrites', () => {
+  const current = board([note, edit])
+  expect(operationRejectReason(current, lesson, 'B', { ...remove, reviewedSeq: 2 })).toBeNull()
+  const update = stamp({ type: 'annotation_update', annotationId: 'n', patch: { x: 8 } }, 'B')
+  expect(operationRejectReason(current, lesson, 'B', update)).toBeNull()
+  expect(operationRejectReason(current, lesson, 'B', { ...edit, id: 'later', userId: 'B' })).toBe('stale_source')
 })
 
 // A normal board has an additional async gate. Supply the entire recent log
@@ -139,8 +144,7 @@ for (const lock of ['layer_lock', 'layer_owner_lock'] as const) {
       }
       rooms.delete(room)
     })
-    const test = lock === 'layer_lock' ? it : gap
-    test(`[short ${lock} ${type}] Сервер · история своего штриха при блокировке`, () => {
+    it(`[short ${lock} ${type}] Сервер · история своего штриха при блокировке`, () => {
       expect(rejection).toBe(expected(lock, type) === 2 ? 'layer_owner_locked' : null)
     })
   }

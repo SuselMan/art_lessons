@@ -158,6 +158,7 @@ describe('assignment folder operation scope', () => {
   const localLayer = assignmentLayerId('alice', 'layer-1')
   const otherLayer = assignmentLayerId('bob', 'layer-1')
   const folder = board({
+    aliveIds: new Set([localLayer]),
     assignmentFolder: {
       id: 'alice',
       findOperation: id => id === 'student-stroke' ? { userId: STUDENT } : undefined,
@@ -222,7 +223,8 @@ describe('A4: consent belongs to the reviewed layer', () => {
     const evicted = board({ nextSeq: 3, operations: [{ ...other, seq: 2 }] })
     expect(reason(evicted, lesson(), request(0))).toBe('stale_clear')
     expect(reason(evicted, lesson(), request(2))).toBeNull()
-    expect(reason(board({ aliveIds: new Set() }), lesson(), request(0))).toBe('target_gone')
+    expect(reason(board({ aliveIds: new Set() }), lesson(), request(0))).toBe('server_error')
+    expect(reason(board({ aliveIds: new Set(), deletedIds: new Set(['layer-1']) }), lesson(), request(0))).toBe('target_gone')
   })
   it('checks multi-layer transforms and history changes too', () => {
     const transform: Operation = { ...base(OWNER), type: 'layer_transform', seq: 1,

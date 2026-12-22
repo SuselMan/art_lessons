@@ -1,8 +1,8 @@
-import { dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, type Operation, type RejectReason, type StrokeHistoryBase } from '@grafetto/shared'
+import { paintedLayerIds, dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, type Operation, type RejectReason, type StrokeHistoryBase } from '@grafetto/shared'
 
 import { checkCreationUndo } from './creationUndo.js'
 import { prisma } from '../db/prisma.js'
-import { flushRoomWrites, rooms } from './roomRegistry.js'
+import { flushRoomWrites, lessonRecordOf, rooms } from './roomRegistry.js'
 import { historyTargetResolver } from './snapshotReplayLoader.js'
 import { planSnapshotReplay, type SnapshotCandidate } from './snapshotReplayPlan.js'
 
@@ -77,7 +77,10 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
     where: { id: change.targetOpId, roomId }, select: { data: true },
   })
   const target = resident ?? (stored?.data as Operation | undefined)
-  if (!target || target.userId !== change.userId) return 'invalid_operation'
+  if (!target) return 'server_error' // Creation can still be in flight on another connection.
+  if (target.userId !== change.userId) return 'invalid_operation'
+  if (!resident && record.lockedLayerIds?.size && paintedLayerIds(target).some(id => record.lockedLayerIds.has(id)) &&
+      change.userId !== lessonRecordOf(record).room.ownerId) return 'layer_owner_locked'
   // A stored deletion without its structural entry has no trusted restoration boundary.
   if (((change.type === 'operation_redo' && target.type === 'layer_delete') || target.type === 'layer_merge' || target.type === 'layer_move') &&
       !record.structuralLog.some(entry => entry.op.id === target.id)) return 'history_expired'

@@ -795,6 +795,7 @@ describe('isOperationAllowed', () => {
     joinRoom(roomId, 'student-1', 'Alice', sock('student-1'))
     setLayerOwnerLocked(roomId, 'layer-locked', true)
 
+    for (const layerId of ['layer-locked', 'layer-open', 'layer-other']) updateAliveIds(roomId, layerAdd({ layerId }))
     const mass = layerVisibility({ userId: 'student-1', layerId: undefined, layerIds: ['layer-open', 'layer-locked'] })
     expect(isOperationAllowed(roomId, 'student-1', mass)).toBe(false)
 
@@ -821,6 +822,7 @@ describe('isOperationAllowed', () => {
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     setLayerOwnerLocked(roomId, 'layer-locked', true)
 
+    updateAliveIds(roomId, layerAdd({ layerId: 'layer-locked' }))
     const mass = layerVisibility({ userId: 'owner-1', layerId: undefined, layerIds: ['layer-locked'] })
     expect(isOperationAllowed(roomId, 'owner-1', mass)).toBe(true)
   })
@@ -1260,12 +1262,12 @@ describe('getOperationRejectReason — target_gone', () => {
     expect(getOperationRejectReason(roomId, 'owner-1', layerDuplicate({ sourceId: INITIAL_LAYER_ID }))).toBeNull()
   })
 
-  it('rejects layer_transform targeting an id that does not exist', () => {
+  it('waits for layer_transform targeting an id that has not arrived', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
 
     const transform = layerTransform({ transforms: [{ layerId: 'never-added', matrix: [1, 0, 0, 1, 0, 0] }] })
-    expect(getOperationRejectReason(roomId, 'owner-1', transform)).toBe('target_gone')
+    expect(getOperationRejectReason(roomId, 'owner-1', transform)).toBe('server_error')
   })
 
   it('rejects target_gone even for the room owner — existence is not a privilege', () => {
@@ -1287,14 +1289,13 @@ describe('getOperationRejectReason — target_gone', () => {
     expect(getOperationRejectReason(roomId, 'student-1', late)).toBeNull()
   })
 
-  it('does not gate property-only operations on a deleted layer', () => {
+  it('refuses property-only operations on a deleted layer', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     updateAliveIds(roomId, layerAdd({ layerId: 'layer-x' }))
     updateAliveIds(roomId, layerDelete({ layerIds: ['layer-x'] }))
 
-    // Carries nothing that can be lost — fine as last-write-wins (#289 §4).
-    expect(getOperationRejectReason(roomId, 'owner-1', layerVisibility({ layerId: 'layer-x' }))).toBeNull()
+    expect(getOperationRejectReason(roomId, 'owner-1', layerVisibility({ layerId: 'layer-x' }))).toBe('target_gone')
   })
 
   // (#311) The scenario this whole gate exists for: drawn offline onto a
