@@ -616,3 +616,51 @@
 .preparingCard .cardLink:hover {
   background: transparent;
 }
+
+/* ── offline list ─────────────────────────────────────────────────────── */
+
+/* A card this device cannot open. Dimmed, but still readable — the reader
+   has to be able to tell "there is a project, and it is not here" from
+   "there is no project". */
+.cardUnavailable {
+  opacity: 0.62;
+}
+
+.cardUnavailable .cardLink {
+  cursor: default;
+}
+
+/* The two facts an offline card may carry, in the same shape as the closed
+   badge: one more line in the meta row, icon carrying the meaning. */
+.pendingBadge,
+.unavailableBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pendingBadge :global(.material-symbols-outlined),
+.unavailableBadge :global(.material-symbols-outlined) {
+  font-size: 14px;
+}
+
+.unavailableBadge {
+  color: var(--color-warning);
+}
+
+/* What the offline list says above itself: these are this device's own
+   projects, not the server's. */
+.offlineBanner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  color: var(--color-text-dim);
+}
+
+.offlineBanner :global(.material-symbols-outlined) {
+  font-size: 18px;
+}

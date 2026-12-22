@@ -299,6 +299,14 @@ export const en = {
   'lessons.empty': "You don't have any projects yet.",
   'lessons.folderEmpty': 'This folder is empty.',
   'lessons.preparingRoom': 'Preparing room',
+  // The offline list: this device's own projects, shown when there is no
+  // server to ask.
+  'lessons.offlineBanner': 'No connection — showing the projects saved on this device',
+  'lessons.offlineUnavailable': 'Unavailable without internet',
+  'lessons.offlinePending': 'Waiting to sync',
+  'lessons.offlineEmpty': 'No projects are saved on this device yet.',
+  'lessons.offlineCreate': 'New project',
+  'lessons.offlineSearch': 'Search needs a connection',
   'lessons.forkAndOpen': 'Make a copy and open',
   'lessons.fork': 'Make a copy',
   // The copy lands next to the original, so it needs a name that tells the

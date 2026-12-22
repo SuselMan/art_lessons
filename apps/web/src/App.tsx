@@ -85,7 +85,12 @@ function AppHome() {
 
 function LessonsEntry() {
   const { me } = useAuth()
-  return navigator.onLine && me ? <MyLessons /> : <CreateRoom />
+  // Without a network there is no server-side list to show, but this device
+  // has one of its own — so the list takes over from the create page, for a
+  // guest exactly as for an account holder. Online, a guest still gets the
+  // create page.
+  if (!navigator.onLine) return <MyLessons />
+  return me ? <MyLessons /> : <CreateRoom />
 }
 
 export function App() {

@@ -14,8 +14,10 @@ import {
   ApiError, apiPath, createFolder, deleteFolder, deleteRoom, forkRoom, leaveRoom, listRoomsAt, moveFolder, moveRoomToFolder, renameFolder, renameRoom, searchRooms, setRoomClosed,
 } from '../../lib/api/api'
 import { isLoggedIn, useAuth } from '../../lib/api/authState'
+import { localAuthor } from '../../lib/browser/localAuthor'
 import { RoomLoadingOverlay } from '../Room/status/RoomLoadingOverlay'
 import { preloadRoomPage } from '../Room/roomChunk'
+import { localRoomCards } from '../Room/net/localBoard'
 import { useShareRoom } from '../../components/RoomAccessControl/useShareRoom'
 import { notifyError } from '../../stores/noticeStore'
 import { useSettingsStore, type LessonsView } from '../../stores/settingsStore'
@@ -29,6 +31,10 @@ import { MoveToDialog } from '../../components/MoveToDialog'
 import { Modal } from '../../components/Modal'
 import { RoomAccessControl } from '../../components/RoomAccessControl'
 import { EmptyState, ErrorState } from '../../components/ListState'
+import {
+  mergeOfflineCards, readLessonCards, saveLessonCards,
+  type LessonCardMeta, type LocalRoomCard, type OfflineLessonCard,
+} from './offlineLessons'
 import styles from './MyLessons.module.css'
 import type { IconName } from '../../icons/iconNames'
 
@@ -165,13 +171,27 @@ interface RoomCardProps {
 function CardThumbnail({ room }: { room: Room }) {
   const boardId = room.activeBoardId ?? room.id
   const onOwnBoard = boardId === room.id
-  const [failed, setFailed] = useState(false)
   const version = room.thumbnailUpdatedAt ?? room.createdAt
-  // `v=` is pure cache-busting for when a new thumbnail is uploaded (#210) —
-  // the same id would otherwise keep serving a stale browser-cached image
-  // forever since the URL never changes.
-  const wantsPicture = !failed && (!onOwnBoard || room.thumbnailUpdatedAt !== undefined)
-  return wantsPicture ? (
+  const wantsPicture = !onOwnBoard || room.thumbnailUpdatedAt !== undefined
+  return <ThumbnailImage boardId={boardId} version={version} enabled={wantsPicture} />
+}
+
+/** The picture itself, shared with the offline cards.
+ *
+ *  Same URL, same `v=` cache-busting key — so a card that was seen online
+ *  asks for the very same address offline and the browser may serve it from
+ *  its own cache. When it cannot (never baked, or the bytes are gone), the
+ *  placeholder is the honest answer. */
+function ThumbnailImage({ boardId, version, enabled = true }: { boardId: string; version: string; enabled?: boolean }) {
+  const [failed, setFailed] = useState(false)
+  if (!enabled || failed) {
+    return (
+      <div className={styles.cardThumbnailPlaceholder}>
+        <Icon name="image_not_supported" />
+      </div>
+    )
+  }
+  return (
     <img
       className={styles.cardThumbnail}
       src={apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: boardId }, query: { v: version } })}
@@ -180,10 +200,6 @@ function CardThumbnail({ room }: { room: Room }) {
       draggable={false}
       onError={() => setFailed(true)}
     />
-  ) : (
-    <div className={styles.cardThumbnailPlaceholder}>
-      <Icon name="image_not_supported" />
-    </div>
   )
 }
 
@@ -469,6 +485,165 @@ function ViewToggle({ t, view, onChange }: {
   )
 }
 
+/** Whether this device believes it has a network right now.
+ *
+ *  `navigator.onLine` alone is a snapshot; a connection that drops while the
+ *  page is open has to be noticed, or the list keeps pretending it is live. */
+function useOnlineStatus(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+  return online
+}
+
+/** A card of the offline list.
+ *
+ *  A room this device can replay opens at `/room/:id` — the same address as
+ *  online, because the room page is what reads the local board. A room it
+ *  cannot replay is dimmed and says so in words: "unavailable without
+ *  internet" is a fact about the network, not about the room, and a reader
+ *  has to be able to tell those two apart. A room with local changes still
+ *  waiting for the server says so too — it opens, and it says what it is
+ *  waiting for. */
+function OfflineRoomCard({ t, locale, view, card }: {
+  t: TFunction
+  locale: string
+  view: LessonsView
+  card: OfflineLessonCard
+}) {
+  const boardId = card.activeBoardId ?? card.id
+  const version = card.thumbnailUpdatedAt ?? card.createdAt
+  const body = (
+    <>
+      <ThumbnailImage boardId={boardId} version={version} enabled={card.thumbnailUpdatedAt !== undefined} />
+      <div className={styles.cardText}>
+        <div className={styles.cardName}>{card.name}</div>
+        <div className={styles.cardMeta}>
+          <span>{formatDate(card.createdAt, locale)}</span>
+          {card.ownerName && (
+            <>
+              <span className={styles.dot}>·</span>
+              <span>{card.ownerName}</span>
+            </>
+          )}
+          {card.closedAt && (
+            <>
+              <span className={styles.dot}>·</span>
+              <span className={styles.closedBadge}>
+                <Icon name="lock" />
+                {t('lessons.closedBadge')}
+              </span>
+            </>
+          )}
+          {card.pending && (
+            <>
+              <span className={styles.dot}>·</span>
+              <span className={styles.pendingBadge}>
+                <Icon name="cloud_sync" />
+                {t('lessons.offlinePending')}
+              </span>
+            </>
+          )}
+          {!card.available && (
+            <>
+              <span className={styles.dot}>·</span>
+              <span className={styles.unavailableBadge}>
+                <Icon name="cloud_off" />
+                {t('lessons.offlineUnavailable')}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  )
+  return (
+    <div className={clsx(styles.card, view === 'list' && styles.cardListItem, !card.available && styles.cardUnavailable)}>
+      {card.available ? (
+        <Link className={styles.cardLink} to={`/room/${card.id}`} draggable={false}>{body}</Link>
+      ) : (
+        // Not a link: there is nowhere to go. The card says why.
+        <div className={styles.cardLink} aria-disabled="true">{body}</div>
+      )}
+    </div>
+  )
+}
+
+/** The list as it stands without a server.
+ *
+ *  Everything that needs the network is here, but switched off: the search
+ *  box, the folder button. The card list itself is not a network action —
+ *  it is what this device already has — so it stays. The one action offered
+ *  is creating a project, which works offline (it is created here and
+ *  synced later). */
+function OfflineLessonsView({ t, locale, view, onViewChange, cards, loadError, onRetry }: {
+  t: TFunction
+  locale: string
+  view: LessonsView
+  onViewChange: (view: LessonsView) => void
+  cards: OfflineLessonCard[]
+  loadError: string | null
+  onRetry: () => void
+}) {
+  return (
+    <div className={styles.page}>
+      <AppHeader />
+
+      <div className={styles.offlineBanner} role="status">
+        <Icon name="cloud_off" />
+        <span>{t('lessons.offlineBanner')}</span>
+      </div>
+
+      <div className={styles.titleRow}>
+        <div className={styles.searchRow}>
+          <TextInput
+            icon="search"
+            type="search"
+            placeholder={t('lessons.offlineSearch')}
+            value=""
+            onChange={() => undefined}
+            disabled
+            aria-label={t('lessons.searchLabel')}
+          />
+        </div>
+        <ViewToggle t={t} view={view} onChange={onViewChange} />
+        <Link className={styles.newRoomLink} aria-label={t('lessons.offlineCreate')} to="/create">
+          <Icon name="add" />
+          <span className={styles.newRoomLabel}>{t('lessons.offlineCreate')}</span>
+        </Link>
+      </div>
+
+      <div className={styles.toolbar}>
+        <button type="button" className={styles.newFolderButton} disabled>
+          <Icon name="create_new_folder" />
+          {t('lessons.newFolder')}
+        </button>
+      </div>
+
+      {loadError && <ErrorState message={loadError} onRetry={onRetry} />}
+
+      <section className={styles.section}>
+        {cards.length === 0 ? (
+          <EmptyState icon="folder_open" message={t('lessons.offlineEmpty')} />
+        ) : (
+          <div className={view === 'list' ? styles.list : styles.grid}>
+            {cards.map(card => (
+              <OfflineRoomCard key={card.id} t={t} locale={locale} view={view} card={card} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
 export function MyLessons() {
   const navigate = useNavigate()
   const [openingCopy, setOpeningCopy] = useState(false)
@@ -478,6 +653,13 @@ export function MyLessons() {
   const setView = useSettingsStore(s => s.setLessonsView)
   const { me, loading: authLoading } = useAuth()
   const loggedIn = isLoggedIn(me)
+  // Whether this device has a network right now — the difference between the
+  // live list and the one this device already holds.
+  const online = useOnlineStatus()
+  // The two halves of the offline list: the metadata of the last list that
+  // loaded, and the boards this device holds.
+  const [savedCards, setSavedCards] = useState<LessonCardMeta[]>([])
+  const [localCards, setLocalCards] = useState<LocalRoomCard[]>([])
   const shareRoom = useShareRoom()
   const { confirm } = useConfirmDialog()
   const [pendingCopies, setPendingCopies] = useState<PendingCopy[]>([])
@@ -680,8 +862,63 @@ export function MyLessons() {
     onError: () => notifyFailure(t('lessons.error.createFolder'), 'create-folder'),
   })
 
-  if (authLoading) return null
-  if (!loggedIn) return <Navigate to="/login" replace />
+  // The boards this device holds. Re-read whenever the network state
+  // changes: a card that was waiting for the server stops waiting once the
+  // server is reachable again.
+  useEffect(() => {
+    let active = true
+    const author = localAuthor()
+    if (!author) {
+      setLocalCards([])
+      return
+    }
+    localRoomCards(author)
+      .then(cards => { if (active) setLocalCards(cards) })
+      .catch(() => { if (active) setLocalCards([]) })
+    return () => { active = false }
+  }, [online])
+
+  // The metadata kept for the offline list, read back on every visit — it
+  // is the only thing that knows what the projects are called when there is
+  // no server to ask.
+  useEffect(() => {
+    const author = localAuthor()
+    setSavedCards(author ? readLessonCards(author) : [])
+    // `me` is in the dependency because the author changes with the account:
+    // one device, two accounts, two lists.
+  }, [me?.userId])
+
+  // A list that loaded successfully is worth keeping — offline it is the
+  // only description of the projects this device has. Only the metadata a
+  // card needs is kept: no password, no invites, no way into anything.
+  useEffect(() => {
+    if (!data || data.rooms.length === 0) return
+    const author = localAuthor()
+    if (!author) return
+    setSavedCards(saveLessonCards(author, data.rooms))
+  }, [data])
+
+  // No network — or a list that could not load — and the page shows what is
+  // on this device instead of an error and nothing else.
+  const offlineMode = !online || loadFailed
+
+  if (authLoading && !offlineMode) return null
+  // Offline there is a list to show even to a guest: it is this device's
+  // own, not the server's.
+  if (!loggedIn && !offlineMode) return <Navigate to="/login" replace />
+  if (offlineMode) {
+    return (
+      <OfflineLessonsView
+        t={t}
+        locale={locale}
+        view={view}
+        onViewChange={setView}
+        cards={mergeOfflineCards(savedCards, localCards)}
+        loadError={loadFailed ? t('lessons.error.load') : null}
+        onRetry={() => refetch()}
+      />
+    )
+  }
 
   function openFolder(folder: { id: string; name: string }) {
     setPath(p => [...p, folder])

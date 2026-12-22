@@ -259,6 +259,14 @@ export const ru: Dictionary = {
   'lessons.empty': 'У вас пока нет ни одного проекта.',
   'lessons.folderEmpty': 'Папка пуста.',
   'lessons.preparingRoom': 'Подготавливаем комнату',
+  // Офлайн-список: проекты, сохранённые на этом устройстве, — когда сервера
+  // нет.
+  'lessons.offlineBanner': 'Нет соединения — показываем проекты, сохранённые на этом устройстве',
+  'lessons.offlineUnavailable': 'Недоступно без интернета',
+  'lessons.offlinePending': 'Ожидает синхронизации',
+  'lessons.offlineEmpty': 'На этом устройстве пока нет сохранённых проектов.',
+  'lessons.offlineCreate': 'Новый проект',
+  'lessons.offlineSearch': 'Для поиска нужен интернет',
   'lessons.forkAndOpen': 'Сделать копию и открыть',
   'lessons.fork': 'Сделать копию',
   'lessons.forkedName': '{name} — копия',
