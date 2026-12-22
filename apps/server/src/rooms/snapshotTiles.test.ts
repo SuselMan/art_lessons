@@ -34,6 +34,11 @@ it.skipIf(!process.env.SNAPSHOT_TEST_SCHEMA)('publishes atomically, isolates boa
   expect(scope.name).toMatch(/^qa_tile_[0-9]+$/)
   const tile = frame(-128)
   const initial = new Map([['layer',encode([tile])]])
+  // Force a failure in the last statement, after the manifest and links.
+  await prisma.$executeRaw`ALTER TABLE "RoomLayerState" ADD CONSTRAINT qa_commit CHECK ("roomId" <> 'rollback')`
+  await expect(publishTiles('rollback',100,{},initial)).rejects.toThrow()
+  expect(await prisma.roomLayerSnapshot.count({where:{roomId:'rollback'}})).toBe(0)
+  expect(await prisma.$queryRaw`SELECT hash FROM "SnapshotTile"`).toEqual([])
   await publishTiles('a',100,{},initial)
   const delta = new Map([['layer',encode([{hash:tile.hash},frame(0)])]])
   await expect(publishTiles('b',200,{},delta)).rejects.toThrow(InvalidSnapshot)
