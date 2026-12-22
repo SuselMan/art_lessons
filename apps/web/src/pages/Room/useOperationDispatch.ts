@@ -1,7 +1,7 @@
-import { useCallback, useRef, type RefObject } from 'react'
+import { useCallback, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
 
-import type { Operation, OperationDraft, RejectReason } from '@grafetto/shared'
+import { SNAPSHOT_SEQ_INTERVAL, type Operation, type OperationDraft, type RejectReason } from '@grafetto/shared'
 
 import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import type { PencilEngineAPI } from '../../engine'
@@ -32,6 +32,8 @@ export interface OperationDispatchDeps {
   editingBlocked: boolean
   /** The assignment overview covers the drawing and its history. */
   historyBlocked: boolean
+  expiredUndoId?: string
+  latestKnownSeqRef: RefObject<number>
   connected: boolean
   outbox: Pick<Outbox, 'enqueue' | 'hasPendingHistory'>
   engineRef: RefObject<PencilEngineAPI | null>
@@ -61,7 +63,7 @@ export interface OperationDispatchDeps {
  *  identity, so naming it costs nothing. Their `.current` is read at call
  *  time, on purpose, and never listed. */
 export function useOperationDispatch({
-  roomContentReady, editingBlocked, historyBlocked, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
+  roomContentReady, editingBlocked, historyBlocked, expiredUndoId, latestKnownSeqRef, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
   syncFromLog, transformSessionRef, resetTransformSessionRef,
 }: OperationDispatchDeps) {
   // A layer dialog can outlive the connection on which it opened.
@@ -161,12 +163,28 @@ export function useOperationDispatch({
   }, [syncFromLog, roomContentReady, editingBlocked, outbox, connected, t, showAlert,
       engineRef, pendingIdsRef, isOwnerRef])
 
+  // Server-only constraints (e.g. missing pre-gesture pixels) can expire
+  // a target earlier. The refusal belongs to that ID, never to the next edit.
+  const atLimit = useCallback(({ op, serverSeq }: NonNullable<ReturnType<PencilEngineAPI['historyTarget']>>) => op.id === expiredUndoId
+    || (serverSeq !== undefined && serverSeq <= latestKnownSeqRef.current - 2 * SNAPSHOT_SEQ_INTERVAL),
+  [expiredUndoId, latestKnownSeqRef])
+  const subscribe = useCallback((notify: () => void) =>
+    (roomContentReady && engineRef.current?.subscribeHistory?.(notify)) || (() => {}),
+  [engineRef, roomContentReady])
+  const undoAtLimit = useSyncExternalStore(subscribe, () => {
+    if (!roomContentReady || useRoomStore.getState().assignmentCanvasId
+      || (transformSessionRef.current && !isIdentityMatrix(transformSessionRef.current.matrix))) return false
+    const target = engineRef.current?.historyTarget('undo')
+    return target === null || (target?.op.type === 'stroke' && !target.pending && atLimit(target))
+  })
+
   const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
     const entry = engineRef.current?.historyTarget(direction)
     if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
+    if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
     dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
     return true
-  }, [connected, dispatchOp, engineRef])
+  }, [connected, dispatchOp, engineRef, atLimit])
 
   // (#263) A structural undo/redo (layer_add/layer_delete/layer_merge) can
   // silently wipe a layer's content on the canvas even though nothing is
@@ -260,7 +278,7 @@ export function useOperationDispatch({
   }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, resetTransformSessionRef])
 
-  return { dispatchOp, handleUndo, handleRedo }
+  return { dispatchOp, handleUndo, handleRedo, undoAtLimit }
 }
 
 // A refusal consumes this keypress, including repeats until the next keydown.

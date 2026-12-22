@@ -11,7 +11,7 @@ export interface OutboxVerdictDeps {
   onProtectedUndo?: (id: string, reason: RejectReason) => boolean
   onSourceRejected?: (type: 'layer_merge' | 'layer_duplicate' | 'layer_move', reason: RejectReason) => void
   onReviewRejected?: (type: 'annotation_delete' | 'paper_dry') => void
-  onHistoryExpired?: () => void
+  onHistoryExpired?: (op: Operation) => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
   /** The highest seq this client knows of anywhere, sent on every rejoin. */
@@ -72,7 +72,7 @@ export function createOutboxVerdicts({
         const needsNotice = (op.type === 'paper_dry' && result.reason === 'stale_source') ||
           (op.type === 'annotation_delete' && (result.reason === 'stale_source' || result.reason === 'target_gone'))
         if (needsNotice) onReviewRejected?.(op.type)
-        else if (result.reason === 'history_expired') onHistoryExpired?.()
+        else if (result.reason === 'history_expired') onHistoryExpired?.(op)
         else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user

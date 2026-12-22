@@ -881,6 +881,18 @@ describe('snapshot retention', () => {
     })
   })
 
+  it('protects an active redo base even after peer edits advance the retention floor', async () => {
+    const roomId = makeRoom()
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 600 }, { seq: 500 }])
+    mockPrisma.$queryRaw.mockResolvedValueOnce([{
+      seq: 301, data: { type: 'operation_undo', strokeHistoryBases: [{ layerId: 'layer-1', seq: 100, hash: 'sha' }] },
+    }])
+    await saveAt(roomId, 600)
+    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
+      where: { roomId, layerId: 'layer-1', seq: { lt: 400, notIn: [100] } },
+    })
+  })
+
   it('keeps both when a layer only has two — nothing is superseded yet', async () => {
     const roomId = makeRoom()
     mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 200 }, { seq: 100 }])

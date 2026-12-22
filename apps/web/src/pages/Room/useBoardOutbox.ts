@@ -60,6 +60,7 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
   // device so far. Mirrored into state (rather than read off the Outbox on
   // render) because the Outbox is not a React store and its changes come
   // from socket acks, not renders.
+  const [expiredUndoId, setExpiredUndoId] = useState<string>()
   const [outboxState, setOutboxState] = useState({ pending: 0, stalled: 0 })
   const {
     pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
@@ -107,9 +108,10 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
         const key = type === 'paper_dry' ? 'room.dryChanged' : 'room.noteChanged'
         notifyWarning(translate(useSettingsStore.getState().locale, key), { key })
       },
-      onHistoryExpired: () => notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), {
-        key: 'history-expired',
-      }),
+      onHistoryExpired: op => {
+        if (op.type === 'operation_undo') setExpiredUndoId(op.targetOpId)
+        else notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), { key: 'history-expired' })
+      },
     }),
     // (#201) The counter the ConnectionBanner reports. Passing a plain
     // setState is safe from any callsite: React batches, and the Outbox
@@ -182,5 +184,5 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
     },
   } : undefined
 
-  return { outbox, outboxRef, outboxState, outboxActions }
+  return { outbox, outboxRef, outboxState, expiredUndoId, outboxActions }
 }

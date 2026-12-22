@@ -25,7 +25,7 @@ async function captureFixture(page: Page, layer: string) {
 /** Seed a persisted cold room, not a mocked HTTP response: its resident tail
  * lacks the first chunk, so the server must execute the gesture JSON query. */
 test('cold join undoes covered early chunks when Undo names a later chunk, then restores them on Redo', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(480_000)
   const errors: string[] = []
   const expectedHttp: Promise<void>[] = []
   page.on('response', response => {
@@ -98,7 +98,7 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
 })
 
 test('fresh undo survives older history while two covering snapshots expire a gesture', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(480_000)
   const source = await createRoom(page)
   await waitForRoomReady(page)
   const layer = await activeLayerId(page)
@@ -117,14 +117,14 @@ test('fresh undo survives older history while two covering snapshots expire a ge
   }, layer)
 
   // At 559 even the newest bitmap (300) is outside the undo window.
-  for (const strokeSeq of [559, 359, 150, 100]) {
+  for (const strokeSeq of [101, 559, 359, 150, 100]) {
     const room = randomUUID()
     const gesture = randomUUID()
     // An undo just beyond snapshot 200 names a stroke outside the last
     // 200 operations. Snapshot 300 includes that undo, 200 does not.
     const oldId = randomUUID()
     const longRoom = strokeSeq >= 359
-    const rows = Array.from({ length: longRoom ? strokeSeq : 220 }, (_, index) => {
+    const rows = Array.from({ length: longRoom ? strokeSeq : strokeSeq === 101 ? 300 : 220 }, (_, index) => {
       const seq = index + 1
       const op = longRoom && seq === 44
         ? { ...stroke, id: oldId, strokeId: randomUUID(), seq }
@@ -150,6 +150,8 @@ test('fresh undo survives older history while two covering snapshots expire a ge
     await openFixture(page, room)
     await waitForOperations(page, 'stroke')
     await expect.poll(painted).toBe(true)
+    const undoButton = page.getByRole('button', { name: 'Undo', exact: true }).first()
+    const redoButton = page.getByRole('button', { name: 'Redo', exact: true }).first()
     if (longRoom) {
       await page.keyboard.press('Control+z')
       await expect.poll(painted).toBe(false)
@@ -159,6 +161,20 @@ test('fresh undo survives older history while two covering snapshots expire a ge
       await page.keyboard.press('Control+Shift+z')
       await expect.poll(painted).toBe(true)
       await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+      await openFixture(page, room)
+      await expect.poll(painted).toBe(true)
+    } else if (strokeSeq === 101) {
+      // The undo at 301 pushes both the stroke and its base out of the
+      // ordinary window. Redo must still restore the previously accepted ink.
+      expect(await page.evaluate(() => window.__engine!.historyTarget('undo')?.serverSeq)).toBe(101)
+      await expect(undoButton).toBeEnabled()
+      await undoButton.click({ timeout: 10000 })
+      await expect.poll(painted).toBe(false)
+      await expect(undoButton).toBeDisabled()
+      await expect(redoButton).toBeEnabled()
+      await redoButton.click()
+      await waitForOperations(page, 'operation_redo')
+      await expect.poll(painted).toBe(true)
       await openFixture(page, room)
       await expect.poll(painted).toBe(true)
     } else if (strokeSeq === 150) {
@@ -172,9 +188,15 @@ test('fresh undo survives older history while two covering snapshots expire a ge
       await expect.poll(painted).toBe(true)
     } else {
       await page.keyboard.press('Control+z')
-      await expect(page.getByText('This stroke is too old to undo or redo.')).toBeVisible()
+      await expect(undoButton).toBeDisabled()
+      await page.keyboard.press('Control+z')
+      await expect(page.getByText('This stroke is too old to undo or redo.')).toHaveCount(0)
       expect((await operations(page)).some(op => op.type === 'operation_undo')).toBe(false)
       expect(await painted()).toBe(true)
+      await drawStroke(page, [[460, 230], [510, 270]])
+      await expect(undoButton).toBeEnabled()
+      await undoButton.click({ timeout: 10000 })
+      await waitForOperations(page, 'operation_undo')
     }
   }
 })

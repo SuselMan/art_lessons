@@ -109,6 +109,7 @@ interface Props {
    *  one prop: the panel does not know which, and does not need to. */
   onSelectGroupMember: (group: SlotGroup, value: string) => void
   onSetTool: (tool: FloatingPanelTool) => void
+  undoAtLimit?: boolean
   onUndo: () => void
   onRedo: () => void
   /** What is in each of the eight slots. Owned by the caller (settingsStore,
@@ -225,7 +226,7 @@ interface Props {
  *  there. A group slot wears a corner mark to indicate its chooser. The
  *  drawing group keeps the pencil icon as its selected brush changes. */
 export function FloatingToolPanel({
-  tool, groups, onSelectGroupMember, onSetTool, onUndo, onRedo, layout, onLayoutChange,
+  tool, groups, onSelectGroupMember, onSetTool, undoAtLimit, onUndo, onRedo, layout, onLayoutChange,
   wellFill, wellStroke, wellHighlight, wellLabel, wellRef, pair,
   palette, onSelectColor, onOpenColorPicker,
   roomId, position, onPositionChange, containerRef, hidden, flyout, onFlyoutChange,
@@ -635,7 +636,9 @@ export function FloatingToolPanel({
           // group it has emptied. Drawn dim and inert; pressing it would be
           // refused upstream anyway (see Room's selectTool), and a button that
           // looks live and does nothing is worse than one that says it cannot.
-          const withdrawn = content?.kind === 'tool'
+          const withdrawn = content?.kind === 'action'
+            ? content.action === 'undo' && undoAtLimit
+            : content?.kind === 'tool'
             ? !isToolEnabledInRoom(enabledTools, content.tool)
             : content?.kind === 'group' && isGroupWithdrawn(content.group, groups)
           const label = face ? t(face.labelKey) : t('palette.slotEmpty')
@@ -666,6 +669,7 @@ export function FloatingToolPanel({
                 transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)`,
                 '--history-hit-padding': `${historyPadding}px`,
               } as React.CSSProperties}
+              aria-disabled={withdrawn || undefined}
               onClick={event => { if (!withdrawn) tapSlot(index, event.detail > 0) }}
               onPointerDown={e => holdSlot(index, e)}
               title={title}
