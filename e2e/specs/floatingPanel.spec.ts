@@ -223,3 +223,33 @@ test('narrow panel keeps Redo available at the undo limit and a new stroke branc
   await waitForOperations(page, 'operation_redo')
   await expect(undo).toBeEnabled()
 })
+
+test('a burst of floating panel clicks sends one request per pending stroke', async ({ page }) => {
+  const requests: string[] = []
+  page.on('websocket', socket => socket.on('framesent', ({ payload }) => {
+    const type = String(payload).match(/"type":"(operation_undo|operation_redo)"/)?.[1]
+    if (type) requests.push(type)
+  }))
+  await showFloatingPanel(page)
+  await createRoom(page)
+  await waitForRoomReady(page)
+  await drawStroke(page, [[500, 250], [580, 280]])
+  await waitForOperations(page, 'stroke')
+  const saved = page.getByRole('status').filter({ hasText: 'Saved' })
+  await expect(saved).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await waitForOperations(page, 'operation_undo')
+  // Dispatch in one browser task so no server echo can arrive between presses.
+  for (const name of ['Redo', 'Undo']) {
+    const button = page.locator(PANEL).getByRole('button', { name, exact: true })
+    await expect(button).toBeVisible()
+    await button.evaluate(element => {
+      for (let i = 0; i < 3; i++) (element as HTMLButtonElement).click()
+    })
+    if (name === 'Redo') await waitForOperations(page, 'operation_redo')
+    else await waitForOperations(page, 'operation_undo', 2)
+    await expect(saved).toBeVisible()
+  }
+  expect(requests).toEqual(['operation_undo', 'operation_redo', 'operation_undo'])
+  await expect(page.getByText('This stroke is too old to undo or redo.')).toHaveCount(0)
+})

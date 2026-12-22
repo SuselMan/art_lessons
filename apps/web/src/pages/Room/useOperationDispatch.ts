@@ -182,9 +182,11 @@ export function useOperationDispatch({
     const entry = engineRef.current?.historyTarget(direction)
     if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
     if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
+    // The target stays unchanged until the server confirms the first press.
+    if (outbox.hasPendingHistory(entry.op.id)) return true
     dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
     return true
-  }, [connected, dispatchOp, engineRef, atLimit])
+  }, [connected, dispatchOp, engineRef, atLimit, outbox])
 
   // (#263) A structural undo/redo (layer_add/layer_delete/layer_merge) can
   // silently wipe a layer's content on the canvas even though nothing is
