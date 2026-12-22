@@ -9,6 +9,7 @@ import styles from './OptionGroup.module.css'
 export interface OptionDef<Id extends string = string> {
   id: Id
   label: string
+  disabled?: boolean
   /** Material Symbols name, or a custom glyph from `assets/icons` (see Icon).
    *  With `iconOnly`, segmented controls show this instead of the label. */
   icon?: IconName
@@ -83,7 +84,10 @@ export function OptionGroup<Id extends string>({
   const showPanel = isTabs && options.some(o => o.content !== undefined)
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const next = nextOptionIndex(e.key, activeIndex, options.length)
+    const enabled = options.map((o, i) => o.disabled ? -1 : i).filter(i => i >= 0)
+    if (!enabled.length) return
+    const index = nextOptionIndex(e.key, enabled.indexOf(activeIndex), enabled.length)
+    const next = index === null ? null : enabled[index]
     if (next === null) return
     e.preventDefault()
     onSelect(options[next].id)
@@ -113,6 +117,7 @@ export function OptionGroup<Id extends string>({
               aria-selected={isTabs ? selected : undefined}
               aria-checked={isTabs ? undefined : selected}
               aria-controls={showPanel ? `${uid}-panel` : undefined}
+              disabled={option.disabled}
               aria-label={hideLabel ? option.label : undefined}
               title={hideLabel ? option.label : undefined}
               tabIndex={selected || (activeIndex < 0 && i === 0) ? 0 : -1}

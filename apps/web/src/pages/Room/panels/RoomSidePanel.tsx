@@ -29,6 +29,7 @@ export type SidePanelId = 'layers' | 'color' | 'participants' | 'boards' | 'tool
 type ClassView = ReturnType<typeof useClassView>
 
 export interface RoomSidePanelProps {
+  connected: boolean
   panelRef: RefObject<HTMLDivElement | null>
   voice: ReturnType<typeof useRoomVoice>
   /** Minimal UI's hidden chrome (#99). */
@@ -66,7 +67,7 @@ export interface RoomSidePanelProps {
  *  What the store owns — the layer state and solo, the roster, the lesson's
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
-  panelRef, voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
+  connected, panelRef, voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
   classView, previews, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
@@ -127,6 +128,7 @@ export function RoomSidePanel({
         teacherId={teacherBoard}
         participants={participants}
         canEdit={isOwner && !compact}
+        offline={!connected}
         busy={boardBusy}
         onSelect={selectBoard}
         onCreate={addBoard}
@@ -152,14 +154,16 @@ export function RoomSidePanel({
       handsUp > 0 && isOwner ? t('class.handsBadge', { n: handsUp }) : null,
     ].filter(Boolean).join(' · '),
     headerActions: (
-      <ParticipantsRoomActions
-        isOwner={isOwner && !boards.find(b => b.id === boardId)?.ownerId}
-        roomFrozen={roomFrozen}
-        onToggleRoomFrozen={toggleRoomFrozen}
-      />
+      <div className={styles.liveControls} inert={!connected} aria-disabled={!connected}>
+        <ParticipantsRoomActions
+          isOwner={isOwner && !boards.find(b => b.id === boardId)?.ownerId}
+          roomFrozen={roomFrozen}
+          onToggleRoomFrozen={toggleRoomFrozen}
+        />
+      </div>
     ),
     content: (
-      <>
+      <div className={styles.liveControls} inert={!connected} aria-disabled={!connected}>
         <VoiceControls voice={voice} />
         {knownLessonId && teacherBoard !== undefined && (
           <ClassPlaces
@@ -202,7 +206,7 @@ export function RoomSidePanel({
           workOf={userId => selectedAssignmentId ? boards.find(board => board.assignmentId === selectedAssignmentId && board.ownerId === userId)?.id : workOf(userId)}
           onOpenWork={openClassBoard}
         />
-      </>
+      </div>
     ),
   }
 
@@ -226,7 +230,7 @@ export function RoomSidePanel({
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (
               <LayerPanel
-                key={boardId}
+                key={boardId} offline={!connected}
                 initialBackgroundColor={room?.paperColor ?? DEFAULT_PAPER_COLORS[room?.paper ?? 'flat']}
                 layerState={layerState} onChange={setLayerStateLocal} onOp={dispatchOp}
                 isOwner={isOwner} {...layerPanelBridge}

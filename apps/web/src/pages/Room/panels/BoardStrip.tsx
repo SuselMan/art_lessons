@@ -62,7 +62,7 @@ export function BoardStrip({
   const submitRename = () => {
     const edit = renaming
     setRenaming(null)
-    if (!edit) return
+    if (offline || !edit) return
     const name = edit.draft.trim()
     const previous = boards.find(b => b.id === edit.id)?.name
     if (name && name !== previous) onRename(edit.id, name)
@@ -88,13 +88,14 @@ export function BoardStrip({
             <div
               key={board.id}
               role="button"
-              tabIndex={0}
+              tabIndex={offline ? -1 : 0}
+              aria-disabled={offline}
               aria-pressed={isCurrent}
               aria-label={board.name}
               className={clsx(styles.tile, isCurrent && styles.tileCurrent)}
-              onClick={() => { if (!isRenaming) onSelect(board.id) }}
+              onClick={() => { if (!offline && !isRenaming) onSelect(board.id) }}
               onKeyDown={e => {
-                if (isRenaming) return
+                if (offline || isRenaming) return
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(board.id) }
               }}
             >
@@ -183,7 +184,7 @@ export function BoardStrip({
           )
         })}
         {canEdit && (
-          <button type="button" className={styles.add} onClick={onCreate} disabled={busy} title={t('boards.add')}>
+          <button type="button" className={styles.add} onClick={onCreate} disabled={offline || busy} title={t('boards.add')}>
             <Icon name="add" />
             <span>{t('boards.add')}</span>
           </button>

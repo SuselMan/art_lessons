@@ -147,3 +147,5 @@
 
 .tabs .strip { overflow-x: auto; scrollbar-width: none; min-height: 44px; }
 .tabs .option { flex-shrink: 0; }
+
+.strip .option:disabled { opacity: 0.5; cursor: default; }

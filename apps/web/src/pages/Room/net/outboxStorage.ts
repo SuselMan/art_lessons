@@ -98,7 +98,7 @@ function openDb(): Promise<IDBDatabase> {
  *  lose them (see Outbox's own doc comment in outbox.ts for the retry/
  *  backoff logic built on top of this). The database connection is opened
  *  lazily, once, on first use. */
-export function createIndexedDbOutboxStorage(): OutboxStorage & { hasPending(roomId: string): Promise<boolean> } {
+export function createIndexedDbOutboxStorage(evictOldest: (exclude: string) => Promise<boolean> = async () => false): OutboxStorage & { hasPending(roomId: string): Promise<boolean> } {
   let dbPromise: Promise<IDBDatabase> | null = null
   // (#296) A *rejected* promise must not be cached. `dbPromise ??= openDb()`
   // alone kept one failed open forever, so a single transient error — the
@@ -212,9 +212,9 @@ export function createIndexedDbOutboxStorage(): OutboxStorage & { hasPending(roo
         req.onerror = () => reject(req.error)
       })
     },
-    put: entry => withSpace(entry.roomId, () => storage.put(entry)),
-    putMany: entries => withSpace(entries[0]?.roomId ?? '', () => storage.putMany(entries)),
-    replace: (expected, next) => withSpace(expected[0]?.roomId ?? '', () => storage.replace(expected, next)),
+    put: entry => withSpace(entry.roomId, evictOldest, () => storage.put(entry)),
+    putMany: entries => withSpace(entries[0]?.roomId ?? '', evictOldest, () => storage.putMany(entries)),
+    replace: (expected, next) => withSpace(expected[0]?.roomId ?? '', evictOldest, () => storage.replace(expected, next)),
   }
 }
 

@@ -1,3 +1,4 @@
+import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useAuth } from '../../lib/api/authState'
 import { localAuthor } from '../../lib/browser/localAuthor'
 import { localBoards, saveDraft } from '../Room/net/localBoard'
@@ -172,18 +173,8 @@ export function CreateRoom() {
   // downloading, and it guesses by assuming it knows this value.
   const { me } = useAuth()
   const [paper,       setPaper]       = useState<PaperType>('fine')
-  const [disconnected, setOffline] = useState(!navigator.onLine)
-  const offline = disconnected || !me
+  const offline = !useOnlineStatus() || !me
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof localBoards>>>([])
-  useEffect(() => {
-    const changed = () => setOffline(!navigator.onLine)
-    window.addEventListener('online', changed)
-    window.addEventListener('offline', changed)
-    return () => {
-      window.removeEventListener('online', changed)
-      window.removeEventListener('offline', changed)
-    }
-  }, [])
   useEffect(() => {
     const author = me?.userId ?? localAuthor()
     setSaved([])
@@ -528,7 +519,7 @@ export function CreateRoom() {
           tab nobody opens is a setting nobody knows exists — these rows keep the
           choices visible, and each is the way in to change them. */}
       <div className={styles.section}>
-        <button type="button" className={styles.summaryRow} onClick={() => setTab('access')}>
+        <button type="button" className={styles.summaryRow} disabled={offline} title={offline ? t('create.accessOffline') : undefined} onClick={() => setTab('access')}>
           <span className={styles.summaryLabel}>{t('create.tab.access')}</span>
           <span className={styles.summaryValue}>{accessSummary}</span>
           <Icon name="chevron_right" />
@@ -561,7 +552,7 @@ export function CreateRoom() {
           options={[
             { id: 'general', label: t('create.tab.general'), content: generalTab },
             {
-              id: 'access',
+              id: 'access', disabled: offline,
               label: t('create.tab.access'),
               // (#548) The very panel the room's own settings show, in draft
               // mode — no room exists yet, so what it collects travels with
@@ -586,7 +577,7 @@ export function CreateRoom() {
               ),
             },
           ]}
-          active={tab}
+          active={offline && tab === 'access' ? 'general' : tab}
           onSelect={setTab}
           ariaLabel={t('create.heading')}
         />

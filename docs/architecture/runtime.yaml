@@ -413,7 +413,7 @@ links:
       Тип знает только тот код, который пишет и читает. Что лежит на диске после обновления
       приложения до новой версии, компилятор не проверит: запись могла оставить старая сборка.
     messages:
-      - { dir: '→', name: grafetto-local-boards, type: 'Board + LocalSnapshot + Operation[]', decl: [apps/web/src/pages/Room/net/localBoard.ts], note: 'черновик или воспроизводимая копия посещённой доски' }
+      - { dir: '→', name: grafetto-local-boards, type: 'Board + LocalSnapshot + Operation[]', decl: [apps/web/src/pages/Room/net/localBoard.ts, apps/web/src/pages/Room/net/snapshotRestore.ts], note: 'черновик или воспроизводимая копия посещённой доски' }
       - { dir: '→', name: pending-operations, type: 'OutboxEntry', decl: [apps/web/src/pages/Room/net/outboxStorage.ts], note: 'операция ждёт operation_confirmed' }
       - { dir: '←', name: 'чтение при входе', type: 'OutboxEntry', decl: [apps/web/src/pages/Room/net/outboxStorage.ts], note: 'неотправленное уходит заново' }
 

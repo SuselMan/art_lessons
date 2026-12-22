@@ -509,3 +509,5 @@
 .savedRooms summary {
   cursor: pointer;
 }
+
+.summaryRow:disabled { opacity: 0.5; cursor: default; }

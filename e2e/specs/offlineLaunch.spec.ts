@@ -116,6 +116,7 @@ test('all four papers accept offline strokes after one visit and a missing textu
   for (const [index, kind] of ['coarse', 'medium', 'fine', 'flat'].entries()) {
     const draft = await context.newPage()
     await draft.goto('/create')
+    await expect(draft.getByRole('tab', { name: 'Access' })).toBeDisabled()
     const cards = draft.locator('button[aria-pressed]:has(canvas)')
     await expect(cards).toHaveCount(4)
     await cards.nth(index).click()
@@ -263,5 +264,10 @@ test('offline project list distinguishes unavailable projects and opens a local 
     await list.screenshot({ path: testInfo.outputPath('list-' + width + '.png') })
   }
   await link.press('Enter')
-  await ready(list)
+  await expect(list.getByRole('button', { name: 'My local draft' })).toBeDisabled()
+  await list.getByRole('button', { name: 'Menu', exact: true }).click()
+  for (const name of ['Invite', 'Share for review', 'Feedback']) {
+    await expect(list.getByRole('menuitem', { name, exact: true })).toBeDisabled()
+  }
+  await expect(list.getByRole('menuitem', { name: 'Export', exact: true })).toBeEnabled()
 })

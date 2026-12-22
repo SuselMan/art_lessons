@@ -142,7 +142,7 @@ export function RoomHeader({
     setRenameDraft(null)
     const name = draft?.trim()
     const previous = useRoomStore.getState().room?.name
-    if (!lessonId || !name || name === previous) return
+    if (offline || !lessonId || !name || name === previous) return
     // Optimistic: the field is already gone by now, so the label has to be
     // carrying the new name or the edit reads as having been dropped.
     useRoomStore.getState().setRoomName(name)
@@ -152,7 +152,7 @@ export function RoomHeader({
       if (previous !== undefined) useRoomStore.getState().setRoomName(previous)
       void showAlert({ message: t('room.error.rename') })
     }
-  }, [lessonId, renameDraft, showAlert, t])
+  }, [offline, lessonId, renameDraft, showAlert, t])
 
   // (#357) The document root goes fullscreen, not the editor element.
   //
@@ -272,13 +272,10 @@ export function RoomHeader({
           onBlur={() => void submitRename()}
         />
       ) : isOwner ? (
-        // Offline the rename stays put, greyed: it is also the room's name
-        // label, and `aria-disabled` (not `disabled`) keeps the tooltip that
-        // says why — same call as the rotation lock below.
         <button
           className={clsx(styles.roomName, styles.roomNameBtn)}
           onClick={() => { if (!offline) setRenameDraft(config.name) }}
-          aria-disabled={offline}
+          disabled={offline}
           title={offline ? t('room.offlineAction') : t('room.rename')}
         >
           {config.name}
@@ -498,8 +495,8 @@ export function RoomHeader({
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
             // Keep the live canvas and voice session open while reading.
-            { label: t('nav.help'), icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
-            { label: t('feedback.title'), icon: 'info', onClick: () => openFeedback(connected) },
+            { label: t('nav.help'), disabled: offline, icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
+            { label: t('feedback.title'), disabled: offline, icon: 'info', onClick: () => openFeedback(connected) },
             { label: t('room.settings'), icon: 'settings', onClick: openSettings },
             // The same exit as the wordmark, confirmation dialog included —
             // the logo only reads as "leave" once you already know it does.

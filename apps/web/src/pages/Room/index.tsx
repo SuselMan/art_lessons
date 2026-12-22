@@ -1782,7 +1782,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
         {/* ── Side panel (layers, color, …) ── */}
         <RoomSidePanel
-          panelRef={sidePanelRef} uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
+          connected={connected} panelRef={sidePanelRef} uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
           voice={voice}

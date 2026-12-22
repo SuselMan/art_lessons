@@ -307,7 +307,7 @@ export const en = {
   'lessons.offlinePending': 'Waiting to sync',
   'lessons.offlineEmpty': 'No projects are saved on this device yet.',
   'lessons.offlineCreate': 'New project',
-  'lessons.offlineSearch': 'Search needs a connection',
+  'lessons.offlineSearch': 'Offline',
   'lessons.forkAndOpen': 'Make a copy and open',
   'lessons.fork': 'Make a copy',
   // The copy lands next to the original, so it needs a name that tells the

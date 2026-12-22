@@ -267,7 +267,7 @@ export const ru: Dictionary = {
   'lessons.offlinePending': 'Ожидает синхронизации',
   'lessons.offlineEmpty': 'На этом устройстве пока нет сохранённых проектов.',
   'lessons.offlineCreate': 'Новый проект',
-  'lessons.offlineSearch': 'Для поиска нужен интернет',
+  'lessons.offlineSearch': 'Нет сети',
   'lessons.forkAndOpen': 'Сделать копию и открыть',
   'lessons.fork': 'Сделать копию',
   'lessons.forkedName': '{name} — копия',

@@ -11,6 +11,7 @@ import { notifyError, notifyWarning } from '../../stores/noticeStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import type { Recovery } from './net/recoveryQueue'
 import { Outbox } from './net/outbox'
+import { evictOldest } from './net/localBoard'
 import { createIndexedDbOutboxStorage } from './net/outboxStorage'
 import { createOutboxVerdicts, type OutboxVerdictDeps } from './net/outboxVerdict'
 import { sendOperationWithTimeout, type OperationEmitter } from './net/sendOperation'
@@ -79,7 +80,7 @@ export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, so
     recovery,
     onStorageBlocked,
     visibleSeq: () => visibleBoardSeq(stream),
-    storage: createIndexedDbOutboxStorage(),
+    storage: createIndexedDbOutboxStorage(evictOldest),
     // (#358) Binds this queue to this board, in storage as well as in memory.
     // `boardId` is in the dep list below for the same reason: a queue holding
     // one board's unconfirmed strokes must not survive into another — that is

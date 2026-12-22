@@ -840,7 +840,7 @@ export function MyLessons() {
       .then(cards => { if (active) setLocalCards(cards) })
       .catch(() => { if (active) setLocalCards([]) })
     return () => { active = false }
-  }, [online])
+  }, [online, me?.userId])
 
   // The metadata kept for the offline list, read back on every visit — it
   // is the only thing that knows what the projects are called when there is

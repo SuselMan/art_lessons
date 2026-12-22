@@ -1,6 +1,7 @@
 import type { Operation, SendResult } from '@grafetto/shared'
 
 import { Outbox } from './outbox'
+import { evictOldest } from './localBoard'
 import { createIndexedDbOutboxStorage } from './outboxStorage'
 import type { RoomSocket } from './roomSocket'
 
@@ -12,7 +13,7 @@ export function createAssignmentCanvasOutbox(
   visibleSeq?: () => number,
 ) {
   return new Outbox({
-    retainRejected: true, visibleSeq, storage: createIndexedDbOutboxStorage(),
+    retainRejected: true, visibleSeq, storage: createIndexedDbOutboxStorage(evictOldest),
     roomId: `assignment:${lessonId}:${folderId}`,
     canSend: () => getJoinedSocket()?.connected === true,
     async send(operation) {

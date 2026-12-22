@@ -2,6 +2,7 @@
 // comment for why the order is the whole point of it existing.
 import './lib/observability/initSentry'
 import { StrictMode } from 'react'
+import { setServerReachable } from './lib/browser/useOnlineStatus'
 import { rememberAuthor } from './lib/browser/localAuthor'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
@@ -111,7 +112,14 @@ window.addEventListener('vite:preloadError', () => {
 queryClient.getQueryCache().subscribe(event => {
   if (event.query.queryKey[0] !== ME_QUERY_KEY[0]) return
   const id = queryClient.getQueryData<Me>(ME_QUERY_KEY)?.userId
-  if (id && event.type === 'updated' && event.action.type === 'success') rememberAuthor(id)
+  if (event.type === 'updated') {
+    if (event.action.type === 'success') {
+      if (id) rememberAuthor(id)
+      setServerReachable(true)
+    } else if (event.action.type === 'error') {
+      setServerReachable(!(event.action.error instanceof TypeError))
+    }
+  }
   setSentryUser(id ?? null)
 })
 

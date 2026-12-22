@@ -18,7 +18,10 @@ export interface AuthState {
 
 export function useAuth(): AuthState {
   const queryClient = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: ME_QUERY_KEY, queryFn: fetchMe, staleTime: Infinity })
+  const { data, isLoading } = useQuery({
+    queryKey: ME_QUERY_KEY, queryFn: fetchMe, staleTime: Infinity,
+    refetchInterval: query => query.state.error instanceof TypeError ? 10000 : false,
+  })
 
   return {
     me: data ?? null,

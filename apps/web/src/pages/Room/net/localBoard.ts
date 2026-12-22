@@ -59,7 +59,7 @@ const range = (author: string, id: string) => IDBKeyRange.bound([author, id, 1],
 // Only advertise a board if every server sequence is present. In particular,
 // a snapshot's suffix alone cannot reproduce what was on the page.
 function update(author: string, id: string, operations: Operation[], board?: Board, snapshot?: LocalSnapshot) {
-  return withSpace(id, () => commit(author, id, operations, board, snapshot))
+  return withSpace(id, evictOldest, () => commit(author, id, operations, board, snapshot))
 }
 
 async function commit(author: string, id: string, operations: Operation[], board?: Board, snapshot?: LocalSnapshot) {
@@ -134,7 +134,7 @@ export function cacheOperations(id: string, author: string, ops: Operation[]) {
   void update(author, id, ops).catch(() => {})
 }
 
-const queue = createIndexedDbOutboxStorage()
+const queue = createIndexedDbOutboxStorage(evictOldest)
 const baseSeq = (b: Board) => b.snapshotReady ? b.snapshotSeq ?? 0 : 0
 const suffix = (b: Board) => IDBKeyRange.bound([b.author, b.id, baseSeq(b) + 1], [b.author, b.id, Number.MAX_SAFE_INTEGER])
 

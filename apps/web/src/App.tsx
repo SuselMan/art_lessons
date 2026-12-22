@@ -1,3 +1,4 @@
+import { useOnlineStatus } from './lib/browser/useOnlineStatus'
 import { lazy, Suspense, useEffect } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -78,7 +79,7 @@ function Banned() {
 
 function AppHome() {
   const { me, loading } = useAuth()
-  if (!navigator.onLine) return <Navigate to="/my-lessons" replace />
+  if (!useOnlineStatus()) return <Navigate to="/my-lessons" replace />
   if (loading) return <RouteFallback />
   return <Navigate to={isLoggedIn(me) ? '/my-lessons' : '/create'} replace />
 }
@@ -89,8 +90,8 @@ function LessonsEntry() {
   // has one of its own — so the list takes over from the create page, for a
   // guest exactly as for an account holder. Online, a guest still gets the
   // create page.
-  if (!navigator.onLine) return <MyLessons />
-  return me ? <MyLessons /> : <CreateRoom />
+  const online = useOnlineStatus()
+  return !online || isLoggedIn(me) ? <MyLessons /> : <CreateRoom />
 }
 
 export function App() {

@@ -1593,3 +1593,6 @@
 @media (max-width: 660px) {
   .galleryEditor.sidePanelOpen { --gallery-side-width: 45px; }
 }
+
+.liveControls { display: contents; }
+.liveControls[inert] > *, .roomNameBtn:disabled { opacity: 0.5; cursor: default; }

@@ -25,6 +25,7 @@ export interface LayerRowProps {
   // whether the owner-lock badge below is an interactive toggle or a
   // read-only indicator. Not the same thing as `item.ownerLocked` (the
   // layer's own state, visible to everyone once true).
+  offline?: boolean
   isOwner: boolean
   onActivate: (id: string, e: React.MouseEvent) => void
   onChooseBackgroundColor: () => void
@@ -106,7 +107,7 @@ function LayerRowImpl({
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
-  onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete,
+  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete,
   onPointerDown, onPointerUp, onPointerMove,
   selectionMode = false, onToggleSelected, drawerColors,
 }: LayerRowProps) {
@@ -395,8 +396,8 @@ function LayerRowImpl({
             // reversible half of this menu and the one reached most often of
             // the two, while everything from Merge down onward destroys or
             // consumes something.
-            { label: t('layers.duplicate'),  icon: 'content_copy',    onClick: () => onDuplicate?.(item.id) },
-            { label: t('layers.mergeDown'),  icon: 'vertical_align_bottom', onClick: () => onMergeDown?.(item.id), disabled: isFolderItem },
+            { label: t('layers.duplicate'),  icon: 'content_copy',    onClick: () => onDuplicate?.(item.id), disabled: offline },
+            { label: t('layers.mergeDown'),  icon: 'vertical_align_bottom', onClick: () => onMergeDown?.(item.id), disabled: offline || isFolderItem },
             // (#329) A folder holds no pixels of its own — clearing one would
             // have to mean clearing its children, which is a different action
             // nobody asked for.
@@ -409,8 +410,8 @@ function LayerRowImpl({
               onClick: () => onFilters(item.id),
               disabled: isFolderItem || showsLocked || (isOwnerLocked && !isOwner),
             }] : []),
-            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: isFolderItem },
-            { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), danger: true },
+            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem },
+            { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), disabled: offline, danger: true },
           ]}
         />
       )}
