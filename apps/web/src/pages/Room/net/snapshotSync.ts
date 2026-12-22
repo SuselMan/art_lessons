@@ -38,7 +38,7 @@ async function firstSnapshotIndex(roomId: string, owner: { client: string; lease
 
 /** New physical metadata is optional during mixed-version rollout. Validate
  * the whole new array; malformed metadata retains the legacy selected-index law. */
-function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null): readonly { layerId: string }[] {
+function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null): readonly { layerId: string; seq: number }[] {
   const stored = index?.storedCoverage
   return Array.isArray(stored) && stored.every(entry => entry !== null && typeof entry === 'object'
     && typeof entry.layerId === 'string' && entry.layerId.length > 0 && entry.layerId.length <= 100
@@ -156,9 +156,17 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
   const firstBaked = new Set<string>()
   let historyRevision: number | undefined
   let observedInterval = -1
+  let recheckAt = Infinity
   const refresh = new Set<string>()
-  function reconcile(index: Awaited<ReturnType<typeof firstSnapshotIndex>>) {
+  function reconcile(index: Awaited<ReturnType<typeof firstSnapshotIndex>>, requestedSeq: number) {
+    recheckAt = Infinity
     for (const entry of firstStoredCoverage(index)) {
+      // A settled repair can itself be invalidated. Revisit only that debt
+      // at mid-interval, even when subsequent operations are ordinary ink.
+      const midpoint = (observedInterval + 0.5) * SNAPSHOT_SEQ_INTERVAL
+      if (requestedSeq < midpoint && entry.seq < midpoint && !index?.layers?.some(l => l.layerId === entry.layerId && l.seq === entry.seq)) {
+        recheckAt = midpoint
+      }
       firstCovered.add(entry.layerId)
       refresh.delete(entry.layerId)
     }
@@ -194,7 +202,8 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
     tryFirstSnapshot(seq: number, engine: PencilEngineAPI, layerState: LayerState): void {
       if (!bootstrap || bootstrapUploading || seq <= 0) return
       const interval = Math.floor(seq / SNAPSHOT_SEQ_INTERVAL)
-      if (historyRevision !== engine.snapshotHistoryRevision || observedInterval !== interval) {
+      if (historyRevision !== engine.snapshotHistoryRevision || observedInterval !== interval || seq >= recheckAt) {
+        recheckAt = Infinity
         reconciledSeq = -1
         historyRevision = engine.snapshotHistoryRevision
         observedInterval = interval
@@ -227,7 +236,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
         reconciling = true
         void firstSnapshotIndex(roomId, owner).then(index => {
           if (observedInterval !== interval || revisionAtRequest !== historyRevision) return
-          reconcile(index)
+          reconcile(index, seq)
           if (index && index.seq >= structureDue) structureDue = 0
           reconciledSeq = seq
         }).catch(error => {
@@ -272,7 +281,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
         if (owner.lease) captured.retain = false
         if (refused) captured.retain = false // stale watermark/structure needs a new honest capture
         const index = await firstSnapshotIndex(roomId, owner)
-        reconcile(index)
+        reconcile(index, captured.seq)
       }, options.workerCompression, captured.encoded, owner.lease).then(ok => {
         if (ok) {
           if (structureDue <= captured.seq) structureDue = 0

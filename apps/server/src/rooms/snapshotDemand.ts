@@ -2,8 +2,9 @@ import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 import type { SnapshotReplayPlan } from './snapshotReplayPlan.js'
 
 // A checkpoint is owed until pixels exist, independently of structure uploads.
-// One repair per interval after a checkpoint. Subsequent corrections coalesce
-// until the next interval, keeping the preceding independent base available.
+// After a checkpoint and its repair are both invalidated, waiting until
+// the next boundary can leave that checkpoint without an independent base.
+// Allow one more capture in the second half, only for a still invalid layer.
 export function snapshotDemand(head: number, stored: ReadonlyMap<string, number>, plan: Pick<SnapshotReplayPlan,'coverage'>, rows?: readonly {layerId: string; seq: number}[]) {
   const boundary = Math.floor(head / SNAPSHOT_SEQ_INTERVAL) * SNAPSHOT_SEQ_INTERVAL
   const due = new Set<string>()
@@ -14,7 +15,9 @@ export function snapshotDemand(head: number, stored: ReadonlyMap<string, number>
   for (const [layer, seq] of stored) {
     if (seq >= head) continue
     const canRepair = rows ? counts.get(layer) === 1 : seq === boundary
-    if (seq < boundary || (canRepair && plan.coverage.get(layer) !== seq)) due.add(layer)
+    const midpoint = boundary + SNAPSHOT_SEQ_INTERVAL / 2
+    const rescue = head >= midpoint && seq < midpoint
+    if (seq < boundary || ((canRepair || rescue) && plan.coverage.get(layer) !== seq)) due.add(layer)
   }
   return due
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
+import { snapshotDemand } from './snapshotDemand.js'
+import { planSnapshotReplay } from './snapshotReplayPlan.js'
 import { checkStrokeUndoExpiry, selectStrokeUndoBases } from './strokeUndoExpiry.js'
 
 const db = vi.hoisted(() => ({
@@ -115,4 +117,37 @@ it('keeps the independent base when a repair and a boundary both cover the gestu
   const snapshots = [bitmap(201), bitmap(200), bitmap(100)]
   expect(selectStrokeUndoBases(snapshots, [target], [target], { ...undo, targetOpId: target.id },
     220, new Set(['paint']))).toEqual([bitmap(100)])
+})
+
+it('keeps an independent base through repeated boundary undo, repair and redo', () => {
+  const versions = [bitmap(25)]
+  const ops: Operation[] = []
+  const live = new Set(['paint'])
+  for (let seq = 26; seq <= 502; seq++) {
+    const target = { ...stroke(seq), strokeId: 'gesture-' + seq }
+    ops.push(target)
+    const plan = planSnapshotReplay(versions, ops, live)
+    const due = snapshotDemand(seq, new Map([['paint', versions.at(-1)!.seq]]), plan, versions)
+    if (due.has('paint')) versions.push(bitmap(seq))
+    if (seq % 100 !== 0) continue
+    expect(versions.at(-1)?.seq).toBe(seq)
+    for (const type of ['operation_undo', 'operation_redo'] as const) {
+      const change = { ...undo, id: 'control-' + seq, type, targetOpId: target.id, seq: seq + 1 }
+      // The production resolver includes targets of controls in the window,
+      // even when a target is just outside the replay limit.
+      const recent = ops.filter(o => o.seq! > seq - 200)
+      const ids = new Set(recent.flatMap(o => 'targetOpId' in o ? [o.targetOpId] : []))
+      const resolved = ops.filter(o => o.seq! > seq - 200 || ids.has(o.id))
+      const bases = selectStrokeUndoBases(versions.filter(v => v.seq >= seq - 200),
+        resolved, [target], change, seq, live)
+      expect(bases, type + ' at ' + seq).not.toBeNull()
+      ops.push(change)
+      seq++
+      const after = planSnapshotReplay(versions, ops, live)
+      if (snapshotDemand(seq, new Map([['paint', versions.at(-1)!.seq]]), after, versions).has('paint')) {
+        versions.push(bitmap(seq))
+      }
+    }
+  }
+  expect(versions.map(v => v.seq)).toEqual([25, 100, 101, 150, 200, 201, 250, 300, 301, 350, 400, 401, 450, 500, 501])
 })

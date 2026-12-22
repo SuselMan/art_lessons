@@ -888,3 +888,21 @@ it('publishes the leased tile format and retries an invalidated clean layer with
   const body = JSON.parse(fetchCallsTo('/api/rooms/room-1/snapshots')[0][1].body)
   expect(body).toMatchObject({seq:201,lease:'ticket',layers:{'layer-1':'t1:{"material":false,"tiles":[]}'}})
 })
+
+it('rechecks invalid coverage at halfway without another history edit or new dirty pixels', async () => {
+  const index = { seq: 101, layers: [], storedCoverage: [{ layerId: 'layer-1', seq: 101 }] }
+  global.fetch = vi.fn()
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => index })
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...index, refreshLayerIds: ['layer-1'] }) })
+    .mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) })
+  const uploader = createSnapshotUploader('room-1')
+  const { engine, bakeCalls } = fakeEngine({ 'layer-1': new Uint8Array(4) }, null, [])
+  uploader.requestFirstSnapshot()
+  await observeFirst(uploader, 102, engine, layerState())
+  await observeFirst(uploader, 149, engine, layerState())
+  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(bakeCalls).toEqual([])
+  await observeFirst(uploader, 153, engine, layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
+  expect(bakeCalls).toEqual(['layer-1'])
+})

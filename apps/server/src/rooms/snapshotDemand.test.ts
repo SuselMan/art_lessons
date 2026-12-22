@@ -38,3 +38,16 @@ it('allows exactly one repair even when every checkpoint was delayed by a pen-do
     expect(due(2).size).toBe(0)
   }
 })
+
+it('rescues a twice invalidated checkpoint once, without rebaking healthy layers', () => {
+  const versions = [100, 101].map(seq => ({ layerId: 'ink', seq }))
+  const due = (head: number, selected: number) => snapshotDemand(head,
+    new Map([['ink', versions.at(-1)!.seq]]), { coverage: new Map([['ink', selected]]) }, versions)
+  expect(due(149, 25).size).toBe(0)
+  expect(due(150, 101).size).toBe(0)
+  expect(due(150, 25).has('ink')).toBe(true)
+  expect(due(156, 25).has('ink')).toBe(true)
+  versions.push({ layerId: 'ink', seq: 156 })
+  expect(due(199, 25).size).toBe(0)
+  expect(due(200, 156).has('ink')).toBe(true)
+})
