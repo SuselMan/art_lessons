@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import {
-  createRoom, drawStroke, joinRoom, operations, waitForOperations, waitForRoomReady,
+  createRoom, drawStroke, operations, waitForOperations, waitForRoomReady,
 } from '../support/room'
 import { slow } from '../support/pace'
 
@@ -50,7 +50,8 @@ test('cold join keeps all 100 snapshot strokes and 12 tail strokes in Undo histo
   const beforeImage = await exportedImage(page)
 
   // Same context/cookie, new page navigation: take the real cold restore path.
-  await joinRoom(page, roomId, 'Teacher')
+  await page.goto(`/room/${roomId}`)
+  await waitForRoomReady(page)
   await expect.poll(async () => (await operations(page)).filter(op => op.type === 'stroke').length,
     { timeout: slow(30_000) }).toBe(112)
   expect((await operations(page)).filter(op => op.type === 'stroke').map(op => op.id))

@@ -4,6 +4,7 @@ import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../../engine'
 import { api, apiResponse, ApiError } from '../../../lib/api/api'
 import { reportInvariant } from '../../../lib/observability/reportInvariant'
+import { encodeTileManifest, manifestHashes } from './snapshotTiles'
 import { snapshotBase64 } from './snapshotBase64'
 import { compressSnapshot } from './snapshotCompression'
 
@@ -14,7 +15,7 @@ export const BOARD_PREVIEW_MAX_SIDE = 600
 /** Optional reconciliation must not keep bootstrap admission locked forever.
  * Race the whole response/body read, even if a transport ignores its abort.
  * Only the winning result reaches the caller's coverage mutation. */
-async function firstSnapshotIndex(roomId: string): Promise<RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null> {
+async function firstSnapshotIndex(roomId: string, owner: { client: string; lease?: string }): Promise<RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_resolve, reject) => {
@@ -24,8 +25,11 @@ async function firstSnapshotIndex(roomId: string): Promise<RouteResponse<'GET /a
     }, SNAPSHOT_INDEX_TIMEOUT_MS)
   })
   try {
-    const request = apiResponse('GET /api/rooms/:roomId/snapshots/index', { params: { roomId } }, { signal: controller.signal })
-      .then(response => response.status === 204 ? null : response.json() as Promise<RouteResponse<'GET /api/rooms/:roomId/snapshots/index'>>)
+    const request = apiResponse('GET /api/rooms/:roomId/snapshots/index', { params: { roomId } }, { signal: controller.signal, headers: { 'X-Snapshot-Client': owner.client } })
+      .then(response => {
+        if (!controller.signal.aborted) owner.lease = response.headers?.get('X-Snapshot-Lease') ?? undefined
+        return response.status === 204 ? null : response.json() as Promise<RouteResponse<'GET /api/rooms/:roomId/snapshots/index'>>
+      })
     return await Promise.race([request, deadline])
   } finally {
     if (timer !== undefined) clearTimeout(timer)
@@ -34,7 +38,7 @@ async function firstSnapshotIndex(roomId: string): Promise<RouteResponse<'GET /a
 
 /** New physical metadata is optional during mixed-version rollout. Validate
  * the whole new array; malformed metadata retains the legacy selected-index law. */
-function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null): readonly { layerId: string }[] {
+function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapshots/index'> | null): readonly { layerId: string; seq: number }[] {
   const stored = index?.storedCoverage
   return Array.isArray(stored) && stored.every(entry => entry !== null && typeof entry === 'object'
     && typeof entry.layerId === 'string' && entry.layerId.length > 0 && entry.layerId.length <= 100
@@ -44,10 +48,10 @@ function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapsh
 
 type EncodedSnapshotLayers = Readonly<Record<string, string>>
 
-async function encodeSnapshotLayers(layers: Map<string, Uint8Array>, workerCompression: boolean): Promise<EncodedSnapshotLayers> {
+async function encodeSnapshotLayers(layers: Map<string, Uint8Array>, workerCompression: boolean, reusable?: Map<string, Set<string>>): Promise<EncodedSnapshotLayers> {
   const encoded: Record<string, string> = {}
   for (const [layerId, raw] of layers) {
-    encoded[layerId] = await snapshotBase64(await compressSnapshot(raw, workerCompression))
+    encoded[layerId] = reusable ? await encodeTileManifest(raw, reusable.get(layerId)) : await snapshotBase64(await compressSnapshot(raw, workerCompression))
   }
   return Object.freeze(encoded)
 }
@@ -61,11 +65,11 @@ async function uploadSnapshot(
   roomId: string, seq: number, layerState: LayerState, layers: Map<string, Uint8Array>,
   onUploadFailed?: (captureRefused: boolean) => Promise<void>,
   workerCompression = false,
-  prepared?: Promise<EncodedSnapshotLayers>,
+  prepared?: Promise<EncodedSnapshotLayers>, lease?: string,
 ): Promise<boolean> {
   try {
     const encoded = await (prepared ?? encodeSnapshotLayers(layers, workerCompression))
-    await api('POST /api/rooms/:roomId/snapshots', { params: { roomId }, body: { seq, layerState, layers: encoded } })
+    await api('POST /api/rooms/:roomId/snapshots', { params: { roomId }, body: { seq, layerState, layers: encoded, lease } })
     return true
   } catch (error) {
     // (#627) The one failure worth telling anyone about: the server refusing
@@ -87,11 +91,6 @@ async function uploadSnapshot(
       try { await onUploadFailed(error instanceof ApiError
         && (error.code === 'not_a_checkpoint_seq' || error.code === 'stale_layer_state')) } catch { /* Retain retry eligibility. */ }
     }
-    // Best-effort (#149 epic): another client independently crossing the
-    // same seq boundary will very likely succeed even if this upload was
-    // dropped (offline tab, a server hiccup) — nothing here retries. If
-    // truly nobody ever uploads a given boundary, the room just keeps
-    // behaving as if no snapshot exists yet, same as before this epic.
     return false
   }
 }
@@ -149,9 +148,36 @@ const BOOTSTRAP_RETRY_BASE_MS = 1000
 const BOOTSTRAP_RETRY_MAX_MS = 30_000
 
 export function createSnapshotUploader(roomId: string, options: { workerCompression?: boolean } = {}) {
-  const attempted = new Set<number>()
+  const owner = { client: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') } as { client: string; lease?: string }
+  const reusable = new Map<string, Set<string>>()
+  let thumbnailBoundary = 0
+  let structureDue = 0
   const firstCovered = new Set<string>()
   const firstBaked = new Set<string>()
+  let historyRevision: number | undefined
+  let observedInterval = -1
+  let recheckAt = Infinity
+  const refresh = new Set<string>()
+  function reconcile(index: Awaited<ReturnType<typeof firstSnapshotIndex>>, requestedSeq: number) {
+    recheckAt = Infinity
+    for (const entry of firstStoredCoverage(index)) {
+      // A settled repair can itself be invalidated. Revisit only that debt
+      // at mid-interval, even when subsequent operations are ordinary ink.
+      const midpoint = (observedInterval + 0.5) * SNAPSHOT_SEQ_INTERVAL
+      if (requestedSeq < midpoint && entry.seq < midpoint && !index?.layers?.some(l => l.layerId === entry.layerId && l.seq === entry.seq)) {
+        recheckAt = midpoint
+      }
+      firstCovered.add(entry.layerId)
+      refresh.delete(entry.layerId)
+    }
+    for (const id of index?.refreshLayerIds ?? []) {
+      firstCovered.delete(id)
+      // A clean layer still needs replacement if the newest stored
+      // version was invalidated. Unchanged, usable layers need no new bytes.
+      if (!index?.layers?.some(layer => layer.layerId === id &&
+        layer.seq === index.storedCoverage?.find(entry => entry.layerId === id)?.seq)) refresh.add(id)
+    }
+  }
   let bootstrap = false
   let bootstrapUploading = false
   let reconciledSeq = -1
@@ -175,6 +201,13 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
      * A refused wet/pending layer remains eligible for the next observation. */
     tryFirstSnapshot(seq: number, engine: PencilEngineAPI, layerState: LayerState): void {
       if (!bootstrap || bootstrapUploading || seq <= 0) return
+      const interval = Math.floor(seq / SNAPSHOT_SEQ_INTERVAL)
+      if (historyRevision !== engine.snapshotHistoryRevision || observedInterval !== interval || seq >= recheckAt) {
+        recheckAt = Infinity
+        reconciledSeq = -1
+        historyRevision = engine.snapshotHistoryRevision
+        observedInterval = interval
+      }
       // A candidate describes one immutable historical state. Neither newer
       // pixels nor another engine may be silently labelled with its old seq.
       if (candidate && (candidate.engine !== engine || candidate.seq !== seq)) candidate = undefined
@@ -190,21 +223,24 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       // Once some index has been reconciled, covered-only activity needs
       // neither another metadata GET nor GPU capture at each new seq.
       // Unknown initial coverage is still reconciled once before deciding.
-      if (!candidate && reconciledSeq >= 0 && !Object.values(layerState.items).some(item =>
+      if (!candidate && !structureDue && reconciledSeq >= 0 && !Object.values(layerState.items).some(item =>
         item.kind === 'layer' && !firstCovered.has(item.id)
-        && (engine.isLayerDirty(item.id) || firstBaked.has(item.id)))) return
+        && (refresh.has(item.id) || engine.isLayerDirty(item.id) || firstBaked.has(item.id)))) return
       // Coverage is per-layer, not a room-wide "snapshot exists" flag.
       // Reconcile BEFORE any GPU capture at a new honest watermark. The
       // asynchronous response never bakes: a later timer re-reads seq/state
       // and all publishing/paint guards, so new pixels cannot receive old seq.
-      if (!candidate && reconciledSeq !== seq) {
+      if (!candidate && (reconciledSeq < 0 || (!owner.lease && reconciledSeq !== seq))) {
         if (reconciling) return
+        const revisionAtRequest = historyRevision
         reconciling = true
-        void firstSnapshotIndex(roomId).then(index => {
-          for (const entry of firstStoredCoverage(index)) firstCovered.add(entry.layerId)
+        void firstSnapshotIndex(roomId, owner).then(index => {
+          if (observedInterval !== interval || revisionAtRequest !== historyRevision) return
+          reconcile(index, seq)
+          if (index && index.seq >= structureDue) structureDue = 0
           reconciledSeq = seq
-        }).catch(() => {
-          retryAt = Date.now() + BOOTSTRAP_RETRY_BASE_MS
+        }).catch(error => {
+          retryAt = Date.now() + (error instanceof ApiError && error.status === 403 ? 60_000 : BOOTSTRAP_RETRY_BASE_MS)
         }).finally(() => { reconciling = false })
         return
       }
@@ -216,14 +252,14 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
           if (item.kind !== 'layer' || firstCovered.has(item.id)) continue
           // A failed upload has already cleared dirty, so firstBaked remains
           // eligible even after a candidate was invalidated or exceeded cap.
-          if (!engine.isLayerDirty(item.id) && !firstBaked.has(item.id)) continue
-          const baked = engine.bakeNetworkSnapshot(item.id)
+          if (!refresh.has(item.id) && !engine.isLayerDirty(item.id) && !firstBaked.has(item.id)) continue
+          const baked = refresh.has(item.id) ? engine.bakeNetworkSnapshot(item.id, true) : engine.bakeNetworkSnapshot(item.id)
           if (baked) {
             firstBaked.add(item.id)
             layers.set(item.id, baked)
           }
         }
-        if (!layers.size) return
+        if (!layers.size && !structureDue) return
         // Capture the mutable structure now, not after async compression.
         // The retained candidate contains immutable encoded strings only;
         // release raw tile payloads as soon as compression has completed.
@@ -231,7 +267,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
           engine, seq, layerState: structuredClone(layerState), layerIds: [...layers.keys()],
           retain: true, encoded: Promise.resolve({} as EncodedSnapshotLayers),
         }
-        captured.encoded = encodeSnapshotLayers(layers, options.workerCompression ?? false).then(encoded => {
+        captured.encoded = encodeSnapshotLayers(layers, options.workerCompression ?? false, owner.lease && crypto.subtle ? reusable : undefined).then(encoded => {
           // Count UTF-16 conservatively even on engines using Latin-1 strings.
           captured.retain = Object.values(encoded).reduce((bytes, value) => bytes + value.length * 2, 0) <= MAX_BOOTSTRAP_RETRY_BYTES
           return encoded
@@ -241,12 +277,24 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       const captured = candidate
       bootstrapUploading = true
       void uploadSnapshot(roomId, captured.seq, captured.layerState, new Map(), async refused => {
+        reusable.clear()
+        if (owner.lease) captured.retain = false
         if (refused) captured.retain = false // stale watermark/structure needs a new honest capture
-        const index = await firstSnapshotIndex(roomId)
-        for (const entry of firstStoredCoverage(index)) firstCovered.add(entry.layerId)
-      }, options.workerCompression, captured.encoded).then(ok => {
+        const index = await firstSnapshotIndex(roomId, owner)
+        reconcile(index, captured.seq)
+      }, options.workerCompression, captured.encoded, owner.lease).then(ok => {
         if (ok) {
-          for (const id of captured.layerIds) firstCovered.add(id)
+          if (structureDue <= captured.seq) structureDue = 0
+          for (const id of captured.layerIds) { firstCovered.add(id); firstBaked.delete(id); refresh.delete(id) }
+          if (owner.lease) {
+            void captured.encoded.then(encoded => {
+              for (const [layer, data] of Object.entries(encoded)) {
+                if (data.startsWith('t1:')) reusable.set(layer, manifestHashes(data))
+              }
+            })
+            reconciledSeq = -1
+          }
+          owner.lease = undefined
           candidate = undefined
           failures = 0
           retryAt = 0
@@ -263,103 +311,19 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       const toBoundary = Math.floor(newSeq / SNAPSHOT_SEQ_INTERVAL)
       if (toBoundary <= fromBoundary) return
       const boundarySeq = toBoundary * SNAPSHOT_SEQ_INTERVAL
-      if (boundarySeq === 0 || attempted.has(boundarySeq)) return
-      // (#536, ADR 011 §17.66) Only when the canvas stands exactly ON the
-      // boundary. The buffers baked below hold everything up to newSeq, and
-      // labelling that boundarySeq made every restore paint boundarySeq+1..newSeq
-      // a second time - over the pixels that already had them. The join's
-      // bootstrap (restoreRoomState) reached here with 0 → 113 and stored the
-      // 113 picture as seq 100; everyone who joined after drew ops 101-113
-      // twice, and a watercolour wash across 100 came back wrong. A live
-      // client crosses a boundary one confirmed op at a time, so the next
-      // boundary is still baked - by whoever is drawing when it is crossed.
-      // The thumbnail does not carry a seq and still goes.
-      if (newSeq !== boundarySeq) {
-        attempted.add(boundarySeq)
-        void uploadThumbnail(roomId, engine)
-        return
-      }
-
-      // Baked synchronously, right here — deliberately NOT deferred to idle
-      // time the way the engine's own local undo checkpointing is (see
-      // _maybeCheckpoint's doc comment in engine/index.ts). A network
-      // snapshot's whole value — server-side dedup and the debug
-      // determinism comparison (#168) — depends on it representing the
-      // room's state at *exactly* this seq. Deferring the tile gather would
-      // risk another operation (a peer's, or the user's own next stroke)
-      // landing first, silently baking the wrong content under this seq's
-      // label — and a later client restoring it would then double-paint
-      // whatever tailOperations re-applies on top. Only the CPU-only
-      // compression + upload past this point is safe to let run async.
-      // (#373) Only the layers whose pixels actually changed. This used to
-      // read every layer of the room, which is a full GPU readback each —
-      // 34.8 MB per layer on an A4 canvas, synchronously, every
-      // SNAPSHOT_SEQ_INTERVAL operations. That is work proportional to how
-      // much the room *contains* rather than to how much just happened, and it
-      // is what made a hundred-layer room impossible rather than merely slow.
-      //
-      // Leaving a layer out is not a loss of anything: its stored coverage
-      // simply does not advance, so the server keeps serving its operations
-      // (rooms.ts's isCoveredBySnapshot). That property is what makes this
-      // optimisation safe to make at all, and it is the whole point of #370.
-      // (#386) The caller hands us two derivations of the same log — the
-      // engine's buffers and this LayerState — and they have to agree. When
-      // they did not, what got stored was the *empty room's* structure at seq
-      // 2000 of a six-layer lesson, because Room read the store back before
-      // its own deferred derivation had run. The next join restored from that
-      // and showed two empty layers, with the server withholding the
-      // operations it believed were covered.
-      //
-      // Fixed at the source (Room now derives synchronously before reading),
-      // but checked here too, because this is the one place that can see both
-      // halves — and because what a bad pair costs is a room that reads as
-      // wiped, discovered by a teacher rather than by a test.
+      if (!boundarySeq || boundarySeq <= thumbnailBoundary) return
       const known = new Set(Object.keys(layerState.items))
       const missing = engine.liveLayerIds().filter(id => !known.has(id))
-      if (missing.length > 0) {
-        // Not an exception: this runs inside a bare event path where throwing
-        // would take the join down with it, and the correct behaviour is
-        // simply not to persist. The room stays snapshot-less — slow to open,
-        // which is what it already was — instead of persisting a lie.
-        //
-        // (#486, #480 §2) Reported, not only whispered to a console nobody is
-        // holding. This guard's verdict is a pure function of a *divergence*,
-        // so it does not fire once — it fires on every boundary of every
-        // session until whatever made the two derivations disagree is fixed,
-        // and the room silently stops being bakeable. That is how U68gWoq-
-        // spent three days growing a 43 MB join nobody could complete, with a
-        // healthy server, an intact log and an empty Sentry. reportInvariant
-        // owns the console line too, and its per-session dedup is what keeps a
-        // permanent divergence from becoming thousands of events about one
-        // fact — the repeats live in the counter it carries instead.
+      if (missing.length) {
         reportInvariant('snapshot upload refused — layer state omits live layers', {
-          roomId, seq: boundarySeq, missing: missing.join(','), known: [...known].join(','),
+          roomId, seq: newSeq, missing: missing.join(','), known: [...known].join(','),
         })
         return
       }
-
-      // Marked only once the pair has been accepted. Ahead of the check it
-      // would burn this boundary on the rejected attempt, so the next caller —
-      // possibly the one holding a correct LayerState — would find it already
-      // "attempted" and skip, leaving the room snapshot-less for good.
-      attempted.add(boundarySeq)
-
-      const layers = new Map<string, Uint8Array>()
-      for (const item of Object.values(layerState.items)) {
-        if (item.kind !== 'layer' || !engine.isLayerDirty(item.id)) continue
-        const baked = engine.bakeNetworkSnapshot(item.id)
-        if (baked) layers.set(item.id, baked)
-      }
-      // The structure is uploaded even when no layer changed — a rename or a
-      // reorder is a real change with no pixels behind it.
-      void uploadSnapshot(roomId, boundarySeq, layerState, layers, undefined, options.workerCompression).then(ok => {
-        if (ok) for (const id of layers.keys()) firstCovered.add(id)
-      })
-
-      // #210: independent of the layer-snapshot path above (fires even if
-      // layers.size was 0 — a blank room still gets a thumbnail attempt,
-      // harmless either way) and never awaited here, so its own bake/
-      // encode/upload work can't delay uploadSnapshot or the caller.
+      thumbnailBoundary = boundarySeq
+      bootstrap = true
+      structureDue = boundarySeq
+      reconciledSeq = -1
       void uploadThumbnail(roomId, engine)
     },
   }

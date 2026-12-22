@@ -22,9 +22,8 @@ export function selectStrokeUndoBases(
     if (!('layerId' in op) || typeof op.layerId !== 'string') continue
     affected.set(op.layerId, Math.min(affected.get(op.layerId) ?? Infinity, op.seq!))
   }
-  for (const [layerId, first] of affected) {
-    if (snapshots.filter(s => s.layerId === layerId && s.seq >= first).length >= 2) return null
-  }
+  // Multiple repairs in the same interval do not consume additional history.
+  if (gesture.some(chunk => (chunk.seq ?? 0) <= oldestBase)) return null
 
   const usable = snapshots.filter(snapshot => snapshot.verification !== 'disputed')
     .map(({ layerId, seq, hash }) => ({ layerId, seq, hash }))
@@ -53,12 +52,13 @@ export function selectStrokeUndoBases(
   for (const [layer, first] of affected) {
     const base = next.coverage.get(layer)
     if (base !== undefined && oldestBase <= base && base < first) continue
-    // With no bitmap in the window, every stored bitmap predates this
-    // change. The stroke is already in the replay tail, even on a layer
-    // left idle for hundreds of room operations. No bitmap repair is due.
-    // Never use this for older read sources or rejected bitmap candidates.
+    // A previous undo may already have forced this layer to replay its log.
+    // A change wholly after every physical bitmap cannot invalidate another
+    // pixel in that base. Do not waive the check for a historical read source
+    // or a *new* replay requirement, or return an unusable bitmap to a client.
     if (base === undefined && Number.isFinite(first) && first > oldestBase
-      && !next.historyLayers.has(layer) && !snapshots.some(s => s.layerId === layer)) continue
+      && (!next.historyLayers.has(layer) || current.historyLayers.has(layer))
+      && !snapshots.some(s => s.layerId === layer && s.seq >= first)) continue
     if (base === undefined && (oldestBase === 0 || created.has(layer))) continue
     return null
   }
@@ -121,12 +121,7 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   const gesture = target.strokeId ? recent.filter((op): op is Stroke =>
     op.type === 'stroke' && op.userId === target.userId && op.strokeId === target.strokeId) : [target]
   if (!gesture.length || recent.length !== head - oldestBase) return 'server_error'
-  const perLayer = new Map<string, number>()
-  const eligible = snapshots.filter(snapshot => {
-    const count = (perLayer.get(snapshot.layerId) ?? 0) + 1
-    perLayer.set(snapshot.layerId, count)
-    return count <= 2
-  })
+  const eligible = snapshots
   // Check the window and the requested gesture before enriching the plan.
   // References outside it can invalidate an older bitmap, but never extend
   // the allowed replay depth or make an expired gesture eligible.

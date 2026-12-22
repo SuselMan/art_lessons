@@ -131,10 +131,11 @@ describe('createSnapshotUploader', () => {
     })
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
-    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
     expect(bakeCalls.sort()).toEqual(['background', 'layer-1'])
-    const [url, init] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0]
+    const [url, init] = fetchCallsTo('/api/rooms/room-1/snapshots')[0]
     expect(url).toBe('/api/rooms/room-1/snapshots')
     expect(init.method).toBe('POST')
     const body = JSON.parse(init.body)
@@ -152,14 +153,15 @@ describe('createSnapshotUploader', () => {
     const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
-    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
     // Same boundary observed again (e.g. a peer's own upload attempt logic
     // re-checking) — must not re-upload.
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL, SNAPSHOT_SEQ_INTERVAL + 5, engine, layerState())
     await new Promise(resolve => setTimeout(resolve, 0))
 
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1)
   })
 
   // (#373) A boundary with no changed layer still carries the structure — a
@@ -170,6 +172,7 @@ describe('createSnapshotUploader', () => {
     const { engine, bakeCalls } = fakeEngine({ background: new Uint8Array([1]) }, null, [])
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
     await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
     expect(bakeCalls).toEqual([])
@@ -187,6 +190,7 @@ describe('createSnapshotUploader', () => {
     )
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
     await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
     // The untouched layer is never read back — that readback is the whole cost
@@ -201,9 +205,8 @@ describe('createSnapshotUploader', () => {
     const uploader = createSnapshotUploader('room-1')
     const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
 
-    expect(() => {
-      uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
-    }).not.toThrow()
+    uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
   })
 
@@ -228,7 +231,9 @@ describe('createSnapshotUploader', () => {
       const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) }, preview)
 
       uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+      await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
       await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/thumbnail')).toHaveLength(1))
+      await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
       const [, init] = fetchCallsTo('/api/rooms/room-1/thumbnail')[0]
       expect(init.method).toBe('POST')
@@ -250,7 +255,9 @@ describe('createSnapshotUploader', () => {
       const { engine } = fakeEngine({}, new Blob(['thumb'])) // every bakeNetworkSnapshot call returns null
 
       uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+      await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
       await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/thumbnail')).toHaveLength(1))
+      await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
 
       // (#373) The snapshot upload still goes out, carrying structure and no
       // layers — the two are independent, which is the point of this test.
@@ -263,6 +270,7 @@ describe('createSnapshotUploader', () => {
       const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) }, null)
 
       uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+      await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
       await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
       await new Promise(resolve => setTimeout(resolve, 0))
 
@@ -273,7 +281,7 @@ describe('createSnapshotUploader', () => {
       global.fetch = vi.fn().mockImplementation((url: string) =>
         url === '/api/rooms/room-1/thumbnail'
           ? Promise.reject(new Error('network down'))
-          : Promise.resolve({ ok: true }),
+          : Promise.resolve({ ok: true, status: 204 }),
       )
       const uploader = createSnapshotUploader('room-1')
       const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) }, new Blob(['thumb']))
@@ -281,8 +289,10 @@ describe('createSnapshotUploader', () => {
       expect(() => {
         uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
       }).not.toThrow()
+      await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
       await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
       await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/thumbnail')).toHaveLength(1))
+      await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
     })
   })
 })
@@ -330,6 +340,7 @@ describe('#386 a snapshot is never stored against a layer state that contradicts
     )
 
     uploader.onSeqObserved(0, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
     await new Promise(resolve => setTimeout(resolve, 0))
 
     expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(0)
@@ -349,6 +360,7 @@ describe('#386 a snapshot is never stored against a layer state that contradicts
 
     const good = fakeEngine({ 'layer-1': new Uint8Array([1]) })
     uploader.onSeqObserved(0, SNAPSHOT_SEQ_INTERVAL, good.engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, good.engine, layerState())
 
     await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
   })
@@ -361,6 +373,7 @@ describe('#386 a snapshot is never stored against a layer state that contradicts
     const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
 
     uploader.onSeqObserved(0, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
 
     await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
   })
@@ -371,7 +384,7 @@ describe('#386 a snapshot is never stored against a layer state that contradicts
 // swallowed every failure alike, so nobody ever saw it.
 describe('a snapshot the server refuses as stale', () => {
   it('is reported, with the layers it would have erased', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
+    global.fetch = vi.fn().mockResolvedValueOnce({ ok: true, status: 204 }).mockResolvedValue({
       ok: false, status: 400, json: async () => ({ ok: false, error: 'stale_layer_state', missing: ['layer-3'] }),
     })
     reportInvariant.mockReset()
@@ -379,6 +392,7 @@ describe('a snapshot the server refuses as stale', () => {
     const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
 
     await vi.waitFor(() => expect(reportInvariant).toHaveBeenCalledWith(
       'snapshot refused by the server — stale layer state',
@@ -393,6 +407,7 @@ describe('a snapshot the server refuses as stale', () => {
     const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
 
     uploader.onSeqObserved(SNAPSHOT_SEQ_INTERVAL - 1, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
+    await observeFirst(uploader, SNAPSHOT_SEQ_INTERVAL, engine, layerState())
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalled())
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(reportInvariant).not.toHaveBeenCalledWith('snapshot refused by the server — stale layer state', expect.anything())
@@ -773,23 +788,20 @@ it('does not GET or bake covered-only painting at every new head after initial i
 })
 
 
-it('keeps successful boundary coverage when an older parallel index response arrives afterwards',async()=>{
+it('coalesces a boundary with an admission request already in flight',async()=>{
  let release!: (response:unknown)=>void
  global.fetch=vi.fn().mockImplementation((_url:string,init?:RequestInit)=>init?.method==='POST'
    ? Promise.resolve({ok:true,status:200,json:async()=>({ok:true})})
    : new Promise(resolve=>{release=resolve}))
  const {engine,bakeCalls}=fakeEngine({'layer-1':new Uint8Array([1])})
  const uploader=createSnapshotUploader('room-1');uploader.requestFirstSnapshot()
- uploader.tryFirstSnapshot(100,engine,layerState()) // older admission index still in flight
- uploader.onSeqObserved(99,100,engine,layerState()) // actual normal boundary succeeds meanwhile
- await vi.waitFor(()=>expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
- for(let turn=0;turn<20;turn++)await Promise.resolve()
+ uploader.tryFirstSnapshot(100,engine,layerState())
+ uploader.onSeqObserved(99,100,engine,layerState())
+ expect(bakeCalls).toEqual([])
  release({ok:true,status:200,json:async()=>({seq:99,layers:[]})})
- for(let turn=0;turn<20;turn++)await Promise.resolve()
- await observeFirst(uploader,101,engine,layerState())
+ await observeFirst(uploader,100,engine,layerState())
+ await vi.waitFor(()=>expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
  expect(bakeCalls).toEqual(['layer-1'])
- expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([url])=>String(url).endsWith('/snapshots/index'))).toHaveLength(1)
- expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1)
 })
 
 describe('physical first-upload coverage is independent of selected replay coverage', () => {
@@ -842,4 +854,55 @@ it.each([
   await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
   expect(bakeCalls).toEqual(['layer-1'])
   expect(Object.keys(JSON.parse(fetchCallsTo('/api/rooms/room-1/snapshots')[0][1].body).layers)).toEqual(['layer-1'])
+})
+
+it('retries a previously covered layer when a stroke crosses 200, even after a structure-only upload', async () => {
+  const uploader = createSnapshotUploader('room-1')
+  const { engine } = fakeEngine({ 'layer-1': new Uint8Array([1]) })
+  const bake = vi.fn().mockReturnValueOnce(null).mockReturnValue(new Uint8Array([1]))
+  engine.bakeNetworkSnapshot = bake
+  global.fetch = vi.fn().mockImplementation((url: string) => Promise.resolve({ ok: true, status: 200,
+    json: async () => url.endsWith('/index') ? { seq: 100, storedCoverage: [{ layerId: 'layer-1', seq: 100 }], refreshLayerIds: ['layer-1'] } : { ok: true },
+  }))
+  uploader.onSeqObserved(199, 200, engine, layerState())
+  await observeFirst(uploader, 200, engine, layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
+  await observeFirst(uploader, 201, engine, layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(2))
+  const bodies = fetchCallsTo('/api/rooms/room-1/snapshots').map(([, init]) => JSON.parse(init.body))
+  expect(bodies[0].layers).toEqual({})
+  expect(bodies[1].seq).toBe(201)
+  expect(Object.keys(bodies[1].layers)).toEqual(['layer-1'])
+})
+
+it('publishes the leased tile format and retries an invalidated clean layer with an explicit empty image', async () => {
+  global.fetch = vi.fn().mockResolvedValueOnce({
+    ok:true, status:200, headers:new Headers({'X-Snapshot-Lease':'ticket'}),
+    json:async () => ({seq:200,layers:[],storedCoverage:[{layerId:'layer-1',seq:200}],refreshLayerIds:['layer-1']}),
+  }).mockResolvedValue({ok:true,status:200,json:async () => ({ok:true})})
+  const uploader = createSnapshotUploader('room-1')
+  const {engine} = fakeEngine({'layer-1':new Uint8Array(4)},null,[])
+  uploader.requestFirstSnapshot()
+  await observeFirst(uploader,201,engine,layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
+  const body = JSON.parse(fetchCallsTo('/api/rooms/room-1/snapshots')[0][1].body)
+  expect(body).toMatchObject({seq:201,lease:'ticket',layers:{'layer-1':'t1:{"material":false,"tiles":[]}'}})
+})
+
+it('rechecks invalid coverage at halfway without another history edit or new dirty pixels', async () => {
+  const index = { seq: 101, layers: [], storedCoverage: [{ layerId: 'layer-1', seq: 101 }] }
+  global.fetch = vi.fn()
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => index })
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...index, refreshLayerIds: ['layer-1'] }) })
+    .mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) })
+  const uploader = createSnapshotUploader('room-1')
+  const { engine, bakeCalls } = fakeEngine({ 'layer-1': new Uint8Array(4) }, null, [])
+  uploader.requestFirstSnapshot()
+  await observeFirst(uploader, 102, engine, layerState())
+  await observeFirst(uploader, 149, engine, layerState())
+  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(bakeCalls).toEqual([])
+  await observeFirst(uploader, 153, engine, layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
+  expect(bakeCalls).toEqual(['layer-1'])
 })

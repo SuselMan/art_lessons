@@ -12,6 +12,18 @@ declare global { interface Window { __handover?: Handover } }
 
 function watchErrors(page: Page) {
   const errors: string[] = []
+  // Two writers can compete for the same lease. Validate the server's
+  // refusal before allowing its matching browser console message.
+  const claims = new Map<string, Promise<boolean>[]>()
+  page.on('response', response => {
+    const url = response.url()
+    if (response.status() !== 409 || !url.endsWith('/snapshots/index')
+      || !response.request().headers()['x-snapshot-client']) return
+    const queue = claims.get(url) ?? []
+    queue.push(response.json().then(body => body?.error === 'snapshot_busy', () => false))
+    claims.set(url, queue)
+  })
+  const checks: Promise<void>[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     if (message.type() !== 'error') return
@@ -20,9 +32,14 @@ function watchErrors(page: Page) {
     // response separately, while keeping all JS/GL/other HTTP errors fatal.
     if (/\/api\/rooms\/[^/]+\/thumbnail$/.test(message.location().url) && /status of 429/.test(message.text())) {
       test.info().annotations.push({ type: 'expected-thumbnail-rate-limit', description: message.location().url })
+    } else if (/status of 409/.test(message.text())) {
+      const claim = claims.get(message.location().url)?.shift()
+      checks.push(Promise.resolve(claim).then(valid => {
+        if (!valid) errors.push(message.text())
+      }))
     } else errors.push(message.text())
   })
-  return errors
+  return async () => { await Promise.all(checks); return errors }
 }
 
 async function screen(page: Page, rect: [number, number, number, number]) {
@@ -122,7 +139,7 @@ test('empty and sparse snapshots replace old tiles, including the baseline used 
   await page.keyboard.press('Control+z')
   await waitForOperations(page, 'operation_undo')
   await expect.poll(() => baked(page, layer)).toBeNull()
-  expect(errors).toEqual([])
+  expect(await errors()).toEqual([])
 })
 
 for (const target of ['author', 'peer'] as const) {
@@ -158,8 +175,8 @@ for (const target of ['author', 'peer'] as const) {
       expect(await receiver.evaluate(() => window.__handover!.error)).toBeNull()
       await expect.poll(() => baked(receiver, layer)).not.toBeNull()
       expect(await baked(receiver, layer)).toEqual(await baked(receiver, layer, true))
-      expect(errors).toEqual([])
-      expect(peerErrors).toEqual([])
+      expect(await errors()).toEqual([])
+      expect(await peerErrors()).toEqual([])
     } finally { await page.mouse.up(); await context.close() }
   })
 }

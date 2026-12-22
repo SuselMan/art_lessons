@@ -115,6 +115,7 @@ export interface SnapshotIndex {
   layers: SnapshotIndexEntry[]
   /** Physical latest stored coverage, for first-upload admission only.
    * May include layers whose pixels the selected replay plan must not restore. */
+  refreshLayerIds?: string[]
   storedCoverage?: Array<{ layerId: string; seq: number }>
 }
 
@@ -202,11 +203,23 @@ export interface ApiRoutes {
   }
   'DELETE /api/rooms/:id/boards/:boardId': { params: { id: string; boardId: string }; response: ApiOk }
 
+  'POST /api/rooms/:roomId/folders/:folderId/snapshots': {
+    params: { roomId: string; folderId: string }
+    body: { seq: number; layers: Record<string,string> }
+    response: SnapshotUploadResult
+  }
+  'GET /api/rooms/:roomId/folders/:folderId/snapshots': {
+    params: { roomId: string; folderId: string }
+    response: { seq: number; layers: SnapshotIndexEntry[] }; noContent: true
+  }
+  'GET /api/rooms/:roomId/folders/:folderId/snapshots/:layerId/:seq': {
+    params: { roomId:string; folderId:string; layerId:string; seq:string | number }; response: ApiBinary
+  }
   // ── snapshots (snapshotRoutes.ts) ───────────────────────────────────────
   'POST /api/rooms/:roomId/snapshots': {
     params: { roomId: string }
     /** `layers` maps a layer id to base64 of its gzipped tiles. */
-    body: { seq: number; layerState: unknown; layers: Record<string, string> }
+    body: { seq: number; layerState: unknown; layers: Record<string, string>; lease?: string }
     response: SnapshotUploadResult
   }
   'GET /api/rooms/:roomId/snapshots/index': {

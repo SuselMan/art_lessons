@@ -1,3 +1,4 @@
+import { SnapshotTileCache } from './snapshotTileCache'
 import {LayerTilesNotReady} from '../buffers/TiledLayerBuffer'
 // (#494) The room snapshot's way in and out of the engine, out of PencilEngine
 // (seam С7 of the survey): baking a layer for upload, the independent
@@ -76,6 +77,7 @@ export interface StrokeSnapshotRepair extends StrokeHistoryBase {
 }
 
 export class SnapshotIO {
+  private readonly tileCache = new SnapshotTileCache()
   private readonly _emptyRevision = new WeakMap<ILayerBuffer, number>()
 
   // (#474) One record per restore call since the last drain — see
@@ -123,11 +125,7 @@ export class SnapshotIO {
       // top-world rows directly, which are the final rows of the GL texture.
       const width = page ? Math.max(0, Math.min(buffer.width, page.w - originX)) : buffer.width
       const height = page ? Math.max(0, Math.min(buffer.height, page.h - originY)) : buffer.height
-      const pixels = width === buffer.width && height === buffer.height
-        ? buffer.readPixels()
-        : buffer.readPixelsRegion(0, buffer.height - height, width, height)
-      const material=buffer.readColorSmudgePixels(width,height)
-      const tile:SnapshotTile = { originX, originY, width, height, pixels,...(material ? {colorSmudge:material} : {}) }
+      const tile = this.tileCache.read(buffer, originX, originY, width, height)
       return isEmptySnapshotTile(tile) ? [] : [tile]
     })
   }
@@ -153,12 +151,12 @@ export class SnapshotIO {
    *     "these pixels are the room's history up to the watermark"; either way
    *     the layer is left out, keeps whatever coverage it had, and a joiner
    *     replays its operations instead. */
-  bake(layerId: string): Uint8Array | null {
+  bake(layerId: string, includeEmpty = false, provisional = false): Uint8Array | null {
     if (this.historyRepairPending(layerId) || !this.ctx.quiet(layerId)) return null
     const buf = this.ctx.layer(layerId)
     if (!buf) return null
     if (!this.ctx.ledger.mayPublish(layerId)) return null
-    if (!this.ctx.settled(layerId)) return null
+    if (!provisional && !this.ctx.settled(layerId)) return null
     // (#373) Content is judged from the buffer, never from the log. It used to
     // bail on `layerPixelOps(layerId).length === 0`, reading "no operations of
     // mine mention this layer" as "this layer is empty" — but the log is a
@@ -171,27 +169,20 @@ export class SnapshotIO {
     // repair side effects) still run first on every attempt. A new write's
     // ledger revision or replacement buffer makes the observation obsolete.
     const revision = this.ctx.ledger.pixelRevision(layerId)
-    if (this._emptyRevision.get(buf) === revision) return null
+    if (this._emptyRevision.get(buf) === revision) return includeEmpty ? encodeLayerTiles([]) : null
     let tiles:SnapshotTile[]
     try{tiles=this._bakeTiles(buf)}catch(error){if(!(error instanceof LayerTilesNotReady))throw error;return null}
-    // (#467) Since _bakeTiles drops fully transparent tiles, this now also
-    // catches a layer that is resident but holds nothing — painted and then
-    // erased away. Omitting it leaves it uncovered, so the server sends its
-    // operations and the next joiner replays them to the same empty result:
-    // more work than storing "it is empty", and never less content. Not
-    // storing an explicit empty snapshot instead is a deliberate limit on this
-    // change — "no tiles" has meant "nothing to publish" since #373, and
-    // giving it a second meaning is its own decision with its own blast
-    // radius. The layer keeps whatever older snapshot it already had.
+    // A replacement may need to remove every tile in the preceding version.
+    // Only a successful guarded read may attest to an empty layer.
     if (!tiles.length) {
       this._emptyRevision.set(buf, revision)
-      return null
+      if (!includeEmpty) return null
     }
     this._emptyRevision.delete(buf)
     // (#373) Whatever the caller does with these bytes, this layer's current
     // pixels have now left the engine — anything that changes them after this
     // point is what makes it dirty again.
-    this.ctx.ledger.markPublished(layerId)
+    if (!provisional) this.ctx.ledger.markPublished(layerId)
     return encodeLayerTiles(tiles)
   }
 

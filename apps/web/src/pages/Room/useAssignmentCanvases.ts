@@ -7,6 +7,7 @@ import { prepareBrushPresets } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
 import { notifySourceRejected, notifyClearRejected, notifyDeleteRejected } from './useBoardOutbox'
 import { AssignmentCanvasViews } from './assignmentCanvasViews'
+import { fetchFolderSnapshot } from './net/assignmentSnapshots'
 import { createAssignmentCanvasOutbox } from './net/assignmentCanvasOutbox'
 import { subscribeToAssignmentCanvases } from './net/assignmentCanvasStream'
 import type { Outbox } from './net/outbox'
@@ -127,7 +128,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
             onProtectedRedo(op.targetOpId, result.reason)) return
           else if (!result.ok && op.type === 'layer_clear' && views.activeId === id) notifyClearRejected(result.reason === 'stale_clear')
           else if (!result.ok) console.warn('Assignment operation refused', result.reason)
-        }, () => views.visibleSeq)
+        }, () => views.visibleSeqFor(id))
       outboxes.set(id, outbox)
 
       const load = async () => {
@@ -152,7 +153,9 @@ export function useAssignmentCanvases(deps: Dependencies) {
           }
           return
         }
-        views.markLoaded(id)
+        const snapshot = await fetchFolderSnapshot(lessonId,id).catch(() => undefined)
+        if (disposed || outboxes.get(id) !== outbox) return
+        views.markLoaded(id,snapshot)
         dirty.add(id)
         schedule()
         await outbox.hydrate()
@@ -174,6 +177,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
     })
     syncRoster()
 
+    const publishTimer = setInterval(() => views.publish(lessonId),1000)
     runtime.current = {
       visibleSeq: () => views.visibleSeq,
       active: () => views.activeId,
@@ -197,6 +201,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
       outbox: () => outboxes.get(views.activeId ?? ''),
     }
     return () => {
+      clearInterval(publishTimer)
       disposed = true
       runtime.current = null
       cancelAnimationFrame(frame)

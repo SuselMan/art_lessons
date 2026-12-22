@@ -268,6 +268,14 @@ async function writeSeed(tx: Prisma.TransactionClient, forkId: string, seed: Boa
       FROM "RoomLayerSnapshot" s
       WHERE s."id" IN (${Prisma.join(seed.snapshotIds)})
     `
+    await tx.$executeRaw`
+      INSERT INTO "SnapshotTileLink" ("snapshotId", ordinal, hash)
+      SELECT dest.id, link.ordinal, link.hash
+      FROM "RoomLayerSnapshot" src JOIN "SnapshotTileLink" link ON link."snapshotId" = src.id
+      JOIN "RoomLayerSnapshot" dest ON dest."roomId" = ${forkId}
+        AND dest."layerId" = src."layerId" AND dest.seq = src.seq
+      WHERE src.id IN (${Prisma.join(seed.snapshotIds)})
+    `
   }
   // (#568) The log, the same way: the stroke payloads are read and rewritten
   // inside Postgres, and this process only names the rows. The identity

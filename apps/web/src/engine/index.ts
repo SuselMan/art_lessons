@@ -75,6 +75,7 @@ import { washRevealHold, washRevealStep, washRevealRemaining } from './src/raste
 import { ShaderProgramError, createProgram, getUniforms, createQuadBuffer, createFullscreenQuad } from './src/raster/utils'
 import { PaperState } from './src/paper/PaperState'
 import { AccumulationBuffer } from './src/buffers/AccumulationBuffer'
+import { readLocalLayer, saveLocalLayer } from './src/oplog/localSnapshot'
 import { CheckpointStore, type Checkpoint } from './src/oplog/checkpointStore'
 import { ScratchSlot } from './src/buffers/scratchPools'
 import { RibbonReplayCache, type ReplayRibbonChunk } from './src/buffers/RibbonReplayCache'
@@ -765,12 +766,16 @@ export interface PencilEngineAPI {
   // Bundling several layers together, compressing, and uploading is the
   // caller's job (Room's snapshot orchestration), not the engine's — the
   // engine only knows about one layer at a time.
-  bakeNetworkSnapshot(layerId: string): Uint8Array | null
+  bakeNetworkSnapshot(layerId: string, includeEmpty?: boolean): Uint8Array | null
   // (#373) Whether this layer holds pixels the server does not have — what
   // lets a bake carry only the layers that changed instead of re-reading every
   // layer in the room. False for a layer nobody has ever painted, so an
   // untouched `background` never costs a readback.
   gridReadiness(layerId:string):{layer:GridWashNotReady|null;author:GridWashNotReady|null}
+  assignmentPrefixConfirmed?(head: number): boolean
+  restoreAssignmentPrefix?(ops: Operation[], layers: Map<string, SnapshotTile[]>): void
+  maintainLocalSnapshot?(scope: string, provisional: boolean): void
+  snapshotHistoryRevision?: number
   isLayerDirty(layerId: string): boolean
   // (#386) Every layer this engine currently holds a pixel buffer for.
   //
@@ -5790,7 +5795,9 @@ export class PencilEngine implements PencilEngineAPI {
   // ─── History / replay ────────────────────────────────────────────────────────
 
   /** Re-syncs pixel state after `op` flipped between done and undone/gone. */
+  snapshotHistoryRevision = 0
   private _applyHistoryChange(op: Operation, cause?: Operation, historicalCause = false): void {
+    this.snapshotHistoryRevision++
     if (this._wcAsyncFinish) {
       this._cancelSettle()
       // These previews already committed their callbacks. History removes
@@ -7427,9 +7434,82 @@ export class PencilEngine implements PencilEngineAPI {
   // (#494) The room snapshot in and out — see SnapshotIO.ts. Whether a layer
   // may be baked right now stays here (its quiet/settled context functions):
   // that is the replay and wash machinery's question, not the snapshot's.
-  bakeNetworkSnapshot(layerId: string): Uint8Array | null {
+  bakeNetworkSnapshot(layerId: string, includeEmpty?: boolean): Uint8Array | null {
     if (this._wcJoinedDeferred || this._wcJoinedRecoveryLayers.has(layerId)) return null
-    return this._snapshotIO.bake(layerId)
+    return this._snapshotIO.bake(layerId, includeEmpty)
+  }
+
+  assignmentPrefixConfirmed(head: number): boolean {
+    const entries = this._log.entries
+    return entries.length > 0 && entries.at(-1)?.serverSeq === head &&
+      entries.every(e => !e.pending && e.serverSeq !== undefined && e.serverSeq <= head)
+  }
+
+  restoreAssignmentPrefix(ops: Operation[], layers: Map<string, SnapshotTile[]>): void {
+    if (!this._preparingDrawingFolder || this._log.entries.length) throw new Error('Expected fresh assignment folder')
+    this._log.absorbHistorical(ops,true)
+    this._syncBuffersToLog(false)
+    if (layers.size !== [...this._layers.keys()].length || [...this._layers.keys()].some(id => !layers.has(id))) {
+      throw new Error('Incomplete assignment checkpoint')
+    }
+    for (const [id,tiles] of layers) {
+      this._snapshotIO.restore(id,tiles)
+      // This journal is complete. An ordinary prefix can be discarded on
+      // Undo without invoking the transport board's history repair route.
+      const pinned = this._checkpoints.all().find(cp => cp.fromSnapshot && cp.layerId === id)
+      if (!pinned) throw new Error('Missing assignment pixels')
+      this._checkpoints.remove(pinned)
+      const opIds = this._log.layerPixelOps(id).map(op => op.id)
+      if (opIds.length) this._checkpoints.add({layerId:id,opIds,tiles:pinned.tiles})
+    }
+    this._snapshotIO.takeRestoreAudit()
+  }
+
+  private readonly _localProgress = new WeakMap<OperationLog, Map<string, {pixel: number; saved: number; local: boolean}>>()
+  private _savingLocal = false
+  maintainLocalSnapshot(scope: string, provisional: boolean): void {
+    if (this._savingLocal || typeof indexedDB === 'undefined' || !globalThis.crypto?.subtle || !this._userId) return
+    const log = this._log, checkpoints = this._checkpoints
+    const progress = this._localProgress.get(log) ?? new Map<string, {pixel: number; saved: number; local: boolean}>()
+    provisional ||= !!log.entries.at(-1)?.pending
+    this._localProgress.set(log, progress)
+    const revision = log.revision
+    for (const layerId of this._layers.keys()) {
+      const last = progress.get(layerId)
+      const pixel = this._snapshots.pixelRevision(layerId)
+      if (last && (!provisional || (last.local && (last.pixel === pixel || Date.now() - last.saved < 5000)))) continue
+      if (this._unsettledLayers.has(layerId)
+        || this._pendingRebuilds.has(layerId) || !this._snapshotQuiet(layerId)) continue
+      const ops = log.layerPixelOps(layerId)
+      if (!ops.length) { progress.set(layerId,{pixel,saved:Date.now(),local:provisional}); continue }
+      const initial = !progress.has(layerId)
+      const key = JSON.stringify([this._userId, scope, layerId, this._infinite, this._paper.pageSize(), this._tileSize()])
+      const bases = checkpoints.all().filter(cp => cp.fromSnapshot).map(cp => [cp.layerId,cp.coveredSeq])
+      const history = JSON.stringify([bases,log.entries.map(e => [e.op.id,e.state,e.serverSeq,e.pending ? e.op : null])])
+      const ids = ops.map(op => op.id)
+      this._savingLocal = true
+      progress.set(layerId,{pixel,saved:Date.now(),local:provisional})
+      void (async () => {
+        const tiles = initial ? await readLocalLayer(key, history) : undefined
+        if (this._destroyed || this._log !== log || log.revision !== revision || this._checkpoints !== checkpoints) {
+          progress.delete(layerId)
+          return
+        }
+        if (tiles) {
+          // A normal evictable prefix. Undo/redo must still pass CheckpointStore.best.
+          checkpoints.add({layerId,opIds:ids,tiles:tiles.map(t => ({
+            originX:t.originX,originY:t.originY,width:t.width,height:t.height,
+            packed:packTilePixels(t.pixels),colorSmudge:packColorSmudge(t.colorSmudge),
+          }))})
+        } else if (provisional) {
+          const raw = this._snapshotIO.bake(layerId,true,true)
+          if (raw) await saveLocalLayer(key,history,raw)
+          else progress.delete(layerId)
+        }
+      })().catch(() => { /* Quota and private browsing cannot block drawing. */ })
+        .finally(() => { this._savingLocal = false })
+      return
+    }
   }
 
   /** SnapshotIO's first bake gate — pure, see SnapshotIOContext.quiet. */

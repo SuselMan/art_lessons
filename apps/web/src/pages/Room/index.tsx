@@ -711,7 +711,7 @@ function RoomEditor() {
   const {
     snapshotUploaderRef, snapshotGateRef, replayIncompleteRef, checkSnapshotBoundary,
     markJoinRestoreDone,
-  } = useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
+  } = useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef: stream.lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   const boardPreviews = useBoardPreviews(socketRef, lessonId ?? null,
     activePanel === 'boards' || activePanel === 'participants' || galleryOpenInClass)
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.

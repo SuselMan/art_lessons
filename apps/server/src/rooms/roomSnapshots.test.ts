@@ -7,9 +7,10 @@ import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 
 import { _flushPendingWrites, createRoom, getRoomSnapshot, joinRoom, leaveRoom } from './rooms.js'
+import { rooms } from './roomRegistry.js'
 import { recordOperation, updateAliveIds } from './operationLog.js'
 import {
-  getCoveredSeq, getLayerSnapshot, getOperationsBefore, getSnapshotIndex, saveSnapshot,
+  getCoveredSeq, getLayerSnapshot, getOperationsBefore, getSnapshotIndex, saveSnapshot as storeSnapshot,
 } from './snapshotStore.js'
 import { deletableOperations } from './snapshotCoverage.js'
 
@@ -59,6 +60,19 @@ function makeRoom(): string {
   createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', `sock-${roomId}`)
   return roomId
 }
+
+// These storage fixtures omit the intermediate operations. Advance only
+// the simulated durable head for periodic writes, never for bootstrap tests.
+function saveSnapshot(...args: Parameters<typeof storeSnapshot>) {
+  const [id, seq] = args
+  const room = rooms.get(id)
+  if (room && seq % SNAPSHOT_SEQ_INTERVAL === 0) room.nextSeq = Math.max(room.nextSeq, seq + 1)
+  return storeSnapshot(...args)
+}
+
+it('rejects future periodic uploads before touching storage', async () => {
+  expect(await storeSnapshot(makeRoom(), 100, {}, new Map())).toEqual({ ok: false, error: 'not_a_checkpoint_seq' })
+})
 
 function stroke(id: string): StrokeOperation {
   return {
@@ -475,12 +489,8 @@ describe('getRoomSnapshot — coverage is per layer', () => {
   it('keeps a stroke made after its layer coverage', async () => {
     const roomId = makeRoom()
     await coverLayer(roomId, 'layer-1', SNAPSHOT_SEQ_INTERVAL)
-    recordOperation(roomId, stroke('later')) // seq 1, but coverage is 100
-
-    // Coverage is compared against the operation's own seq, and this room has
-    // only ever numbered one operation — the guard is the comparison, not the
-    // order things happened to be called in.
-    expect(getRoomSnapshot(roomId)?.tailOperations.map(o => o.id)).toEqual([])
+    recordOperation(roomId, stroke('later'))
+    expect(getRoomSnapshot(roomId)?.tailOperations.map(o => o.id)).toEqual(['later'])
 
     for (let i = 0; i < SNAPSHOT_SEQ_INTERVAL; i++) recordOperation(roomId, stroke(`fill-${i}`))
     const tail = getRoomSnapshot(roomId)?.tailOperations ?? []
@@ -848,13 +858,13 @@ describe('snapshot retention', () => {
     await new Promise(resolve => setImmediate(resolve))
   }
 
-  it('deletes everything below this layer second-newest snapshot', async () => {
+  it('retains independent bases throughout the undo window', async () => {
     const roomId = makeRoom()
     mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 300 }, { seq: 200 }])
     await saveAt(roomId, 300)
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 200 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 100 } },
     })
   })
 
@@ -867,7 +877,7 @@ describe('snapshot retention', () => {
     await saveAt(roomId, 300)
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 200, notIn: [100] } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 100, notIn: [100] } },
     })
   })
 
@@ -879,7 +889,7 @@ describe('snapshot retention', () => {
     // Still issues the delete, but bounded below the older of the two, so it
     // matches nothing — simpler than special-casing, and the query is indexed.
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 100 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
     })
   })
 
@@ -901,7 +911,7 @@ describe('snapshot retention', () => {
     await saveAt(roomId, 300, ['layer-1', 'layer-2'])
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 200 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 100 } },
     })
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
       where: { roomId, layerId: 'layer-2', seq: { lt: 100 } },

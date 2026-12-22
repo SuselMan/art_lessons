@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
+import { snapshotDemand } from './snapshotDemand.js'
+import { planSnapshotReplay } from './snapshotReplayPlan.js'
 import { checkStrokeUndoExpiry, selectStrokeUndoBases } from './strokeUndoExpiry.js'
 
 const db = vi.hoisted(() => ({
@@ -76,7 +78,7 @@ it('resolves an older undo without allowing replay from the bitmap it invalidate
   const change = { ...undo, id: 'new-undo', targetOpId: target.id }
   expect(await checkStrokeUndoExpiry('room', change)).toEqual([bitmap(300)])
   db.snapshots.mockResolvedValue([bitmap(200)])
-  expect(await checkStrokeUndoExpiry('room', change)).toBe('history_expired')
+  expect(await checkStrokeUndoExpiry('room', change)).toEqual([])
 })
 
 it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when both layers have stale snapshot coverage', async type => {
@@ -168,4 +170,54 @@ describe('A1: undoing creation on a shared board', () => {
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('server_error')
     expect(await checkStrokeUndoExpiry('A1', change)).toBe('server_error')
   })
+})
+
+it.each(['operation_undo', 'operation_redo'] as const)('keeps fresh %s after the old fallback falls out of the window', type => {
+  const prior = { ...stroke(16), strokeId: 'earlier' }
+  const action = { ...undo, seq: 101, targetOpId: prior.id }
+  const chunks = [stroke(200), stroke(201)]
+  const change = { ...undo, type, id: 'later', targetOpId: chunks[1].id }
+  const history = [prior, action, ...chunks]
+  expect(selectStrokeUndoBases([bitmap(100)], history, chunks, change, 207, new Set(['paint']))).toEqual([])
+  expect(selectStrokeUndoBases([bitmap(100)], history, chunks, change, 400, new Set(['paint']))).toBeNull()
+})
+
+it('keeps the independent base when a repair and a boundary both cover the gesture', () => {
+  const target = stroke(175)
+  const snapshots = [bitmap(201), bitmap(200), bitmap(100)]
+  expect(selectStrokeUndoBases(snapshots, [target], [target], { ...undo, targetOpId: target.id },
+    220, new Set(['paint']))).toEqual([bitmap(100)])
+})
+
+it('keeps an independent base through repeated boundary undo, repair and redo', () => {
+  const versions = [bitmap(25)]
+  const ops: Operation[] = []
+  const live = new Set(['paint'])
+  for (let seq = 26; seq <= 502; seq++) {
+    const target = { ...stroke(seq), strokeId: 'gesture-' + seq }
+    ops.push(target)
+    const plan = planSnapshotReplay(versions, ops, live)
+    const due = snapshotDemand(seq, new Map([['paint', versions.at(-1)!.seq]]), plan, versions)
+    if (due.has('paint')) versions.push(bitmap(seq))
+    if (seq % 100 !== 0) continue
+    expect(versions.at(-1)?.seq).toBe(seq)
+    for (const type of ['operation_undo', 'operation_redo'] as const) {
+      const change = { ...undo, id: 'control-' + seq, type, targetOpId: target.id, seq: seq + 1 }
+      // The production resolver includes targets of controls in the window,
+      // even when a target is just outside the replay limit.
+      const recent = ops.filter(o => o.seq! > seq - 200)
+      const ids = new Set(recent.flatMap(o => 'targetOpId' in o ? [o.targetOpId] : []))
+      const resolved = ops.filter(o => o.seq! > seq - 200 || ids.has(o.id))
+      const bases = selectStrokeUndoBases(versions.filter(v => v.seq >= seq - 200),
+        resolved, [target], change, seq, live)
+      expect(bases, type + ' at ' + seq).not.toBeNull()
+      ops.push(change)
+      seq++
+      const after = planSnapshotReplay(versions, ops, live)
+      if (snapshotDemand(seq, new Map([['paint', versions.at(-1)!.seq]]), after, versions).has('paint')) {
+        versions.push(bitmap(seq))
+      }
+    }
+  }
+  expect(versions.map(v => v.seq)).toEqual([25, 100, 101, 150, 200, 201, 250, 300, 301, 350, 400, 401, 450, 500, 501])
 })

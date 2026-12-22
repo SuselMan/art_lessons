@@ -71,6 +71,7 @@ setupSentryErrorHandler(app)
 // sends the real request, so it never shows up in this server's own request
 // log either — the one clue that it's a CORS rejection, not a server error.
 await app.register(cors, {
+  exposedHeaders: ['X-Snapshot-Lease'],
   origin: true, credentials: true,
   methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
 })

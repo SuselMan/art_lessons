@@ -1,5 +1,6 @@
 import { IMPLICIT_LAYER_IDS, type Operation } from '@grafetto/shared'
 
+import { snapshotDemand } from './snapshotDemand.js'
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
 import { layerStateIdsOf } from './snapshotCoverage.js'
@@ -9,7 +10,7 @@ const HISTORY_TYPES = ['operation_undo', 'operation_redo', 'operation_revoke']
 const STRUCTURE_TYPES = ['layer_add', 'folder_add', 'layer_delete', 'layer_merge', 'layer_duplicate', 'layer_transform', 'layer_move', 'layer_opacity', 'layer_visibility', 'layer_background_color', 'layer_rename', 'layer_owner_lock', 'layer_lock']
 
 export interface PreparedSnapshotReplay extends SnapshotReplayPlan {
-  index: { seq: number; layerState: unknown; layers: SnapshotCandidate[]; storedCoverage?: Array<{ layerId: string; seq: number }>; replayStructure?: true; historyLayers?: string[] } | null
+  index: { seq: number; layerState: unknown; layers: SnapshotCandidate[]; refreshLayerIds?: string[]; storedCoverage?: Array<{ layerId: string; seq: number }>; replayStructure?: true; historyLayers?: string[] } | null
   operations: Operation[]
   historicalIds: Set<string>
   watermark: number
@@ -83,7 +84,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     const watermark = (record?.nextSeq ?? 1) - 1
     const [stored, rows] = await Promise.all([
       prisma.roomLayerState.findUnique({ where: { roomId }, select: { seq: true, state: true } }),
-      prisma.roomLayerSnapshot.findMany({ where: { roomId }, orderBy: { seq: 'desc' }, select: { layerId: true, seq: true, hash: true } }),
+      prisma.roomLayerSnapshot.findMany({ where: { roomId }, orderBy: { seq: 'desc' }, select: { layerId: true, seq: true, hash: true, verification: true } }),
     ])
     // Physical rows are a different authority from safe replay selection.
     // First nonboundary upload admission uses physical coverage even when
@@ -93,7 +94,8 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     const storedCoverage = [...latestStored].map(([layerId, seq]) => ({ layerId, seq }))
       .sort((a, b) => a.layerId.localeCompare(b.layerId))
     const live = stored ? layerStateIdsOf(stored.state) : null
-    const candidates = rows.filter(row => live === null || live.has(row.layerId))
+    const candidates = rows.filter(row => row.verification !== 'disputed' && (live === null || live.has(row.layerId)))
+      .map(({ layerId, seq, hash }) => ({ layerId, seq, hash }))
     const firstCandidateSeq = candidates.reduce((seq, candidate) => Math.min(seq, candidate.seq), Infinity)
     const byId = new Map((record?.operations ?? []).map(op => [op.id, op]))
     if (!stored) {
@@ -142,7 +144,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
       }
 
       const needed = new Set(plan.historyLayers)
-      for (const row of candidates) if (plan.coverage.get(row.layerId) !== latestStored.get(row.layerId)) needed.add(row.layerId)
+      for (const [id, seq] of latestStored) if ((!live || live.has(id)) && plan.coverage.get(id) !== seq) needed.add(id)
       const next = [...needed].flatMap(layerId => {
         const after = plan.coverage.get(layerId) ?? 0
         return after < (loadedLayers.get(layerId) ?? Infinity) ? [{ layerId, after }] : []
@@ -180,7 +182,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     }
     if (plan.unresolvedTargets.size) throw new Error('Unresolved snapshot history dependency')
     if (record && ((rooms.get(roomId)?.nextSeq ?? 1) - 1 !== watermark)) continue
-    return { ...plan, index: stored ? { seq: stored.seq, layerState: stored.state, layers: plan.snapshots, storedCoverage, ...(plan.replayStructure ? { replayStructure: true as const, historyLayers: [...plan.historyLayers] } : {}) } : null,
+    return { ...plan, index: stored ? { seq: stored.seq, layerState: stored.state, layers: plan.snapshots, storedCoverage, refreshLayerIds: [...snapshotDemand(watermark, latestStored, plan, rows)], ...(plan.replayStructure ? { replayStructure: true as const, historyLayers: [...plan.historyLayers] } : {}) } : null,
       operations: [...byId.values()].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)), historicalIds, watermark }
   }
   throw new Error('Snapshot history changed during join preparation')

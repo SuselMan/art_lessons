@@ -360,8 +360,11 @@ links:
       - { dir: '→', name: 'POST /api/rooms/:id/boards', type: 'BoardSummary' }
       - { dir: '→', name: 'PATCH /api/rooms/:id/boards/:boardId', type: 'BoardSummary' }
       - { dir: '→', name: 'DELETE /api/rooms/:id/boards/:boardId', type: 'ok' }
-      - { dir: '→', name: 'POST /api/rooms/:roomId/snapshots', type: 'LayerState', note: 'клиент сам печёт снапшот и присылает: seq, структура слоёв, слои в base64; тело объявлено только на сервере, клиент шлёт голый fetch' }
-      - { dir: '→', name: 'GET /api/rooms/:roomId/snapshots/index', type: 'SnapshotIndex', note: '204 — ещё ничего не испекли; layerState на проводе unknown, клиент проверяет isLayerStateShape' }
+      - { dir: '→', name: 'POST /api/rooms/:roomId/snapshots', type: 'LayerState', note: 'подтверждённый префикс журнала, структура и версии тайлов изменённых слоёв' }
+      - { dir: '→', name: 'GET /api/rooms/:roomId/snapshots/index', type: 'SnapshotIndex', note: 'пригодные версии и список слоёв для обновления. Пишущий клиент получает X-Snapshot-Lease даже при 204' }
+      - { dir: '→', name: 'GET /api/rooms/:roomId/folders/:folderId/snapshots', type: 'индекс папки', note: 'последняя полная версия в собственной последовательности операций ученика' }
+      - { dir: '→', name: 'GET /api/rooms/:roomId/folders/:folderId/snapshots/:layerId/:seq', type: 'байты слоя', note: 'сервер повторно проверяет видимость папки' }
+      - { dir: '→', name: 'POST /api/rooms/:roomId/folders/:folderId/snapshots', type: 'версии тайлов', note: 'атомарная запись всех слоёв папки с проверкой права рисования' }
       - { dir: '→', name: 'GET /api/rooms/:roomId/snapshots/:layerId/:seq', type: 'байты слоя', note: 'бинарный блоб, nginx отдаёт его отдельным правилом' }
       - { dir: '→', name: 'GET /api/rooms/:roomId/operations', type: 'Operation[]', note: 'страница истории до seq' }
       - { dir: '→', name: 'POST /api/rooms/:roomId/thumbnail', type: 'base64', note: 'миниатюру печёт клиент' }
