@@ -10,8 +10,11 @@ it('arbitrates tabs, validates owner, expires a lost browser and fences old comp
     expect(claimSnapshot('lease-room', 'user', 'a', 10)).toBe(first)
     expect(claimSnapshot('lease-room', 'user', 'b', 10)).toBeNull()
     expect(acceptsSnapshot('lease-room', 'other', first, 10)).toBe(false)
+    expect(acceptsSnapshot('lease-room', 'user', first, 26000)).toBe(true)
+    expect(acceptsSnapshot('lease-room', 'user', first, 60000)).toBe(false)
     const second = claimSnapshot('lease-room', 'user', 'b', 16000)!
     expect(second).not.toBe(first)
+    expect(acceptsSnapshot('lease-room', 'user', first, 26000)).toBe(false)
     releaseSnapshot('lease-room', first)
     expect(acceptsSnapshot('lease-room', 'user', second, 16001)).toBe(true)
     rooms.set('lease-room', {} as RoomRecord)

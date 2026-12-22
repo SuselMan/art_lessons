@@ -13,7 +13,7 @@ import { permitsSnapshotWatermark } from './firstSnapshotPolicy.js'
 import { isCoveredBySnapshot, layerStateIdsOf } from './snapshotCoverage.js'
 import { deriveLayerIds } from './structuralLog.js'
 import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
-import { MAX_STROKE_HISTORY_OPS } from './strokeUndoExpiry.js'
+import { MAX_STROKE_HISTORY_OPS, MAX_STROKE_REPLAY_OPS } from './strokeUndoExpiry.js'
 import {projectionReadMetadata} from './projectionReadMetadata.js'
 
 /** (#612) Where a room's client-baked snapshots live (#149 epic, per layer
@@ -124,7 +124,9 @@ async function deleteSupersededSnapshots(roomId: string, layerIds: readonly stri
     // A newer upload can arrive while a confirmed undo is fetching its
     // previous bitmap. Keep that named bitmap for the same bounded window.
     await flushRoomWrites(roomId)
-    const floor = Math.max(0, (rooms.get(roomId)?.nextSeq ?? 1) - 1 - MAX_STROKE_HISTORY_OPS)
+    const head = (rooms.get(roomId)?.nextSeq ?? 1) - 1
+    const floor = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
+    const replayFloor = Math.max(0, head - MAX_STROKE_REPLAY_OPS)
     const pins = await prisma.operation.findMany({
       where: { roomId, seq: { gt: floor }, type: { in: ['operation_undo', 'operation_redo'] } },
       select: { data: true },
@@ -149,7 +151,7 @@ async function deleteSupersededSnapshots(roomId: string, layerIds: readonly stri
       if (oldest === undefined) continue
       const protectedSeqs = protectedByLayer.get(layerId)
       await prisma.roomLayerSnapshot.deleteMany({
-        where: { roomId, layerId, seq: { lt: Math.min(oldest, floor), ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
+        where: { roomId, layerId, seq: { lt: Math.min(oldest, replayFloor), ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
       })
     }
   } catch (err) {

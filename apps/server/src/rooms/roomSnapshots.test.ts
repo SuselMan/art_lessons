@@ -864,7 +864,7 @@ describe('snapshot retention', () => {
     await saveAt(roomId, 300)
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 100 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
     })
   })
 
@@ -877,7 +877,7 @@ describe('snapshot retention', () => {
     await saveAt(roomId, 300)
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 100, notIn: [100] } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 0, notIn: [100] } },
     })
   })
 
@@ -889,7 +889,7 @@ describe('snapshot retention', () => {
     }])
     await saveAt(roomId, 600)
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 400, notIn: [100] } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 200, notIn: [100] } },
     })
   })
 
@@ -923,10 +923,10 @@ describe('snapshot retention', () => {
     await saveAt(roomId, 300, ['layer-1', 'layer-2'])
 
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 100 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
     })
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-2', seq: { lt: 100 } },
+      where: { roomId, layerId: 'layer-2', seq: { lt: 0 } },
     })
   })
 

@@ -117,16 +117,23 @@ test('fresh undo survives older history while two covering snapshots expire a ge
   }, layer)
 
   // At 559 even the newest bitmap (300) is outside the undo window.
-  for (const strokeSeq of [101, 559, 359, 150, 100]) {
+  for (const scenario of ['pruned', 'retained', 101, 559, 359, 150, 100] as const) {
+    const late = typeof scenario === 'string'
+    const strokeSeq = late ? 627 : scenario
     const room = randomUUID()
     const gesture = randomUUID()
     // An undo just beyond snapshot 200 names a stroke outside the last
     // 200 operations. Snapshot 300 includes that undo, 200 does not.
     const oldId = randomUUID()
-    const longRoom = strokeSeq >= 359
-    const rows = Array.from({ length: longRoom ? strokeSeq : strokeSeq === 101 ? 300 : 220 }, (_, index) => {
+    // A delayed upload and its repair both include the next Undo target.
+    const longRoom = !late && strokeSeq >= 359
+    const rows = Array.from({ length: late ? 629 : longRoom ? strokeSeq : strokeSeq === 101 ? 300 : 220 }, (_, index) => {
       const seq = index + 1
-      const op = longRoom && seq === 44
+      const op = late && seq === 629
+        ? { type: 'operation_undo', id: randomUUID(), userId: stroke.userId, timestamp: seq, targetOpId: oldId, seq }
+        : late && seq !== 627
+        ? { ...stroke, id: seq === 628 ? oldId : randomUUID(), strokeId: randomUUID(), seq, dabs: [] }
+        : longRoom && seq === 44
         ? { ...stroke, id: oldId, strokeId: randomUUID(), seq }
         : longRoom && seq === 201
         ? { type: 'operation_undo', id: randomUUID(), userId: stroke.userId, timestamp: seq, targetOpId: oldId, seq }
@@ -135,7 +142,7 @@ test('fresh undo survives older history while two covering snapshots expire a ge
         : { type: 'paper_dry', userId: 'fixture-peer', layerId: layer, id: randomUUID(), timestamp: seq, seq }
       return `(${sqlString(op.id)},${seq},${sqlString(op.type)},${sqlString(room)},${sqlString(op.userId)},${sqlString(layer)},${json(op)})`
     })
-    const bitmaps = (longRoom ? [100, 200, 300] : [100, 200]).map(seq => {
+    const bitmaps = (scenario === 'retained' ? [405, 628, 629] : late ? [628, 629] : longRoom ? [100, 200, 300] : [100, 200]).map(seq => {
       const raw = (longRoom ? seq < 201 : seq >= strokeSeq) ? Buffer.from(fixture.raw, 'base64') : Buffer.alloc(4)
       const hash = createHash('sha256').update(raw).digest('hex')
       return `(${sqlString(randomUUID())},${sqlString(room)},${sqlString(layer)},${seq},decode(${sqlString(gzipSync(raw).toString('hex'))},'hex'),${sqlString(hash)})`
@@ -143,7 +150,7 @@ test('fresh undo survives older history while two covering snapshots expire a ge
     const sql = [
       `INSERT INTO "Room" (id,name,paper,"ownerId",infinite,"canvasWidth","canvasHeight","enabledTools") SELECT ${sqlString(room)},'Undo expiry',paper,"ownerId",infinite,"canvasWidth","canvasHeight",'{}' FROM "Room" WHERE id=${sqlString(source)};`,
       `INSERT INTO "Operation" (id,seq,type,"roomId","userId","layerId",data) VALUES ${rows.join(',')};`,
-      `INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt") VALUES (${sqlString(randomUUID())},${sqlString(room)},${longRoom ? 300 : 200},${json(fixture.state)},NOW());`,
+      `INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt") VALUES (${sqlString(randomUUID())},${sqlString(room)},${late ? 629 : longRoom ? 300 : 200},${json(fixture.state)},NOW());`,
       `INSERT INTO "RoomLayerSnapshot" (id,"roomId","layerId",seq,data,hash) VALUES ${bitmaps.join(',')};`,
     ].join('\n')
     execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-v', 'ON_ERROR_STOP=1'], { input: sql, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -152,7 +159,21 @@ test('fresh undo survives older history while two covering snapshots expire a ge
     await expect.poll(painted).toBe(true)
     const undoButton = page.getByRole('button', { name: 'Undo', exact: true }).first()
     const redoButton = page.getByRole('button', { name: 'Redo', exact: true }).first()
-    if (longRoom) {
+    if (late) {
+      await expect.poll(() => page.evaluate(() => window.__engine!.historyTarget('undo')?.serverSeq)).toBe(627)
+      const anchor = scenario === 'retained'
+        ? page.waitForResponse(response => response.url().endsWith(`/snapshots/${layer}/405`) && response.ok())
+        : undefined
+      await undoButton.click({ timeout: 10000 })
+      await anchor
+      await expect.poll(painted, { timeout: 20000 }).toBe(false)
+      await expect.poll(() => page.evaluate(() => window.__engine!.historyTarget('redo')?.serverSeq)).toBe(627)
+      await expect(undoButton).toBeEnabled()
+      await redoButton.click({ timeout: 10000 })
+      await expect.poll(painted).toBe(true)
+      await openFixture(page, room)
+      await expect.poll(painted).toBe(true)
+    } else if (longRoom) {
       await page.keyboard.press('Control+z')
       await expect.poll(painted).toBe(false)
       await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()

@@ -264,3 +264,50 @@ it('retains a usable undo base across 100 snapshot boundaries in a 10k operation
   expect(ops.filter(o => o.type === 'operation_redo')).toHaveLength(100)
   expect(versions.at(-1)?.seq).toBe(10001)
 }, 30000)
+
+describe('delayed checkpoint recovery', () => {
+  function mount(head: number, anchor?: number) {
+    const ops = Array.from({ length: head }, (_, i) => ({ ...stroke(i + 1), strokeId: 'ink-' + i }))
+    const target = ops[head - 3]
+    const recent = ops.slice(-200)
+    db.rooms.set('delayed', {
+      nextSeq: head + 1, layerStateSeq: head, aliveIds: new Set(['paint']),
+      coveredSeqByLayer: new Map([['paint', head]]), operations: recent,
+      operationsById: new Map(recent.map(op => [op.id, op])),
+    })
+    db.operations.mockResolvedValue(recent.map(data => ({ data })))
+    db.snapshots.mockResolvedValueOnce([bitmap(head), bitmap(head - 1)])
+      .mockResolvedValueOnce(anchor ? [bitmap(anchor)] : [])
+    db.raw.mockReset().mockResolvedValue([])
+    const prefix = ops.slice(anchor ?? 0, head - 200).map(data => ({ data }))
+    return { prefix, change: { ...undo, targetOpId: target.id } }
+  }
+
+  it('uses the pre-burst bitmap without extending gesture eligibility', async () => {
+    const { prefix, change } = mount(1629, 1405)
+    db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([bitmap(1405)])
+    const split = mount(1629, 1405)
+    db.raw.mockResolvedValueOnce([{ seq: 1429 }])
+    expect(await checkStrokeUndoExpiry('delayed', split.change)).toBe('history_expired')
+    db.snapshots.mockReset()
+  })
+
+  it('repairs a small independent log but fails closed on a missing row or a cross-layer read', async () => {
+    for (const kind of ['complete', 'gap', 'projection', 'oversize'] as const) {
+      const { prefix, change } = mount(629)
+      if (kind === 'gap') prefix.pop()
+      if (kind === 'projection') prefix[0].data.brushSource = { version: 1, projection: [{ id: 'foreign', opacity: 1 }] }
+      db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ fits: kind !== 'oversize' }])
+      if (kind !== 'oversize') db.raw.mockResolvedValueOnce(prefix)
+      expect(await checkStrokeUndoExpiry('delayed', change)).toEqual(
+        kind === 'gap' ? 'server_error' : kind === 'complete' ? [] : 'history_expired')
+    }
+  })
+
+  it('never walks an unbounded log when no independent bitmap survives', async () => {
+    const { change } = mount(12000)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toBe('history_expired')
+    expect(db.raw).toHaveBeenCalledTimes(1)
+  })
+})
