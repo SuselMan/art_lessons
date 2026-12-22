@@ -151,12 +151,12 @@ export class SnapshotIO {
    *     "these pixels are the room's history up to the watermark"; either way
    *     the layer is left out, keeps whatever coverage it had, and a joiner
    *     replays its operations instead. */
-  bake(layerId: string, includeEmpty = false): Uint8Array | null {
+  bake(layerId: string, includeEmpty = false, provisional = false): Uint8Array | null {
     if (this.historyRepairPending(layerId) || !this.ctx.quiet(layerId)) return null
     const buf = this.ctx.layer(layerId)
     if (!buf) return null
     if (!this.ctx.ledger.mayPublish(layerId)) return null
-    if (!this.ctx.settled(layerId)) return null
+    if (!provisional && !this.ctx.settled(layerId)) return null
     // (#373) Content is judged from the buffer, never from the log. It used to
     // bail on `layerPixelOps(layerId).length === 0`, reading "no operations of
     // mine mention this layer" as "this layer is empty" — but the log is a
@@ -182,7 +182,7 @@ export class SnapshotIO {
     // (#373) Whatever the caller does with these bytes, this layer's current
     // pixels have now left the engine — anything that changes them after this
     // point is what makes it dirty again.
-    this.ctx.ledger.markPublished(layerId)
+    if (!provisional) this.ctx.ledger.markPublished(layerId)
     return encodeLayerTiles(tiles)
   }
 

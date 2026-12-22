@@ -1,3 +1,4 @@
+import { registerAssignmentSnapshots } from './assignmentSnapshotRoutes.js'
 import { InvalidSnapshot } from '../rooms/snapshotTiles.js'
 import type { FastifyInstance } from 'fastify'
 import type { SnapshotUploadResult } from '@grafetto/shared'
@@ -15,6 +16,7 @@ const SNAPSHOT_UPLOAD_BODY_LIMIT_BYTES = 20 * 1024 * 1024
 
 /** Snapshot HTTP access is a durable join permission, independent of sockets. */
 export function registerSnapshotRoutes(app: FastifyInstance): void {
+  registerAssignmentSnapshots(app, SNAPSHOT_UPLOAD_BODY_LIMIT_BYTES)
   apiRoute(app, 'POST /api/rooms/:roomId/snapshots',
     { bodyLimit: SNAPSHOT_UPLOAD_BODY_LIMIT_BYTES },
     async (request, reply) => {
@@ -35,6 +37,11 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
         return reply.code(400).send({ error: 'bad_request' })
       }
 
+      const values = Object.values(layers)
+      if (Array.isArray(layers) || Object.keys(layers).some(id => id.startsWith('assignment:')) ||
+          (values.some(data => data.startsWith('t1:')) && (!lease || values.some(data => !data.startsWith('t1:{'))))) {
+        return reply.code(400).send({ error: 'bad_request' })
+      }
       const decoded = new Map(
         Object.entries(layers).map(([layerId, data]) => [layerId, data.startsWith('t1:') ? Buffer.from(data.slice(3)) : Buffer.from(data, 'base64')]),
       )
@@ -83,6 +90,7 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
     const { roomId } = request.params
     if (!await mayReadBoardContent(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
 
+    reply.header('Cache-Control', 'no-store')
     const index = await getSnapshotIndex(roomId)
     const client = request.headers['x-snapshot-client']
     if (typeof client === 'string') {

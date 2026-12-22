@@ -148,7 +148,7 @@ const BOOTSTRAP_RETRY_BASE_MS = 1000
 const BOOTSTRAP_RETRY_MAX_MS = 30_000
 
 export function createSnapshotUploader(roomId: string, options: { workerCompression?: boolean } = {}) {
-  const owner = { client: crypto.randomUUID() } as { client: string; lease?: string }
+  const owner = { client: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') } as { client: string; lease?: string }
   const reusable = new Map<string, Set<string>>()
   let thumbnailBoundary = 0
   let structureDue = 0
@@ -158,10 +158,16 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
   let observedInterval = -1
   const refresh = new Set<string>()
   function reconcile(index: Awaited<ReturnType<typeof firstSnapshotIndex>>) {
-    for (const entry of firstStoredCoverage(index)) firstCovered.add(entry.layerId)
+    for (const entry of firstStoredCoverage(index)) {
+      firstCovered.add(entry.layerId)
+      refresh.delete(entry.layerId)
+    }
     for (const id of index?.refreshLayerIds ?? []) {
       firstCovered.delete(id)
-      refresh.add(id)
+      // A clean layer still needs replacement if the newest stored
+      // version was invalidated. Unchanged, usable layers need no new bytes.
+      if (!index?.layers?.some(layer => layer.layerId === id &&
+        layer.seq === index.storedCoverage?.find(entry => entry.layerId === id)?.seq)) refresh.add(id)
     }
   }
   let bootstrap = false
@@ -210,20 +216,22 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       // Unknown initial coverage is still reconciled once before deciding.
       if (!candidate && !structureDue && reconciledSeq >= 0 && !Object.values(layerState.items).some(item =>
         item.kind === 'layer' && !firstCovered.has(item.id)
-        && (engine.isLayerDirty(item.id) || firstBaked.has(item.id)))) return
+        && (refresh.has(item.id) || engine.isLayerDirty(item.id) || firstBaked.has(item.id)))) return
       // Coverage is per-layer, not a room-wide "snapshot exists" flag.
       // Reconcile BEFORE any GPU capture at a new honest watermark. The
       // asynchronous response never bakes: a later timer re-reads seq/state
       // and all publishing/paint guards, so new pixels cannot receive old seq.
       if (!candidate && (reconciledSeq < 0 || (!owner.lease && reconciledSeq !== seq))) {
         if (reconciling) return
+        const revisionAtRequest = historyRevision
         reconciling = true
         void firstSnapshotIndex(roomId, owner).then(index => {
+          if (observedInterval !== interval || revisionAtRequest !== historyRevision) return
           reconcile(index)
           if (index && index.seq >= structureDue) structureDue = 0
           reconciledSeq = seq
-        }).catch(() => {
-          retryAt = Date.now() + BOOTSTRAP_RETRY_BASE_MS
+        }).catch(error => {
+          retryAt = Date.now() + (error instanceof ApiError && error.status === 403 ? 60_000 : BOOTSTRAP_RETRY_BASE_MS)
         }).finally(() => { reconciling = false })
         return
       }
@@ -235,7 +243,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
           if (item.kind !== 'layer' || firstCovered.has(item.id)) continue
           // A failed upload has already cleared dirty, so firstBaked remains
           // eligible even after a candidate was invalidated or exceeded cap.
-          if (!engine.isLayerDirty(item.id) && !firstBaked.has(item.id)) continue
+          if (!refresh.has(item.id) && !engine.isLayerDirty(item.id) && !firstBaked.has(item.id)) continue
           const baked = refresh.has(item.id) ? engine.bakeNetworkSnapshot(item.id, true) : engine.bakeNetworkSnapshot(item.id)
           if (baked) {
             firstBaked.add(item.id)

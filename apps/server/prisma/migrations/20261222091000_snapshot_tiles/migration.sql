@@ -26,3 +26,16 @@ BEGIN
 END $$;
 CREATE TRIGGER snapshot_tile_links AFTER INSERT OR DELETE ON "SnapshotTileLink"
 FOR EACH ROW EXECUTE FUNCTION snapshot_tile_refs();
+
+CREATE TABLE "AssignmentTileLink" (
+  "folderId" TEXT NOT NULL,
+  "layerId" TEXT NOT NULL,
+  "seq" INTEGER NOT NULL,
+  "ordinal" INTEGER NOT NULL,
+  "hash" TEXT NOT NULL REFERENCES "SnapshotTile"("hash"),
+  PRIMARY KEY ("folderId","layerId","seq","ordinal"),
+  FOREIGN KEY ("folderId","layerId","seq") REFERENCES "AssignmentCanvasLayerCheckpoint"("folderId","layerId","seq") ON DELETE CASCADE
+);
+CREATE INDEX "AssignmentTileLink_hash_idx" ON "AssignmentTileLink"("hash");
+CREATE TRIGGER assignment_tile_links AFTER INSERT OR DELETE ON "AssignmentTileLink"
+FOR EACH ROW EXECUTE FUNCTION snapshot_tile_refs();

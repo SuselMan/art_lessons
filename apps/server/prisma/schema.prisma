@@ -307,6 +307,7 @@ model AssignmentCanvasOperation {
 }
 
 model AssignmentCanvasLayerCheckpoint {
+  tiles AssignmentTileLink[]
   folderId     String
   folder       AssignmentCanvasFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
   layerId      String
@@ -757,6 +758,7 @@ model GrowthVisit {
 }
 
 model SnapshotTile {
+  assignmentLinks AssignmentTileLink[]
   hash String @id
   payload Bytes
   refs Int @default(0)
@@ -770,5 +772,17 @@ model SnapshotTileLink {
   hash String
   tile SnapshotTile @relation(fields: [hash], references: [hash], onDelete: NoAction, onUpdate: NoAction)
   @@id([snapshotId, ordinal])
+  @@index([hash])
+}
+
+model AssignmentTileLink {
+  folderId String
+  layerId String
+  seq Int
+  ordinal Int
+  hash String
+  checkpoint AssignmentCanvasLayerCheckpoint @relation(fields: [folderId, layerId, seq], references: [folderId, layerId, seq], onDelete: Cascade, onUpdate: NoAction)
+  tile SnapshotTile @relation(fields: [hash], references: [hash], onDelete: NoAction, onUpdate: NoAction)
+  @@id([folderId, layerId, seq, ordinal])
   @@index([hash])
 }

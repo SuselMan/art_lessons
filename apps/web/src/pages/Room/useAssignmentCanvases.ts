@@ -6,6 +6,7 @@ import type { PencilEngineAPI } from '../../engine'
 import { prepareBrushPresets } from '../../lib/api/brushLibrary'
 import { useRoomStore } from '../../stores/roomStore'
 import { AssignmentCanvasViews } from './assignmentCanvasViews'
+import { fetchFolderSnapshot } from './net/assignmentSnapshots'
 import { createAssignmentCanvasOutbox } from './net/assignmentCanvasOutbox'
 import { subscribeToAssignmentCanvases } from './net/assignmentCanvasStream'
 import type { Outbox } from './net/outbox'
@@ -141,7 +142,9 @@ export function useAssignmentCanvases(deps: Dependencies) {
           }
           return
         }
-        views.markLoaded(id)
+        const snapshot = await fetchFolderSnapshot(lessonId,id).catch(() => undefined)
+        if (disposed || outboxes.get(id) !== outbox) return
+        views.markLoaded(id,snapshot)
         dirty.add(id)
         schedule()
         await outbox.hydrate()
@@ -163,6 +166,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
     })
     syncRoster()
 
+    const publishTimer = setInterval(() => views.publish(lessonId),1000)
     runtime.current = {
       active: () => views.activeId,
       route(id) {
@@ -185,6 +189,7 @@ export function useAssignmentCanvases(deps: Dependencies) {
       outbox: () => outboxes.get(views.activeId ?? ''),
     }
     return () => {
+      clearInterval(publishTimer)
       disposed = true
       runtime.current = null
       cancelAnimationFrame(frame)

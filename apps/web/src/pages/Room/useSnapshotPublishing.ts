@@ -94,7 +94,16 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
     if (!snapshotUploader) return
     const timer = setInterval(() => {
       const engine = engineRef.current
-      if (!engine || pendingIdsRef.current.size || useRoomStore.getState().assignmentCanvasId) return
+      if (!engine || !snapshotGateRef.current.ready() || replayIncompleteRef.current) return
+      const { assignmentCanvasId, lessonId } = useRoomStore.getState()
+      if (assignmentCanvasId) {
+        engine.maintainLocalSnapshot?.(JSON.stringify(['folder',lessonId,assignmentCanvasId]),true)
+        return
+      }
+      if (!deferredOpsQueueRef.current.length && pendingPreviewsRef.current.commitSeqs()[Symbol.iterator]().next().done) {
+        engine.maintainLocalSnapshot?.(JSON.stringify(['board',boardId]), !!pendingIdsRef.current.size || !navigator.onLine)
+      }
+      if (pendingIdsRef.current.size) return
       const seq = snapshotGateRef.current.firstSnapshotWatermark({
         latestKnownSeq: latestKnownSeqRef.current,
         pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
@@ -103,7 +112,7 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
       if (seq !== null && seq === lastConfirmedSeqRef.current && !deferredOpsQueueRef.current.length) snapshotUploader.tryFirstSnapshot(seq, engine, useRoomStore.getState().layerState)
     }, 1000)
     return () => clearInterval(timer)
-  }, [snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef, lastConfirmedSeqRef, deferredOpsQueueRef])
+  }, [boardId, snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef, lastConfirmedSeqRef, deferredOpsQueueRef])
 
   /** (#462) Opens the snapshot path for this client, once its canvas actually
    *  holds the room — called from every catch-up that ran to completion: the

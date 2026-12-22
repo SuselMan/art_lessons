@@ -874,3 +874,17 @@ it('retries a previously covered layer when a stroke crosses 200, even after a s
   expect(bodies[1].seq).toBe(201)
   expect(Object.keys(bodies[1].layers)).toEqual(['layer-1'])
 })
+
+it('publishes the leased tile format and retries an invalidated clean layer with an explicit empty image', async () => {
+  global.fetch = vi.fn().mockResolvedValueOnce({
+    ok:true, status:200, headers:new Headers({'X-Snapshot-Lease':'ticket'}),
+    json:async () => ({seq:200,layers:[],storedCoverage:[{layerId:'layer-1',seq:200}],refreshLayerIds:['layer-1']}),
+  }).mockResolvedValue({ok:true,status:200,json:async () => ({ok:true})})
+  const uploader = createSnapshotUploader('room-1')
+  const {engine} = fakeEngine({'layer-1':new Uint8Array(4)},null,[])
+  uploader.requestFirstSnapshot()
+  await observeFirst(uploader,201,engine,layerState())
+  await vi.waitFor(() => expect(fetchCallsTo('/api/rooms/room-1/snapshots')).toHaveLength(1))
+  const body = JSON.parse(fetchCallsTo('/api/rooms/room-1/snapshots')[0][1].body)
+  expect(body).toMatchObject({seq:201,lease:'ticket',layers:{'layer-1':'t1:{"material":false,"tiles":[]}'}})
+})

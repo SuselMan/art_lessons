@@ -435,7 +435,7 @@ it('joins a snapshot-free lesson through the real snapshot dependency loader', a
   expect(await state).toMatchObject({ latestSnapshotSeq: null, tailOperations: [] })
   expect(mockPrisma.roomLayerSnapshot.findMany).toHaveBeenCalledWith({
     where: { roomId: lessonId }, orderBy: { seq: 'desc' },
-    select: { layerId: true, seq: true, hash: true },
+    select: { layerId: true, seq: true, hash: true, verification: true },
   })
 })
 

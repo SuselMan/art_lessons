@@ -44,5 +44,12 @@ it.skipIf(!process.env.SNAPSHOT_TEST_SCHEMA)('publishes atomically, isolates boa
   const data = (await restoreTiles('a','layer',200,row))!.data
   expect(gunzipSync(data)).toEqual(Buffer.concat([Buffer.from([2,0,0,0]),gunzipSync(Buffer.from(tile.payload,'base64')),gunzipSync(Buffer.from(frame(0).payload,'base64'))]))
   await prisma.roomLayerSnapshot.deleteMany({where:{roomId:'a'}})
+  await publishTiles('alice',100,{},initial,true)
+  await expect(publishTiles('bob',200,{},delta,true)).rejects.toThrow(InvalidSnapshot)
+  await publishTiles('alice',200,{},delta,true)
+  expect((await publishTiles('alice',201,{},delta,true)).duplicated).toEqual(['layer'])
+  const checkpoint = await prisma.assignmentCanvasLayerCheckpoint.findFirstOrThrow({where:{folderId:'alice',seq:200}})
+  expect(gunzipSync((await restoreTiles('alice','layer',200,checkpoint,true))!.data)).toEqual(gunzipSync(data))
+  await prisma.assignmentCanvasLayerCheckpoint.deleteMany({where:{folderId:'alice'}})
   expect(await prisma.$queryRaw`SELECT hash FROM "SnapshotTile"`).toEqual([])
 })

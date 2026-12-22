@@ -1,3 +1,4 @@
+import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createGzip, gunzip } from 'node:zlib'
@@ -51,12 +52,15 @@ export async function inspectTiles(bytes: Uint8Array, lookup: (hash: string) => 
   return { data: Buffer.concat([marker, header]), hash: digest.digest('hex'), blobs, hashes: tiles.map(t => t.hash) }
 }
 
-export async function publishTiles(roomId: string, seq: number, state: unknown, layers: ReadonlyMap<string, Uint8Array>) {
+export async function publishTiles(roomId: string, seq: number, state: unknown, layers: ReadonlyMap<string, Uint8Array>, assignment = false) {
   const versions = new Map<string, Awaited<ReturnType<typeof inspectTiles>>>()
   for (const [layer, bytes] of layers) {
     // A hash is never a capability to read pixels from a different board.
     versions.set(layer, await inspectTiles(bytes, async hash => {
-      const [row] = await prisma.$queryRaw<Stored[]>`
+      const [row] = assignment ? await prisma.$queryRaw<Stored[]>`
+        SELECT t.payload FROM "AssignmentTileLink" l JOIN "SnapshotTile" t ON t.hash=l.hash
+        WHERE l."folderId"=${roomId} AND l."layerId"=${layer} AND l.hash=${hash} LIMIT 1`
+        : await prisma.$queryRaw<Stored[]>`
         SELECT t.payload FROM "RoomLayerSnapshot" s JOIN "SnapshotTileLink" l ON l."snapshotId"=s.id
         JOIN "SnapshotTile" t ON t.hash=l.hash
         WHERE s."roomId"=${roomId} AND s."layerId"=${layer} AND l.hash=${hash} LIMIT 1`
@@ -65,9 +69,19 @@ export async function publishTiles(roomId: string, seq: number, state: unknown, 
   }
   return prisma.$transaction(async tx => {
     const created: string[] = [], duplicated: string[] = [], mismatched: string[] = []
+    if (assignment) {
+      const [folder] = await tx.$queryRaw<{nextSeq:number}[]>`
+        SELECT "nextSeq" FROM "AssignmentCanvasFolder" WHERE id=${roomId} FOR UPDATE`
+      check(folder && seq < folder.nextSeq)
+      const current = await tx.assignmentCanvasStructure.findUnique({where:{folderId:roomId}})
+      if (current && Math.floor(current.seq / SNAPSHOT_SEQ_INTERVAL) >= Math.floor(seq / SNAPSHOT_SEQ_INTERVAL)) return {created,duplicated:[...layers.keys()],mismatched}
+    }
     for (const [layerId, version] of versions) {
       const { data, hash, blobs, hashes } = version
-      const rows = await tx.$queryRaw<{ id: string }[]>`
+      const rows = assignment ? await tx.$queryRaw<{ id:string }[]>`
+        INSERT INTO "AssignmentCanvasLayerCheckpoint" ("folderId","layerId",seq,data,hash)
+        VALUES (${roomId},${layerId},${seq},${data},${hash}) RETURNING "folderId" AS id`
+        : await tx.$queryRaw<{ id: string }[]>`
         INSERT INTO "RoomLayerSnapshot" (id,"roomId","layerId",seq,data,hash)
         VALUES (gen_random_uuid()::text,${roomId},${layerId},${seq},${data},${hash})
         ON CONFLICT ("roomId","layerId",seq) DO NOTHING RETURNING id`
@@ -80,12 +94,20 @@ export async function publishTiles(roomId: string, seq: number, state: unknown, 
       for (const [key, payload] of [...blobs].sort(([a],[b]) => a.localeCompare(b))) {
         await tx.$executeRaw`INSERT INTO "SnapshotTile" (hash,payload) VALUES (${key},${payload}) ON CONFLICT DO NOTHING`
       }
-      if (hashes.length) await tx.$executeRaw`
+      if (assignment && hashes.length) await tx.$executeRaw`
+        INSERT INTO "AssignmentTileLink" ("folderId","layerId",seq,ordinal,hash)
+        SELECT ${roomId},${layerId},${seq},(n-1)::int,h FROM unnest(${hashes}::text[]) WITH ORDINALITY AS x(h,n) ORDER BY h`
+      else if (hashes.length) await tx.$executeRaw`
         INSERT INTO "SnapshotTileLink" ("snapshotId",ordinal,hash)
         SELECT ${rows[0].id}, (n-1)::int, h FROM unnest(${hashes}::text[]) WITH ORDINALITY AS x(h,n) ORDER BY h`
       created.push(layerId)
     }
-    if (state !== undefined) await tx.$executeRaw`
+    if (assignment) {
+      await tx.assignmentCanvasStructure.upsert({
+        where:{folderId:roomId}, create:{folderId:roomId,seq,state:state as object}, update:{seq,state:state as object},
+      })
+      await tx.assignmentCanvasLayerCheckpoint.deleteMany({where:{folderId:roomId,seq:{lt:seq-2*SNAPSHOT_SEQ_INTERVAL}}})
+    } else if (state !== undefined) await tx.$executeRaw`
       INSERT INTO "RoomLayerState" (id,"roomId",seq,state,"updatedAt")
       VALUES (gen_random_uuid()::text,${roomId},${seq},${JSON.stringify(state)}::jsonb,now())
       ON CONFLICT ("roomId") DO UPDATE SET seq=excluded.seq,state=excluded.state,"updatedAt"=now()
@@ -94,11 +116,14 @@ export async function publishTiles(roomId: string, seq: number, state: unknown, 
   }, { timeout: 15000 })
 }
 
-export async function restoreTiles(roomId: string, layerId: string, seq: number, row: {data: Uint8Array; hash: string}) {
+export async function restoreTiles(roomId: string, layerId: string, seq: number, row: {data: Uint8Array; hash: string}, assignment = false) {
   const bytes = Buffer.from(row.data)
   if (!bytes.subarray(0, marker.length).equals(marker)) return row
   const header = bytes.subarray(marker.length)
-  const tiles = await prisma.$queryRaw<Stored[]>`
+  const tiles = assignment ? await prisma.$queryRaw<Stored[]>`
+    SELECT t.hash,t.payload FROM "AssignmentTileLink" l JOIN "SnapshotTile" t ON t.hash=l.hash
+    WHERE l."folderId"=${roomId} AND l."layerId"=${layerId} AND l.seq=${seq} ORDER BY l.ordinal`
+    : await prisma.$queryRaw<Stored[]>`
     SELECT t.hash,t.payload FROM "RoomLayerSnapshot" s JOIN "SnapshotTileLink" l ON l."snapshotId"=s.id
     JOIN "SnapshotTile" t ON t.hash=l.hash
     WHERE s."roomId"=${roomId} AND s."layerId"=${layerId} AND s.seq=${seq} ORDER BY l.ordinal`

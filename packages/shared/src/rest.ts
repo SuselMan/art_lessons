@@ -203,6 +203,18 @@ export interface ApiRoutes {
   }
   'DELETE /api/rooms/:id/boards/:boardId': { params: { id: string; boardId: string }; response: ApiOk }
 
+  'POST /api/rooms/:roomId/folders/:folderId/snapshots': {
+    params: { roomId: string; folderId: string }
+    body: { seq: number; layers: Record<string,string> }
+    response: SnapshotUploadResult
+  }
+  'GET /api/rooms/:roomId/folders/:folderId/snapshots': {
+    params: { roomId: string; folderId: string }
+    response: { seq: number; layers: SnapshotIndexEntry[] }; noContent: true
+  }
+  'GET /api/rooms/:roomId/folders/:folderId/snapshots/:layerId/:seq': {
+    params: { roomId:string; folderId:string; layerId:string; seq:string | number }; response: ApiBinary
+  }
   // ── snapshots (snapshotRoutes.ts) ───────────────────────────────────────
   'POST /api/rooms/:roomId/snapshots': {
     params: { roomId: string }
