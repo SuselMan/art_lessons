@@ -78,7 +78,7 @@ function Banned() {
 
 function AppHome() {
   const { me, loading } = useAuth()
-  if (!navigator.onLine) return <Navigate to="/create" replace />
+  if (!navigator.onLine) return <Navigate to="/my-lessons" replace />
   if (loading) return <RouteFallback />
   return <Navigate to={isLoggedIn(me) ? '/my-lessons' : '/create'} replace />
 }

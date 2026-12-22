@@ -1,3 +1,4 @@
+import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { Link } from 'react-router-dom'
 
 import { AccountNav } from '../AccountNav'
@@ -19,13 +20,14 @@ import styles from './AppHeader.module.css'
  *  that stopped being true). */
 export function AppHeader() {
   const t = useT()
+  const online = useOnlineStatus()
   return (
     <header className={styles.header}>
       <Link className={styles.logo} to="/" aria-label="Grafetto">
         <Logo />
       </Link>
       <Button variant="ghost" size="sm" iconOnly title={t('feedback.title')} aria-label={t('feedback.title')}
-        style={{ marginLeft: 'auto' }} onClick={() => openFeedback()}><Icon name="info" /></Button>
+        disabled={!online} style={{ marginLeft: 'auto' }} onClick={() => openFeedback()}><Icon name="info" /></Button>
       <AccountNav />
     </header>
   )

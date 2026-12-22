@@ -408,11 +408,12 @@ links:
     to: idb
     channel: IndexedDB
     contract: one-side
-    summary: OutboxEntry
+    summary: Очередь правок и локальные доски
     note: >-
       Тип знает только тот код, который пишет и читает. Что лежит на диске после обновления
       приложения до новой версии, компилятор не проверит: запись могла оставить старая сборка.
     messages:
+      - { dir: '→', name: grafetto-local-boards, type: 'Board + LocalSnapshot + Operation[]', decl: [apps/web/src/pages/Room/net/localBoard.ts], note: 'черновик или воспроизводимая копия посещённой доски' }
       - { dir: '→', name: pending-operations, type: 'OutboxEntry', decl: [apps/web/src/pages/Room/net/outboxStorage.ts], note: 'операция ждёт operation_confirmed' }
       - { dir: '←', name: 'чтение при входе', type: 'OutboxEntry', decl: [apps/web/src/pages/Room/net/outboxStorage.ts], note: 'неотправленное уходит заново' }
 
@@ -426,6 +427,7 @@ links:
       Строка на диске — каст при чтении. Поэтому настройки комнаты завёрнуты в конверт с
       версией: чужую или старую форму выбрасывают, а не падают на ней.
     messages:
+      - { dir: '→', name: grafetto.offline.lessons.v1, type: 'LessonCardMeta[]', decl: [apps/web/src/pages/MyLessons/offlineLessons.ts], note: 'описания карточек по автору' }
       - { dir: '→', name: настройки приложения и комнаты, type: 'JSON с версией' }
       - { dir: '←', name: чтение при старте, type: 'JSON с версией' }
 

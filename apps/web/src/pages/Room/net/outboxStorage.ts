@@ -98,7 +98,7 @@ function openDb(): Promise<IDBDatabase> {
  *  lose them (see Outbox's own doc comment in outbox.ts for the retry/
  *  backoff logic built on top of this). The database connection is opened
  *  lazily, once, on first use. */
-export function createIndexedDbOutboxStorage(): OutboxStorage {
+export function createIndexedDbOutboxStorage(): OutboxStorage & { hasPending(roomId: string): Promise<boolean> } {
   let dbPromise: Promise<IDBDatabase> | null = null
   // (#296) A *rejected* promise must not be cached. `dbPromise ??= openDb()`
   // alone kept one failed open forever, so a single transient error — the
@@ -158,7 +158,13 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite')
         const store = tx.objectStore(STORE_NAME)
-        for (const entry of entries) store.put(entry)
+        try {
+          for (const entry of entries) store.put(entry)
+        } catch (error) {
+          tx.abort()
+          reject(error)
+          return
+        }
         tx.oncomplete = () => resolve()
         tx.onabort = () => reject(tx.error ?? new Error('outbox: batch transaction aborted'))
       })
@@ -198,6 +204,14 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
   }
   return {
     ...storage,
+    async hasPending(roomId) {
+      const db = await getDb()
+      return new Promise<boolean>((resolve, reject) => {
+        const req = db.transaction(STORE_NAME).objectStore(STORE_NAME).index(ROOM_INDEX).count(roomId)
+        req.onsuccess = () => resolve(req.result > 0)
+        req.onerror = () => reject(req.error)
+      })
+    },
     put: entry => withSpace(entry.roomId, () => storage.put(entry)),
     putMany: entries => withSpace(entries[0]?.roomId ?? '', () => storage.putMany(entries)),
     replace: (expected, next) => withSpace(expected[0]?.roomId ?? '', () => storage.replace(expected, next)),

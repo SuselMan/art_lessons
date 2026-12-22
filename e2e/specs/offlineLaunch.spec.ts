@@ -58,7 +58,7 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   const first = (await pending(draft) as { op: { id: string } }[])[0].op.id
   await draft.close()
   const restored = await context.newPage()
-  await restored.goto('/')
+  await restored.goto('/create')
   const summary = restored.locator('details summary').first()
   await summary.focus()
   await expect(summary).toBeFocused()
@@ -232,4 +232,36 @@ test('a server snapshot survives cold offline launch with a new pending stroke',
   await offline.goto('/room/' + id)
   await ready(offline)
   await expect.poll(async () => (await ink(offline)).equals(last)).toBe(true)
+})
+
+test('offline project list distinguishes unavailable projects and opens a local draft', async ({ context, page }, testInfo) => {
+  test.setTimeout(120000)
+  await page.goto('/create')
+  await page.waitForFunction(() => localStorage.getItem('grafetto.last-author'))
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    localStorage.setItem('grafetto.offline.lessons.v1:' + localStorage.getItem('grafetto.last-author'),
+      JSON.stringify({ rooms: [{ id: 'remote', name: 'Cloud only', createdAt: new Date().toISOString() }] }))
+  })
+  await context.setOffline(true)
+  await createRoom(page, 'My local draft')
+  await ready(page)
+  await page.close()
+  const list = await context.newPage()
+  await list.goto('/')
+  const link = list.getByRole('link', { name: /My local draft/ })
+  await expect(link).toBeVisible()
+  await expect(list.getByText('Cloud only').locator('..').locator('..')).toHaveAttribute('aria-disabled', 'true')
+  await expect(list.getByText(/Unavailable without internet|Недоступно без интернета/)).toBeVisible()
+  await expect(list.getByRole('searchbox')).toBeDisabled()
+  await expect(list.getByRole('button', { name: /New folder|Новая папка/ })).toBeDisabled()
+  for (const width of [1280, 360]) {
+    await list.setViewportSize({ width, height: 800 })
+    await link.focus()
+    await expect(link).toBeFocused()
+    expect(await list.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await list.screenshot({ path: testInfo.outputPath('list-' + width + '.png') })
+  }
+  await link.press('Enter')
+  await ready(list)
 })

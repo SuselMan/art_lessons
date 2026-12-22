@@ -664,3 +664,22 @@
 .offlineBanner :global(.material-symbols-outlined) {
   font-size: 18px;
 }
+
+.offlineMeta {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.newFolderButton:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.cardUnavailable .cardLink:hover {
+  background: transparent;
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid var(--color-text-bright);
+  outline-offset: -2px;
+}

@@ -1,3 +1,4 @@
+import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useState } from 'react'
 
 import { AppHeader } from '../../components/AppHeader'
@@ -164,6 +165,7 @@ export function Settings() {
  *  something and being told an answer is not. */
 function VersionSection() {
   const t = useT()
+  const online = useOnlineStatus()
   const [state, setState] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle')
 
   async function check() {
@@ -197,7 +199,7 @@ function VersionSection() {
             type="button"
             className={styles.versionCheck}
             onClick={() => { void check() }}
-            disabled={state === 'checking'}
+            disabled={!online || state === 'checking'}
           >
             {state === 'checking' ? t('settingsPage.versionChecking') : t('settingsPage.versionCheck')}
           </button>

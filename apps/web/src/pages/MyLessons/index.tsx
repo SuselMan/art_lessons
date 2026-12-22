@@ -1,3 +1,4 @@
+import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { Spinner } from '../../components/Spinner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -485,33 +486,6 @@ function ViewToggle({ t, view, onChange }: {
   )
 }
 
-/** Whether this device believes it has a network right now.
- *
- *  `navigator.onLine` alone is a snapshot; a connection that drops while the
- *  page is open has to be noticed, or the list keeps pretending it is live. */
-function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState(() => navigator.onLine)
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine)
-    window.addEventListener('online', update)
-    window.addEventListener('offline', update)
-    return () => {
-      window.removeEventListener('online', update)
-      window.removeEventListener('offline', update)
-    }
-  }, [])
-  return online
-}
-
-/** A card of the offline list.
- *
- *  A room this device can replay opens at `/room/:id` — the same address as
- *  online, because the room page is what reads the local board. A room it
- *  cannot replay is dimmed and says so in words: "unavailable without
- *  internet" is a fact about the network, not about the room, and a reader
- *  has to be able to tell those two apart. A room with local changes still
- *  waiting for the server says so too — it opens, and it says what it is
- *  waiting for. */
 function OfflineRoomCard({ t, locale, view, card }: {
   t: TFunction
   locale: string
@@ -525,7 +499,7 @@ function OfflineRoomCard({ t, locale, view, card }: {
       <ThumbnailImage boardId={boardId} version={version} enabled={card.thumbnailUpdatedAt !== undefined} />
       <div className={styles.cardText}>
         <div className={styles.cardName}>{card.name}</div>
-        <div className={styles.cardMeta}>
+        <div className={clsx(styles.cardMeta, styles.offlineMeta)}>
           <span>{formatDate(card.createdAt, locale)}</span>
           {card.ownerName && (
             <>
@@ -576,21 +550,12 @@ function OfflineRoomCard({ t, locale, view, card }: {
   )
 }
 
-/** The list as it stands without a server.
- *
- *  Everything that needs the network is here, but switched off: the search
- *  box, the folder button. The card list itself is not a network action —
- *  it is what this device already has — so it stays. The one action offered
- *  is creating a project, which works offline (it is created here and
- *  synced later). */
-function OfflineLessonsView({ t, locale, view, onViewChange, cards, loadError, onRetry }: {
+function OfflineLessonsView({ t, locale, view, onViewChange, cards }: {
   t: TFunction
   locale: string
   view: LessonsView
   onViewChange: (view: LessonsView) => void
   cards: OfflineLessonCard[]
-  loadError: string | null
-  onRetry: () => void
 }) {
   return (
     <div className={styles.page}>
@@ -627,7 +592,6 @@ function OfflineLessonsView({ t, locale, view, onViewChange, cards, loadError, o
         </button>
       </div>
 
-      {loadError && <ErrorState message={loadError} onRetry={onRetry} />}
 
       <section className={styles.section}>
         {cards.length === 0 ? (
@@ -727,12 +691,12 @@ export function MyLessons() {
   const queryClient = useQueryClient()
   const queryKey = roomsQueryKey(currentFolderId)
   const { data, isError: loadFailed, refetch } = useQuery({
-    queryKey, queryFn: () => listRoomsAt(currentFolderId), enabled: loggedIn && !isSearching,
+    queryKey, queryFn: () => listRoomsAt(currentFolderId), enabled: online && loggedIn && !isSearching,
   })
 
   const searchKey = searchQueryKey(debouncedSearch)
   const { data: searchData, isError: searchFailed, refetch: refetchSearch } = useQuery({
-    queryKey: searchKey, queryFn: () => searchRooms(debouncedSearch), enabled: loggedIn && isSearching,
+    queryKey: searchKey, queryFn: () => searchRooms(debouncedSearch), enabled: online && loggedIn && isSearching,
   })
 
   // Room actions (delete/leave/rename) can happen from either the
@@ -892,15 +856,13 @@ export function MyLessons() {
   // only description of the projects this device has. Only the metadata a
   // card needs is kept: no password, no invites, no way into anything.
   useEffect(() => {
-    if (!data || data.rooms.length === 0) return
-    const author = localAuthor()
+    if (!data || !online || !loggedIn) return
+    const author = me?.userId
     if (!author) return
     setSavedCards(saveLessonCards(author, data.rooms))
-  }, [data])
+  }, [data, online, loggedIn, me?.userId])
 
-  // No network — or a list that could not load — and the page shows what is
-  // on this device instead of an error and nothing else.
-  const offlineMode = !online || loadFailed
+  const offlineMode = !online
 
   if (authLoading && !offlineMode) return null
   // Offline there is a list to show even to a guest: it is this device's
@@ -914,8 +876,6 @@ export function MyLessons() {
         view={view}
         onViewChange={setView}
         cards={mergeOfflineCards(savedCards, localCards)}
-        loadError={loadFailed ? t('lessons.error.load') : null}
-        onRetry={() => refetch()}
       />
     )
   }

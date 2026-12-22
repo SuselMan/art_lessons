@@ -78,7 +78,11 @@ async function commit(author: string, id: string, operations: Operation[], board
       if (!next || next.evicted) return
       if (board) {
         next.visited = Date.now()
-        log.delete([author, id, 0])
+        // A reconnect may not restore a snapshot at all if the running
+        // engine already has it. Keep the matching base until replaced.
+        if (next.snapshotSeq && previous?.snapshotSeq === next.snapshotSeq && previous.snapshotReady) {
+          next.snapshotReady = true
+        } else log.delete([author, id, 0])
       }
       if (snapshot) {
         if (snapshot.index.seq !== next.snapshotSeq) return
@@ -131,7 +135,8 @@ export function cacheOperations(id: string, author: string, ops: Operation[]) {
 }
 
 const queue = createIndexedDbOutboxStorage()
-const suffix = (b: Board) => IDBKeyRange.bound([b.author, b.id, (b.snapshotSeq ?? 0) + 1], [b.author, b.id, Number.MAX_SAFE_INTEGER])
+const baseSeq = (b: Board) => b.snapshotReady ? b.snapshotSeq ?? 0 : 0
+const suffix = (b: Board) => IDBKeyRange.bound([b.author, b.id, baseSeq(b) + 1], [b.author, b.id, Number.MAX_SAFE_INTEGER])
 
 async function inventory(author: string) {
   const db = await open()
@@ -139,9 +144,7 @@ async function inventory(author: string) {
   const boards: Board[] = await read(tx.objectStore('boards').getAll(IDBKeyRange.bound([author], [author, []])))
   const log = tx.objectStore('operations')
   return Promise.all(boards.sort((a,b) => b.updated - a.updated).map(async board => {
-    const base = board.snapshotSeq ?? 0
-    const available = !board.evicted && (!base || !!board.snapshotReady) &&
-      await read(log.count(suffix(board))) === board.head - base
+    const available = !board.evicted && await read(log.count(suffix(board))) === board.head - baseSeq(board)
     return { board, available }
   }))
 }
@@ -153,7 +156,7 @@ export async function localBoards(author: string) {
 export async function localRoomCards(author: string) {
   return Promise.all((await inventory(author)).map(async ({ board, available }) => ({
     id: board.id, name: board.page && board.lessonId !== board.id ? board.room.name + ' · ' + board.page.name : board.room.name,
-    available, pending: !!board.draft || (await queue.getAll(board.id)).some(e => e.op.userId === author),
+    available, pending: !!board.draft || await queue.hasPending(board.id) && (await queue.getAll(board.id)).some(e => e.op.userId === author),
     updated: board.updated,
   })))
 }
@@ -168,7 +171,7 @@ export async function evictOldest(exclude: string) {
   for (const candidate of candidates) {
     const { id } = candidate
     if (await ifInactive(id, async () => {
-      if ((await queue.getAll(id)).length) return false
+      if (await queue.hasPending(id)) return false
       const tx = db.transaction(['boards', 'operations'], 'readwrite')
       const boards = tx.objectStore('boards')
       const current: Board | undefined = await read(boards.get([author, id]))
@@ -203,9 +206,9 @@ export async function loadLocalBoard(id: string, draftsOnly: boolean): Promise<L
   const board: Board | undefined = await read(tx.objectStore('boards').get([author, id]))
   if (!board || board.evicted || (draftsOnly && !board.draft)) return null
   const snapshot: LocalSnapshot | undefined = board.snapshotReady ? await read(tx.objectStore('operations').get([author, id, 0])) : undefined
-  if (board.snapshotSeq && snapshot?.index.seq !== board.snapshotSeq) return null
+  if (board.snapshotReady && snapshot?.index.seq !== board.snapshotSeq) return null
   const ops = await read<Operation[]>(tx.objectStore('operations').getAll(range(author, id)))
-  const replay = replayLocal(author, board.head, ops, await queue.getAll(id), board.snapshotSeq)
+  const replay = replayLocal(author, board.head, ops, await queue.getAll(id), baseSeq(board))
   if (!replay || author !== localAuthor()) return null
   const visit = db.transaction('boards', 'readwrite').objectStore('boards')
   const latest = visit.get([author, id])

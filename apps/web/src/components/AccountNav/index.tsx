@@ -1,3 +1,4 @@
+import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { Link, useNavigate } from 'react-router-dom'
 import { isLoggedIn, useAuth } from '../../lib/api/authState'
 import { logout } from '../../lib/api/api'
@@ -17,15 +18,16 @@ export function AccountNav() {
   const navigate = useNavigate()
   const t = useT()
   const locale = useLocale()
+  const online = useOnlineStatus()
   // Public help is a static document outside the app router.
-  const help = <a className={styles.link} href={locale === 'ru' ? '/ru/help/' : '/help/'}>{t('nav.help')}</a>
+  const help = !online ? <span className={styles.link} aria-disabled="true">{t('nav.help')}</span> : <a className={styles.link} href={locale === 'ru' ? '/ru/help/' : '/help/'}>{t('nav.help')}</a>
 
   async function handleLogout() {
     await logout()
     await refetch()
   }
 
-  if (loading) return null
+  if (loading && online) return null
 
   if (!isLoggedIn(me)) {
     return (
@@ -33,7 +35,8 @@ export function AccountNav() {
         {/* One entry point, not two: since #316 there is no separate
             registration — the same address-and-code screen either signs you in
             or makes the account, so a second link would lead to the first. */}
-        <Link className={styles.link} to="/login">{t('nav.logIn')}</Link>
+        {online ? <Link className={styles.link} to="/login">{t('nav.logIn')}</Link>
+          : <span className={styles.link} aria-disabled="true">{t('nav.logIn')}</span>}
         {/* Settings stays a standing link only while signed out: the menu that
             holds it hangs off the username, and there is no username yet — and
             the language choice is exactly the thing someone may need before
@@ -64,7 +67,7 @@ export function AccountNav() {
         }
         actions={[
           { label: t('nav.settings'), onClick: () => navigate('/settings') },
-          { label: t('nav.logOut'), onClick: () => { void handleLogout() } },
+          { label: t('nav.logOut'), disabled: !online, onClick: () => { void handleLogout() } },
         ]}
       />
     </nav>
