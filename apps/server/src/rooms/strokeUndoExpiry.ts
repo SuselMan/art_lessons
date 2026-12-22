@@ -12,11 +12,7 @@ type Stroke = Extract<Operation, { type: 'stroke' }>
 type StoredCandidate = SnapshotCandidate & { verification?: string }
 export const MAX_STROKE_HISTORY_OPS = 2 * SNAPSHOT_SEQ_INTERVAL
 
-// A delayed checkpoint can land after the stroke it was meant to protect.
-// Keep two more intervals of pixels without admitting any older gestures.
-export const MAX_STROKE_REPLAY_OPS = 2 * MAX_STROKE_HISTORY_OPS
-
-function historyHeaders(roomId: string, oldestBase: number, head: number) {
+export function historyHeaders(roomId: string, oldestBase: number, head: number) {
   return prisma.$queryRaw<{ data: Operation }[]>`
     SELECT CASE WHEN type = 'stroke' THEN jsonb_build_object(
       'id', id, 'type', type, 'seq', seq, 'userId', "userId", 'layerId', "layerId",
@@ -146,8 +142,7 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   if (!gesture.length || recent.length !== head - oldestBase) return 'server_error'
   const eligible = snapshots
   // Check the window and the requested gesture before enriching the plan.
-  // References outside it can invalidate an older bitmap, but never extend
-  // the allowed replay depth or make an expired gesture eligible.
+  // Resolving older references never makes an expired gesture eligible.
   if (oldestBase > 0) {
     const usable = eligible.filter(snapshot => snapshot.verification !== 'disputed')
     const floor = usable.length ? Math.min(structuralSeq ?? Infinity, ...usable.map(s => s.seq)) : 0
@@ -155,43 +150,35 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   }
   let bases = selectStrokeUndoBases(eligible, [...recentById.values()], gesture, change, head, record.aliveIds, structuralSeq, oldestBase)
   if (bases === null && oldestBase > 0) {
-    // Only the replay prefix grows. The age and whole-gesture checks above
-    // have already run against the original admission window.
-    const replayFloor = Math.max(0, windowHead - MAX_STROKE_REPLAY_OPS)
+    // Admission above is based on the whole gesture. Its replay base may
+    // predate the window by any amount when checkpoints were delayed.
     const older = await prisma.roomLayerSnapshot.findMany({
-      where: { roomId, seq: { gte: replayFloor, lt: oldestBase } },
+      where: { roomId, seq: { lt: oldestBase }, verification: { not: 'disputed' } },
       select: { layerId: true, seq: true, hash: true, verification: true },
     })
     const candidates = [...eligible, ...older]
-    const first = Math.min(...gesture.map(op => op.seq!))
-    const hasAnchor = older.some(s => s.layerId === target.layerId && s.seq < first && s.verification !== 'disputed')
-    // Old releases could already have deleted every pre-stroke bitmap.
-    // Permit a bounded cold repair only for a complete, small, independent
-    // ink log. Never extend this to projections, structural reads or gaps.
-    const cold = !hasAnchor && windowHead <= 2 * MAX_STROKE_REPLAY_OPS
-      && candidates.some(s => s.layerId === target.layerId && s.seq >= first)
-      && !candidates.some(s => s.verification === 'disputed')
-    if (hasAnchor || cold) {
-      // Redo inherits the admitted prefix even when peers have advanced the head.
-      if (cold) {
-        const [size] = await prisma.$queryRaw<{ fits: boolean }[]>`
-          SELECT SUM(pg_column_size(data)) <= 16777216 AS fits FROM "Operation"
-          WHERE "roomId" = ${roomId} AND seq <= ${windowHead}
-        `
-        if (!size?.fits) return 'history_expired'
-      }
-      const floor = hasAnchor ? Math.min(...older.map(s => s.seq)) : 0
-      const prefix = await historyHeaders(roomId, floor, oldestBase)
-      if (prefix.length !== oldestBase - floor) return 'server_error'
-      const complete = new Map(recent.map(op => [op.id, op]))
-      for (const { data } of prefix) complete.set(data.id, data)
-      if (complete.size !== head - floor) return 'server_error'
-      const independent = !cold || [...complete.values()].every(op =>
-        op.type === 'operation_undo' || op.type === 'operation_redo' ||
-        (op.type === 'stroke' && op.layerId === target.layerId && !operationReadLayerIds(op).length))
-      if (independent) {
-        if (floor > 0) await historyTargetResolver(roomId, complete, head, floor).resolveHistoryTargets()
-        bases = selectStrokeUndoBases(candidates, [...complete.values()], gesture, change, head, record.aliveIds, structuralSeq, floor)
+    const complete = new Map(recent.map(op => [op.id, op]))
+    let after = oldestBase
+    if (older.some(s => s.layerId === target.layerId)) {
+      after = Math.min(...older.map(s => s.seq))
+      for (const { data } of await historyHeaders(roomId, after, oldestBase)) complete.set(data.id, data)
+      if (complete.size !== head - after) return 'server_error'
+      const resolved = new Map(complete)
+      await historyTargetResolver(roomId, resolved, head, after).resolveHistoryTargets()
+      bases = selectStrokeUndoBases(candidates, [...resolved.values()], gesture, change, head, record.aliveIds, structuralSeq, after)
+    }
+    // A legacy room can have no surviving usable anchor. Only a complete
+    // independent ink log can safely start from an empty layer here.
+    if (bases === null && !candidates.some(s => s.verification === 'disputed')) {
+      const independent = (op: Operation) => op.type === 'operation_undo' || op.type === 'operation_redo' ||
+        (op.type === 'stroke' && op.layerId === target.layerId && !operationReadLayerIds(op).length)
+      if ([...complete.values()].every(independent)) {
+        const prefix = await historyHeaders(roomId, 0, after)
+        if (prefix.length !== after) return 'server_error'
+        if (prefix.every(({ data }) => independent(data))) {
+          bases = selectStrokeUndoBases(candidates, [...prefix.map(row => row.data), ...complete.values()],
+            gesture, change, head, record.aliveIds, structuralSeq, 0)
+        }
       }
     }
   }

@@ -284,30 +284,40 @@ describe('delayed checkpoint recovery', () => {
   }
 
   it('uses the pre-burst bitmap without extending gesture eligibility', async () => {
-    const { prefix, change } = mount(1629, 1405)
+    const { prefix, change } = mount(1629, 105)
     db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
-    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([bitmap(1405)])
-    const split = mount(1629, 1405)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([bitmap(105)])
+    const split = mount(1629, 105)
     db.raw.mockResolvedValueOnce([{ seq: 1429 }])
     expect(await checkStrokeUndoExpiry('delayed', split.change)).toBe('history_expired')
     db.snapshots.mockReset()
   })
 
-  it('repairs a small independent log but fails closed on a missing row or a cross-layer read', async () => {
-    for (const kind of ['complete', 'gap', 'projection', 'oversize'] as const) {
+  it('repairs an independent log but fails closed on a missing row or a cross-layer read', async () => {
+    for (const kind of ['complete', 'gap', 'projection'] as const) {
       const { prefix, change } = mount(629)
       if (kind === 'gap') prefix.pop()
       if (kind === 'projection') prefix[0].data.brushSource = { version: 1, projection: [{ id: 'foreign', opacity: 1 }] }
-      db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ fits: kind !== 'oversize' }])
-      if (kind !== 'oversize') db.raw.mockResolvedValueOnce(prefix)
+      db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
       expect(await checkStrokeUndoExpiry('delayed', change)).toEqual(
         kind === 'gap' ? 'server_error' : kind === 'complete' ? [] : 'history_expired')
     }
   })
 
-  it('never walks an unbounded log when no independent bitmap survives', async () => {
-    const { change } = mount(12000)
-    expect(await checkStrokeUndoExpiry('delayed', change)).toBe('history_expired')
-    expect(db.raw).toHaveBeenCalledTimes(1)
+  it('does not mistake the last physical snapshot for a usable one', async () => {
+    const { change, prefix } = mount(629, 105)
+    const old = Array.from({ length: 105 }, (_, i) => ({ data: { ...stroke(i + 1), strokeId: 'ink-' + i } }))
+    const control = { ...undo, seq: 106, targetOpId: old[99].data.id }
+    db.operations.mockResolvedValueOnce(db.rooms.get('delayed').operations.map((data: Operation) => ({ data })))
+      .mockResolvedValueOnce([old[99]])
+    db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ data: control }, ...prefix.slice(1)])
+      .mockResolvedValueOnce([old[99]]).mockResolvedValueOnce(old)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([])
+  })
+
+  it('can recover a complete ink log even after many missed checkpoints', async () => {
+    const { change, prefix } = mount(12000)
+    db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([])
   })
 })

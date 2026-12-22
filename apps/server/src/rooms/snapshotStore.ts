@@ -12,13 +12,14 @@ import { flushRoomWrites, rooms, type RoomRecord } from './roomRegistry.js'
 import { permitsSnapshotWatermark } from './firstSnapshotPolicy.js'
 import { isCoveredBySnapshot, layerStateIdsOf } from './snapshotCoverage.js'
 import { deriveLayerIds } from './structuralLog.js'
-import { prepareSnapshotReplay } from './snapshotReplayLoader.js'
-import { MAX_STROKE_HISTORY_OPS, MAX_STROKE_REPLAY_OPS } from './strokeUndoExpiry.js'
+import { planSnapshotReplay } from './snapshotReplayPlan.js'
+import { historyTargetResolver, prepareSnapshotReplay } from './snapshotReplayLoader.js'
+import { historyHeaders, MAX_STROKE_HISTORY_OPS } from './strokeUndoExpiry.js'
 import {projectionReadMetadata} from './projectionReadMetadata.js'
 
 /** (#612) Where a room's client-baked snapshots live (#149 epic, per layer
  *  since #371): storing an upload after checking its structure against the
- *  server's own log (#462), keeping two per layer, and serving the index, the
+ *  server's own log (#462), retaining replay bases per layer, and serving the index, the
  *  blobs and the history below them back to a joining client. What a snapshot
  *  *covers* is snapshotCoverage.ts; this is the storage around that rule.
  *  Moved out of rooms.ts. */
@@ -90,53 +91,36 @@ async function hashOfDecompressed(gzipped: Uint8Array): Promise<string> {
   return sha.digest('hex')
 }
 
-/** (#292, per layer since #371) How many snapshots a room keeps *of each
- *  layer*. Nothing had ever deleted a superseded one, so they accumulated
- *  indefinitely: on 2026-07-26 prod held 93 rows totalling 117 MB, of which
- *  65 rows / 83 MB were older than each room's newest and read by nothing.
- *
- *  Two rather than one: the previous snapshot is the only fallback if the
- *  newest turns out to be baked from a corrupt client view (#287), and two
- *  is exactly the depth the agreed undo rule already works in (spec v0.2
- *  §7). This does not touch the raw operations — those are the actual
- *  evidence #289's verification needs, and they stay untouched.
- *
- *  Counted per layer rather than per room, which is what keeps the rule
- *  meaningful now that a bake only carries the layers that changed: two
- *  room-wide rows would be two *layers*, discarding every other layer's only
- *  copy the moment a third one was uploaded. */
-const SNAPSHOT_RETENTION_PER_LAYER = 2
-
-/** Deletes each layer's snapshots older than its newest
- *  `SNAPSHOT_RETENTION_PER_LAYER`. Fire-and-forget, and deliberately swallows
- *  its own errors: failing to reclaim space must never fail the upload that
- *  triggered it. */
+/** Keep snapshots inside the window as future anchors. Only a usable
+ * replacement at or before the boundary can retire an older base. */
 async function deleteSupersededSnapshots(roomId: string, layerIds: readonly string[]): Promise<void> {
   try {
-    const bounds = await Promise.all(layerIds.map(async layerId => {
-      const keep = await prisma.roomLayerSnapshot.findMany({
-        where: { roomId, layerId },
-        orderBy: { seq: 'desc' }, take: SNAPSHOT_RETENTION_PER_LAYER, select: { seq: true },
-      })
-      return { layerId, oldest: keep[SNAPSHOT_RETENTION_PER_LAYER - 1]?.seq }
-    }))
-    if (bounds.every(bound => bound.oldest === undefined)) return
-    // A newer upload can arrive while a confirmed undo is fetching its
-    // previous bitmap. Keep that named bitmap for the same bounded window.
     await flushRoomWrites(roomId)
-    const head = (rooms.get(roomId)?.nextSeq ?? 1) - 1
-    const floor = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
-    const replayFloor = Math.max(0, head - MAX_STROKE_REPLAY_OPS)
+    const record = rooms.get(roomId)
+    if (!record) return
+    const head = record.nextSeq - 1
+    const floor = head - MAX_STROKE_HISTORY_OPS
+    if (floor <= 0) return
+    const candidates = await prisma.roomLayerSnapshot.findMany({
+      where: { roomId, layerId: { in: [...layerIds] }, seq: { lte: floor }, verification: { not: 'disputed' } },
+      select: { layerId: true, seq: true, hash: true },
+    })
+    if (candidates.length === new Set(candidates.map(s => s.layerId)).size) return
+    const first = Math.min(...candidates.map(s => s.seq))
+    const rows = await historyHeaders(roomId, first, head)
+    const byId = new Map(rows.map(({ data }) => [data.id, data]))
+    if (byId.size !== head - first) return
+    await historyTargetResolver(roomId, byId, head, first).resolveHistoryTargets()
+    const plan = planSnapshotReplay(candidates, [...byId.values()], record.aliveIds, record.layerStateSeq ?? undefined)
+    if (plan.unresolvedTargets.size || plan.replayStructure) return
     const pins = await prisma.operation.findMany({
       where: { roomId, seq: { gt: floor }, type: { in: ['operation_undo', 'operation_redo'] } },
       select: { data: true },
     })
     // A peer can advance the room past the normal retention window while
     // this author still has redo available. Keep its exact fallback pinned.
-    if (floor > 0) {
-      const active = await activeStrokeUndos(roomId, floor + MAX_STROKE_HISTORY_OPS)
-      for (const row of active) if (row.seq <= floor) pins.push({ data: row.data as typeof pins[number]['data'] })
-    }
+    const active = await activeStrokeUndos(roomId, head)
+    for (const row of active) if (row.seq <= floor) pins.push({ data: row.data as typeof pins[number]['data'] })
     const protectedByLayer = new Map<string, Set<number>>()
     for (const { data } of pins) {
       const op = data as Operation
@@ -147,11 +131,11 @@ async function deleteSupersededSnapshots(roomId: string, layerIds: readonly stri
         protectedByLayer.set(base.layerId, protectedSeqs)
       }
     }
-    for (const { layerId, oldest } of bounds) {
-      if (oldest === undefined) continue
+    for (const [layerId, anchor] of plan.coverage) {
+      if (rooms.get(roomId) !== record || record.nextSeq !== head + 1) return
       const protectedSeqs = protectedByLayer.get(layerId)
       await prisma.roomLayerSnapshot.deleteMany({
-        where: { roomId, layerId, seq: { lt: Math.min(oldest, replayFloor), ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
+        where: { roomId, layerId, seq: { lt: anchor, ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
       })
     }
   } catch (err) {
@@ -388,7 +372,7 @@ export interface SnapshotIndexEntry {
  *
  *  This used to be `getLatestSnapshot`, which selected `data` for *every*
  *  retained row of the room and then dropped all but the newest per layer in
- *  JS. With SNAPSHOT_RETENTION_PER_LAYER rows per layer at several MB each,
+ *  JS. With several rows per layer at several MB each,
  *  a join read ~10MB out of Postgres to serve ~9.7MB, and held the surplus in
  *  server memory for the length of the request. Splitting the metadata from
  *  the pixels means the index costs kilobytes and each blob is fetched by
@@ -413,7 +397,7 @@ export async function getSnapshotIndex(
  *  "give me the newest" route could never say that about itself.
  *
  *  Null for a triple that was never stored, or was stored and has since aged
- *  out of SNAPSHOT_RETENTION_PER_LAYER between a client reading the index and
+ *  out of retention between a client reading the index and
  *  fetching from it — an ordinary race, not an error: the client falls back to
  *  replaying that layer's operations, same as for a layer never baked at all. */
 export async function getLayerSnapshot(

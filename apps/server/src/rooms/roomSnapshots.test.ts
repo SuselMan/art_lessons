@@ -858,76 +858,60 @@ describe('snapshot retention', () => {
     await new Promise(resolve => setImmediate(resolve))
   }
 
-  it('retains independent bases throughout the undo window', async () => {
-    const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 300 }, { seq: 200 }])
-    await saveAt(roomId, 300)
-
-    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
+  const base = (seq: number, layerId = 'layer-1') => ({ layerId, seq, hash: 'sha-' + seq })
+  function history(first: number, head: number) {
+    return Array.from({ length: head - first }, (_, i): { data: Operation } => {
+      const seq = first + i + 1
+      return { data: { ...stroke('s' + seq), seq } }
     })
-  })
+  }
 
-  it('keeps the previous bitmap while a recent confirmed stroke undo can still request it', async () => {
+  it('keeps the only anchor across a long gap and adjacent repairs', async () => {
     const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 300 }, { seq: 200 }])
-    mockPrisma.operation.findMany.mockResolvedValueOnce([{
-      data: { type: 'operation_undo', strokeHistoryBases: [{ layerId: 'layer-1', seq: 100, hash: 'sha' }] },
-    }])
-    await saveAt(roomId, 300)
-
-    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 0, notIn: [100] } },
-    })
-  })
-
-  it('protects an active redo base even after peer edits advance the retention floor', async () => {
-    const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 600 }, { seq: 500 }])
-    mockPrisma.$queryRaw.mockResolvedValueOnce([{
-      seq: 301, data: { type: 'operation_undo', strokeHistoryBases: [{ layerId: 'layer-1', seq: 100, hash: 'sha' }] },
-    }])
-    await saveAt(roomId, 600)
-    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 200, notIn: [100] } },
-    })
-  })
-
-  it('keeps both when a layer only has two — nothing is superseded yet', async () => {
-    const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 200 }, { seq: 100 }])
-    await saveAt(roomId, 200)
-
-    // Still issues the delete, but bounded below the older of the two, so it
-    // matches nothing — simpler than special-casing, and the query is indexed.
-    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
-    })
-  })
-
-  it('deletes nothing at all when the layer has fewer than two snapshots', async () => {
-    const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([{ seq: 100 }])
-    await saveAt(roomId, 100)
-
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValue([base(105)])
+    await saveAt(roomId, 1600)
+    await saveAt(roomId, 1700)
+    expect(mockPrisma.roomLayerSnapshot.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { roomId, layerId: { in: ['layer-1'] }, seq: { lte: 1500 }, verification: { not: 'disputed' } },
+    }))
     expect(mockPrisma.roomLayerSnapshot.deleteMany).not.toHaveBeenCalled()
   })
 
-  // The bug a room-wide count would have: pruning is scoped to the layer that
-  // was just written, never to "the room's newest two rows".
-  it('prunes each uploaded layer against its own history', async () => {
+  it('advances each layer independently and protects confirmed undo and active redo bases', async () => {
     const roomId = makeRoom()
-    mockPrisma.roomLayerSnapshot.findMany
-      .mockResolvedValueOnce([{ seq: 300 }, { seq: 200 }])
-      .mockResolvedValueOnce([{ seq: 300 }, { seq: 100 }])
-    await saveAt(roomId, 300, ['layer-1', 'layer-2'])
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([
+      base(100), base(200), base(400), base(50, 'layer-2'), base(305, 'layer-2'),
+    ])
+    const pin = (seq: number) => ({ data: { type: 'operation_undo', strokeHistoryBases: [base(seq)] } })
+    mockPrisma.$queryRaw.mockResolvedValueOnce(history(50, 600)).mockResolvedValueOnce([{ seq: 301, ...pin(100) }])
+    mockPrisma.operation.findMany.mockResolvedValueOnce([pin(200)])
+    await saveAt(roomId, 600, ['layer-1', 'layer-2'])
+    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
+      where: { roomId, layerId: 'layer-1', seq: { lt: 400, notIn: [200, 100] } },
+    })
+    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
+      where: { roomId, layerId: 'layer-2', seq: { lt: 305 } },
+    })
+  })
 
+  it('skips a newer anchor invalidated by an undo after the boundary', async () => {
+    const roomId = makeRoom()
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([base(100), base(250), base(400)])
+    const rows = history(100, 600)
+    rows[400] = { data: { type: 'operation_undo', id: 'undo', seq: 501, userId: 'owner-1', timestamp: 0, targetOpId: 's350' } }
+    mockPrisma.$queryRaw.mockResolvedValueOnce(rows)
+    await saveAt(roomId, 600)
     expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-1', seq: { lt: 0 } },
+      where: { roomId, layerId: 'layer-1', seq: { lt: 250 } },
     })
-    expect(mockPrisma.roomLayerSnapshot.deleteMany).toHaveBeenCalledWith({
-      where: { roomId, layerId: 'layer-2', seq: { lt: 0 } },
-    })
+  })
+
+  it('does not retire anything if the prefix is incomplete', async () => {
+    const roomId = makeRoom()
+    mockPrisma.roomLayerSnapshot.findMany.mockResolvedValueOnce([base(100), base(400)])
+    mockPrisma.$queryRaw.mockResolvedValueOnce(history(101, 600))
+    await saveAt(roomId, 600)
+    expect(mockPrisma.roomLayerSnapshot.deleteMany).not.toHaveBeenCalled()
   })
 
   it('never fails the upload when pruning throws', async () => {

@@ -142,7 +142,7 @@ test('fresh undo survives older history while two covering snapshots expire a ge
         : { type: 'paper_dry', userId: 'fixture-peer', layerId: layer, id: randomUUID(), timestamp: seq, seq }
       return `(${sqlString(op.id)},${seq},${sqlString(op.type)},${sqlString(room)},${sqlString(op.userId)},${sqlString(layer)},${json(op)})`
     })
-    const bitmaps = (scenario === 'retained' ? [405, 628, 629] : late ? [628, 629] : longRoom ? [100, 200, 300] : [100, 200]).map(seq => {
+    const bitmaps = (scenario === 'retained' ? [105, 628, 629] : late ? [628, 629] : longRoom ? [100, 200, 300] : [100, 200]).map(seq => {
       const raw = (longRoom ? seq < 201 : seq >= strokeSeq) ? Buffer.from(fixture.raw, 'base64') : Buffer.alloc(4)
       const hash = createHash('sha256').update(raw).digest('hex')
       return `(${sqlString(randomUUID())},${sqlString(room)},${sqlString(layer)},${seq},decode(${sqlString(gzipSync(raw).toString('hex'))},'hex'),${sqlString(hash)})`
@@ -162,7 +162,7 @@ test('fresh undo survives older history while two covering snapshots expire a ge
     if (late) {
       await expect.poll(() => page.evaluate(() => window.__engine!.historyTarget('undo')?.serverSeq)).toBe(627)
       const anchor = scenario === 'retained'
-        ? page.waitForResponse(response => response.url().endsWith(`/snapshots/${layer}/405`) && response.ok())
+        ? page.waitForResponse(response => response.url().endsWith(`/snapshots/${layer}/105`) && response.ok())
         : undefined
       await undoButton.click({ timeout: 10000 })
       await anchor
