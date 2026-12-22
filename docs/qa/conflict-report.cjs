@@ -9,14 +9,10 @@ const htmlPath = path.join(__dirname, 'conflict-matrix.html')
 const html = fs.readFileSync(htmlPath, 'utf8')
 const model = html.split('<script>')[1].split('const $=')[0]
 const ids = Array.from(vm.runInNewContext(model + ';ops.map(o=>o[0])', {}, {timeout: 2000}))
-// Freeze the initial backlog independently of the catalog. No exemptions
-// for new operations, even when both axes and the rules are updated together.
-const legacy = new Set(('stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter ' +
-  'layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color ' +
-  'layer_lock layer_owner_lock operation_undo operation_redo paper_dry annotation_add annotation_update annotation_delete').split(' '))
 const files = ['apps/server/src/rooms/conflictMatrix.test.ts', 'apps/web/conflict-audit.test.ts',
   'apps/web/conflict-followup.test.ts', 'apps/web/conflict-reconnect.test.ts', 'apps/web/conflict-layer-history.test.ts',
-  'apps/web/conflict-structure.test.ts']
+  'apps/web/conflict-structure.test.ts', 'apps/web/conflict-other.test.ts',
+  'apps/web/conflict-dependencies.test.ts', 'apps/web/conflict-controls.test.ts']
 const run = spawnSync('pnpm', ['exec','vitest','run',...files,'--maxWorkers=2','--reporter=json'], {
   cwd: path.resolve(__dirname, '../..'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   env: { ...process.env, GRAFETTO_STRICT_AUDIT: '1' },
@@ -56,7 +52,7 @@ for (const file of results.testResults.sort((a,b)=>a.name.localeCompare(b.name))
 assert.equal(seen.size, results.numTotalTests)
 for (const mode of ['short','long']) {
   for (const a of ids) for (const b of ids) {
-    if (!legacy.has(a) || !legacy.has(b)) assert(report[mode][a+'/'+b], 'Нет теста: '+mode+' '+a+' → '+b)
+    assert(report[mode][a+'/'+b]?.length, 'Нет теста: '+mode+' '+a+' → '+b)
   }
   const cells = Object.values(report[mode])
   const red = cells.filter(probes=>probes.some(([passed])=>!passed)).length
