@@ -5,7 +5,7 @@ import type { Operation, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp, type LostContentOp } from './lostWork'
 
 export interface OutboxVerdictDeps {
-  onHistoryExpired?: () => void
+  onHistoryExpired?: (op: Operation) => void
   /** Ids this client created and the server has not confirmed yet. */
   pendingIdsRef: RefObject<Set<string>>
   /** The highest seq this client knows of anywhere, sent on every rejoin. */
@@ -51,7 +51,7 @@ export function createOutboxVerdicts({
     },
     onSettled: (op, result) => {
       if (!result.ok) {
-        if (result.reason === 'history_expired') onHistoryExpired?.()
+        if (result.reason === 'history_expired') onHistoryExpired?.(op)
         else console.error('operation rejected by server', op.type, op.id, result.reason)
         if (result.reason === 'generator_closed') {
           // The outbox retains the input durably for recovery. Tell the user

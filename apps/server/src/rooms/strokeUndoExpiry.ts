@@ -1,6 +1,7 @@
 import { dependentReadOperations, operationReadLayerIds, SNAPSHOT_SEQ_INTERVAL, type Operation, type RejectReason, type StrokeHistoryBase } from '@grafetto/shared'
 
 import { prisma } from '../db/prisma.js'
+import { activeStrokeUndos } from './activeStrokeUndos.js'
 import { flushRoomWrites, rooms } from './roomRegistry.js'
 import { historyTargetResolver } from './snapshotReplayLoader.js'
 import { planSnapshotReplay, type SnapshotCandidate } from './snapshotReplayPlan.js'
@@ -14,8 +15,8 @@ export function selectStrokeUndoBases(
   snapshots: readonly StoredCandidate[], recent: readonly Operation[],
   gesture: readonly Stroke[], change: HistoryChange, head: number,
   liveLayers: ReadonlySet<string>, structuralSeq?: number,
+  oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS),
 ): StrokeHistoryBase[] | null {
-  const oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
   const affected = new Map<string, number>()
   for (const op of [...gesture, ...dependentReadOperations(recent, gesture)]) {
     if (!('layerId' in op) || typeof op.layerId !== 'string') continue
@@ -79,12 +80,26 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   if (!target || target.userId !== change.userId) return 'invalid_operation'
   if (target.type !== 'stroke') return []
 
-  const oldestBase = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
+  // A confirmed undo reserves the replay window it was admitted with.
+  // Still plan against today's head, including any intervening peer reads.
+  const [reservation] = change.type === 'operation_redo'
+    ? await activeStrokeUndos(roomId, head, target) : []
+  if (change.type === 'operation_redo' && !reservation) return 'history_expired'
+  const windowHead = reservation ? reservation.seq - 1 : head
+  const oldestBase = Math.max(0, windowHead - MAX_STROKE_HISTORY_OPS)
   if ((target.seq ?? 0) <= oldestBase) return 'history_expired'
   const [rows, snapshots, earlier] = await Promise.all([
-    prisma.operation.findMany({
-      where: { roomId, seq: { gt: oldestBase, lte: head } }, select: { data: true },
-    }),
+    reservation && head - oldestBase > MAX_STROKE_HISTORY_OPS
+      ? prisma.$queryRaw<{ data: Operation }[]>`
+        SELECT CASE WHEN type = 'stroke' THEN jsonb_build_object(
+          'id', id, 'type', type, 'seq', seq, 'userId', "userId", 'layerId', "layerId",
+          'strokeId', data->'strokeId', 'brushSource', data->'brushSource'
+        ) ELSE data END AS data FROM "Operation"
+        WHERE "roomId" = ${roomId} AND seq > ${oldestBase} AND seq <= ${head}
+      `
+      : prisma.operation.findMany({
+        where: { roomId, seq: { gt: oldestBase, lte: head } }, select: { data: true },
+      }),
     prisma.roomLayerSnapshot.findMany({
       where: { roomId, seq: { gte: oldestBase, lte: head } },
       orderBy: { seq: 'desc' },
@@ -122,6 +137,6 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
     || (record.layerStateSeq ?? undefined) !== structuralSeq
     || coverage.length !== record.coveredSeqByLayer.size
     || coverage.some(([layer, seq]) => record.coveredSeqByLayer.get(layer) !== seq)) return 'server_error'
-  return selectStrokeUndoBases(eligible, [...recentById.values()], gesture, change, head, record.aliveIds, structuralSeq)
+  return selectStrokeUndoBases(eligible, [...recentById.values()], gesture, change, head, record.aliveIds, structuralSeq, oldestBase)
     ?? 'history_expired'
 }

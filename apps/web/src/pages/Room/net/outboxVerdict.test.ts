@@ -24,6 +24,7 @@ function setup() {
   const deps = {
     pendingIdsRef: { current: new Set<string>(['L-new']) },
     latestKnownSeqRef: { current: 5 },
+    onHistoryExpired: vi.fn(),
     confirmOperation: vi.fn(),
     discardOperation: vi.fn(),
     checkSnapshotBoundary: vi.fn(),
@@ -66,6 +67,14 @@ describe('a confirmed operation', () => {
 })
 
 describe('a rejected operation', () => {
+  it('reports the exact expired undo so a later stroke stays available', () => {
+    const { deps, onSettled } = setup()
+    const op = { id: 'u', userId: 'me', timestamp: 1, type: 'operation_undo' as const, targetOpId: 'old' }
+    onSettled(op, { ok: false, reason: 'history_expired' })
+    expect(deps.onHistoryExpired).toHaveBeenCalledWith(op)
+    expect(deps.setLostWork).not.toHaveBeenCalled()
+  })
+
   it('lets go of a held gizmo preview and leaves the watermark alone', () => {
     const { deps, onSettled } = setup()
     onSettled(stroke('s1'), { ok: false, reason: 'room_frozen' })

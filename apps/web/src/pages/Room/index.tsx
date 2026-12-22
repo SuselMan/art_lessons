@@ -738,7 +738,7 @@ function RoomEditor() {
   )
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
-  const { outbox, outboxRef, outboxState } = useBoardOutbox({
+  const { outbox, outboxRef, outboxState, expiredUndoId } = useBoardOutbox({
     boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
@@ -1205,7 +1205,8 @@ function RoomEditor() {
   // ── operation log bridge ──────────────────────────────────────────────────────
   // (#493) How an operation leaves this client — optimistic, through the
   // outbox, or refused — and undo/redo, in useOperationDispatch.
-  const { dispatchOp, handleUndo, handleRedo } = useOperationDispatch({
+  const { dispatchOp, handleUndo, handleRedo, undoAtLimit } = useOperationDispatch({
+    expiredUndoId, latestKnownSeqRef,
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
       enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
     }, engineRef, pendingIdsRef, isOwnerRef,
@@ -1570,6 +1571,7 @@ function RoomEditor() {
         angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} setVp={setVp} mirrorView={mirrorView}
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
         historyBlocked={galleryOpenInClass}
+        undoAtLimit={undoAtLimit}
         handleUndo={() => { void handleUndo() }} handleRedo={() => { void handleRedo() }}
         toggleAnnotationMode={toggleAnnotationMode}
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
@@ -1806,6 +1808,7 @@ function RoomEditor() {
           // that happened is exactly the path with no button to hide.
           onSetTool={selectTool}
           onUndo={handleUndo}
+          undoAtLimit={undoAtLimit}
           onRedo={handleRedo}
           // (#542) The same well the rail carries, at the panel's centre. It
           // reports the ring/core pair rather than one colour, so a shape's two

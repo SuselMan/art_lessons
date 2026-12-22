@@ -889,7 +889,8 @@ export interface PencilEngineAPI {
   // redo() call, the same shape as the existing Clear-layer confirm (#171)
   // — never mutates the log itself, same contract as OperationLog's own
   // undoTarget/redoTarget it wraps.
-  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null
+  subscribeHistory?(listener: () => void): () => void
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
   clear(): void
@@ -3446,7 +3447,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._activeId        = null
     this._locked          = false
     this._log             = new OperationLog()
-    this._log.onRevision=()=>this._wakeGridResources()
+    this._log.onRevision = this._onHistoryRevision
     this._checkpoints     = new CheckpointStore(CHECKPOINT_BUDGET_BYTES,op => this._requiresGestureCheckpointBoundary(op))
     this._strokeLayerId   = null
     this._strokeTool      = 'pencil'
@@ -3538,7 +3539,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _emptyDrawingFolder(assignmentId?: string): DrawingFolder {
     const snapshots = new SnapshotLedger()
     const log = new OperationLog()
-    log.onRevision = () => this._wakeGridResources()
+    log.onRevision = this._onHistoryRevision
     return {
       paperWet: new PaperWetness(), cancelledPeerLayers: new Set(),
       layers: assignmentId === undefined ? new Map() : new AssignmentLayerBuffers(assignmentId, this._assignmentSceneLayers),
@@ -4528,10 +4529,32 @@ export class PencilEngine implements PencilEngineAPI {
     return this._snapshots.isCovered(layerId, seq)
   }
 
-  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean } | null {
+  private readonly _historyListeners = new Set<() => void>()
+  private _historyUpdateQueued = false
+  private readonly _onHistoryRevision = () => {
+    this._wakeGridResources()
+    // Revisions can start before a mutation finishes. Read once after the
+    // whole synchronous batch, including cold history backfill.
+    if (!this._historyListeners.size || this._historyUpdateQueued) return
+    this._historyUpdateQueued = true
+    queueMicrotask(() => {
+      this._historyUpdateQueued = false
+      for (const listener of this._historyListeners) listener()
+    })
+  }
+
+  subscribeHistory(listener: () => void) {
+    this._historyListeners.add(listener)
+    return () => { this._historyListeners.delete(listener) }
+  }
+
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null {
     if (this._wcAsyncFinish && this._strokeLayerId) return null
     const op = direction === 'undo' ? this._log.undoTarget(this._userId) : this._log.redoTarget(this._userId)
-    return op ? { op, pending: this._log.isPending(op.id) } : null
+    if (!op) return null
+    // op.seq is the zero-based local slot, renumbered on history backfill.
+    const entry = op.seq === undefined ? undefined : this._log.entries[op.seq]
+    return { op, pending: this._log.isPending(op.id), serverSeq: entry?.serverSeq }
   }
 
   /** Undoes this user's own latest done operation — and, unlike before #103,

@@ -1,3 +1,4 @@
+import { activeStrokeUndos } from './activeStrokeUndos.js'
 import { publishTiles, restoreTiles } from './snapshotTiles.js'
 import { createGunzip } from 'node:zlib'
 import { createHash } from 'node:crypto'
@@ -128,6 +129,12 @@ async function deleteSupersededSnapshots(roomId: string, layerIds: readonly stri
       where: { roomId, seq: { gt: floor }, type: { in: ['operation_undo', 'operation_redo'] } },
       select: { data: true },
     })
+    // A peer can advance the room past the normal retention window while
+    // this author still has redo available. Keep its exact fallback pinned.
+    if (floor > 0) {
+      const active = await activeStrokeUndos(roomId, floor + MAX_STROKE_HISTORY_OPS)
+      for (const row of active) if (row.seq <= floor) pins.push({ data: row.data as typeof pins[number]['data'] })
+    }
     const protectedByLayer = new Map<string, Set<number>>()
     for (const { data } of pins) {
       const op = data as Operation

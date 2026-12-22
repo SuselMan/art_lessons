@@ -49,6 +49,7 @@ export interface RoomHeaderProps {
   resetZoom: () => void
   fitCanvas: () => void
   historyBlocked: boolean
+  undoAtLimit?: boolean
   handleUndo: () => void
   handleRedo: () => void
   toggleAnnotationMode: (on: boolean) => void
@@ -74,7 +75,7 @@ export interface RoomHeaderProps {
 export function RoomHeader({
   engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
   angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
-  historyBlocked, handleUndo, handleRedo,
+  historyBlocked, undoAtLimit, handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
   knownLessonId, myHandRaised, setHandRaised,
   openSettings,
@@ -373,7 +374,7 @@ export function RoomHeader({
 
         <button
           className={styles.headerIconBtn}
-          disabled={historyBlocked}
+          disabled={historyBlocked || undoAtLimit}
           onClick={handleUndo}
           title={t('room.undoTitle', { hotkey: formatHotkeyLabel(hotkeys.undo) })}
           aria-label={t('room.undo')}

@@ -97,8 +97,18 @@ it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when bo
   db.raw.mockResolvedValue([])
   db.snapshots.mockResolvedValue([])
   const change = { ...undo, type, targetOpId: target.id }
+  const reserve = () => {
+    if (type !== 'operation_redo') return
+    const accepted = { ...undo, seq: 1986, targetOpId: target.id }
+    db.rooms.get('solo').nextSeq = 1987
+    db.raw.mockResolvedValueOnce([{ seq: 1986, data: accepted }])
+      .mockResolvedValueOnce([...recent, accepted].map(data => ({ data })))
+  }
+  if (type === 'operation_redo') expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
+  reserve()
   expect(await checkStrokeUndoExpiry('solo', change)).toEqual([])
   db.raw.mockResolvedValue([{ seq: 1785 }])
+  reserve()
   expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
 })
 
