@@ -97,6 +97,13 @@ export function RoomHeader({
   const shareRoom = useShareRoom()
   const reviewShare = useReviewSharing(engineRef)
 
+  // No socket ⇒ every server action below is refused or lost: share/review
+  // links and renames need the room to exist online, a raised hand needs the
+  // live room. They stay on screen greyed out with the reason, and come back
+  // on their own when the socket revives (a local draft room included — see
+  // useLocalConnection).
+  const offline = !connected
+
   // #93: fullscreen toggle for the whole page — removes tablet browser chrome
   // (address bar/nav), which eats real estate especially in landscape. iOS
   // Safari doesn't support the Fullscreen API for arbitrary elements, hence the
@@ -226,6 +233,10 @@ export function RoomHeader({
       icon: 'front_hand' as const,
       checked: myHandRaised,
       onClick: () => setHandRaised(!myHandRaised),
+      // Raising a hand is a live-room request — greyed rather than gone so
+      // the toggle keeps saying which state it would switch from (#575).
+      disabled: offline,
+      title: offline ? t('room.offlineAction') : undefined,
     }] : []),
   ]
 
@@ -261,10 +272,14 @@ export function RoomHeader({
           onBlur={() => void submitRename()}
         />
       ) : isOwner ? (
+        // Offline the rename stays put, greyed: it is also the room's name
+        // label, and `aria-disabled` (not `disabled`) keeps the tooltip that
+        // says why — same call as the rotation lock below.
         <button
           className={clsx(styles.roomName, styles.roomNameBtn)}
-          onClick={() => setRenameDraft(config.name)}
-          title={t('room.rename')}
+          onClick={() => { if (!offline) setRenameDraft(config.name) }}
+          aria-disabled={offline}
+          title={offline ? t('room.offlineAction') : t('room.rename')}
         >
           {config.name}
         </button>
@@ -459,19 +474,26 @@ export function RoomHeader({
             // the project you already have open is the one thing here that
             // is about other people. Disabled until the room itself has
             // arrived — there is no link to hand out before we know which
-            // room this is.
+            // room this is — and while offline: for a local draft the link
+            // leads to a room that doesn't exist yet, so handing it out
+            // would be a promise the server can't keep.
             {
               label: t('share.action'),
               icon: 'person_add',
               onClick: () => { if (config) shareRoom(config) },
-              disabled: config === null,
+              disabled: offline || config === null,
+              title: offline ? t('room.offlineAction') : undefined,
               separatorBefore: foldedHeaderToggles.length > 0 || fullscreenSupported,
             },
             {
+              // Disabled offline for the upload half of the job
+              // (uploadReviewImage), not the link half — both fail without
+              // the server.
               label: t('share.review'),
               icon: 'share',
               onClick: () => { void reviewShare.shareForReview() },
-              disabled: !roomContentReady || reviewShare.busy,
+              disabled: offline || !roomContentReady || reviewShare.busy,
+              title: offline ? t('room.offlineAction') : undefined,
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },

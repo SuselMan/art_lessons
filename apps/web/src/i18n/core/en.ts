@@ -217,6 +217,7 @@ export const en = {
   'create.offline': 'This project will be saved on this device. Keep it open or reopen it when you’re online to sync it.',
   'create.savedRooms': 'On this device',
   'create.needsNetwork': 'First open the app online. Passwords and invitations also require a connection.',
+  'create.accessOffline': 'Passwords and invitations need a connection. You can restrict access once the project has synced.',
   'create.storageFailed': 'Could not save this room on your device. Check your available storage.',
   'create.untitled': 'Untitled',
   'create.paperSection': 'Paper texture — fixed after creation',
@@ -568,6 +569,11 @@ export const en = {
   'room.clearDenied': 'Cannot clear this layer. Check access and whether the layer still exists.',
   'room.historyExpired': 'This stroke is too old to undo or redo.',
   'room.offlineSharedAction': 'No connection to the project — this action affects shared layers and becomes available again once you reconnect.',
+  // The one-line reason shown on every network action disabled while the room
+  // is offline (menu items, buttons, panels) — tooltips and notices, not a
+  // banner: the connection banner already says "no connection"; this says why
+  // *this control* is greyed out and that it comes back on its own.
+  'room.offlineAction': 'No connection — this action needs the project to be online. It becomes available again once you reconnect.',
 
   // ── project: side panel ────────────────────────────────────────────────
   'room.panel.layers': 'Layers',

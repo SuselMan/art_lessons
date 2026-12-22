@@ -27,6 +27,10 @@ interface BoardStripProps {
    *  The phone shell (#512) passes false even for the owner: there the strip
    *  is for turning pages, not for editing the lesson. */
   canEdit: boolean
+  /** No connection: the owner keeps seeing the controls but every one of
+   *  them writes the lesson over REST — greyed with the reason until the
+   *  socket is back. */
+  offline?: boolean
   /** A request is in flight — the "+" is held until it lands, so one tap
    *  makes one board. */
   busy: boolean
@@ -47,7 +51,7 @@ interface BoardStripProps {
  *  trigger, and a button inside a button is invalid HTML that browsers repair
  *  by moving the inner one out. */
 export function BoardStrip({
-  boards, previews, lessonId, currentId, teacherId, participants, canEdit, busy,
+  boards, previews, lessonId, currentId, teacherId, participants, canEdit, offline = false, busy,
   onSelect, onCreate, onRename, onMove, onDelete,
 }: BoardStripProps) {
   const t = useT()
@@ -144,22 +148,31 @@ export function BoardStrip({
                       triggerLabel={t('common.moreActions')}
                       trigger={<Icon name="more_vert" />}
                       actions={[
-                        { label: t('boards.rename'), icon: 'edit', onClick: () => setRenaming({ id: board.id, draft: board.name }) },
+                        {
+                          label: t('boards.rename'), icon: 'edit',
+                          onClick: () => setRenaming({ id: board.id, draft: board.name }),
+                          disabled: offline,
+                          title: offline ? t('room.offlineAction') : undefined,
+                        },
                         {
                           label: t('boards.moveUp'), icon: 'keyboard_arrow_up',
                           onClick: () => onMove(board.id, -1),
                           // The lesson's own board is pinned first (ADR 014 §2);
                           // the one right after it has nowhere to go either.
-                          disabled: board.id === lessonId || index <= 1,
+                          disabled: offline || board.id === lessonId || index <= 1,
+                          title: offline ? t('room.offlineAction') : undefined,
                         },
                         {
                           label: t('boards.moveDown'), icon: 'keyboard_arrow_down',
                           onClick: () => onMove(board.id, 1),
-                          disabled: board.id === lessonId || index >= boards.length - 1,
+                          disabled: offline || board.id === lessonId || index >= boards.length - 1,
+                          title: offline ? t('room.offlineAction') : undefined,
                         },
                         ...(board.id === lessonId ? [] : [{
                           label: t('boards.delete'), icon: 'delete' as const, danger: true,
                           onClick: () => onDelete(board.id),
+                          disabled: offline,
+                          title: offline ? t('room.offlineAction') : undefined,
                         }]),
                       ]}
                     />
