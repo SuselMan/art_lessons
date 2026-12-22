@@ -171,15 +171,12 @@ export function CreateRoom() {
   // to guess, before anything is open, which ~4 MB texture to start
   // downloading, and it guesses by assuming it knows this value.
   const { me } = useAuth()
-  const [paper,       setPaper]       = useState<PaperType>(() => navigator.onLine && me ? 'fine' : 'flat')
+  const [paper,       setPaper]       = useState<PaperType>('fine')
   const [disconnected, setOffline] = useState(!navigator.onLine)
   const offline = disconnected || !me
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof localBoards>>>([])
   useEffect(() => {
-    const changed = () => {
-      setOffline(!navigator.onLine)
-      if (!navigator.onLine) setPaper('flat')
-    }
+    const changed = () => setOffline(!navigator.onLine)
     window.addEventListener('online', changed)
     window.addEventListener('offline', changed)
     return () => {
@@ -421,7 +418,7 @@ export function CreateRoom() {
         </div>
         {/* How much tooth. Flat is the end stop of this axis. */}
         <div className={styles.paperCards}>
-          {COARSENESS_ROW.filter(row => !offline || row === 'flat' || row === 'fine').map(row => (
+          {COARSENESS_ROW.map(row => (
             <PaperCard
               key={row}
               type={row}

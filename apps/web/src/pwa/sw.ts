@@ -60,24 +60,29 @@ precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: '' })
 // it every deploy leaves its predecessor's precache bucket behind forever.
 cleanupOutdatedCaches()
 
-// Even flat sheets sample Fine for native pencil deposition. On the first
-// visit the page is not controlled yet, so its downloads bypass runtime routes.
-async function warmOfflinePaper() {
+// The first page may not be controlled yet. Use the same bounded CacheFirst
+// strategy as the editor, including expiration when texture hashes change.
+let paperStrategy: CacheFirst
+async function warmOfflinePaper(event: ExtendableEvent) {
   const path = '/paper/manifest.json'
   const response = await fetch(path)
   if (!response.ok) return
   const { assets } = await response.clone().json()
-  const name = assets?.fine?.texture
-  if (typeof name !== 'string' || !/^fine\.[a-f0-9]+\.paper$/.test(name)) return
-  const texture = '/paper/' + name
-  const cache = await caches.open(PAPER_TEXTURES_CACHE)
-  if (!await cache.match(texture)) await cache.add(texture)
   await (await caches.open(PAPER_MANIFEST_CACHE)).put(path, response)
+  // Flat also samples Fine. A failed download must not cancel the others.
+  await Promise.allSettled(['fine', 'medium', 'coarse'].map(async kind => {
+    const name = assets?.[kind]?.texture
+    if (typeof name !== 'string' || !/^(fine|medium|coarse)\.[a-f0-9]+\.paper$/.test(name) || !name.startsWith(kind + '.')) return
+    const request = new Request('/paper/' + name)
+    await Promise.all(paperStrategy.handleAll({ event, request }))
+  }))
 }
-self.addEventListener('install', event => {
+
+function preparePaper(event: ExtendableEvent) {
   // A full device or unavailable paper must not prevent a shell update.
-  event.waitUntil(warmOfflinePaper().catch(() => {}))
-})
+  event.waitUntil(warmOfflinePaper(event).catch(() => {}))
+}
+self.addEventListener('install', preparePaper)
 
 // Navigations now go to the network, which means they now pay for waking the
 // worker up first — on a phone that has had the app in the background, tens to
@@ -100,12 +105,11 @@ for (const route of runtimeRoutes) {
   if (route.rangeRequests) plugins.push(new RangeRequestsPlugin())
 
   const { cacheName } = route
-  registerRoute(
-    ({ url }) => route.match(url),
-    route.strategy === 'CacheFirst'
-      ? new CacheFirst({ cacheName, plugins })
-      : new NetworkFirst({ cacheName, plugins, networkTimeoutSeconds: route.networkTimeoutSeconds }),
-  )
+  const strategy = route.strategy === 'CacheFirst'
+    ? new CacheFirst({ cacheName, plugins })
+    : new NetworkFirst({ cacheName, plugins, networkTimeoutSeconds: route.networkTimeoutSeconds })
+  if (cacheName === PAPER_TEXTURES_CACHE && strategy instanceof CacheFirst) paperStrategy = strategy
+  registerRoute(({ url }) => route.match(url), strategy)
 }
 
 /** Workbox types the handler's `event` as an ExtendableEvent, which is all a
@@ -165,7 +169,9 @@ registerRoute(new NavigationRoute(handleNavigation))
 // without it here, every update offer would be a button that does nothing.
 self.addEventListener('message', (event) => {
   const data: unknown = event.data
-  if (typeof data === 'object' && data !== null && 'type' in data && data.type === 'SKIP_WAITING') {
+  if (typeof data !== 'object' || data === null || !('type' in data)) return
+  if (data.type === 'WARM_PAPER') preparePaper(event)
+  if (data.type === 'SKIP_WAITING') {
     void self.skipWaiting()
   }
 })

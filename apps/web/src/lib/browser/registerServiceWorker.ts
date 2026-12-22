@@ -288,5 +288,15 @@ function scheduleChecks(registration: ServiceWorkerRegistration): void {
   })
   // Coming back online is the same kind of moment — whatever was missed while
   // offline is missed for as long as nothing asks.
-  window.addEventListener('online', () => check(true))
+  function retryPaper() {
+    if (navigator.onLine) registration.active?.postMessage({ type: 'WARM_PAPER' })
+  }
+  if (!registration.installing) retryPaper()
+  let retryTimer: ReturnType<typeof setTimeout>
+  window.addEventListener('online', () => {
+    check(true)
+    // The page can see "online" before the worker can reach the network.
+    clearTimeout(retryTimer)
+    retryTimer = setTimeout(retryPaper, 1000)
+  })
 }

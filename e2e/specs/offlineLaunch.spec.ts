@@ -91,3 +91,43 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   expect(errors).toEqual([])
   expect(new Set(ops.map(op => op.id)).size).toBe(3)
 })
+
+test('all four papers accept offline strokes after one visit and a missing texture is restored', async ({ context, page }) => {
+  test.setTimeout(200000)
+  await page.goto('/create')
+  await page.waitForFunction(() => localStorage.getItem('grafetto.last-author'))
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  const textures = () => page.evaluate(async () => {
+    const cache = await caches.open('paper-textures')
+    return (await cache.keys()).map(key => new URL(key.url).pathname.split('/').pop()!.split('.')[0]).sort()
+  })
+  const all = ['coarse', 'fine', 'medium']
+  await expect.poll(textures).toEqual(all)
+  await context.setOffline(true)
+  await page.evaluate(async () => {
+    const cache = await caches.open('paper-textures')
+    await cache.delete((await cache.keys()).find(key => key.url.includes('/medium.'))!)
+  })
+  await expect.poll(textures).toEqual(['coarse', 'fine'])
+  await context.setOffline(false)
+  await expect.poll(textures).toEqual(all)
+  await context.setOffline(true)
+  await page.close()
+  for (const [index, kind] of ['coarse', 'medium', 'fine', 'flat'].entries()) {
+    const draft = await context.newPage()
+    await draft.goto('/create')
+    const cards = draft.locator('button[aria-pressed]:has(canvas)')
+    await expect(cards).toHaveCount(4)
+    await cards.nth(index).click()
+    await expect(cards.nth(index)).toHaveAttribute('aria-pressed', 'true')
+    await draft.locator('form input[type="text"]').first().fill(kind)
+    await draft.locator('form button[type="submit"]').click()
+    await draft.waitForURL(/\/room\/[^/]+$/)
+    await ready(draft)
+    const boards = await records(draft, 'grafetto-local-boards', 'boards') as { room: { name: string; paper: string } }[]
+    expect(boards.find(b => b.room.name === kind)?.room.paper).toBe(kind)
+    await draw(draft, 400)
+    await expect.poll(() => pending(draft)).toHaveLength(index + 1)
+    await draft.close()
+  }
+})

@@ -147,6 +147,12 @@
   align-items: start;
 }
 
+@media (max-width: 560px) {
+  .paperCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .paperCard {
   /* A real <button> since #300 — keyboard-reachable, so it needs the usual
      UA button styling reset (padding/font/alignment) on top of the card look. */
@@ -502,8 +508,4 @@
 }
 .savedRooms summary {
   cursor: pointer;
-}
-
-.paperCards:has(> :nth-child(2):last-child) {
-  grid-template-columns: repeat(2, 1fr);
 }

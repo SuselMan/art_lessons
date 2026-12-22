@@ -7,11 +7,10 @@
 //
 // Widening `globPatterns` to `**/*` — the default most PWA setups ship with —
 // would pull the paper bake into the precache, and everything would still work
-// perfectly on a developer's wifi. The bill arrives as 12 MB on a first visit
-// over mobile data, and on iOS as a storage quota rejection that takes the
-// whole precache down with it. The CI test job runs before the build job and
-// never sees `dist/`, so a check against the generated sw.js would have skipped
-// in exactly the place it was needed.
+// perfectly on a developer's wifi. A storage quota rejection for the 12 MB
+// of textures could then take down the whole precache on iOS.
+// The CI test job runs before the build job and never sees `dist/`.
+// A check against the generated sw.js would skip the job that needs it.
 //
 // The runtime routes are here for a second reason on top of that one: sw.ts
 // registers routes *only* from `runtimeRoutes` below, which is what lets
@@ -64,10 +63,7 @@ export const precacheConfig: Pick<InjectManifestConfig, 'globPatterns' | 'globIg
 export const PAPER_TEXTURES_CACHE = 'paper-textures'
 export const PAPER_MANIFEST_CACHE = 'paper-manifest'
 
-/** How many baked textures the runtime cache keeps. A room uses exactly one
- *  (its own PaperType), and three is how many exist — so the ceiling is
- *  "every paper the user has actually opened", ~4 MB in the common case
- *  and ~12 MB only for someone who has opened all three. */
+/** All three baked textures fit in ~12 MB. Flat shares Fine. */
 export const PAPER_TEXTURE_MAX_ENTRIES = 3
 
 /** A URL the worker answers from a cache, and how.
