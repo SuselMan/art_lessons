@@ -15,7 +15,8 @@ const legacy = new Set(('stroke shape image_import area_paste area_fill area_cle
   'layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color ' +
   'layer_lock layer_owner_lock operation_undo operation_redo paper_dry annotation_add annotation_update annotation_delete').split(' '))
 const files = ['apps/server/src/rooms/conflictMatrix.test.ts', 'apps/web/conflict-audit.test.ts',
-  'apps/web/conflict-followup.test.ts', 'apps/web/conflict-reconnect.test.ts', 'apps/web/conflict-layer-history.test.ts']
+  'apps/web/conflict-followup.test.ts', 'apps/web/conflict-reconnect.test.ts', 'apps/web/conflict-layer-history.test.ts',
+  'apps/web/conflict-structure.test.ts']
 const run = spawnSync('pnpm', ['exec','vitest','run',...files,'--maxWorkers=2','--reporter=json'], {
   cwd: path.resolve(__dirname, '../..'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   env: { ...process.env, GRAFETTO_STRICT_AUDIT: '1' },

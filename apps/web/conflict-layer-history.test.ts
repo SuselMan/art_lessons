@@ -1,13 +1,12 @@
 // One complete resident history per case. No compacted snapshots or database.
 // Test both arrival orders, including queue durability before recovery starts.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { Operation, OperationDraft, RejectReason } from '@grafetto/shared'
+import type { Operation, OperationDraft } from '@grafetto/shared'
 import { board, lesson, paints, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
 import { operationRejectReason } from '../server/src/rooms/operationGate'
 import { checkStrokeUndoExpiry } from '../server/src/rooms/strokeUndoExpiry'
 import { createTestEngine, fillStroke, readLayerPixels } from './src/engine/testing/engineTestUtils'
-import { Outbox } from './src/pages/Room/net/outbox'
-import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'
+import { reconnectPair } from './conflict-queue.testFixture'
 
 const rooms = vi.hoisted(() => new Map())
 vi.mock('../server/src/rooms/roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
@@ -35,37 +34,9 @@ async function verdict(log: Operation[], op: Operation) {
 }
 
 async function race(base: Operation[], first: Operation, second: Operation, elapsed: number) {
-  const log = [...base]
-  const storage = createInMemoryOutboxStorage()
-  let online = false
-  let time = second.timestamp
-  const responses: (RejectReason | null)[] = []
-  const queue = new Outbox({
-    roomId: 'room', storage, now: () => time, canSend: () => online,
-    recovery: { author: () => second.userId, complete: vi.fn(), plan: () => { throw Error('Unexpected recovery timer') } },
-    send: async op => {
-      const reason = await verdict(log, op)
-      if (reason) return { ok: false, reason }
-      const seq = log.length + 1
-      log.push({ ...op, seq })
-      return { ok: true, seq }
-    },
-    onSettled: (_, result) => responses.push(result.ok ? null : result.reason),
-  })
-  try {
-    expect(await verdict(base, first)).toBeNull()
-    expect(await verdict(base, second)).toBeNull()
-    await queue.enqueue(second)
-    expect(queue.pendingCount).toBe(1)
-    expect(responses).toHaveLength(0)
-    log.push({ ...first, seq: log.length + 1 })
-    time += elapsed
-    online = true
-    await queue.resendAll()
-    await vi.waitFor(() => expect(responses).toHaveLength(1), { interval: 2 })
-  } finally { queue.dispose() }
-  const retained = (await storage.getAll('room')).some(e => e.op.id === second.id && e.recovery === 'source')
-  return { reason: responses[0], alive: board(log).aliveIds.has(layerId), copied: board(log).aliveIds.has('copy'), retained }
+  const { reason, log, retained } = await reconnectPair(verdict, base, first, second, elapsed)
+  const { aliveIds } = board(log)
+  return { reason, alive: aliveIds.has(layerId), copied: aliveIds.has('copy'), retained }
 }
 
 for (const type of ['operation_undo','operation_redo','layer_delete'] as const) {
