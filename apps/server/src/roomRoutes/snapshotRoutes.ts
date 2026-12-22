@@ -1,9 +1,10 @@
+import { InvalidSnapshot } from '../rooms/snapshotTiles.js'
 import type { FastifyInstance } from 'fastify'
 import type { SnapshotUploadResult } from '@grafetto/shared'
 
 import { apiRoute } from '../http/apiRoute.js'
-import { claimSnapshot, acceptsSnapshot, releaseSnapshot } from '../rooms/snapshotLease.js'
-import { mayReadBoardContent } from '../rooms/boardContentAccess.js'
+import { claimSnapshot, acceptsSnapshot, releaseSnapshot, snapshotLeaseFloor, snapshotBusy } from '../rooms/snapshotLease.js'
+import { mayReadBoardContent, mayPublishBoardBrushResource } from '../rooms/boardContentAccess.js'
 import { getLayerSnapshot, getOperationsBefore, getSnapshotIndex, saveSnapshot } from '../rooms/snapshotStore.js'
 
 const MAX_BACKFILL_PAGE_SIZE = 500
@@ -18,10 +19,10 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
     { bodyLimit: SNAPSHOT_UPLOAD_BODY_LIMIT_BYTES },
     async (request, reply) => {
       const { roomId } = request.params
-      if (!await mayReadBoardContent(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
+      if (!await mayPublishBoardBrushResource(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
 
       const { seq, layerState, layers, lease } = request.body
-      if (lease !== undefined && (typeof lease !== 'string' || !acceptsSnapshot(roomId, request.userId, lease))) {
+      if ((lease === undefined && snapshotBusy(roomId)) || (lease !== undefined && (typeof lease !== 'string' || !acceptsSnapshot(roomId, request.userId, lease)))) {
         return reply.code(409).send({ error: 'not_a_checkpoint_seq' })
       }
       // (#371) `layers` maps layerId to one base64 gzipped `encodeLayerTiles`
@@ -35,10 +36,12 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
       }
 
       const decoded = new Map(
-        Object.entries(layers).map(([layerId, data]) => [layerId, Buffer.from(data, 'base64')]),
+        Object.entries(layers).map(([layerId, data]) => [layerId, data.startsWith('t1:') ? Buffer.from(data.slice(3)) : Buffer.from(data, 'base64')]),
       )
-      const result = await saveSnapshot(roomId, seq, layerState, decoded)
-      if (lease) releaseSnapshot(roomId, lease)
+      const result = await saveSnapshot(roomId, seq, layerState, decoded, ...(lease ? [snapshotLeaseFloor(roomId,lease)] : [])).catch(error => {
+        if (error instanceof InvalidSnapshot) return { ok: false, error: 'bad_request' } as const
+        throw error
+      }).finally(() => { if (lease) releaseSnapshot(roomId, lease) })
       if (!result.ok) {
         // (#462) Logged at warn rather than left to the status code alone:
         // this rejection means some client tried to publish a structure the
@@ -83,6 +86,7 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
     const index = await getSnapshotIndex(roomId)
     const client = request.headers['x-snapshot-client']
     if (typeof client === 'string') {
+      if (!await mayPublishBoardBrushResource(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
       const lease = claimSnapshot(roomId, request.userId, client)
       if (!lease) return reply.code(409).send({ error: 'snapshot_busy' })
       reply.header('X-Snapshot-Lease', lease)

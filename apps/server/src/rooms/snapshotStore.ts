@@ -1,3 +1,4 @@
+import { publishTiles, restoreTiles } from './snapshotTiles.js'
 import { createGunzip } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
@@ -211,18 +212,21 @@ function requiredLayerIdsAt(record: RoomRecord, seq: number): Set<string> {
  *  with the pixels. An out-of-order arrival (an older seq landing after a
  *  newer one) is ignored rather than allowed to walk the structure backward. */
 export async function saveSnapshot(
-  roomId: string, seq: number, layerState: unknown, layers: ReadonlyMap<string, Uint8Array>,
+  roomId: string, seq: number, layerState: unknown, layers: ReadonlyMap<string, Uint8Array>, leaseFloor?: number,
 ): Promise<SaveSnapshotResult> {
   const record = rooms.get(roomId)
   if (!record) return { ok: false, error: 'unknown_room' }
-  if (seq > record.nextSeq - 1) return { ok: false, error: 'not_a_checkpoint_seq' }
-  if (!permitsSnapshotWatermark(seq, record.nextSeq - 1, record.coveredSeqByLayer, [...layers.keys()])) {
-    if ((!layers.size && (record.layerStateSeq ?? 0) >= Math.floor(seq / SNAPSHOT_SEQ_INTERVAL) * SNAPSHOT_SEQ_INTERVAL) || seq !== record.nextSeq - 1) return { ok: false, error: 'not_a_checkpoint_seq' }
+  if (!Number.isSafeInteger(seq) || seq <= 0 || seq > record.nextSeq - 1) return { ok: false, error: 'not_a_checkpoint_seq' }
+  // Compression may overlap newer commits. A leased capture may describe a
+  // confirmed prefix observed during its lease, never an arbitrary old seq.
+  const leased = leaseFloor !== undefined && seq >= leaseFloor
+  if (!permitsSnapshotWatermark(seq, leased ? seq : record.nextSeq - 1, record.coveredSeqByLayer, [...layers.keys()])) {
+    if ((!layers.size && (record.layerStateSeq ?? 0) >= Math.floor(seq / SNAPSHOT_SEQ_INTERVAL) * SNAPSHOT_SEQ_INTERVAL) || (!leased && seq !== record.nextSeq - 1)) return { ok: false, error: 'not_a_checkpoint_seq' }
     const replay = await prepareSnapshotReplay(roomId)
     const due = new Set(replay.index?.refreshLayerIds)
-    if (rooms.get(roomId) !== record || record.nextSeq !== seq + 1
+    if (rooms.get(roomId) !== record || (!leased && record.nextSeq !== seq + 1)
       || [...layers.keys()].some(id => record.coveredSeqByLayer.has(id)
-        && record.coveredSeqByLayer.get(id) !== seq && !due.has(id))) {
+        && record.coveredSeqByLayer.get(id) !== seq && (!due.has(id) || record.coveredSeqByLayer.get(id)! > seq))) {
       return { ok: false, error: 'not_a_checkpoint_seq' }
     }
   }
@@ -287,7 +291,14 @@ export async function saveSnapshot(
     if (seq > (record.coveredSeqByLayer.get(layerId) ?? 0)) record.coveredSeqByLayer.set(layerId, seq)
   }
 
-  for (const [layerId, gzippedData] of layers) {
+  const tiled = layers.size > 0 && [...layers.values()].every(value => value[0] === 123)
+  if (tiled) {
+    const result = await publishTiles(roomId, seq, layerState, layers)
+    created.push(...result.created)
+    duplicated.push(...result.duplicated)
+    mismatched.push(...result.mismatched)
+    for (const id of layers.keys()) noteCovered(id)
+  } else for (const [layerId, gzippedData] of layers) {
     const hash = await hashOfDecompressed(gzippedData)
     try {
       await prisma.roomLayerSnapshot.create({
@@ -317,7 +328,7 @@ export async function saveSnapshot(
   }
 
   if (layerState !== undefined && seq > (record.layerStateSeq ?? 0)) {
-    await prisma.roomLayerState.upsert({
+    if (!tiled) await prisma.roomLayerState.upsert({
       where: { roomId },
       create: { roomId, seq, state: layerState as object },
       update: { seq, state: layerState as object },
@@ -399,10 +410,11 @@ export async function getSnapshotIndex(
 export async function getLayerSnapshot(
   roomId: string, layerId: string, seq: number,
 ): Promise<{ data: Uint8Array; hash: string } | null> {
-  return await prisma.roomLayerSnapshot.findUnique({
+  const row = await prisma.roomLayerSnapshot.findUnique({
     where: { roomId_layerId_seq: { roomId, layerId, seq } },
     select: { data: true, hash: true },
   })
+  return row && restoreTiles(roomId, layerId, seq, row)
 }
 
 /** Paginated backfill (#169): the page of up to `limit` operations

@@ -1,3 +1,4 @@
+import { SnapshotTileCache } from './snapshotTileCache'
 import {LayerTilesNotReady} from '../buffers/TiledLayerBuffer'
 // (#494) The room snapshot's way in and out of the engine, out of PencilEngine
 // (seam С7 of the survey): baking a layer for upload, the independent
@@ -76,6 +77,7 @@ export interface StrokeSnapshotRepair extends StrokeHistoryBase {
 }
 
 export class SnapshotIO {
+  private readonly tileCache = new SnapshotTileCache()
   private readonly _emptyRevision = new WeakMap<ILayerBuffer, number>()
 
   // (#474) One record per restore call since the last drain — see
@@ -123,11 +125,7 @@ export class SnapshotIO {
       // top-world rows directly, which are the final rows of the GL texture.
       const width = page ? Math.max(0, Math.min(buffer.width, page.w - originX)) : buffer.width
       const height = page ? Math.max(0, Math.min(buffer.height, page.h - originY)) : buffer.height
-      const pixels = width === buffer.width && height === buffer.height
-        ? buffer.readPixels()
-        : buffer.readPixelsRegion(0, buffer.height - height, width, height)
-      const material=buffer.readColorSmudgePixels(width,height)
-      const tile:SnapshotTile = { originX, originY, width, height, pixels,...(material ? {colorSmudge:material} : {}) }
+      const tile = this.tileCache.read(buffer, originX, originY, width, height)
       return isEmptySnapshotTile(tile) ? [] : [tile]
     })
   }

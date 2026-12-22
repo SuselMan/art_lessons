@@ -4,6 +4,7 @@ import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../../engine'
 import { api, apiResponse, ApiError } from '../../../lib/api/api'
 import { reportInvariant } from '../../../lib/observability/reportInvariant'
+import { encodeTileManifest, manifestHashes } from './snapshotTiles'
 import { snapshotBase64 } from './snapshotBase64'
 import { compressSnapshot } from './snapshotCompression'
 
@@ -47,10 +48,10 @@ function firstStoredCoverage(index: RouteResponse<'GET /api/rooms/:roomId/snapsh
 
 type EncodedSnapshotLayers = Readonly<Record<string, string>>
 
-async function encodeSnapshotLayers(layers: Map<string, Uint8Array>, workerCompression: boolean): Promise<EncodedSnapshotLayers> {
+async function encodeSnapshotLayers(layers: Map<string, Uint8Array>, workerCompression: boolean, reusable?: Map<string, Set<string>>): Promise<EncodedSnapshotLayers> {
   const encoded: Record<string, string> = {}
   for (const [layerId, raw] of layers) {
-    encoded[layerId] = await snapshotBase64(await compressSnapshot(raw, workerCompression))
+    encoded[layerId] = reusable ? await encodeTileManifest(raw, reusable.get(layerId)) : await snapshotBase64(await compressSnapshot(raw, workerCompression))
   }
   return Object.freeze(encoded)
 }
@@ -148,6 +149,7 @@ const BOOTSTRAP_RETRY_MAX_MS = 30_000
 
 export function createSnapshotUploader(roomId: string, options: { workerCompression?: boolean } = {}) {
   const owner = { client: crypto.randomUUID() } as { client: string; lease?: string }
+  const reusable = new Map<string, Set<string>>()
   let thumbnailBoundary = 0
   let structureDue = 0
   const firstCovered = new Set<string>()
@@ -213,7 +215,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       // Reconcile BEFORE any GPU capture at a new honest watermark. The
       // asynchronous response never bakes: a later timer re-reads seq/state
       // and all publishing/paint guards, so new pixels cannot receive old seq.
-      if (!candidate && reconciledSeq !== seq) {
+      if (!candidate && (reconciledSeq < 0 || (!owner.lease && reconciledSeq !== seq))) {
         if (reconciling) return
         reconciling = true
         void firstSnapshotIndex(roomId, owner).then(index => {
@@ -248,7 +250,7 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
           engine, seq, layerState: structuredClone(layerState), layerIds: [...layers.keys()],
           retain: true, encoded: Promise.resolve({} as EncodedSnapshotLayers),
         }
-        captured.encoded = encodeSnapshotLayers(layers, options.workerCompression ?? false).then(encoded => {
+        captured.encoded = encodeSnapshotLayers(layers, options.workerCompression ?? false, owner.lease && crypto.subtle ? reusable : undefined).then(encoded => {
           // Count UTF-16 conservatively even on engines using Latin-1 strings.
           captured.retain = Object.values(encoded).reduce((bytes, value) => bytes + value.length * 2, 0) <= MAX_BOOTSTRAP_RETRY_BYTES
           return encoded
@@ -258,6 +260,8 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
       const captured = candidate
       bootstrapUploading = true
       void uploadSnapshot(roomId, captured.seq, captured.layerState, new Map(), async refused => {
+        reusable.clear()
+        if (owner.lease) captured.retain = false
         if (refused) captured.retain = false // stale watermark/structure needs a new honest capture
         const index = await firstSnapshotIndex(roomId, owner)
         reconcile(index)
@@ -265,7 +269,14 @@ export function createSnapshotUploader(roomId: string, options: { workerCompress
         if (ok) {
           if (structureDue <= captured.seq) structureDue = 0
           for (const id of captured.layerIds) { firstCovered.add(id); firstBaked.delete(id); refresh.delete(id) }
-          if (owner.lease) reconciledSeq = -1
+          if (owner.lease) {
+            void captured.encoded.then(encoded => {
+              for (const [layer, data] of Object.entries(encoded)) {
+                if (data.startsWith('t1:')) reusable.set(layer, manifestHashes(data))
+              }
+            })
+            reconciledSeq = -1
+          }
           owner.lease = undefined
           candidate = undefined
           failures = 0

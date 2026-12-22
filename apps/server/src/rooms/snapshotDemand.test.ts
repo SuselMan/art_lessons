@@ -28,3 +28,13 @@ it('recovers missed checkpoints after reconnect and coalesces boundary repairs',
   expect(demand(203, 201, 100)).toBe(false)
   expect(demand(300, 201, 100)).toBe(true)
 })
+
+it('allows exactly one repair even when every checkpoint was delayed by a pen-down', () => {
+  for (let boundary = 100; boundary <= 10000; boundary += 100) {
+    const versions = [boundary + 2, boundary + 4].map(seq => ({ layerId: 'ink', seq }))
+    const due = (count: number) => snapshotDemand(boundary + 5, new Map([['ink',versions[count-1].seq]]),
+      { coverage: new Map() }, versions.slice(0,count))
+    expect(due(1).has('ink')).toBe(true)
+    expect(due(2).size).toBe(0)
+  }
+})

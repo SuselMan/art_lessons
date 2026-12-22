@@ -182,7 +182,7 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     }
     if (plan.unresolvedTargets.size) throw new Error('Unresolved snapshot history dependency')
     if (record && ((rooms.get(roomId)?.nextSeq ?? 1) - 1 !== watermark)) continue
-    return { ...plan, index: stored ? { seq: stored.seq, layerState: stored.state, layers: plan.snapshots, storedCoverage, refreshLayerIds: [...snapshotDemand(watermark, latestStored, plan)], ...(plan.replayStructure ? { replayStructure: true as const, historyLayers: [...plan.historyLayers] } : {}) } : null,
+    return { ...plan, index: stored ? { seq: stored.seq, layerState: stored.state, layers: plan.snapshots, storedCoverage, refreshLayerIds: [...snapshotDemand(watermark, latestStored, plan, rows)], ...(plan.replayStructure ? { replayStructure: true as const, historyLayers: [...plan.historyLayers] } : {}) } : null,
       operations: [...byId.values()].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)), historicalIds, watermark }
   }
   throw new Error('Snapshot history changed during join preparation')

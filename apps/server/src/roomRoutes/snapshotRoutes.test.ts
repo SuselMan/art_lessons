@@ -10,6 +10,7 @@ import { registerSnapshotRoutes } from './snapshotRoutes.js'
 // the storage side separately.
 const mockRooms = vi.hoisted(() => ({
   mayReadBoardContent: vi.fn(),
+  mayPublishBoardBrushResource: () => mockRooms.mayReadBoardContent(),
   getSnapshotIndex: vi.fn(),
   getLayerSnapshot: vi.fn(),
   getOperationsBefore: vi.fn(),
