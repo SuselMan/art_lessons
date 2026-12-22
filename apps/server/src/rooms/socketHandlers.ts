@@ -915,7 +915,11 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           return
         }
         let existing = findDuplicateOperation(roomId, op.id)
-        if (!existing && ((op.type === 'stroke' && op.generatorInput264 !== undefined)
+        // A snapshot can evict an acknowledged operation before its sender
+        // receives the ack. Retrying it must not consume a second sequence.
+        const resident = rooms.get(roomId)
+        const partialLog = resident && resident.operations.length < resident.nextSeq - 1
+        if (!existing && (partialLog || (op.type === 'stroke' && op.generatorInput264 !== undefined)
           || op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'layer_clear' || op.type === 'layer_delete' || op.type === 'layer_merge' || op.type === 'layer_duplicate' || op.type === 'layer_move')) {
           existing = await findStoredDuplicateOperation(roomId, op.id)
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {

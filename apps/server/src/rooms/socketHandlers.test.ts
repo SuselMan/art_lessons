@@ -26,7 +26,7 @@ const mockPrisma = vi.hoisted(() => ({
   roomLayerState: { findUnique: vi.fn() },
   assignment: { findMany: vi.fn() },
   roomLayerSnapshot: { groupBy: vi.fn(), findMany: vi.fn() },
-  operation: { create: vi.fn(), findMany: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() },
+  operation: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn(), findMany: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() },
   roomBlock: { findUnique: vi.fn() },
   roomInvite: { findUnique: vi.fn() },
   roomJoinRequest: { findUnique: vi.fn(), upsert: vi.fn() },
@@ -1333,6 +1333,22 @@ it('#786 evacuation of B lets an independently pending C join finish on C', asyn
   expect(verdict).toMatchObject({ ok: true })
   expect(getRoomSnapshot(thirdId)?.tailOperations.map(operation => operation.id) ?? []).toContain(op.id)
   expect(getRoomSnapshot(lessonId)?.tailOperations.map(operation => operation.id) ?? []).not.toContain(op.id)
+})
+
+it('acknowledges a stroke retried after snapshot eviction without a sequence gap', async () => {
+  const { lessonId, student } = await classroom()
+  const send = (op: StrokeOperation) => new Promise(resolve => student.emit('operation', op, resolve))
+  const original = stroke(fresh('evicted'), 'student')
+  expect(await send(original)).toMatchObject({ ok: true, seq: 1 })
+  const { rooms } = await import('./roomRegistry.js')
+  const record = rooms.get(lessonId)!
+  const data = record.operationsById.get(original.id)!
+  record.operations = record.operations.filter(op => op.id !== original.id)
+  record.operationsById.delete(original.id)
+  record.coveredSeqByLayer.set('layer-1', 1)
+  mockPrisma.operation.findUnique.mockResolvedValueOnce({ roomId: lessonId, data })
+  expect(await send(original)).toMatchObject({ ok: true, seq: 1, duplicate: true })
+  expect(await send(stroke(fresh('next'), 'student'))).toMatchObject({ ok: true, seq: 2 })
 })
 
 describe('#762 terminal rejection retires only unrecorded live ink', () => {

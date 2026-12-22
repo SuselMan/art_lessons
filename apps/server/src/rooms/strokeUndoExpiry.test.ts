@@ -221,3 +221,36 @@ it('keeps an independent base through repeated boundary undo, repair and redo', 
   }
   expect(versions.map(v => v.seq)).toEqual([25, 100, 101, 150, 200, 201, 250, 300, 301, 350, 400, 401, 450, 500, 501])
 })
+
+it('retains a usable undo base across 100 snapshot boundaries in a 10k operation log', () => {
+  const versions = [bitmap(25)]
+  const ops: Operation[] = []
+  const live = new Set(['paint'])
+  for (let seq = 26; seq <= 10002; seq++) {
+    const target = { ...stroke(seq), strokeId: 'gesture-' + seq }
+    ops.push(target)
+    if (seq % 50 !== 0) continue
+    const capture = () => {
+      const plan = planSnapshotReplay(versions, ops, live)
+      if (snapshotDemand(seq, new Map([['paint', versions.at(-1)!.seq]]), plan, versions).has('paint')) {
+        versions.push(bitmap(seq))
+      }
+    }
+    capture()
+    if (seq % 100 !== 0) continue
+    expect(versions.at(-1)?.seq).toBe(seq)
+    for (const type of ['operation_undo', 'operation_redo'] as const) {
+      const change = { ...undo, id: 'control-' + seq, type, targetOpId: target.id, seq: seq + 1 }
+      const recent = ops.slice(-200)
+      const ids = new Set(recent.flatMap(o => 'targetOpId' in o ? [o.targetOpId] : []))
+      const resolved = ops.filter(o => o.seq! > seq - 200 || ids.has(o.id))
+      const bases = selectStrokeUndoBases(versions.filter(v => v.seq >= seq - 200), resolved, [target], change, seq, live)
+      expect(bases, type + ' at ' + seq).not.toBeNull()
+      ops.push(change)
+      seq++
+      capture()
+    }
+  }
+  expect(ops.filter(o => o.type === 'operation_redo')).toHaveLength(100)
+  expect(versions.at(-1)?.seq).toBe(10001)
+}, 30000)
