@@ -643,6 +643,7 @@ export const ru: Dictionary = {
   'room.sync.syncing': 'Синхронизация…',
   'room.sync.offline': 'Нет связи',
   'room.connection.held': 'Конфликт. Изменения остались на этом устройстве ({n}).',
+  'room.connection.fork': 'Открыть в копии',
   'room.connection.separate': 'В отдельные слои',
   'room.connection.export': 'Скачать JSON',
   'room.connection.stalled': {

@@ -9,6 +9,7 @@ import { connectionNotice, type ConnectionNoticeInput } from '../net/connectionN
 type ConnectionBannerProps = ConnectionNoticeInput & {
   held?: number
   separate?: () => void
+  fork?: () => void
   save?: () => void
 }
 
@@ -42,6 +43,7 @@ export function ConnectionBanner(props: ConnectionBannerProps): React.JSX.Elemen
       message={t('room.connection.held', { n: props.held })}
       actions={[
         ...(props.separate ? [{ label: t('room.connection.separate'), onClick: props.separate }] : []),
+        ...(props.fork ? [{ label: t('room.connection.fork'), onClick: props.fork }] : []),
         { label: t('room.connection.export'), onClick: props.save },
       ]} />
   }

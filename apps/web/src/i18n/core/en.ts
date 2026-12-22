@@ -762,6 +762,7 @@ export const en = {
   // here in two words would be a promise too short to be believed.
   'room.sync.offline': 'No connection',
   'room.connection.held': 'Conflicting changes kept on this device ({n}).',
+  'room.connection.fork': 'Open in a copy',
   'room.connection.separate': 'Move to new layers',
   'room.connection.export': 'Download JSON',
   'room.connection.stalled': {

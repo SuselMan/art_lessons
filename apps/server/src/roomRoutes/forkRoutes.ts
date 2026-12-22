@@ -101,6 +101,7 @@ const BULK_COPY_CHUNK = 10_000
  *  the transaction opens — so the transaction's 30 s hold only the writes. */
 type BoardSeed = {
   sourceId: string
+  throughSeq?: number
   layerState: { seq: number; state: Prisma.InputJsonValue } | null
   /** Source `RoomLayerSnapshot` ids to copy — the newest row per layer. */
   snapshotIds: string[]
@@ -111,7 +112,7 @@ type BoardSeed = {
   operationRows: Prisma.OperationCreateManyInput[]
 }
 
-async function prepareSeed(sourceId: string, forkId: string): Promise<BoardSeed> {
+async function prepareSeed(sourceId: string, forkId: string, throughSeq?: number): Promise<BoardSeed> {
   // The source's own writes are queued, not synchronous (see rooms.ts's
   // enqueueWrite). Forking a lesson seconds after the last stroke would
   // otherwise copy a room that Postgres doesn't fully know about yet, and
@@ -119,7 +120,9 @@ async function prepareSeed(sourceId: string, forkId: string): Promise<BoardSeed>
   // queue.
   await flushRoomWrites(sourceId)
 
-  const [layerSnapshots, layerState] = await Promise.all([
+  // Recovery must not include pixels, structure or thumbnails from after
+  // the last version the artist actually saw. Replay the complete prefix.
+  const [layerSnapshots, layerState] = throughSeq !== undefined ? [[], null] as const : await Promise.all([
     // (#418) Metadata only — deliberately no `data`. A layer's snapshot is
     // megabytes of gzipped tiles, and the only place those bytes are going
     // is another row of this same table, so reading them here would drag
@@ -190,7 +193,8 @@ async function prepareSeed(sourceId: string, forkId: string): Promise<BoardSeed>
   // `residentOperationWhere`, asked of Postgres, and the copy names the rows
   // it chose.
   const resident = await prisma.operation.findMany({
-    where: residentOperationWhere(sourceId, coveredSeqByLayer),
+    where: throughSeq === undefined ? residentOperationWhere(sourceId, coveredSeqByLayer)
+      : { roomId: sourceId, seq: { gte: 1, lte: throughSeq } },
     select: { id: true, type: true },
     orderBy: { seq: 'asc' },
   })
@@ -229,7 +233,7 @@ async function prepareSeed(sourceId: string, forkId: string): Promise<BoardSeed>
   }
 
   return {
-    sourceId,
+    sourceId, throughSeq,
     layerState: layerState ? { seq: layerState.seq, state: layerState.state as Prisma.InputJsonValue } : null,
     snapshotIds: [...newestPerLayer.values()].map(row => row.id),
     bulkOperationIds,
@@ -242,7 +246,7 @@ async function prepareSeed(sourceId: string, forkId: string): Promise<BoardSeed>
 async function writeSeed(tx: Prisma.TransactionClient, forkId: string, seed: BoardSeed): Promise<void> {
   // The fork has the same visible content. Keep its existing small preview
   // until a client renders it; copy the bytes within Postgres.
-  await tx.$executeRaw`
+  if (seed.throughSeq === undefined) await tx.$executeRaw`
     INSERT INTO "RoomThumbnail" ("id", "roomId", "data", "contentType", "updatedAt")
     SELECT gen_random_uuid()::text, ${forkId}, "data", "contentType", "updatedAt"
     FROM "RoomThumbnail" WHERE "roomId" = ${seed.sourceId}
@@ -338,6 +342,10 @@ export function registerForkRoutes(app: FastifyInstance): void {
     const scope = request.body?.scope ?? 'board'
     if (!isForkScope(scope)) return reply.code(400).send({ error: 'invalid_scope' })
 
+    const throughSeq = request.body?.throughSeq
+    if (throughSeq !== undefined && (scope !== 'board' || typeof throughSeq !== 'number' || !Number.isSafeInteger(throughSeq) || throughSeq < 0 || throughSeq > 2147483647)) {
+      return reply.code(400).send({ error: 'invalid_prefix' })
+    }
     const source = await prisma.room.findUnique({ where: { id: sourceId } })
     if (!source) return reply.code(404).send({ error: 'not_found' })
 
@@ -383,7 +391,13 @@ export function registerForkRoutes(app: FastifyInstance): void {
     // board's write queue and a walk of its log, and a lesson's worth of
     // those fired at once would contend with every live room's own writes.
     const seeds = new Map<string, BoardSeed>()
-    for (const board of sourceBoards) seeds.set(board.id, await prepareSeed(board.id, forkIdOf.get(board.id)!))
+    for (const board of sourceBoards) {
+      const seed = await prepareSeed(board.id, forkIdOf.get(board.id)!, throughSeq)
+      if (throughSeq !== undefined && seed.bulkOperationIds.length + seed.operationRows.length !== throughSeq) {
+        return reply.code(409).send({ error: 'history_unavailable' })
+      }
+      seeds.set(board.id, seed)
+    }
 
     for (const board of sourceBoards) copyRoomBrushes(board.id, forkIdOf.get(board.id)!)
 
@@ -423,6 +437,9 @@ export function registerForkRoutes(app: FastifyInstance): void {
       await tx.roomParticipant.create({ data: { roomId: forkId, userId, folderId } })
       if (palette) await tx.roomPalette.create({ data: { roomId: forkId, colors: palette.colors } })
       await writeSeed(tx, forkId, seeds.get(first.id)!)
+      if (throughSeq !== undefined && await tx.operation.count({ where: { roomId: forkId } }) !== throughSeq) {
+        throw new Error('Incomplete recovery prefix')
+      }
 
       for (const board of rest) {
         const boardForkId = forkIdOf.get(board.id)!
@@ -455,6 +472,6 @@ export function registerForkRoutes(app: FastifyInstance): void {
     // (#552) With its placement, so the caller can put the card where the copy
     // really is instead of assuming the folder it is looking at — from search
     // results those are two different folders.
-    return reply.code(201).send({ room: toWireRoom({ ...created, folderId }) })
+    return reply.code(201).send({ room: toWireRoom({ ...created, folderId }), ...(throughSeq === undefined ? {} : { throughSeq }) })
   })
 }

@@ -18,7 +18,7 @@ const mockPrisma = vi.hoisted(() => {
     roomPalette: { findUnique: vi.fn(), create: vi.fn() },
     roomLayerSnapshot: { findMany: vi.fn(), createMany: vi.fn() },
     roomLayerState: { findUnique: vi.fn(), create: vi.fn() },
-    operation: { findMany: vi.fn(), createMany: vi.fn() },
+    operation: { findMany: vi.fn(), createMany: vi.fn(), count: vi.fn() },
     $executeRaw: vi.fn(),
     $transaction: vi.fn(),
   }
@@ -737,5 +737,36 @@ describe('scope: lesson (#568)', () => {
 
     expect(createdRooms()).toHaveLength(1)
     expect(createdRoom()).toMatchObject({ lessonId: null, boardOrder: 0, activeBoardId: null })
+  })
+})
+
+describe('offline recovery fork', () => {
+  it.each([-1, 0.1, null, '1', 2147483648])('rejects invalid throughSeq %j', async throughSeq => {
+    expect((await fork(buildApp(), SOURCE.id, { scope: 'board', throughSeq })).statusCode).toBe(400)
+    expect(mockPrisma.room.create).not.toHaveBeenCalled()
+  })
+
+  it('only accepts a prefix for one board', async () => {
+    expect((await fork(buildApp(), SOURCE.id, { scope: 'lesson', throughSeq: 0 })).statusCode).toBe(400)
+  })
+
+  it('does not open a partial copy after pruning', async () => {
+    givenOperations([opRow({ seq: 2 })])
+    const res = await fork(buildApp(), SOURCE.id, { scope: 'board', throughSeq: 2 })
+    expect(res.statusCode).toBe(409)
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('copies just the requested log without the present thumbnail, snapshots or layer state', async () => {
+    givenOperations([opRow({ seq: 1 })])
+    mockPrisma.operation.count.mockResolvedValue(1)
+    const res = await fork(buildApp(), SOURCE.id, { scope: 'board', throughSeq: 1 })
+    expect(res.statusCode).toBe(201)
+    expect(res.json().throughSeq).toBe(1)
+    expect(mockPrisma.operation.findMany.mock.calls[0][0].where).toEqual({ roomId: SOURCE.id, seq: { gte: 1, lte: 1 } })
+    expect(mockPrisma.roomLayerSnapshot.findMany).not.toHaveBeenCalled()
+    expect(mockPrisma.roomLayerState.findUnique).not.toHaveBeenCalled()
+    expect(rawCopies('Operation')).toHaveLength(1)
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1)
   })
 })

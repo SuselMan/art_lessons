@@ -236,9 +236,9 @@ topics:
     level: 2
     parent: server
     title: Отмена и конфликты после обрыва связи
-    why: Как сервер защищает чужие правки, а очередь сохраняет отклонённые операции автора после повторного входа.
+    why: Как сервер защищает чужие правки, а автор переносит отклонённые штрихи из очереди в новые слои или в копию доски на момент обрыва.
     issue: 993
-    modules: [apps/server/src/rooms, apps/web/src/pages/Room/net, apps/web/src/engine/src/oplog, packages/shared]
+    modules: [apps/server/src/rooms, apps/server/src/roomRoutes, apps/web/src/pages/Room/net, apps/web/src/engine/src/oplog, packages/shared]
     adr: [002-collaborative-undo, 019-conflict-policy]
     flows: [undo]
 

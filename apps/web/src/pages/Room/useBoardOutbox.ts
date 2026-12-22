@@ -4,6 +4,8 @@ import { visibleBoardSeq } from './useLayerPanelBridge'
 import { isBoardObserver } from './observerMode'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
+import { useRoomStore } from '../../stores/roomStore'
+import { forkRoom } from '../../lib/api/api'
 import { translate } from '../../i18n'
 import { notifyError, notifyWarning } from '../../stores/noticeStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -154,6 +156,21 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
   const outboxActions = held?.entries.length ? {
     held: held.entries.length,
     separate: held.canSeparate && outboxState.pending === outboxState.stalled ? () => outbox.separateHeldChanges() : undefined,
+    fork: held.forkBase === undefined ? undefined : async () => {
+      const locale = useSettingsStore.getState().locale
+      try {
+        const id = await outbox.forkHeldChanges(async (source, throughSeq) => {
+          const name = translate(locale, 'lessons.forkedName', { name: useRoomStore.getState().room?.name ?? '' })
+          const copy = await forkRoom(source, { scope: 'board', name, throughSeq })
+          if (copy.throughSeq !== throughSeq) throw new Error('Recovery version unavailable')
+          return copy.room.id
+        })
+        // Start a fresh socket and store. A client-side route change can rejoin the old lesson.
+        if (id && mounted.current && outboxRef.current === outbox) window.location.assign('/room/' + id)
+      } catch {
+        notifyError(translate(locale, 'lessons.error.fork'), { key: 'lessons.error.fork' })
+      }
+    },
     save: () => {
       const changes = outbox.heldChanges().entries.map(({ op, heldReason }) => ({ op, heldReason }))
       if (!changes.length) return

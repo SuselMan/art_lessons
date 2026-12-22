@@ -191,10 +191,45 @@ export class Outbox {
     const canSeparate = entries.length > 0 && entries.every(({ op, heldReason }) =>
       heldReason === 'stale_source' && op.longReconnect && isRecoverableContentOp(op) &&
       (op.type !== 'stroke' || !['eraser', 'smudge', 'watercolor'].includes(op.tool)))
-    return { entries, canSeparate }
+    const base = entries[0]?.op.reviewedSeq
+    const canFork = base !== undefined && entries.length === this.pending.size && entries.every(({ op, heldReason, recovery }) =>
+      recovery === 'source' && heldReason === 'stale_source' && op.longReconnect &&
+      op.reviewedSeq === base && isRecoverableContentOp(op))
+    return { entries, canSeparate, forkBase: canFork ? base : undefined }
+  }
+
+  private forking = false
+
+  async forkHeldChanges(create: (id: string, throughSeq: number) => Promise<string>) {
+    const { entries, forkBase } = this.heldChanges()
+    const active = () => !this.disposed && this.canSend?.() !== false && this.disconnectedAt === undefined
+    if (this.forking || !active() || forkBase === undefined) return
+    this.forking = true
+    try {
+      const roomId = await create(this.roomId, forkBase)
+      if (!roomId || roomId === this.roomId) throw new Error('Invalid recovery room')
+      if (!active() || this.heldChanges().forkBase !== forkBase ||
+          entries.some(e => this.pending.get(e.op.id) !== e)) return
+      const next: OutboxEntry[] = []
+      for (const { op } of entries.sort((a, b) => a.op.timestamp - b.op.timestamp)) {
+        const copy = { ...op, id: crypto.randomUUID() }
+        delete copy.longReconnect
+        next.push({ op: copy, roomId, attempts: 0, nextRetryAt: 0, recovery: 'replacement', after: next.at(-1)?.op.id })
+      }
+      const won = await this.storage.replace(entries, next)
+      if (this.disposed) return
+      for (const { op } of entries) {
+        this.stalled.delete(op.id)
+        this.pending.delete(op.id)
+      }
+      this.onPendingChange?.(this.pending.size, this.stalled.size)
+      if (!won) { await this.resendAll(); return }
+      return roomId
+    } finally { this.forking = false }
   }
 
   separateHeldChanges() {
+    if (this.forking) return
     if (this.disposed || this.canSend?.() === false || this.disconnectedAt !== undefined) return
     const { entries, canSeparate } = this.heldChanges()
     if (!canSeparate) return

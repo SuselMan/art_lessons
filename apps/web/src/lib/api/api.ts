@@ -199,8 +199,8 @@ export function setRoomClosed(id: string, closed: boolean): Promise<Room> {
 // standalone room: «взять в работу» from inside a closed lesson, the sheet the
 // student was looking at. `'lesson'` copies the lesson and every board of it:
 // «Форк» from the lesson list, which is how a prepared lesson is reused.
-export function forkRoom(id: string, { name, scope }: { name?: string; scope: ForkScope }): Promise<{ room: Room }> {
-  return api('POST /api/rooms/:id/fork', { params: { id }, body: { name, scope } })
+export function forkRoom(id: string, { name, scope, throughSeq }: { name?: string; scope: ForkScope; throughSeq?: number }): Promise<{ room: Room; throughSeq?: number }> {
+  return api('POST /api/rooms/:id/fork', { params: { id }, body: { name, scope, throughSeq } })
 }
 
 // ── Access control (#224–#227 server side, #228 the UI) ───────────────────

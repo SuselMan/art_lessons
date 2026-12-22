@@ -950,3 +950,49 @@ describe('review after reconnect', () => {
     restored.dispose()
   })
 })
+
+describe('fork held work', () => {
+  async function setup() {
+    const storage = createInMemoryOutboxStorage()
+    const recovery = { author: () => 'user-a', complete: vi.fn(), plan: vi.fn() }
+    const deps = { storage, roomId: ROOM, send: vi.fn(), recovery }
+    const box = new Outbox(deps)
+    for (const timestamp of [20, 10]) {
+      await storage.put({ roomId: ROOM, recovery: 'source', heldReason: 'stale_source', attempts: 1, nextRetryAt: 0,
+        op: { ...op('old' + timestamp), timestamp, reviewedSeq: 4, longReconnect: true } })
+    }
+    await box.hydrate()
+    return { box, storage, deps }
+  }
+
+  it('moves only once, replays in drawing order after a cold join and never resends to the source', async () => {
+    const { box, storage, deps } = await setup()
+    const create = vi.fn(async () => 'copy')
+    expect(await Promise.all([box.forkHeldChanges(create), box.forkHeldChanges(create)])).toEqual(['copy', undefined])
+    expect(create).toHaveBeenCalledExactlyOnceWith(ROOM, 4)
+    expect(await storage.getAll(ROOM)).toEqual([])
+    await box.resendAll()
+    expect(deps.send).not.toHaveBeenCalled()
+    const copies = await storage.getAll('copy')
+    expect(copies.map(e => e.op.timestamp)).toEqual([10, 20])
+    expect(copies[1].after).toBe(copies[0].op.id)
+    expect(copies.every(e => !e.op.longReconnect && !e.op.id.startsWith('old'))).toBe(true)
+    deps.send.mockResolvedValueOnce({ ok: true, seq: 5 }).mockResolvedValueOnce({ ok: true, seq: 6 })
+    const restored = new Outbox({ ...deps, roomId: 'copy' })
+    await restored.resendAll()
+    await restored.whenIdle(500)
+    expect(deps.send.mock.calls.map(([entry]) => entry.timestamp)).toEqual([10, 20])
+    expect(await storage.getAll()).toEqual([])
+  })
+
+  it('keeps the original queue on server, storage and account changes', async () => {
+    const { box, storage, deps } = await setup()
+    await expect(box.forkHeldChanges(async () => { throw new Error('incomplete') })).rejects.toThrow('incomplete')
+    vi.spyOn(storage, 'replace').mockRejectedValueOnce(new Error('quota'))
+    await expect(box.forkHeldChanges(async () => 'copy')).rejects.toThrow('quota')
+    await box.forkHeldChanges(async () => { deps.recovery.author = () => 'another'; return 'copy' })
+    expect(await storage.getAll(ROOM)).toHaveLength(2)
+    expect(await storage.getAll('copy')).toHaveLength(0)
+    expect(box.pendingCount).toBe(2)
+  })
+})

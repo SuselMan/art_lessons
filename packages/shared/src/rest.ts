@@ -193,7 +193,7 @@ export interface ApiRoutes {
 
   // ── fork (forkRoutes.ts) ────────────────────────────────────────────────
   'POST /api/rooms/:id/fork': {
-    params: { id: string }; body: { name?: string; scope: ForkScope }; response: { room: Room }
+    params: { id: string }; body: { name?: string; scope: ForkScope; throughSeq?: number }; response: { room: Room; throughSeq?: number }
   }
 
   // ── boards (boardRoutes.ts) ─────────────────────────────────────────────
