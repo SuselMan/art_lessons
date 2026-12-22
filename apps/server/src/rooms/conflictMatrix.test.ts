@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { assignmentLayerId, isTransientReject, type Operation } from '@grafetto/shared'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { operationRejectReason, type GateBoard } from './operationGate.js'
-import { lesson, board, stamp, layerId, paints, pixels } from './conflict.testFixture.js'
+import { fixtureStrokeUndos, lesson, board, stamp, layerId, paints, pixels } from './conflict.testFixture.js'
 import { checkStrokeUndoExpiry } from './strokeUndoExpiry.js'
 
 
@@ -121,6 +121,10 @@ it('allows a reviewed deletion and independent note fields, refuses unseen overw
 // through the room record, with no older database rows or bitmap snapshots.
 const rooms = vi.hoisted(() => new Map())
 vi.mock('./roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
+vi.mock('./activeStrokeUndos.js', () => ({
+  activeStrokeUndos: async (room: string, head: number, target: Operation) =>
+    fixtureStrokeUndos(rooms.get(room).operations, head, target),
+}))
 vi.mock('../db/prisma.js', () => ({ prisma: {
   operation: { findMany: async () => [] }, roomLayerSnapshot: { findMany: async () => [] },
 } }))

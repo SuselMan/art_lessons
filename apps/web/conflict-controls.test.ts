@@ -99,6 +99,7 @@ for (const a of [undo, redo] as const) for (const b of [undo, redo] as const) {
       expect(state(base)).toBe(a === undo ? 1 : 0)
       expect(state(result.log.slice(0, base.length + 1))).toBe(a === undo ? 0 : 1)
       if (a !== b) expect(result.reason).toBeNull()
+      if (a === redo && b === redo) expect(result.reason).toBe('history_expired')
       expect(state(result.log)).toBe(b === undo ? 0 : 1)
     })
   }

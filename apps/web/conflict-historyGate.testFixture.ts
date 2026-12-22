@@ -1,3 +1,4 @@
+import { fixtureStrokeUndos } from '../server/src/rooms/conflict.testFixture'
 import type { Operation } from '@grafetto/shared'
 import { vi } from 'vitest'
 import { checkStrokeUndoExpiry } from '../server/src/rooms/strokeUndoExpiry'
@@ -6,6 +7,10 @@ import { admit, record } from './conflict-cases.testFixture'
 // No gaps or snapshots. The registry holds the entire accepted prefix.
 const rooms = vi.hoisted(() => new Map())
 vi.mock('../server/src/rooms/roomRegistry.js', () => ({ rooms, flushRoomWrites: vi.fn() }))
+vi.mock('../server/src/rooms/activeStrokeUndos.js', () => ({
+  activeStrokeUndos: async (room: string, head: number, target: Operation) =>
+    fixtureStrokeUndos(rooms.get(room).operations, head, target),
+}))
 vi.mock('../server/src/db/prisma.js', () => ({ prisma: {
   operation: { findFirst: async () => null, findMany: async () => [] },
   roomLayerSnapshot: { findMany: async () => [] },

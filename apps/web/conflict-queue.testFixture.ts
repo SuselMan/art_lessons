@@ -25,7 +25,10 @@ export async function reconnectPair(
   })
   try {
     expect(await verdict(base, first)).toBeNull()
-    expect(await verdict(base, second)).toBeNull()
+    // Redo can be queued locally before its prerequisite Undo reaches the server.
+    const needsUndo = first.type === 'operation_undo' && second.type === 'operation_redo' &&
+      first.targetOpId === second.targetOpId && base.some(op => op.id === first.targetOpId && op.type === 'stroke')
+    expect(await verdict(base, second)).toBe(needsUndo ? 'history_expired' : null)
     await queue.enqueue(second)
     expect(queue.pendingCount).toBe(1)
     expect(responses).toHaveLength(0)

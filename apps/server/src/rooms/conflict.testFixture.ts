@@ -36,3 +36,12 @@ const clear = { type: 'layer_clear', layerId, visibleSeq: 0 } as const
 const pixels = [...paints, clear, ...edits]
 
 export { lesson, board, stamp, layerId, paints, edits, pixels }
+
+// Conflict probes have a single-chunk stroke and no evicted operations.
+// Match the latest control, so a consumed Undo cannot authorize another Redo.
+export function fixtureStrokeUndos(log: Operation[], head: number, target: Operation) {
+  const last = [...log].reverse().find(op =>
+    (op.type === 'operation_undo' || op.type === 'operation_redo') &&
+    op.userId === target.userId && op.targetOpId === target.id && (op.seq ?? Infinity) <= head)
+  return last?.type === 'operation_undo' ? [{ seq: last.seq, data: last }] : []
+}
