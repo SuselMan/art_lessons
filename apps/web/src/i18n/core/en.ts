@@ -477,6 +477,8 @@ export const en = {
   // ── project: header & canvas actions ───────────────────────────────────
   'room.home': 'Grafetto — leave this project',
   'room.confirmLeaveTitle': 'Leave this project?',
+  'room.storageBlocked': 'Drawing paused. Recent changes could not be saved. Keep this tab open and free up space or reconnect to the internet.',
+  'room.unsavedLeave': 'Leaving now will discard unsaved changes. Leave anyway?',
   'room.confirmLeaveMessage': 'The drawing stays in the project and you can open it again from My Projects.',
   'room.confirmLeave': 'Leave',
   'room.confirmLeaveStay': 'Stay',

@@ -1,4 +1,4 @@
-import { cacheOperations } from './net/localBoard'
+import { cacheOperations, cacheSnapshot } from './net/localBoard'
 import { hexToRgb } from '../../lib/browser/color'
 import { useCallback, useRef, type RefObject } from 'react'
 
@@ -13,7 +13,7 @@ import { computeCompositeOrder, replayLayerState } from '../../lib/layers/layers
 import { reportSnapshotRestore } from './diagnostics/reportRestore'
 import { drainDeferredOps } from './net/deferredOps'
 import { continueSnapshotHistoryRepair } from './net/snapshotHistoryRepair'
-import { restoreLatestSnapshot, walkHistoryBackward, type SnapshotRestoreOutcome } from './net/snapshotRestore'
+import { restoreLatestSnapshot, walkHistoryBackward, type LocalSnapshot, type SnapshotRestoreOutcome } from './net/snapshotRestore'
 
 // (#291) How far back of the pre-snapshot operation log backfillHistory
 // pulls in for undo/redo coverage. One snapshot interval below the restored
@@ -190,7 +190,7 @@ export function useRemoteOperations({
    *  was withheld in favour of pixels that then did not arrive. The boolean
    *  collapsed them, and the second one used to open a blank room. */
   const restoreFromSnapshot = useCallback(async (
-    engine: PencilEngineAPI, roomId: string, signal?: AbortSignal,
+    engine: PencilEngineAPI, roomId: string, signal?: AbortSignal, local?: LocalSnapshot,
   ): Promise<SnapshotRestoreOutcome['status']> => {
     const checkCurrent = () => {
       signal?.throwIfAborted()
@@ -211,7 +211,10 @@ export function useRemoteOperations({
       ) },
       restoreHistory: (operations, replayStructure) => { checkCurrent(); return engine.restoreHistoricalOperations(operations, replayStructure, signal) },
       applyLayer: (layerId, tiles, coveredSeq) => { checkCurrent(); return engine.restoreLayerFromSnapshot(layerId, tiles, coveredSeq, signal) },
-    }, { signal }) } finally { signal?.removeEventListener('abort', retireAudit) }
+    }, { signal, local, onRestored: snapshot => {
+      checkCurrent()
+      cacheSnapshot(roomId, useRoomStore.getState().userId, snapshot)
+    } }) } finally { signal?.removeEventListener('abort', retireAudit) }
     checkCurrent()
     if (outcome.status === 'failed' && isRestoreCancelled(outcome.error)) throw outcome.error
     // (#474) Drained here and nowhere else, on every path including failure:

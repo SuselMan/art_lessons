@@ -173,7 +173,15 @@ function isRetriableStatus(status: number): boolean {
  *  server that said no. */
 type Attempt<T> = { ok: true; value: T } | { ok: false; retriable: boolean; error: unknown }
 
+export interface LocalSnapshot {
+  index: SnapshotIndex
+  history: Operation[]
+  blobs: Uint8Array[]
+}
+
 export interface RestoreOptions {
+  local?: LocalSnapshot
+  onRestored?: (snapshot: LocalSnapshot) => void
   signal?: AbortSignal
   /** Snapshot selected alongside the operations on the lesson socket. */
   snapshot?: SnapshotIndex | null
@@ -303,7 +311,7 @@ export async function restoreLatestSnapshot(
     // is a fault, and collapsing the two — as this did until #474 — spends the
     // one signal that says so. `null` is how the 204 leaves the retry loop:
     // "never baked" is a settled answer and must not be asked again.
-    const body = options.snapshot !== undefined ? options.snapshot : await withRetry<SnapshotIndex | null>(async () => {
+    const body = options.local?.index ?? (options.snapshot !== undefined ? options.snapshot : await withRetry<SnapshotIndex | null>(async () => {
       try {
         return { ok: true, value: await api('GET /api/rooms/:roomId/snapshots/index', { params: { roomId } }) }
       } catch (error) {
@@ -312,7 +320,7 @@ export async function restoreLatestSnapshot(
         }
         return { ok: false, retriable: true, error }
       }
-    }, sleep, options.signal)
+    }, sleep, options.signal))
     checkCurrent()
     if (body === null) return { status: 'none' }
     // (#623) The stored structure is what some client once uploaded; it is
@@ -323,8 +331,8 @@ export async function restoreLatestSnapshot(
     if (!isLayerStateShape(layerState)) throw new Error('snapshot index: stored layerState is malformed')
     plan = body.layers.map(layer => ({ layerId: layer.layerId, seq: layer.seq, bytes: 0 }))
 
-    const dependencyHistory: Operation[] = []
-    if (sink.restoreHistory) {
+    const dependencyHistory: Operation[] = options.local?.history ?? []
+    if (!options.local && sink.restoreHistory) {
       const coverage = new Map(body.layers.map(layer => [layer.layerId, layer.seq]))
       // Each bitmap covers its own layer, not the structural watermark.
       // A quiet layer can have an older checkpoint forever; room_state
@@ -361,7 +369,8 @@ export async function restoreLatestSnapshot(
     // cache hitting here is the entire point of #427. The bytes are still gzip
     // on arrival — the server sends the stored bytes without Content-Encoding
     // precisely so they stay compressed until the loop below.
-    const blobs = await fetchBlobs(roomId, body.layers, sleep, options.signal)
+    const blobs = options.local?.blobs.slice() ?? await fetchBlobs(roomId, body.layers, sleep, options.signal)
+    const saved = options.onRestored && !options.local ? blobs.slice() : undefined
 
     checkCurrent()
     for (let i = 0; i < blobs.length; i++) plan[i].bytes = blobs[i].byteLength
@@ -400,6 +409,7 @@ export async function restoreLatestSnapshot(
     // Structural buffers must exist before blobs, but a retained earlier
     // source snapshot must precede replay of its later dependency pixels.
     if (dependencyHistory.length) { await awaitRestore(sink.restoreHistory!(dependencyHistory), options.signal); checkCurrent() }
+    if (saved) options.onRestored?.({ index: body, history: dependencyHistory, blobs: saved })
     return { status: 'restored', head: { seq: body.seq, layerState, ...(body.replayStructure ? { replayStructure: true as const } : {}) }, plan }
   } catch (error) {
     return { status: 'failed', stage, plan, appliedLayerIds, error }

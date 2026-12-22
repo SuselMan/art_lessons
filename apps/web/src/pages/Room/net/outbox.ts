@@ -68,6 +68,7 @@ export interface OutboxDeps {
   // invisible: a user who drew through a long drop had no way to tell
   // whether any of it had survived, which is the difference between "I lost
   // an hour" and "the app knows about my 43 strokes".
+  onStorageBlocked?: (blocked: boolean) => void
   onPendingChange?: (pending: number, stalled: number) => void
   now?: () => number
   schedule?: (fn: () => void, delayMs: number) => void
@@ -139,10 +140,12 @@ export class Outbox {
 
   private readonly recovery?: Recovery
   private readonly batch?: ReturnType<typeof recoveryQueue>
+  private readonly onStorageBlocked?: (blocked: boolean) => void
   private readonly unmirrored = new Set<string>()
   private readonly successors = new Map<string, string>()
 
   constructor(deps: OutboxDeps) {
+    this.onStorageBlocked = deps.onStorageBlocked
     this.retainRejected = !!deps.recovery || !!deps.retainRejected
     this.visibleSeq = deps.visibleSeq
     this.storage = deps.storage
@@ -474,11 +477,26 @@ export class Outbox {
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
 
+  private markStored(id: string) {
+    if (this.unmirrored.delete(id) && !this.unmirrored.size && !this.disposed) this.onStorageBlocked?.(false)
+  }
+
+  async retryStorage() {
+    for (const id of [...this.unmirrored]) {
+      const entry = this.pending.get(id)
+      if (!entry || this.disposed) continue
+      try { await this.storage.put(entry) } catch { return }
+      this.markStored(id)
+    }
+  }
+
   private async persist(entry: OutboxEntry): Promise<void> {
     try {
       await this.storage.put(entry)
-      this.unmirrored.delete(entry.op.id)
+      this.markStored(entry.op.id)
     } catch (err) {
+      if (this.disposed || !this.pending.has(entry.op.id)) return
+      if (!this.unmirrored.size) this.onStorageBlocked?.(true)
       this.unmirrored.add(entry.op.id)
       // Durability across reloads is lost for this operation; delivery is
       // not. Never rethrow — see `pending`'s doc comment.
@@ -606,7 +624,7 @@ export class Outbox {
             ? await this.storage.put(saved).then(() => true)
             : await this.storage.replace([entry], [saved])
           if (this.disposed) return
-          this.unmirrored.delete(opId)
+          this.markStored(opId)
           if (!stored) {
             this.pending.delete(opId)
             void this.resendAll()
@@ -626,7 +644,7 @@ export class Outbox {
           return
         }
         this.pending.delete(opId)
-        this.unmirrored.delete(opId)
+        this.markStored(opId)
         if (result.ok && entry.report) this.recovery?.complete(entry.report)
         const successor = this.successors.get(opId)
         this.successors.delete(opId)

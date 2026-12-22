@@ -5,7 +5,9 @@ import { ME_QUERY_KEY } from '../../lib/api/authState'
 import { useT } from '../../i18n'
 import type { RoomStatePayload } from './restoreRoomState'
 import type { useBoardStream } from './useBoardStream'
-import { notifyError } from '../../stores/noticeStore'
+import { pinBoard } from './net/storagePressure'
+import type { Outbox } from './net/outbox'
+import { dismissNotice, notifyError } from '../../stores/noticeStore'
 import { fetchMe } from '../../lib/api/api'
 
 export function useLocalSnapshot(local: LocalBoard | null, stream: ReturnType<typeof useBoardStream>['stream']) {
@@ -14,7 +16,7 @@ export function useLocalSnapshot(local: LocalBoard | null, stream: ReturnType<ty
   useState(() => {
     if (!local) return
     pendingSnapshotRef.current = {
-      latestSnapshotSeq: null, tailOperations: local.operations, participants: [local.self],
+      localSnapshot: local.snapshot, latestSnapshotSeq: local.snapshot?.index.seq ?? null, tailOperations: local.operations, participants: [local.self],
       palette: local.palette, frozen: local.frozen,
     }
     for (const op of local.operations) {
@@ -59,4 +61,28 @@ export function useLocalConnection(local: LocalBoard | null, roomContentReady: b
   }, [local, localReady, roomContentReady, queryClient, t])
 
   return localReady
+}
+
+export function useStorageRecovery(outbox: Outbox, id: string | null, blocked: boolean) {
+  const t = useT()
+  useEffect(() => id ? pinBoard(id) : undefined, [id])
+  useEffect(() => {
+    if (!blocked) return
+    const notice = notifyError(t('room.storageBlocked'), { dismissible: false, durationMs: null })
+    let retrying = false
+    const retry = async () => {
+      if (retrying) return
+      retrying = true
+      try { await outbox.retryStorage() } finally { retrying = false }
+    }
+    const timer = setInterval(retry, 5000)
+    window.addEventListener('focus', retry)
+    window.addEventListener('online', retry)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', retry)
+      window.removeEventListener('online', retry)
+      dismissNotice(notice)
+    }
+  }, [outbox, blocked, t])
 }

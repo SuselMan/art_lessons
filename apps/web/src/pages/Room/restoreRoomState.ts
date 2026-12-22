@@ -15,10 +15,11 @@ import { clearedInBatch } from './clearedInBatch'
 import type { createPendingPreviews } from './net/pendingPreviews'
 import type { RestoreFailureReason } from './status/RestoreFailedOverlay'
 import type { createSnapshotUploader } from './net/snapshotSync'
-import type { SnapshotRestoreOutcome } from './net/snapshotRestore'
+import type { LocalSnapshot, SnapshotRestoreOutcome } from './net/snapshotRestore'
 
 /** What a `room_state` carries that this function acts on. */
 export interface RoomStatePayload {
+  localSnapshot?: LocalSnapshot
   latestSnapshotSeq: number | null
   tailOperations: Operation[]
   participants: Participant[]
@@ -41,7 +42,7 @@ export interface RestoreRoomStateDeps {
   boardId: string
   /** Default OFF until full-journal material/lifecycle hardware gates. */
   diagnosticClearPrefixElision?: boolean
-  restoreFromSnapshot: (engine: PencilEngineAPI, boardId: string, signal?: AbortSignal) => Promise<SnapshotRestoreOutcome['status']>
+  restoreFromSnapshot: (engine: PencilEngineAPI, boardId: string, signal?: AbortSignal, local?: LocalSnapshot) => Promise<SnapshotRestoreOutcome['status']>
   /** fromSeq is an exclusive beforeSeq cursor, not an inclusive snapshot watermark. */
   backfillHistory: (boardId: string, engine: PencilEngineAPI, fromSeq: number) => Promise<void>
   applyRemoteOp: (op: Operation) => void
@@ -149,7 +150,7 @@ export async function restoreRoomState(
     // the join path used to check directly.
     let restoredFromSnapshot = false
     if (engine && latestSnapshotSeq !== null && alreadyHadSeq < latestSnapshotSeq) {
-      const status = await deps.restoreFromSnapshot(engine, deps.boardId, signal)
+      const status = await deps.restoreFromSnapshot(engine, deps.boardId, signal, state.localSnapshot)
       checkCurrent()
       // (#533) The one branch that must not fall through to the replay below.
       // `tailOperations` is only what the snapshot did *not* cover — 69
@@ -190,9 +191,9 @@ export async function restoreRoomState(
     // that inclusive prefix before redo/undo in the tail; appending it would
     // revoke strokes on consumed source layers and double-apply old structure.
     const historicalPrefix = restoredFromSnapshot && latestSnapshotSeq !== null
-      ? tailOperations.filter(op => (op.seq ?? 0) <= latestSnapshotSeq) : []
+      ? tailOperations.filter(op => op.seq !== undefined && op.seq <= latestSnapshotSeq) : []
     const replayOperations = historicalPrefix.length
-      ? tailOperations.filter(op => (op.seq ?? 0) > latestSnapshotSeq!) : tailOperations
+      ? tailOperations.filter(op => op.seq === undefined || op.seq > latestSnapshotSeq!) : tailOperations
     if (engine && historicalPrefix.length) { await engine.restoreHistoricalOperations(historicalPrefix, undefined, signal); checkCurrent() }
 
     // (#398) Reference images decoded before the loop, not inside it — see
@@ -297,7 +298,7 @@ export async function restoreRoomState(
     if (engine && restoredFromSnapshot && latestSnapshotSeq !== null) {
       // (#789, #673) The snapshot head is undoable too. Pass its inclusive
       // boundary; backfillHistory alone advances the exclusive API cursor.
-      void deps.backfillHistory(deps.boardId, engine, latestSnapshotSeq)
+      if (!state.localSnapshot) void deps.backfillHistory(deps.boardId, engine, latestSnapshotSeq)
     }
     // A short room need not ever cross100. Request its first per-layer
     // snapshot at the real current watermark; useSnapshotPublishing retries

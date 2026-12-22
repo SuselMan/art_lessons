@@ -131,3 +131,105 @@ test('all four papers accept offline strokes after one visit and a missing textu
     await draft.close()
   }
 })
+
+test('quota evicts only synchronized inactive copies and pauses until the failed stroke is safe', async ({ context, page }) => {
+  test.setTimeout(150000)
+  await page.goto('/create')
+  await page.waitForFunction(() => localStorage.getItem('grafetto.last-author'))
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await context.setOffline(true)
+  await createRoom(page, 'Quota sketch')
+  await ready(page)
+  await draw(page, 400)
+  await expect.poll(() => pending(page)).toHaveLength(1)
+  await page.evaluate(async () => {
+    const open = (name: string) => new Promise<IDBDatabase>(resolve => {
+      const req = indexedDB.open(name)
+      req.onsuccess = () => resolve(req.result)
+    })
+    const author = localStorage.getItem('grafetto.last-author')!
+    const db = await open('grafetto-local-boards')
+    const tx = db.transaction(['boards', 'operations'], 'readwrite')
+    const get = tx.objectStore('boards').getAll()
+    get.onsuccess = () => {
+      for (const [visited, id] of ['draft', 'pending', 'active', 'old', 'new'].entries()) {
+        const board = get.result[0]
+        tx.objectStore('boards').put({ ...board, id, visited, head: 1, draft: id === 'draft' ? board.draft : undefined })
+        tx.objectStore('operations').put({ seq: 1, id }, [author, id, 1])
+      }
+    }
+    await new Promise<void>(resolve => { tx.oncomplete = () => resolve() })
+    const queue = await open('pencil-outbox')
+    const writes = queue.transaction('pending-operations', 'readwrite')
+    writes.objectStore('pending-operations').put({ roomId: 'pending', op: { id: 'keep', userId: author } })
+    await new Promise<void>(resolve => { writes.oncomplete = () => resolve() })
+    await new Promise<void>(resolve => {
+      void navigator.locks.request('grafetto-board:active', { mode: 'shared' }, () => {
+        resolve()
+        return new Promise<void>(() => {})
+      })
+    })
+    const put = IDBObjectStore.prototype.put
+    sessionStorage.setItem('failWrites', 'once')
+    IDBObjectStore.prototype.put = function (...args) {
+      const fail = sessionStorage.getItem('failWrites')
+      if (this.name === 'pending-operations' && fail) {
+        if (fail === 'once') sessionStorage.removeItem('failWrites')
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      return put.apply(this, args)
+    }
+  })
+  const evicted = async () => (await records(page, 'grafetto-local-boards', 'boards') as { id: string; evicted?: boolean }[])
+    .filter(b => b.evicted).map(b => b.id).sort()
+  await draw(page, 430)
+  await expect.poll(evicted).toEqual(['old'])
+  await expect.poll(() => pending(page)).toHaveLength(3)
+  await page.evaluate(() => sessionStorage.setItem('failWrites', 'always'))
+  await draw(page, 460)
+  const warning = page.getByText(/Drawing paused|Рисование приостановлено/)
+  await expect(warning).toBeVisible()
+  expect(await evicted()).toEqual(['new', 'old'])
+  await draw(page, 490)
+  await page.evaluate(() => { sessionStorage.removeItem('failWrites'); window.dispatchEvent(new Event('focus')) })
+  await expect(warning).toBeHidden()
+  await expect.poll(() => pending(page)).toHaveLength(4)
+  await draw(page, 520)
+  await expect.poll(() => pending(page)).toHaveLength(5)
+})
+
+test('a server snapshot survives cold offline launch with a new pending stroke', async ({ context, page }) => {
+  test.setTimeout(300000)
+  const id = await createRoom(page, 'Snapshot sketch')
+  await ready(page)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  for (let i = 0; i < 100; i++) {
+    const x = 420 + Math.floor(i / 20) * 70
+    const y = 250 + (i % 20) * 12
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 45, y)
+    await page.mouse.up()
+  }
+  await page.mouse.move(900, 600)
+  await expect.poll(async () => (await page.request.get('/api/rooms/' + id + '/snapshots/index')).status(),
+    { timeout: 90000 }).toBe(200)
+  await page.close()
+  const online = await context.newPage()
+  await online.goto('/room/' + id)
+  await ready(online)
+  await expect.poll(async () => (await records(online, 'grafetto-local-boards', 'boards') as { snapshotReady?: boolean }[])
+    .some(b => b.snapshotReady), { timeout: 20000 }).toBe(true)
+  const ink = (p: Page) => p.screenshot({ clip: { x: 410, y: 240, width: 380, height: 310 } })
+  await context.setOffline(true)
+  const base = await ink(online)
+  await draw(online, 520)
+  await expect.poll(() => pending(online)).toHaveLength(1)
+  const last = await ink(online)
+  expect(last.equals(base)).toBe(false)
+  await online.close()
+  const offline = await context.newPage()
+  await offline.goto('/room/' + id)
+  await ready(offline)
+  await expect.poll(async () => (await ink(offline)).equals(last)).toBe(true)
+})

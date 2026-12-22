@@ -35,8 +35,9 @@ export function RoomEntry({ editor: RoomEditor }: { editor: ComponentType<{ loca
       })
       if (active && board) {
         setBrushRoomScope(entry)
-        await prepareBrushPresets(board.operations.map(op => 'preset' in op ? op.preset : undefined),
-          board.operations.map(op => op.type === 'stroke' ? op.brushSource : undefined))
+        const operations = [...(board.snapshot?.history ?? []), ...board.operations]
+        await prepareBrushPresets(operations.map(op => 'preset' in op ? op.preset : undefined),
+          operations.map(op => op.type === 'stroke' ? op.brushSource : undefined))
       }
       return board
     }

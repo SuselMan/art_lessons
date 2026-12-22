@@ -661,3 +661,23 @@ it('fails the whole restore on a real engine upload error after an earlier layer
     expect(engine.takeSnapshotRestoreAudit()).toMatchObject([{ layerId: 'background', glError: 0 }, { layerId: 'L2', glError: 0x0505 }])
   } finally { gl.getError = original; engine.destroy() }
 })
+
+it('restores a captured snapshot and its dependency history without network access', async () => {
+  const tile = { originX: 0, originY: 0, width: 1, height: 1, pixels: new Uint8Array([5, 6, 7, 255]) }
+  const bytes = await compressLayerTiles(encodeLayerTiles([tile]))
+  const fetch = mockRestoreFetch({ seq: 300, layerState: ONE_LAYER_STATE,
+    layers: [{ layerId: 'background', seq: 300, hash: 'h' }] }, { 'background/300': bytes })
+  const capture = vi.fn()
+  const result = await restoreLatestSnapshot('a', recordingSink().sink, { onRestored: capture })
+  expect(result.status).toBe('restored')
+  fetch.mockClear()
+  const local = structuredClone(capture.mock.calls[0][0])
+  local.history = [{ id: 'target', seq: 299 }]
+  const restoreHistory = vi.fn()
+  const { sink, applied } = recordingSink()
+  const replay = await restoreLatestSnapshot('a', { ...sink, restoreHistory }, { local })
+  expect(replay.status).toBe('restored')
+  expect(applied[0].tiles).toEqual([tile])
+  expect(restoreHistory).toHaveBeenCalledWith(local.history)
+  expect(fetch).not.toHaveBeenCalled()
+})

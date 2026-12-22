@@ -1027,3 +1027,23 @@ describe('offline room launch', () => {
     expect(await storage.getAll(ROOM)).toHaveLength(1)
   })
 })
+
+it('releases the edit guard only after every volatile operation is stored', async () => {
+  const storage = createInMemoryOutboxStorage()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const put = vi.spyOn(storage, 'put')
+  const quota = new DOMException('Full', 'QuotaExceededError')
+  const onStorageBlocked = vi.fn()
+  const box = new Outbox({ storage, roomId: ROOM, send: vi.fn(), canSend: () => false, onStorageBlocked })
+  try {
+    put.mockRejectedValueOnce(quota).mockRejectedValueOnce(quota)
+    await box.enqueue(op('first'))
+    await box.enqueue(op('second'))
+    put.mockRejectedValueOnce(quota)
+    await box.retryStorage()
+    expect(onStorageBlocked.mock.calls).toEqual([[true]])
+    await box.retryStorage()
+    expect(onStorageBlocked.mock.calls).toEqual([[true], [false]])
+    expect((await storage.getAll()).map(e => e.op.id)).toEqual(['first', 'second'])
+  } finally { box.dispose(); error.mockRestore() }
+})

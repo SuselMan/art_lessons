@@ -29,6 +29,7 @@ export function notifyClearRejected(stale: boolean) {
 }
 
 export interface BoardOutboxDeps {
+  onStorageBlocked?: (blocked: boolean) => void
   stream: BoardStream
   recovery: Recovery
   /** The board the queue belongs to — or, before the first `room_state`, the
@@ -55,7 +56,7 @@ export interface BoardOutboxDeps {
  *
  *  (#493) Out of Room: the queue for the board, its retirement when the board
  *  changes, and the live count the banners report. */
-export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
+export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, verdicts }: BoardOutboxDeps) {
   // (#201) Live size of the outbox — how much drawing exists only on this
   // device so far. Mirrored into state (rather than read off the Outbox on
   // render) because the Outbox is not a React store and its changes come
@@ -76,6 +77,7 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const outbox = useMemo(() => new Outbox({
     recovery,
+    onStorageBlocked,
     visibleSeq: () => visibleBoardSeq(stream),
     storage: createIndexedDbOutboxStorage(),
     // (#358) Binds this queue to this board, in storage as well as in memory.
@@ -118,7 +120,7 @@ export function useBoardOutbox({ stream, recovery, boardId, socketRef, hasJoined
     // only ever calls this after a real size change.
     onPendingChange: (pending, stalled) => setOutboxState({ pending, stalled }),
   }), [
-    stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
+    onStorageBlocked, stream, recovery, boardId, socketRef, hasJoinedRef, socketBoardRef, pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
     confirmOperation, discardOperation, resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
   ])
   // (#176) For the socket effect, which must not list `outbox` as a

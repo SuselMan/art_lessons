@@ -1,5 +1,5 @@
 import { RoomEntry } from './RoomEntry'
-import { useLocalConnection, useLocalSnapshot } from './useLocalBoard'
+import { useLocalConnection, useLocalSnapshot, useStorageRecovery } from './useLocalBoard'
 import type { LocalBoard } from './net/localBoard'
 import { Icon } from '../../components/Icon'
 import { Button } from '../../components/Button'
@@ -303,12 +303,10 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
       useRoomStore.setState({
         room: toRoomConfig(local?.room ?? { ...seed, accessMode: creatorDraft?.accessMode }),
         ...(local ? { userId: local.author, participants: [local.self], roomFrozen: local.frozen } : {}),
-        // (#176) A room just created is a lesson with one board, and the
-        // creator is on it: known synchronously for the same reason `room`
-        // is. Its first `room_state` then arrives for this very board.
-        lessonId: seed.id,
+        // Each cached page keeps its own board id within the lesson.
+        lessonId: local?.lessonId ?? seed.id,
         boardId: seed.id,
-        boards: [{ id: seed.id, name: seed.name, order: 0 }],
+        boards: [local?.page ?? { id: seed.id, name: seed.name, order: 0 }],
         // (#595) Picked on the create form; room_state confirms it shortly.
         classVisibility: seed.classVisibility ?? 'teacher_only',
       })
@@ -602,7 +600,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const roomClosed = useRoomStore(s => s.room?.closedAt !== undefined)
   // Everything that would write to the room goes through this one condition.
   // (#595) A classmate's work opened to look at is closed to this pen too.
-  const editingBlocked = isBlockedByFreeze || roomClosed || readOnlyBoard
+  const [storageBlocked, setStorageBlocked] = useState(false)
+  const editingBlocked = storageBlocked || isBlockedByFreeze || roomClosed || readOnlyBoard
   const [filterLayerId, setFilterLayerId] = useFilterTarget(editingBlocked, compact)
   // (#429) Mirrored into a ref because the engine's own callbacks are wired
   // once, when the engine is constructed, and would otherwise close over
@@ -731,7 +730,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
   const { outbox, outboxRef, outboxState, expiredUndoId, outboxActions } = useBoardOutbox({
-    stream, boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
+    onStorageBlocked: setStorageBlocked, stream, boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
     recovery,
     verdicts: {
       pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary,
@@ -739,6 +738,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
       resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
     },
   })
+  useStorageRecovery(outbox, boardId, storageBlocked)
   canPublishRef.current = () => !!socketRef.current?.connected && hasJoinedRef.current && !outboxRef.current.pendingCount
   useEffect(() => {
     if (local && local.id === boardId && !local.draft) outbox.noteDisconnect(local.updated)
@@ -1229,7 +1229,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
   // (#313, #377, #400) Every way out of the room — confirmed, guarded
   // against a reload with work unsent, and Back disarmed — see useLeaveGuard.
-  const leaveRoom = useLeaveGuard()
+  const leaveRoom = useLeaveGuard(storageBlocked)
 
   // (#309) The only place `strokeActive` reaches this component's own DOM:
   // one attribute on the editor root, from which CSS blocks pointer events on

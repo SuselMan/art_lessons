@@ -1,3 +1,4 @@
+import { withSpace } from './storagePressure'
 import type { Operation } from '@grafetto/shared'
 
 // (#289 epic, reliable history spec v0.2 §9) One record per operation this
@@ -129,7 +130,7 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
     }
   }
 
-  return {
+  const storage: OutboxStorage = {
     async getAll(roomId) {
       const db = await getDb()
       return new Promise((resolve, reject) => {
@@ -149,7 +150,7 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         const tx = db.transaction(STORE_NAME, 'readwrite')
         tx.objectStore(STORE_NAME).put(entry)
         tx.oncomplete = () => resolve()
-        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
+        tx.onabort = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
       })
     },
     async putMany(entries) {
@@ -159,7 +160,7 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         const store = tx.objectStore(STORE_NAME)
         for (const entry of entries) store.put(entry)
         tx.oncomplete = () => resolve()
-        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: batch transaction aborted'))
+        tx.onabort = () => reject(tx.error ?? new Error('outbox: batch transaction aborted'))
       })
     },
     async replace(expected, next) {
@@ -191,9 +192,15 @@ export function createIndexedDbOutboxStorage(): OutboxStorage {
         const tx = db.transaction(STORE_NAME, 'readwrite')
         tx.objectStore(STORE_NAME).delete(operationId)
         tx.oncomplete = () => resolve()
-        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
+        tx.onabort = () => reject(tx.error ?? new Error('outbox: transaction aborted'))
       })
     },
+  }
+  return {
+    ...storage,
+    put: entry => withSpace(entry.roomId, () => storage.put(entry)),
+    putMany: entries => withSpace(entries[0]?.roomId ?? '', () => storage.putMany(entries)),
+    replace: (expected, next) => withSpace(expected[0]?.roomId ?? '', () => storage.replace(expected, next)),
   }
 }
 

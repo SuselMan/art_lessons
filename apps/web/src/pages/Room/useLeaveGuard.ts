@@ -15,7 +15,7 @@ import { useRoomStore } from '../../stores/roomStore'
  *  gate has no session to keep and nothing unsent.
  *
  *  Out of Room. Returns the one exit the page offers on purpose. */
-export function useLeaveGuard(): () => Promise<void> {
+export function useLeaveGuard(storageBlocked = false): () => Promise<void> {
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -86,7 +86,7 @@ export function useLeaveGuard(): () => Promise<void> {
     try {
       const leaving = await confirm({
         title: t('room.confirmLeaveTitle'),
-        message: t('room.confirmLeaveMessage'),
+        message: t(storageBlocked ? 'room.unsavedLeave' : 'room.confirmLeaveMessage'),
         confirmLabel: t('room.confirmLeave'),
         cancelLabel: t('room.confirmLeaveStay'),
       })
@@ -94,7 +94,7 @@ export function useLeaveGuard(): () => Promise<void> {
     } finally {
       leavePendingRef.current = false
     }
-  }, [confirm, navigate, t])
+  }, [storageBlocked, confirm, navigate, t])
 
   // (#377) Back does nothing while the editor is on screen — Chrome's
   // edge-swipe-back gesture fires by accident often enough while drawing that
