@@ -1,3 +1,6 @@
+import { RoomEntry } from './RoomEntry'
+import { useLocalConnection, useLocalSnapshot } from './useLocalBoard'
+import type { LocalBoard } from './net/localBoard'
 import { Icon } from '../../components/Icon'
 import { Button } from '../../components/Button'
 import { RoomBrushGallery } from '../../components/BrushGallery/RoomBrushGallery'
@@ -106,8 +109,6 @@ import { useNarrowHeader } from '../../lib/input/useNarrowHeader'
 import { RoomSidePanel, type SidePanelId } from './panels/RoomSidePanel'
 import { useJoinQueue } from './net/joinQueue'
 import { JoinGate } from './status/JoinGate'
-import { NoWebGL } from './status/NoWebGL'
-import { probeWebGL } from '../../lib/browser/webgl'
 import {
   loadToolSettings, saveToolSettings,
   isShapeTool,
@@ -118,7 +119,6 @@ import { ChiselAngleDial } from './overlays/ChiselAngleDial'
 import { reportInvariant } from '../../lib/observability/reportInvariant'
 import { pressureMapOf } from '../../lib/input/pressureCalibration'
 import { createSnapshotGate } from './net/snapshotGate'
-import type { RoomStatePayload } from './restoreRoomState'
 import { useRoomRestore } from './useRoomRestore'
 import { useTransformSession, type TransformSession } from './useTransformSession'
 import { useDrawingFolders } from './useDrawingFolders'
@@ -140,20 +140,11 @@ const VIEWPORT_CURSOR_CLASS: Record<ViewportCursor, string> = {
   default: styles.viewportCursorDefault,
 }
 
-/** (#570) The route component. The editor below assumes a WebGL context is
- *  there for the taking — `new PencilEngine` throws otherwise, from a mount
- *  effect, and nothing between that throw and the root's unmount used to say
- *  a word. Asked once, here, before a single one of the editor's hooks runs:
- *  no socket is opened and no join is attempted for a browser that could not
- *  draw the answer anyway. The probe result is state, not a re-run per
- *  render — the reader gets a reload button, and a reload is the re-probe. */
 export function Room() {
-  const [webgl] = useState(() => probeWebGL())
-  if (!webgl.ok) return <NoWebGL reason={webgl.reason} />
-  return <RoomEditor />
+  return <RoomEntry editor={RoomEditor} />
 }
 
-function RoomEditor() {
+function RoomEditor({ local }: { local: LocalBoard | null }) {
   const { id }   = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -221,7 +212,7 @@ function RoomEditor() {
   // config off via navigation state. A second device opening the same room
   // link has no such state — that's the "joiner" branch, gated behind the
   // join-gate form below until a successful join_room tells us who we are.
-  const [creatorDraft] = useState<CreatorNavState | undefined>(() => location.state as CreatorNavState | undefined)
+  const [creatorDraft] = useState<CreatorNavState | undefined>(() => local ? local.draft : location.state as CreatorNavState | undefined)
   const isCreator = !!creatorDraft?.room
   // (#176) True until the creator's seeded board has had its first
   // `room_state` — the one case where the state for a board arrives with that
@@ -307,20 +298,19 @@ function RoomEditor() {
   // (#24) Backed by the store now — same one-shot seeding timing the old
   // useState(() => creatorDraft?.room ? toRoomConfig(...) : null) had.
   useState(() => {
-    if (creatorDraft?.room) {
-      // The mode is a sibling of `room` in the navigation state, not a field
-      // of it (it rides on `create_room` itself, see CreatorNavState) — so it
-      // is folded in here rather than being read off the draft room.
+    const seed = local?.room ?? creatorDraft?.room
+    if (seed) {
       useRoomStore.setState({
-        room: toRoomConfig({ ...creatorDraft.room, accessMode: creatorDraft.accessMode }),
+        room: toRoomConfig(local?.room ?? { ...seed, accessMode: creatorDraft?.accessMode }),
+        ...(local ? { userId: local.author, participants: [local.self], roomFrozen: local.frozen } : {}),
         // (#176) A room just created is a lesson with one board, and the
         // creator is on it: known synchronously for the same reason `room`
         // is. Its first `room_state` then arrives for this very board.
-        lessonId: creatorDraft.room.id,
-        boardId: creatorDraft.room.id,
-        boards: [{ id: creatorDraft.room.id, name: creatorDraft.room.name, order: 0 }],
+        lessonId: seed.id,
+        boardId: seed.id,
+        boards: [{ id: seed.id, name: seed.name, order: 0 }],
         // (#595) Picked on the create form; room_state confirms it shortly.
-        classVisibility: creatorDraft.room.classVisibility ?? 'teacher_only',
+        classVisibility: seed.classVisibility ?? 'teacher_only',
       })
     }
   })
@@ -518,7 +508,7 @@ function RoomEditor() {
   const [initialConnectFailed, setInitialConnectFailed] = useState(false)
   // Latch the first connection so the offline banner distinguishes a drop
   // from a socket that is still opening.
-  const [everConnected, setEverConnected] = useState(false)
+  const [everConnected, setEverConnected] = useState(!!local)
   // (#346) Same shape, same reason: `requestFullResync` is defined inside the
   // socket-wiring effect (it needs that effect's own `socket`), and the paper
   // retry below — a UI callback with no socket of its own — is what has to
@@ -697,7 +687,7 @@ function RoomEditor() {
   // mounts once `config` is set (see the mount-engine effect below). Its
   // operations/participants are stashed here and replayed once the engine is
   // up, instead of being dropped.
-  const pendingSnapshotRef = useRef<RoomStatePayload | null>(null)
+  const pendingSnapshotRef = useLocalSnapshot(local, stream)
   // True once this session's `handleRoomState` has processed its very first
   // `room_state` — governs "initial handshake" vs. "genuine reconnect" there.
   // Deliberately a dedicated ref rather than checking `!useRoomStore.getState().room`:
@@ -707,18 +697,19 @@ function RoomEditor() {
   // room_state yet" the way it does for a joiner (whose `room` is only ever
   // learned from that same first event).
   const firstRoomStateReceivedRef = useRef(false)
+  const canPublishRef = useRef<() => boolean>(() => false)
   // (#493) Snapshot publisher and restore gate — see useSnapshotPublishing.
   const {
     snapshotUploaderRef, snapshotGateRef, replayIncompleteRef, checkSnapshotBoundary,
     markJoinRestoreDone,
-  } = useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef: stream.lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
+  } = useSnapshotPublishing({ canPublishRef, boardId, engineRef, lastConfirmedSeqRef: stream.lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef })
   const boardPreviews = useBoardPreviews(socketRef, lessonId ?? null,
     activePanel === 'boards' || activePanel === 'participants' || galleryOpenInClass)
   // (#595) The class grid's live picture of this board — see useLivePreviewBake.
   const previewScheduleRef = useLivePreviewBake({
-    engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere, socketRef,
+    engineRef, boardId: shownAssignment ?? boardId, active: bakesPreviewHere && connected, socketRef,
     assignmentCanvas: shownAssignment !== null,
-    canBake: () => roomContentReadyRef.current && snapshotGateRef.current.ready() && !replayIncompleteRef.current
+    canBake: () => canPublishRef.current() && roomContentReadyRef.current && snapshotGateRef.current.ready() && !replayIncompleteRef.current
       && !pendingSnapshotRef.current && Array.from(pendingPreviewsRef.current.commitSeqs()).length === 0,
   })
   // (#487) The open's own measurement and its slow-open alarm — see
@@ -748,6 +739,10 @@ function RoomEditor() {
       resolveTransformCommit, setLostWork, onProtectedUndo, onProtectedRedo,
     },
   })
+  canPublishRef.current = () => !!socketRef.current?.connected && hasJoinedRef.current && !outboxRef.current.pendingCount
+  useEffect(() => {
+    if (local && local.id === boardId && !local.draft) outbox.noteDisconnect(local.updated)
+  }, [local, boardId, outbox])
   // The credentials a joiner's gate submission used, replayed verbatim on a
   // later reconnect (a fresh socket id always means a fresh join — see the
   // handleConnect reconnect branch below).
@@ -1019,7 +1014,7 @@ function RoomEditor() {
   // (#493) Stable: a `useCallback` with no dependencies inside useDrawingActivity,
   // so naming it keeps this callback exactly as stable as it was with the
   // bare state setter it replaces.
-  }, [resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork, activateDrawingFolder, appliedOpIdsRef, latestKnownSeqRef, restoredSeqRef,
+  }, [pendingSnapshotRef, resetStream, resetDrawingActivity, restoredLayerStateRef, resetLayerSeqs, resetLostWork, activateDrawingFolder, appliedOpIdsRef, latestKnownSeqRef, restoredSeqRef,
     noteOperationSeq, snapshotGateRef, replayIncompleteRef, syncFromLogNow, finishOpenTimer, pendingIdsRef, backfillHistory])
 
   const recoverStagedGenerator = useGeneratorRecovery264(outboxRef, socketRef, appliedOpIdsRef)
@@ -1102,20 +1097,21 @@ function RoomEditor() {
       void openParkedRoomState(engine, {
         pendingSnapshotRef, isCreator, openTimerRef, latestKnownSeqRef, awaitPaper, setRoomContentReady, finishOpenTimer,
         restore: pending => restoreRoom(engine, pending, { mode: 'join', alreadyHadSeq: 0 }, {
-          boardId, finishOpenTimer, getSnapshotUploader: () => snapshotUploaderRef.current,
+          boardId, finishOpenTimer, getSnapshotUploader: () => local ? null : snapshotUploaderRef.current,
         }),
       })
 
+      const skipThumbnail = () => replayIncompleteRef.current || !hasJoinedRef.current || !!binding.outbox.pendingCount
       const unhookPageHide = releaseOnPageHide(engine) // (§17.73)
       return () => {
         engineRef.current = null
         engineNetworkBinding.current = null
         // (#493) Final thumbnail, then destroy: `engine`, not the nulled ref.
-        retireEngine(engine, binding.boardId, replayIncompleteRef, unhookPageHide)
+        retireEngine(engine, binding.boardId, { current: skipThumbnail() }, unhookPageHide)
       }
     })
   }, [
-    engineMountBoard, engineGeneration, enginePaper, enginePaperColor, engineInfinite,
+    local, pendingSnapshotRef, engineMountBoard, engineGeneration, enginePaper, enginePaperColor, engineInfinite,
     markActive, applyRemoteOp, syncFromLog, engineDevOptions, checkSnapshotBoundary, restoreRoom, finishOpenTimer,
     isCreator, snapshotUploaderRef, outboxRef, repairSnapshotHistory,
     awaitPaper,
@@ -1403,12 +1399,13 @@ function RoomEditor() {
   // the socket has to exist before it does. What gets emitted on 'connect'
   // branches on creator vs. joiner instead.
   //
+  const localReady = useLocalConnection(local, roomContentReady)
   // (#176, ADR 014 §4) Keyed on the *lesson* (`sessionId`), not on the board:
   // a page turn is a `join_room` on this same socket, never a new one. Nothing
   // per-board may appear in the dependency list below — the outbox and the
   // snapshot uploader are reached through refs for exactly that reason.
   useEffect(() => {
-    if (!sessionId) return
+    if (!sessionId || !localReady) return
     // (#493) The socket itself, its revival and the whole `socket.on` table —
     // see connectRoomSocket. What stays here is what it is handed, and the
     // dependency list below that decides when it is rebuilt.
@@ -1455,7 +1452,7 @@ function RoomEditor() {
       replayGate: replayGateRef.current,
     })
   }, [
-    sessionId, isCreator, creatorDraft, syncFromLog, applyRemoteOp, applyIdentity, checkSnapshotBoundary, markJoinRestoreDone,
+    localReady, pendingSnapshotRef, sessionId, isCreator, creatorDraft, syncFromLog, applyRemoteOp, applyIdentity, checkSnapshotBoundary, markJoinRestoreDone,
     restoreRoom, confirmOwnOperation, enterBoard, deferTransport,
     // (#429) Used by the live-stroke handler, markLayerActive too. Both are
     // useCallback with no dependencies (see their definitions), so they are

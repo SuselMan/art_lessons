@@ -996,3 +996,34 @@ describe('fork held work', () => {
     expect(box.pendingCount).toBe(2)
   })
 })
+
+describe('offline room launch', () => {
+  it('sends persisted edits before a stroke drawn after reopening', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(async (_operation: StrokeOperation) => ({ ok: true, seq: 1 }) satisfies SendResult)
+    let online = false
+    const deps = { roomId: ROOM, storage, send, canSend: () => online }
+    const original = new Outbox(deps)
+    await original.enqueue({ ...op('z'), timestamp: 1 })
+    await original.enqueue({ ...op('a'), timestamp: 2 })
+    original.dispose()
+    const next = new Outbox(deps)
+    await next.hydrate()
+    await next.enqueue({ ...op('b'), timestamp: 3 })
+    online = true
+    await next.resendAll()
+    await next.whenIdle(500)
+    expect(send.mock.calls.map(args => args[0].id)).toEqual(['z', 'a', 'b'])
+  })
+
+  it('does not send a previous account’s ordinary queued stroke', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const send = vi.fn(async (_operation: StrokeOperation) => ({ ok: true, seq: 1 }) satisfies SendResult)
+    const recovery = { author: () => 'user-b', complete: vi.fn(), plan: vi.fn() }
+    const box = new Outbox({ storage, roomId: ROOM, send, recovery })
+    await box.enqueue(op('other'))
+    await box.resendAll()
+    expect(send).not.toHaveBeenCalled()
+    expect(await storage.getAll(ROOM)).toHaveLength(1)
+  })
+})

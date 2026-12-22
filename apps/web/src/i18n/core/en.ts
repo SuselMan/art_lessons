@@ -213,6 +213,11 @@ export const en = {
   // ── create project ─────────────────────────────────────────────────────
   'create.heading': 'New project',
   'create.roomName': 'Project name (optional)',
+  'create.wrongAuthor': 'Sign in to the original account to sync. Your work is still on this device.',
+  'create.offline': 'Flat and Fine paper are available offline. Open your draft with a connection to sync it.',
+  'create.savedRooms': 'On this device',
+  'create.needsNetwork': 'First open the app online. Passwords and invitations also require a connection.',
+  'create.storageFailed': 'Could not save this room on your device. Check your available storage.',
   'create.untitled': 'Untitled',
   'create.paperSection': 'Paper texture — fixed after creation',
   'create.paperColor': 'Paper color',

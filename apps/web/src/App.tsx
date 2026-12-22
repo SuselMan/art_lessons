@@ -78,8 +78,14 @@ function Banned() {
 
 function AppHome() {
   const { me, loading } = useAuth()
+  if (!navigator.onLine) return <Navigate to="/create" replace />
   if (loading) return <RouteFallback />
   return <Navigate to={isLoggedIn(me) ? '/my-lessons' : '/create'} replace />
+}
+
+function LessonsEntry() {
+  const { me } = useAuth()
+  return navigator.onLine && me ? <MyLessons /> : <CreateRoom />
 }
 
 export function App() {
@@ -108,7 +114,7 @@ export function App() {
                 <Route path="/create" element={<CreateRoom />} />
                 <Route path="/room/:id" element={<Room />} />
                 <Route path="/login" element={<Auth />} />
-                <Route path="/my-lessons" element={<MyLessons />} />
+                <Route path="/my-lessons" element={<LessonsEntry />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/admin" element={<Admin />} />
                 {/* (#572) Anything else. Without it a non-matching address

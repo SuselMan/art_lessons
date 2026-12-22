@@ -98,7 +98,7 @@ export class Outbox {
   private readonly visibleSeq?: () => number
   private disconnectedAt?: number
 
-  noteDisconnect() { this.disconnectedAt ??= this.now() }
+  noteDisconnect(since = this.now()) { this.disconnectedAt ??= since }
 
   private readonly storage: OutboxStorage
   private readonly roomId: string
@@ -425,7 +425,7 @@ export class Outbox {
       // to be opened again, which is the only place it can legally go.
       const persisted = await this.storage.getAll(this.roomId)
       if (this.disposed) return
-      for (const entry of persisted) {
+      for (const entry of persisted.sort((a, b) => a.op.timestamp - b.op.timestamp)) {
         if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
           this.pending.set(entry.op.id, entry)
           if (entry.heldReason || entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
@@ -465,7 +465,12 @@ export class Outbox {
       else entry.attempts = 0
     }
     this.onPendingChange?.(this.pending.size, this.stalled.size)
-    if (rejoined) this.disconnectedAt = undefined
+    if (rejoined) {
+      this.disconnectedAt = undefined
+      // An edit made after hydration may already be waiting. Replay the
+      // older persisted edits first, including any layer it depends on.
+      this.waiting.length = 0
+    }
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
 
@@ -501,6 +506,12 @@ export class Outbox {
       const opId = this.waiting.shift()!
       const entry = this.pending.get(opId)
       if (!entry || this.inFlight.has(opId) || this.stalled.has(opId)) continue
+      if (this.recovery && entry.op.userId !== this.recovery.author()) {
+        this.stallChain(opId)
+        this.settleIdleWaiters()
+        this.onPendingChange?.(this.pending.size, this.stalled.size)
+        continue
+      }
       if (entry.recovery) {
         if (entry.heldReason || !this.recovery || entry.op.userId !== this.recovery.author() || entry.recovery === 'blocked') {
           this.stallChain(opId)

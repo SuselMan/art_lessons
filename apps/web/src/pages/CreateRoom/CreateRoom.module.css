@@ -495,3 +495,15 @@
 }
 
 .submit { width: 100%; }
+
+.savedRooms {
+  max-height: 25vh;
+  overflow: auto;
+}
+.savedRooms summary {
+  cursor: pointer;
+}
+
+.paperCards:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(2, 1fr);
+}

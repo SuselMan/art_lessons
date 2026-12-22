@@ -42,6 +42,7 @@ import { resolveNavigation } from './navigationResponse'
 import {
   APP_SHELL_FALLBACK,
   NAVIGATION_TIMEOUT_MS,
+  PAPER_TEXTURES_CACHE, PAPER_MANIFEST_CACHE,
   isNavigationFallbackDenied,
   runtimeRoutes,
 } from './swConfig'
@@ -58,6 +59,25 @@ precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: '' })
 // `generateSW` did this by default; hand-written workers have to ask. Without
 // it every deploy leaves its predecessor's precache bucket behind forever.
 cleanupOutdatedCaches()
+
+// Even flat sheets sample Fine for native pencil deposition. On the first
+// visit the page is not controlled yet, so its downloads bypass runtime routes.
+async function warmOfflinePaper() {
+  const path = '/paper/manifest.json'
+  const response = await fetch(path)
+  if (!response.ok) return
+  const { assets } = await response.clone().json()
+  const name = assets?.fine?.texture
+  if (typeof name !== 'string' || !/^fine\.[a-f0-9]+\.paper$/.test(name)) return
+  const texture = '/paper/' + name
+  const cache = await caches.open(PAPER_TEXTURES_CACHE)
+  if (!await cache.match(texture)) await cache.add(texture)
+  await (await caches.open(PAPER_MANIFEST_CACHE)).put(path, response)
+}
+self.addEventListener('install', event => {
+  // A full device or unavailable paper must not prevent a shell update.
+  event.waitUntil(warmOfflinePaper().catch(() => {}))
+})
 
 // Navigations now go to the network, which means they now pay for waking the
 // worker up first — on a phone that has had the app in the background, tens to

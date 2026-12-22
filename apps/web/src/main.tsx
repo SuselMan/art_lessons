@@ -2,6 +2,7 @@
 // comment for why the order is the whole point of it existing.
 import './lib/observability/initSentry'
 import { StrictMode } from 'react'
+import { rememberAuthor } from './lib/browser/localAuthor'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import './styles/global.css'
@@ -109,7 +110,9 @@ window.addEventListener('vite:preloadError', () => {
 // ask this tag.
 queryClient.getQueryCache().subscribe(event => {
   if (event.query.queryKey[0] !== ME_QUERY_KEY[0]) return
-  setSentryUser(queryClient.getQueryData<Me>(ME_QUERY_KEY)?.userId ?? null)
+  const id = queryClient.getQueryData<Me>(ME_QUERY_KEY)?.userId
+  if (id && event.type === 'updated' && event.action.type === 'success') rememberAuthor(id)
+  setSentryUser(id ?? null)
 })
 
 // (#48) After the identity warm-up is queued, not before: registration opens
@@ -144,7 +147,8 @@ if (import.meta.env.BASE_URL === '/') registerServiceWorker(apply => {
   }
 })
 
-queryClient.prefetchQuery({ queryKey: ME_QUERY_KEY, queryFn: fetchMe })
+// A paused React Query promise never settles during a cold offline launch.
+queryClient.prefetchQuery({ queryKey: ME_QUERY_KEY, queryFn: fetchMe, networkMode: 'always', retry: false })
   .catch(err => console.error('failed to warm up identity', err))
   .finally(() => {
     // The room socket loads its authorized brush catalog after room_state.

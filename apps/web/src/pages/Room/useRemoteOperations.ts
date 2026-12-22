@@ -1,3 +1,4 @@
+import { cacheOperations } from './net/localBoard'
 import { hexToRgb } from '../../lib/browser/color'
 import { useCallback, useRef, type RefObject } from 'react'
 
@@ -274,6 +275,7 @@ export function useRemoteOperations({
     const onTransport = deferTransport ?? ((apply: () => void) => apply())
     const work = walkHistoryBackward(roomId, fromSeq + 1, HISTORY_BACKFILL_DEPTH, page => onTransport(() => {
       if (engineRef.current !== engine || useRoomStore.getState().boardId !== roomId) return
+      cacheOperations(roomId, useRoomStore.getState().userId, page)
       engine.absorbHistoricalOperations(page)
       for (const op of page) appliedOpIdsRef.current.add(op.id)
       drainDeferredQueue()

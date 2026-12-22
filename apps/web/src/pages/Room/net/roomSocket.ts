@@ -1,3 +1,6 @@
+import { cacheRoom, cacheOperations } from './localBoard'
+import { ME_QUERY_KEY } from '../../../lib/api/authState'
+import type { Me } from '@grafetto/shared'
 import { observerLessonId } from '../observerMode'
 import type {BrushSourceContext} from '@grafetto/shared'
 import type { RefObject } from 'react'
@@ -92,6 +95,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   setBrushRoomScope(id)
 
   const observing = observerLessonId()
+  const author = observing === null ? deps.queryClient?.getQueryData?.<Me>(ME_QUERY_KEY)?.userId : undefined
   const socket = openSocket(observing === null
     ? { roomStateChunks: true }
     : { roomStateChunks: true, observeLessonId: observing })
@@ -235,6 +239,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   let partialOperation = ''
   const dispatchRoomState = ordered(async (state: Parameters<ServerToClientEvents['room_state']>[0]) => {
     if (deps.shownAssignmentCanvas?.()) await deps.beforeTransportRestore?.()
+    if (author) cacheRoom(state, author)
     return handleRoomState(state)
   }, state => {
     if (brushBoardScope !== state.room.id) {
@@ -262,6 +267,7 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
     dispatchRoomState(operations.length ? { ...state, tailOperations: operations } : state)
   })
   socket.on('operation_confirmed',        ordered(message => {
+    if (author) cacheOperations(brushBoardScope, author, [{ ...message.operation, seq: message.seq }])
     const apply = () => handleOperationConfirmed(message)
     if (deps.deferTransportConfirmation) deps.deferTransportConfirmation(apply)
     else apply()

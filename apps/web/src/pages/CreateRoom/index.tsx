@@ -1,3 +1,7 @@
+import { useAuth } from '../../lib/api/authState'
+import { localAuthor } from '../../lib/browser/localAuthor'
+import { localBoards, saveDraft } from '../Room/net/localBoard'
+import type { CreatorNavState } from '../Room/net/joinFlow'
 import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
 import { Notice } from '../../components/Notice'
@@ -166,7 +170,32 @@ export function CreateRoom() {
   // DEFAULT_LAST_PAPER in stores/settingsStore.ts — that constant exists only
   // to guess, before anything is open, which ~4 MB texture to start
   // downloading, and it guesses by assuming it knows this value.
-  const [paper,       setPaper]       = useState<PaperType>('fine')
+  const { me } = useAuth()
+  const [paper,       setPaper]       = useState<PaperType>(() => navigator.onLine && me ? 'fine' : 'flat')
+  const [disconnected, setOffline] = useState(!navigator.onLine)
+  const offline = disconnected || !me
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof localBoards>>>([])
+  useEffect(() => {
+    const changed = () => {
+      setOffline(!navigator.onLine)
+      if (!navigator.onLine) setPaper('flat')
+    }
+    window.addEventListener('online', changed)
+    window.addEventListener('offline', changed)
+    return () => {
+      window.removeEventListener('online', changed)
+      window.removeEventListener('offline', changed)
+    }
+  }, [])
+  useEffect(() => {
+    const author = me?.userId ?? localAuthor()
+    setSaved([])
+    let active = true
+    if (author) void localBoards(author).then(boards => {
+      if (active && author === localAuthor()) setSaved(boards.filter(b => offline || b.draft))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [offline, me?.userId])
   // null = "follow the selected texture's own default" (DEFAULT_PAPER_COLORS
   // below); becomes a concrete RGB the moment the creator touches the picker,
   // and from then on stays fixed regardless of which texture card is picked.
@@ -226,6 +255,26 @@ export function CreateRoom() {
     setSizePreset(opt.id)
   }
 
+  async function enter(path: string, { state }: { state: CreatorNavState }) {
+    if (offline || !navigator.onLine) {
+      const author = localAuthor()
+      if (!author || state.password || state.invites?.length) {
+        setEntering(false)
+        setError(t('create.needsNetwork'))
+        return
+      }
+      try { await saveDraft(state, author) } catch {
+        setEntering(false)
+        setError(t('create.storageFailed'))
+        return
+      }
+      // A stale history entry must never recreate a draft as a different user.
+      navigate(path)
+      return
+    }
+    navigate(path, { state })
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     // A second submit would mint a second room id and navigate again, while
@@ -264,7 +313,7 @@ export function CreateRoom() {
 
     if (sizePreset === 'infinite') {
       setEntering(true)
-      navigate(`/room/${id}`, {
+      void enter(`/room/${id}`, {
         state: {
           room: { id, name, paper, paperColor: resolvedPaperColorHex, infinite: true, enabledTools, classVisibility, voiceEnabled },
           password: pw, folderId, ...accessPayload,
@@ -291,7 +340,7 @@ export function CreateRoom() {
     // After the size validation above, never before it — a rejected custom
     // size leaves the form usable rather than stuck behind a disabled button.
     setEntering(true)
-    navigate(`/room/${id}`, {
+    void enter(`/room/${id}`, {
       state: {
         room: {
           id, name, paper, paperColor: resolvedPaperColorHex, infinite: false,
@@ -372,7 +421,7 @@ export function CreateRoom() {
         </div>
         {/* How much tooth. Flat is the end stop of this axis. */}
         <div className={styles.paperCards}>
-          {COARSENESS_ROW.map(row => (
+          {COARSENESS_ROW.filter(row => !offline || row === 'flat' || row === 'fine').map(row => (
             <PaperCard
               key={row}
               type={row}
@@ -502,6 +551,14 @@ export function CreateRoom() {
 
       <form className={styles.card} onSubmit={handleSubmit} noValidate>
         <h1 className={styles.heading}>{t('create.heading')}</h1>
+        {offline && <Notice variant="neutral" role="status" message={t('create.offline')} />}
+        {saved.length > 0 && <details className={styles.savedRooms}>
+          <summary>{t('create.savedRooms')} ({saved.length})</summary>
+          {saved.map(b => <button key={b.id} type="button" className={styles.summaryRow}
+            onClick={() => navigate('/room/' + b.id)}>
+            <span className={styles.summaryValue}>{b.room.name}</span>
+          </button>)}
+        </details>}
 
         <OptionGroup
           options={[

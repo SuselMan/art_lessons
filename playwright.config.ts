@@ -114,7 +114,9 @@ export default defineConfig({
       // `--strictPort` on purpose: Vite's default is to hop to the next free
       // port, which would leave the tests pointed at nothing while the app ran
       // happily somewhere else. A clash should be a loud failure.
-      command: `pnpm --filter @grafetto/web dev:http --port ${WEB_PORT} --strictPort`,
+      command: process.env.E2E_OFFLINE_BUILD === '1'
+        ? `pnpm --filter @grafetto/web exec vite preview --mode http --host 127.0.0.1 --port ${WEB_PORT} --strictPort`
+        : `pnpm --filter @grafetto/web dev:http --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       // (#515) A realistic version string, so the Settings row can be asserted
       // as the thing a person actually reads rather than as the `dev` fallback.

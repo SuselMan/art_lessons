@@ -9,6 +9,7 @@ import { createSnapshotGate } from './net/snapshotGate'
 import { createSnapshotUploader } from './net/snapshotSync'
 
 export interface SnapshotPublishingDeps {
+  canPublishRef: RefObject<() => boolean>
   /** Pending new layers/folders; engine bake guards pending paint and Dry. */
   pendingIdsRef: RefObject<Set<string>>
   boardId: string | null
@@ -25,7 +26,7 @@ export interface SnapshotPublishingDeps {
  *  own snapshot: the per-board uploader, the gate that decides whether this
  *  client may speak for the room at all, and the flag that takes that right
  *  away for the rest of the mount. Out of Room. */
-export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef }: SnapshotPublishingDeps) {
+export function useSnapshotPublishing({ canPublishRef, boardId, engineRef, lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef }: SnapshotPublishingDeps) {
   // Bakes+uploads a full-room snapshot every time latestKnownSeqRef crosses
   // a SNAPSHOT_SEQ_INTERVAL boundary (#149/#167) — see snapshotSync.ts. One
   // instance per board (#176): a snapshot is content, and a fresh `attempted`
@@ -76,7 +77,7 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
   const checkSnapshotBoundary = useCallback(() => {
     const engine = engineRef.current
     const uploader = snapshotUploaderRef.current
-    if (!engine || !uploader || useRoomStore.getState().assignmentCanvasId) return
+    if (!canPublishRef.current() || !engine || !uploader || useRoomStore.getState().assignmentCanvasId) return
     const plan = snapshotGateRef.current.observe({
       latestKnownSeq: latestKnownSeqRef.current,
       pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
@@ -86,7 +87,7 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
     uploader.onSeqObserved(plan.previous, plan.watermark, engine, useRoomStore.getState().layerState)
   // Ref objects only, all stable for the component's life: this stays as
   // stable as it was when it listed none.
-  }, [engineRef, latestKnownSeqRef, pendingPreviewsRef, lastConfirmedSeqRef, deferredOpsQueueRef, pendingIdsRef])
+  }, [canPublishRef, engineRef, latestKnownSeqRef, pendingPreviewsRef, lastConfirmedSeqRef, deferredOpsQueueRef, pendingIdsRef])
   // A short room may never cross100; a first bake may also be refused while
   // its water/settle is live. Re-read all guards and the actual watermark on
   // each attempt, never capture a seq to label future pixels with.
@@ -103,7 +104,7 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
       if (!deferredOpsQueueRef.current.length && pendingPreviewsRef.current.commitSeqs()[Symbol.iterator]().next().done) {
         engine.maintainLocalSnapshot?.(JSON.stringify(['board',boardId]), !!pendingIdsRef.current.size || !navigator.onLine)
       }
-      if (pendingIdsRef.current.size) return
+      if (!canPublishRef.current() || pendingIdsRef.current.size) return
       const seq = snapshotGateRef.current.firstSnapshotWatermark({
         latestKnownSeq: latestKnownSeqRef.current,
         pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
@@ -112,7 +113,7 @@ export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef,
       if (seq !== null && seq === lastConfirmedSeqRef.current && !deferredOpsQueueRef.current.length) snapshotUploader.tryFirstSnapshot(seq, engine, useRoomStore.getState().layerState)
     }, 1000)
     return () => clearInterval(timer)
-  }, [boardId, snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef, lastConfirmedSeqRef, deferredOpsQueueRef])
+  }, [canPublishRef, boardId, snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef, lastConfirmedSeqRef, deferredOpsQueueRef])
 
   /** (#462) Opens the snapshot path for this client, once its canvas actually
    *  holds the room — called from every catch-up that ran to completion: the
