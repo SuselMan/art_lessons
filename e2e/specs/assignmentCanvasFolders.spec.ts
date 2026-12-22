@@ -92,7 +92,8 @@ test('assignment canvases stay in one lesson and show live ink before pen-up', a
     expect(await teacher.evaluate(() => window.__roomStore!.getState().boardId)).toBe(lesson)
     await expect.poll(() => teacher.evaluate(() => Boolean(window.__engine?.getContentBounds(window.__roomStore!.getState().layerState.activeId)))).toBe(true)
 
-    await joinRoom(student, lesson, 'Alice')
+    await student.goto(`/room/${lesson}`)
+    await waitForRoomReady(student)
     await expect.poll(() => student.evaluate(() => window.__roomStore!.getState().assignmentCanvasId)).toBe(folder)
     await waitForOperations(student, 'stroke', 2)
     await expect.poll(() => student.evaluate(() => Boolean(window.__engine?.getContentBounds(window.__roomStore!.getState().layerState.activeId)))).toBe(true)
@@ -269,7 +270,7 @@ test('teacher board previews update live and the same assignment opens from eith
       expect(joins).toHaveLength(count)
     }
     await openWork(second)
-    await teacher.getByRole('button', { name: 'Return to my canvas' }).click()
+    await teacher.getByRole('button', { name: 'Back to the teacher’s board' }).click()
     await expect.poll(() => selected(teacher)).toBeNull()
 
     await (await openBoards(teacher)).getByRole('button', { name: 'Shared board previews', exact: true }).click()
