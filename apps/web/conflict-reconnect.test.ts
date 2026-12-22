@@ -2,7 +2,7 @@
 // clock are simulated. No claim about compositing, dialogs or actual sockets.
 import { beforeAll, expect, it } from 'vitest'
 import type { Operation } from '@grafetto/shared'
-import { board, lesson, paints, pixels, stamp } from '../server/src/rooms/conflictFixtures'
+import { board, lesson, paints, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
 import { operationRejectReason } from '../server/src/rooms/operationGate'
 import { Outbox } from './src/pages/Room/net/outbox'
 import { createInMemoryOutboxStorage } from './src/pages/Room/net/outboxStorage'

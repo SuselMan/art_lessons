@@ -2,10 +2,10 @@
 // come from the review page. A fixed mismatch must turn into a normal test.
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { assignmentLayerId, isTransientReject } from '@grafetto/shared'
+import { assignmentLayerId, isTransientReject, type Operation } from '@grafetto/shared'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { operationRejectReason, type GateBoard } from './operationGate.js'
-import { lesson, board, stamp, layerId, paints, edits, pixels } from './conflictFixtures.js'
+import { lesson, board, stamp, layerId, paints, edits, pixels } from './conflict.testFixture.js'
 import { checkStrokeUndoExpiry } from './strokeUndoExpiry.js'
 
 const gap = process.env.GRAFETTO_STRICT_AUDIT === '1' ? it : it.fails
@@ -45,22 +45,28 @@ for (const type of ['layer_add', 'folder_add'] as const) {
 }
 const id = assignmentLayerId('task', 'L')
 const add = stamp({ type: 'layer_add', layerId: id, name: 'L' }, 'B', 1)
-const peer = stamp(paints[0], 'A', 2)
-if (peer.type !== 'stroke') throw Error('Expected stroke')
-peer.layerId = id
-const history = [add, peer]
-const assignment: GateBoard = { ...board(history), room: { boardOwnerId: 'B' },
-  assignmentFolder: { id: 'task', findOperation: key => history.find(o => o.id === key) } }
+function assignment(history: Operation[]): GateBoard {
+  return { ...board(history), room: { boardOwnerId: 'B' },
+    assignmentFolder: { id: 'task', findOperation: key => history.find(o => o.id === key) } }
+}
 const undo = stamp({ type: 'operation_undo', targetOpId: add.id }, 'B')
-it('assignment fixture has a real target, another author and a protected Undo', () => {
-  expect(expected('stroke', 'operation_undo')).toBe(2)
-  expect(operationRejectReason({ ...board([add]), room: assignment.room, assignmentFolder: assignment.assignmentFolder }, lesson, 'A', peer)).toBeNull()
-  expect(assignment.aliveIds.has(id)).toBe(true)
-  expect(board([...history, { ...undo, seq: 3 }]).aliveIds.has(id)).toBe(false)
-})
-gap('[short stroke operation_undo] Задание · защита рисунка учителя', () => {
-  expect(operationRejectReason(assignment, lesson, 'B', undo)).not.toBeNull()
-})
+for (const draft of pixels) {
+  const peer = stamp(draft, 'A', 2)
+  if (peer.type === 'layer_transform') peer.transforms = [{ ...peer.transforms[0], layerId: id }]
+  else if ('layerId' in peer) peer.layerId = id
+  if (peer.type === 'layer_clear') peer.visibleSeq = 1
+  const history = [add, peer]
+  it(peer.type + ' assignment fixture has a real target, another author and a protected Undo', () => {
+    expect(expected(peer.type, 'operation_undo')).toBe(2)
+    expect(operationRejectReason(assignment([add]), lesson, 'A', peer)).toBeNull()
+    expect(operationRejectReason(assignment([add]), lesson, 'B', undo)).toBeNull()
+    expect(assignment(history).aliveIds.has(id)).toBe(true)
+    expect(board([...history, { ...undo, seq: 3 }]).aliveIds.has(id)).toBe(false)
+  })
+  gap(`[short ${peer.type} operation_undo] Задание · защита рисунка учителя`, () => {
+    expect(operationRejectReason(assignment(history), lesson, 'B', undo)).toBe('peer_work')
+  })
+}
 
 for (const draft of pixels) {
   const request = stamp(draft, 'B')
