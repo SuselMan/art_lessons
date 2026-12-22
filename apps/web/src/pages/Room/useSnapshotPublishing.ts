@@ -14,6 +14,8 @@ export interface SnapshotPublishingDeps {
   boardId: string | null
   engineRef: RefObject<PencilEngineAPI | null>
   /** Highest seq this client has seen arrive. */
+  lastConfirmedSeqRef: RefObject<number>
+  deferredOpsQueueRef: RefObject<readonly unknown[]>
   latestKnownSeqRef: RefObject<number>
   /** Stroke seqs that have arrived but not yet painted. */
   pendingPreviewsRef: RefObject<ReturnType<typeof createPendingPreviews>>
@@ -23,7 +25,7 @@ export interface SnapshotPublishingDeps {
  *  own snapshot: the per-board uploader, the gate that decides whether this
  *  client may speak for the room at all, and the flag that takes that right
  *  away for the rest of the mount. Out of Room. */
-export function useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef }: SnapshotPublishingDeps) {
+export function useSnapshotPublishing({ boardId, engineRef, lastConfirmedSeqRef, deferredOpsQueueRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef }: SnapshotPublishingDeps) {
   // Bakes+uploads a full-room snapshot every time latestKnownSeqRef crosses
   // a SNAPSHOT_SEQ_INTERVAL boundary (#149/#167) — see snapshotSync.ts. One
   // instance per board (#176): a snapshot is content, and a fresh `attempted`
@@ -80,11 +82,11 @@ export function useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, p
       pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
       replayIncomplete: replayIncompleteRef.current,
     })
-    if (!plan) return
+    if (!plan || plan.watermark !== lastConfirmedSeqRef.current || deferredOpsQueueRef.current.length || pendingIdsRef.current.size) return
     uploader.onSeqObserved(plan.previous, plan.watermark, engine, useRoomStore.getState().layerState)
   // Ref objects only, all stable for the component's life: this stays as
   // stable as it was when it listed none.
-  }, [engineRef, latestKnownSeqRef, pendingPreviewsRef])
+  }, [engineRef, latestKnownSeqRef, pendingPreviewsRef, lastConfirmedSeqRef, deferredOpsQueueRef, pendingIdsRef])
   // A short room may never cross100; a first bake may also be refused while
   // its water/settle is live. Re-read all guards and the actual watermark on
   // each attempt, never capture a seq to label future pixels with.
@@ -98,10 +100,10 @@ export function useSnapshotPublishing({ boardId, engineRef, latestKnownSeqRef, p
         pendingCommitSeqs: pendingPreviewsRef.current.commitSeqs(),
         replayIncomplete: replayIncompleteRef.current,
       })
-      if (seq !== null) snapshotUploader.tryFirstSnapshot(seq, engine, useRoomStore.getState().layerState)
+      if (seq !== null && seq === lastConfirmedSeqRef.current && !deferredOpsQueueRef.current.length) snapshotUploader.tryFirstSnapshot(seq, engine, useRoomStore.getState().layerState)
     }, 1000)
     return () => clearInterval(timer)
-  }, [snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef])
+  }, [snapshotUploader, engineRef, latestKnownSeqRef, pendingPreviewsRef, pendingIdsRef, lastConfirmedSeqRef, deferredOpsQueueRef])
 
   /** (#462) Opens the snapshot path for this client, once its canvas actually
    *  holds the room — called from every catch-up that ran to completion: the

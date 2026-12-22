@@ -76,7 +76,7 @@ it('resolves an older undo without allowing replay from the bitmap it invalidate
   const change = { ...undo, id: 'new-undo', targetOpId: target.id }
   expect(await checkStrokeUndoExpiry('room', change)).toEqual([bitmap(300)])
   db.snapshots.mockResolvedValue([bitmap(200)])
-  expect(await checkStrokeUndoExpiry('room', change)).toBe('history_expired')
+  expect(await checkStrokeUndoExpiry('room', change)).toEqual([])
 })
 
 it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when both layers have stale snapshot coverage', async type => {
@@ -98,4 +98,21 @@ it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when bo
   expect(await checkStrokeUndoExpiry('solo', change)).toEqual([])
   db.raw.mockResolvedValue([{ seq: 1785 }])
   expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
+})
+
+it.each(['operation_undo', 'operation_redo'] as const)('keeps fresh %s after the old fallback falls out of the window', type => {
+  const prior = { ...stroke(16), strokeId: 'earlier' }
+  const action = { ...undo, seq: 101, targetOpId: prior.id }
+  const chunks = [stroke(200), stroke(201)]
+  const change = { ...undo, type, id: 'later', targetOpId: chunks[1].id }
+  const history = [prior, action, ...chunks]
+  expect(selectStrokeUndoBases([bitmap(100)], history, chunks, change, 207, new Set(['paint']))).toEqual([])
+  expect(selectStrokeUndoBases([bitmap(100)], history, chunks, change, 400, new Set(['paint']))).toBeNull()
+})
+
+it('keeps the independent base when a repair and a boundary both cover the gesture', () => {
+  const target = stroke(175)
+  const snapshots = [bitmap(201), bitmap(200), bitmap(100)]
+  expect(selectStrokeUndoBases(snapshots, [target], [target], { ...undo, targetOpId: target.id },
+    220, new Set(['paint']))).toEqual([bitmap(100)])
 })

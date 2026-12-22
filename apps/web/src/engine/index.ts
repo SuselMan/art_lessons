@@ -765,12 +765,13 @@ export interface PencilEngineAPI {
   // Bundling several layers together, compressing, and uploading is the
   // caller's job (Room's snapshot orchestration), not the engine's — the
   // engine only knows about one layer at a time.
-  bakeNetworkSnapshot(layerId: string): Uint8Array | null
+  bakeNetworkSnapshot(layerId: string, includeEmpty?: boolean): Uint8Array | null
   // (#373) Whether this layer holds pixels the server does not have — what
   // lets a bake carry only the layers that changed instead of re-reading every
   // layer in the room. False for a layer nobody has ever painted, so an
   // untouched `background` never costs a readback.
   gridReadiness(layerId:string):{layer:GridWashNotReady|null;author:GridWashNotReady|null}
+  snapshotHistoryRevision?: number
   isLayerDirty(layerId: string): boolean
   // (#386) Every layer this engine currently holds a pixel buffer for.
   //
@@ -5784,7 +5785,9 @@ export class PencilEngine implements PencilEngineAPI {
   // ─── History / replay ────────────────────────────────────────────────────────
 
   /** Re-syncs pixel state after `op` flipped between done and undone/gone. */
+  snapshotHistoryRevision = 0
   private _applyHistoryChange(op: Operation, cause?: Operation, historicalCause = false): void {
+    this.snapshotHistoryRevision++
     if (this._wcAsyncFinish) {
       this._cancelSettle()
       // These previews already committed their callbacks. History removes
@@ -7421,9 +7424,9 @@ export class PencilEngine implements PencilEngineAPI {
   // (#494) The room snapshot in and out — see SnapshotIO.ts. Whether a layer
   // may be baked right now stays here (its quiet/settled context functions):
   // that is the replay and wash machinery's question, not the snapshot's.
-  bakeNetworkSnapshot(layerId: string): Uint8Array | null {
+  bakeNetworkSnapshot(layerId: string, includeEmpty?: boolean): Uint8Array | null {
     if (this._wcJoinedDeferred || this._wcJoinedRecoveryLayers.has(layerId)) return null
-    return this._snapshotIO.bake(layerId)
+    return this._snapshotIO.bake(layerId, includeEmpty)
   }
 
   /** SnapshotIO's first bake gate — pure, see SnapshotIOContext.quiet. */

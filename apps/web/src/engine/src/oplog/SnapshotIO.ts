@@ -153,7 +153,7 @@ export class SnapshotIO {
    *     "these pixels are the room's history up to the watermark"; either way
    *     the layer is left out, keeps whatever coverage it had, and a joiner
    *     replays its operations instead. */
-  bake(layerId: string): Uint8Array | null {
+  bake(layerId: string, includeEmpty = false): Uint8Array | null {
     if (this.historyRepairPending(layerId) || !this.ctx.quiet(layerId)) return null
     const buf = this.ctx.layer(layerId)
     if (!buf) return null
@@ -171,21 +171,14 @@ export class SnapshotIO {
     // repair side effects) still run first on every attempt. A new write's
     // ledger revision or replacement buffer makes the observation obsolete.
     const revision = this.ctx.ledger.pixelRevision(layerId)
-    if (this._emptyRevision.get(buf) === revision) return null
+    if (this._emptyRevision.get(buf) === revision) return includeEmpty ? encodeLayerTiles([]) : null
     let tiles:SnapshotTile[]
     try{tiles=this._bakeTiles(buf)}catch(error){if(!(error instanceof LayerTilesNotReady))throw error;return null}
-    // (#467) Since _bakeTiles drops fully transparent tiles, this now also
-    // catches a layer that is resident but holds nothing — painted and then
-    // erased away. Omitting it leaves it uncovered, so the server sends its
-    // operations and the next joiner replays them to the same empty result:
-    // more work than storing "it is empty", and never less content. Not
-    // storing an explicit empty snapshot instead is a deliberate limit on this
-    // change — "no tiles" has meant "nothing to publish" since #373, and
-    // giving it a second meaning is its own decision with its own blast
-    // radius. The layer keeps whatever older snapshot it already had.
+    // A replacement may need to remove every tile in the preceding version.
+    // Only a successful guarded read may attest to an empty layer.
     if (!tiles.length) {
       this._emptyRevision.set(buf, revision)
-      return null
+      if (!includeEmpty) return null
     }
     this._emptyRevision.delete(buf)
     // (#373) Whatever the caller does with these bytes, this layer's current

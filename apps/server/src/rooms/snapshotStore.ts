@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import {operationReadLayerIds,type Operation} from '@grafetto/shared'
+import {SNAPSHOT_SEQ_INTERVAL,operationReadLayerIds,type Operation} from '@grafetto/shared'
 
 import { prisma } from '../db/prisma.js'
 import { flushRoomWrites, rooms, type RoomRecord } from './roomRegistry.js'
@@ -141,7 +141,7 @@ async function deleteSupersededSnapshots(roomId: string, layerIds: readonly stri
       if (oldest === undefined) continue
       const protectedSeqs = protectedByLayer.get(layerId)
       await prisma.roomLayerSnapshot.deleteMany({
-        where: { roomId, layerId, seq: { lt: oldest, ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
+        where: { roomId, layerId, seq: { lt: Math.min(oldest, floor), ...(protectedSeqs ? { notIn: [...protectedSeqs] } : {}) } },
       })
     }
   } catch (err) {
@@ -215,8 +215,16 @@ export async function saveSnapshot(
 ): Promise<SaveSnapshotResult> {
   const record = rooms.get(roomId)
   if (!record) return { ok: false, error: 'unknown_room' }
+  if (seq > record.nextSeq - 1) return { ok: false, error: 'not_a_checkpoint_seq' }
   if (!permitsSnapshotWatermark(seq, record.nextSeq - 1, record.coveredSeqByLayer, [...layers.keys()])) {
-    return { ok: false, error: 'not_a_checkpoint_seq' }
+    if ((!layers.size && (record.layerStateSeq ?? 0) >= Math.floor(seq / SNAPSHOT_SEQ_INTERVAL) * SNAPSHOT_SEQ_INTERVAL) || seq !== record.nextSeq - 1) return { ok: false, error: 'not_a_checkpoint_seq' }
+    const replay = await prepareSnapshotReplay(roomId)
+    const due = new Set(replay.index?.refreshLayerIds)
+    if (rooms.get(roomId) !== record || record.nextSeq !== seq + 1
+      || [...layers.keys()].some(id => record.coveredSeqByLayer.has(id)
+        && record.coveredSeqByLayer.get(id) !== seq && !due.has(id))) {
+      return { ok: false, error: 'not_a_checkpoint_seq' }
+    }
   }
   if (cutsGeneratorGesture(record.operations, seq, new Set(layers.keys()))) {
     return { ok: false, error: 'not_a_checkpoint_seq' }
@@ -372,7 +380,7 @@ export interface SnapshotIndexEntry {
  *  they're only needed at join time). */
 export async function getSnapshotIndex(
   roomId: string,
-): Promise<{ seq: number; layerState: unknown; layers: SnapshotIndexEntry[]; storedCoverage?: Array<{ layerId: string; seq: number }>; replayStructure?: true; historyLayers?: string[] } | null> {
+): Promise<{ seq: number; layerState: unknown; layers: SnapshotIndexEntry[]; refreshLayerIds?: string[]; storedCoverage?: Array<{ layerId: string; seq: number }>; replayStructure?: true; historyLayers?: string[] } | null> {
   return (await prepareSnapshotReplay(roomId)).index
 }
 

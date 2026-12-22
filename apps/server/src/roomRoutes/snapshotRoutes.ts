@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { SnapshotUploadResult } from '@grafetto/shared'
 
 import { apiRoute } from '../http/apiRoute.js'
+import { claimSnapshot, acceptsSnapshot, releaseSnapshot } from '../rooms/snapshotLease.js'
 import { mayReadBoardContent } from '../rooms/boardContentAccess.js'
 import { getLayerSnapshot, getOperationsBefore, getSnapshotIndex, saveSnapshot } from '../rooms/snapshotStore.js'
 
@@ -19,7 +20,10 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
       const { roomId } = request.params
       if (!await mayReadBoardContent(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
 
-      const { seq, layerState, layers } = request.body
+      const { seq, layerState, layers, lease } = request.body
+      if (lease !== undefined && (typeof lease !== 'string' || !acceptsSnapshot(roomId, request.userId, lease))) {
+        return reply.code(409).send({ error: 'not_a_checkpoint_seq' })
+      }
       // (#371) `layers` maps layerId to one base64 gzipped `encodeLayerTiles`
       // payload. A client sends only the layers it re-baked, so a small — even
       // empty — object is normal traffic, not a truncated upload.
@@ -34,6 +38,7 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
         Object.entries(layers).map(([layerId, data]) => [layerId, Buffer.from(data, 'base64')]),
       )
       const result = await saveSnapshot(roomId, seq, layerState, decoded)
+      if (lease) releaseSnapshot(roomId, lease)
       if (!result.ok) {
         // (#462) Logged at warn rather than left to the status code alone:
         // this rejection means some client tried to publish a structure the
@@ -76,6 +81,12 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
     if (!await mayReadBoardContent(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
 
     const index = await getSnapshotIndex(roomId)
+    const client = request.headers['x-snapshot-client']
+    if (typeof client === 'string') {
+      const lease = claimSnapshot(roomId, request.userId, client)
+      if (!lease) return reply.code(409).send({ error: 'snapshot_busy' })
+      reply.header('X-Snapshot-Lease', lease)
+    }
     if (!index) return reply.code(204).send(undefined)
     // Never cached: which seq is newest is exactly the thing that changes.
     reply.header('Cache-Control', 'no-store')
@@ -87,6 +98,7 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
       // which operations still have to be replayed onto it (#371). The seq is
       // also half the address of the blob to fetch next.
       layers: index.layers,
+      refreshLayerIds: index.refreshLayerIds,
       ...(index.storedCoverage !== undefined ? { storedCoverage: index.storedCoverage } : {}),
       ...(index.replayStructure ? { replayStructure: true as const, historyLayers: index.historyLayers } : {}),
     }

@@ -115,6 +115,7 @@ export interface SnapshotIndex {
   layers: SnapshotIndexEntry[]
   /** Physical latest stored coverage, for first-upload admission only.
    * May include layers whose pixels the selected replay plan must not restore. */
+  refreshLayerIds?: string[]
   storedCoverage?: Array<{ layerId: string; seq: number }>
 }
 
@@ -206,7 +207,7 @@ export interface ApiRoutes {
   'POST /api/rooms/:roomId/snapshots': {
     params: { roomId: string }
     /** `layers` maps a layer id to base64 of its gzipped tiles. */
-    body: { seq: number; layerState: unknown; layers: Record<string, string> }
+    body: { seq: number; layerState: unknown; layers: Record<string, string>; lease?: string }
     response: SnapshotUploadResult
   }
   'GET /api/rooms/:roomId/snapshots/index': {
