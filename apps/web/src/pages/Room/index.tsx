@@ -1234,7 +1234,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   }), [])
 
   // (#493) The eyedropper's pick — see useEyedropper.
-  const handleEyedropperPick = useEyedropper({
+  const eyedropper = useEyedropper({
     engineRef, vpRef, vp, handActive, applyToolColor, pickedColorTool, addPaletteColor,
   })
 
@@ -1719,7 +1719,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           <CanvasCatchers
-            onEyedropperPick={handleEyedropperPick}
+            eyedropper={eyedropper}
             fill={{ busy: fillBusy, onTap: e => { void handleFillTap(e) } }}
             ruler={{ onDown: handleRulerDown, onHover: handleRulerHover, onEnter: handleRulerEnter }}
             selection={{

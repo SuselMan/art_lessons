@@ -1,12 +1,14 @@
-import type { PointerEvent, RefObject } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react'
 
+import { rgbToHex } from '../../../lib/browser/color'
+import type { useEyedropper } from '../useEyedropper'
 import { useRoomStore } from '../../../stores/roomStore'
 import styles from '../Room.module.css'
 
 type Press = (e: PointerEvent<HTMLDivElement>) => void
 
 export interface CanvasCatchersProps {
-  onEyedropperPick: Press
+  eyedropper: ReturnType<typeof useEyedropper>
   fill: { busy: boolean; onTap: Press }
   ruler: { onDown: Press; onHover: Press; onEnter: () => void }
   selection: { onDown: Press; onHover: Press; onDoubleClick: () => void; onEnter: () => void }
@@ -27,7 +29,7 @@ export interface CanvasCatchersProps {
  *  note) is a mark and nothing more. Only one tool is ever in hand, so at most
  *  one of these exists. The gestures are the tools' own hooks; this is only
  *  where they meet the pointer. */
-export function CanvasCatchers({ onEyedropperPick, fill, ruler, selection, annotation }: CanvasCatchersProps) {
+export function CanvasCatchers({ eyedropper, fill, ruler, selection, annotation }: CanvasCatchersProps) {
   const tool = useRoomStore(s => s.tool)
   return (
     <>
@@ -39,7 +41,7 @@ export function CanvasCatchers({ onEyedropperPick, fill, ruler, selection, annot
           ever grabbable: off screen means inert, the same rule that keeps
           it from snapping. */}
       {tool === 'eyedropper' && (
-        <div className={styles.canvasCatcher} onPointerDown={onEyedropperPick} />
+        <EyedropperCatcher {...eyedropper} />
       )}
       {/* (#453) A tap, like the eyedropper's — but unlike it the tool stays in
           hand afterwards: filling one region of a drawing almost always means
@@ -105,5 +107,65 @@ export function CanvasCatchers({ onEyedropperPick, fill, ruler, selection, annot
         />
       )}
     </>
+  )
+}
+
+// Keep hover reads outside Room's render loop. The engine reads back a GL
+// pixel, so even high-rate pens should sample at most once per frame.
+function EyedropperCatcher({ onPick, sample }: CanvasCatchersProps['eyedropper']) {
+  const surface = useRef<HTMLDivElement>(null)
+  const swatch = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = surface.current
+    const dot = swatch.current
+    if (!el || !dot || !sample) return
+    let frame = 0
+    let expiry = 0
+    let x = 0, y = 0
+    const hide = () => {
+      cancelAnimationFrame(frame)
+      frame = 0
+      window.clearTimeout(expiry)
+      dot.hidden = true
+    }
+    const paint = () => {
+      frame = 0
+      const color = sample(x, y)
+      if (!color) return hide()
+      const rect = el.getBoundingClientRect()
+      dot.style.backgroundColor = rgbToHex(color)
+      dot.hidden = false
+      const size = dot.offsetWidth
+      const gap = 14
+      const left = x + gap + size + 4 > rect.right ? x - gap - size : x + gap
+      const top = y - gap - size - 4 < rect.top ? y + gap : y - gap - size
+      dot.style.transform = `translate(${left - rect.left}px, ${top - rect.top}px)`
+    }
+    const move = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'touch' || event.buttons) return hide()
+      x = event.clientX
+      y = event.clientY
+      if (!frame) frame = requestAnimationFrame(paint)
+      // Some digitizers stop sending hover events without a final leave.
+      window.clearTimeout(expiry)
+      if (event.pointerType === 'pen') expiry = window.setTimeout(hide, 1500)
+    }
+    const stops = ['pointerout', 'pointerleave', 'pointercancel', 'pointerdown', 'lostpointercapture']
+    el.addEventListener('pointermove', move)
+    for (const name of stops) el.addEventListener(name, hide)
+    window.addEventListener('blur', hide)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      hide()
+      el.removeEventListener('pointermove', move)
+      for (const name of stops) el.removeEventListener(name, hide)
+      window.removeEventListener('blur', hide)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [sample])
+  return (
+    <div ref={surface} className={styles.canvasCatcher} onPointerDown={onPick}>
+      <span ref={swatch} hidden aria-hidden="true" className={styles.eyedropperSample} />
+    </div>
   )
 }

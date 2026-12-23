@@ -35,6 +35,13 @@ export function useEyedropper({
 
   // The engine projects world coordinates into the composited framebuffer
   // itself, including when the infinite camera is panned or zoomed.
+  const sample = useCallback((clientX: number, clientY: number) => {
+    const el = vpRef.current
+    if (!el || !config || handActive) return null
+    const { x, y } = clientToRoomPoint(clientX, clientY, el.getBoundingClientRect(), vp, config)
+    return engineRef.current?.pickColor(x, y) ?? null
+  }, [vpRef, vp, config, handActive, engineRef])
+
   const handleEyedropperPick = useCallback((e: React.PointerEvent) => {
     // (#405) The hand outranks the tool underneath it — the same precedence
     // resolveCursor states (rule 1) and the gizmo handles follow. With it up, a
@@ -42,12 +49,7 @@ export function useEyedropper({
     // pan and switch tools out from under the drag.
     if (handActive) return
     e.preventDefault()
-    const el = vpRef.current
-    if (!el || !config) return
-    const rect = el.getBoundingClientRect()
-    const { x, y } = clientToRoomPoint(e.clientX, e.clientY, rect, vp, config)
-    const engine = engineRef.current
-    const picked = engine?.pickColor(x, y)
+    const picked = sample(e.clientX, e.clientY)
     if (picked) {
       // Writes the slot of the tool the canvas is being handed back to, not a
       // hardcoded 'pencil' — picking a color while the liner or marker was
@@ -82,7 +84,7 @@ export function useEyedropper({
     // a stale copy here — with a shape in hand and the fill selected, a pick
     // taken after the swatch was switched wrote the field the swatch used to
     // point at.
-  }, [vpRef, vp, config, handActive, applyToolColor, pickedColorTool, setTool, drawingTool, addToPalette, addPaletteColor, engineRef])
+  }, [sample, handActive, applyToolColor, pickedColorTool, setTool, drawingTool, addToPalette, addPaletteColor])
 
-  return handleEyedropperPick
+  return { onPick: handleEyedropperPick, sample: handActive ? null : sample }
 }

@@ -1619,3 +1619,16 @@
 
 .liveControls { display: contents; }
 .liveControls[inert] > *, .roomNameBtn:disabled { opacity: 0.5; cursor: default; }
+
+.eyedropperSample {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 30%);
+}
