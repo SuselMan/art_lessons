@@ -72,7 +72,10 @@ export function useDismissOnOutside(
       if (!attached.some(r => r.current!.contains(e.target as Node))) onDismissRef.current()
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onDismissRef.current()
+      if (e.key !== 'Escape') return
+      // React may unmount this layer before the event reaches the editor on window.
+      e.preventDefault()
+      onDismissRef.current()
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)

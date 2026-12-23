@@ -94,6 +94,14 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
     if (e.key === 'Enter') { ctx.finishSelection(openLasso); e.preventDefault(); return }
     if (e.key === 'Escape') { ctx.cancelLasso(); e.preventDefault(); return }
   }
+  if (e.key === 'Escape') {
+    const { rulerLine, toolSettings, setRulerLine } = useRoomStore.getState()
+    if (rulerLine && (ctx.tool === 'ruler' || toolSettings.ruler.lock)) {
+      setRulerLine(null)
+      e.preventDefault()
+      return
+    }
+  }
   if (e.key === 'Escape' && useRoomStore.getState().selection) {
     ctx.clearSelection()
     e.preventDefault()

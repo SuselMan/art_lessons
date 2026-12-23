@@ -168,6 +168,8 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
 
     const onMove = (ev: PointerEvent) => {
       if (ev.pointerId !== penPointerId) return
+      // Escape can clear the guide before the pointer is released.
+      if (!useRoomStore.getState().rulerLine) return
       setRulerLine(computeLine(ev.clientX, ev.clientY))
     }
     // (#448) `end`, not `up`: a pointercancel (the browser taking the gesture

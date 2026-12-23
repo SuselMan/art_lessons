@@ -92,6 +92,26 @@ describe('Enter and Esc belong to whatever gesture is open', () => {
     expect(ctx.clearSelection).not.toHaveBeenCalled()
   })
 
+  it.each(['ruler', 'pencil'] as const)('Escape clears a visible ruler under %s', tool => {
+    const { setRulerLine, setToolSetting } = useRoomStore.getState()
+    setToolSetting('ruler', 'lock', tool === 'pencil')
+    setRulerLine({ a: { x: 1, y: 2 }, b: { x: 3, y: 4 } })
+    const { send } = setup({ tool })
+    expect(send({ key: 'Escape' }).preventDefault).toHaveBeenCalled()
+    expect(useRoomStore.getState().rulerLine).toBeNull()
+    expect(useRoomStore.getState().toolSettings.ruler.lock).toBe(tool === 'pencil')
+  })
+
+  it('keeps a hidden ruler and gives an open gesture first refusal', () => {
+    const line = { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } }
+    useRoomStore.getState().setRulerLine(line)
+    useRoomStore.getState().setToolSetting('ruler', 'lock', false)
+    setup().send({ key: 'Escape' })
+    expect(useRoomStore.getState().rulerLine).toEqual(line)
+    setup({ tool: 'ruler', isTransformOpen: () => true }).send({ key: 'Escape' })
+    expect(useRoomStore.getState().rulerLine).toEqual(line)
+  })
+
   it('Esc with nothing open puts a finished selection down', () => {
     useRoomStore.getState().setSelection(SQUARE)
     const { ctx, send } = setup()
