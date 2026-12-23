@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import type { DrawingTool } from '../../apps/web/src/stores/slices/toolSlice'
 import type { BrushImportJob } from '../../packages/shared/src/brushBehavior'
 import {
-  activeLayerId, contentBounds, createRoom, drawStroke, joinRoom, maxDarknessOverRect, operations,
+  activeLayerId, contentBounds, createRoom, drawStroke, inkHashes, joinRoom, maxDarknessOverRect, operations,
   waitForOperations, waitForRoomReady,
 } from '../support/room'
 
@@ -41,6 +41,9 @@ for (const tool of tools) {
       await drawStroke(page, [[450, 300], [650, 300]], { size: 60 })
       await waitForOperations(peer, 'stroke', 1)
       const layer = await activeLayerId(page)
+      const before = await inkHashes(page, layer)
+      expect(before.length).toBeGreaterThan(0)
+      await expect.poll(() => inkHashes(peer, layer)).toEqual(before)
       const markRect = await page.evaluate(() => {
         const { viewport: v, room } = window.__roomStore!.getState()
         return { x: room!.width / 2 + (500 - v.cx) / v.zoom, y: room!.height / 2 + (450 - v.cy) / v.zoom - 5, width: 100 / v.zoom, height: 10 }
@@ -67,10 +70,15 @@ for (const tool of tools) {
       }
       await expect.poll(async () => (await operations(peer)).map(op => op.id)).toEqual((await operations(page)).map(op => op.id))
 
-      await page.evaluate(() => window.__engine!.undo())
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+      const drawn = await inkHashes(page, layer)
+      expect(drawn).not.toEqual(before)
+      await page.keyboard.press('Control+z')
       await waitForOperations(peer, 'operation_undo')
-      await page.evaluate(() => window.__engine!.redo())
+      for (const client of [page, peer]) await expect.poll(() => inkHashes(client, layer)).toEqual(before)
+      await page.keyboard.press('Control+Shift+z')
       await waitForOperations(peer, 'operation_redo')
+      for (const client of [page, peer]) await expect.poll(() => inkHashes(client, layer)).toEqual(drawn)
 
       const late = await lateContext.newPage()
       await joinRoom(late, roomId, 'History witness')

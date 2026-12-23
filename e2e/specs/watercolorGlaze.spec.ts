@@ -67,7 +67,12 @@ test('Bristles-4 Glaze draws and dries through the regular brush controls', asyn
         await expect.poll(async () => (await operationTypes(client)).includes('stroke')).toBe(redo)
       }
     }
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
     await checkHistory(false, 1)
+    for (const client of [page, peer]) {
+      await expect.poll(() => wetCells(client), { timeout: 30_000 }).toBe(0)
+      await expect.poll(() => inkHashes(client, stroke.layerId), { timeout: 30_000 }).toEqual([])
+    }
     await checkHistory(true, 1)
     for (const client of [page, peer]) {
       await expect.poll(() => wetCells(client), { timeout: 30_000 }).toBeGreaterThan(0)

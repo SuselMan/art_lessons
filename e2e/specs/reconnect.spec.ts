@@ -115,11 +115,7 @@ test.describe('a connection that drops mid-lesson', () => {
   })
 
   // (#289 §17, #493) The one thing a dropped connection is allowed to refuse.
-  // A structural change to a layer that is already shared — deleting it here —
-  // can only be settled by the server, so offline it is refused up front and
-  // said so, rather than queued to land minutes later against a room that has
-  // moved on. The branch lives in dispatchOp and nothing reached it until the
-  // dispatch code was about to move out of Room.
+  // The shared layer menu disables deletion as soon as the connection drops.
   test('deleting a shared layer offline is refused, visibly, and nothing is queued', async ({ page, context }) => {
     const transport = await interruptTransport(page)
     await createRoom(page)
@@ -143,14 +139,15 @@ test.describe('a connection that drops mid-lesson', () => {
       .filter({ has: page.getByRole('button', { name: 'More' }) })
       .last()
     await row.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
-
-    await expect(page.getByText(/No connection to the project/)).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled()
+    await page.keyboard.press('Escape')
     expect((await operations(page)).filter(op => op.type === 'layer_delete')).toHaveLength(0)
     expect(await page.evaluate(id => !!window.__roomStore!.getState().layerState.items[id], upper)).toBe(true)
 
     transport.restore()
     await context.setOffline(false)
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    expect(await page.evaluate(id => !!window.__roomStore!.getState().layerState.items[id], upper)).toBe(true)
   })
 })
 

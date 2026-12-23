@@ -20,7 +20,13 @@ test('overlapping strokes replay Sumi-e and animated charcoal without blocking t
     for (const [i, name] of [/Sumi.e/i, /Charcoal.Rock.Soft/i].entries()) {
       await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
       await page.getByRole('button', { name }).first().click({ timeout: 8000 })
-      await expect.poll(() => page.evaluate(() => window.__roomStore!.getState().tool)).toBe('digitalBrush')
+      // Both presets use digitalBrush. The tool alone stays unchanged while
+      // the second preset loads and the viewport still blocks pointer-down.
+      await page.waitForFunction(id => {
+        const state = window.__roomStore!.getState()
+        return state.tool === 'digitalBrush' && state.toolSettings.digitalBrush.brush === id
+          && !document.querySelector('[style*="cursor: progress"]')
+      }, presets[i].slice('brush:'.length).split('@')[0], { timeout: 35000 })
       await setBrushSize(page, 35)
       const x = box.x + box.width / 2, y = box.y + box.height / 2
       await page.mouse.move(x - 70, y - 35 + 70 * i)

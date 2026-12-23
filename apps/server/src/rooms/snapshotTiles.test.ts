@@ -32,6 +32,16 @@ it('authenticates uncompressed frames, coordinates and both material planes', as
 it.skipIf(!process.env.SNAPSHOT_TEST_SCHEMA)('publishes atomically, isolates boards and collects only unreachable tiles', async () => {
   const [scope] = await prisma.$queryRaw<{name:string}[]>`SELECT current_schema() AS name`
   expect(scope.name).toMatch(/^qa_tile_[0-9]+$/)
+  // The range check and foreign keys must succeed before the deliberately
+  // failing last statement. A rejection on a missing parent proves no rollback.
+  const owner = await prisma.user.create({ data: {} })
+  await prisma.room.createMany({ data: ['a', 'b', 'rollback'].map(id => ({
+    id, name: id, paper: 'white', ownerId: owner.id,
+  })) })
+  await prisma.assignment.create({ data: {
+    lessonId: 'a', name: 'Tile isolation', order: 0,
+    folders: { create: ['alice', 'bob'].map(id => ({ id, ownerId: id, name: id, nextSeq: 202 })) },
+  } })
   const tile = frame(-128)
   const initial = new Map([['layer',encode([tile])]])
   // Force a failure in the last statement, after the manifest and links.
