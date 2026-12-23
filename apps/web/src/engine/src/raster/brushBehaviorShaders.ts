@@ -700,7 +700,13 @@ export function createBrushStampFragment(procedural = false, integerImages = fal
     replace('vec4 sampleValue=brushTipSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);',
       'vec4 sampleValue=u_tipImageEnabled>0.5 ? integerImageSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipImageEnabled,u_tipImageDomain,u_tipImageUVShift) : brushTipSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);')
     replace('vec4 tipSample=brushTipSample(u_tip,u_tipBounds.xy+(v_localUV*u_flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);',
-      'vec4 tipSample=u_tipImageEnabled>0.5 ? integerImageSample(u_tip,u_tipBounds.xy+(v_localUV*u_flip*0.5+0.5)*u_tipBounds.zw,u_tipImageEnabled,u_tipImageDomain,u_tipImageUVShift) : brushTipSample(u_tip,u_tipBounds.xy+(v_localUV*u_flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);')
+      `vec2 imageUV=v_localUV;
+      if(u_tipImageEnabled>1.5) {
+        vec2 delta=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y)-u_dabCenter;
+        float c=cos(u_angle), s=sin(u_angle);
+        imageUV=mat2(c,-s,s,c)*delta/(v_radius*vec2(u_aspectRatio,1.0));
+      }
+      vec4 tipSample=u_tipImageEnabled>0.5 ? integerImageSample(u_tip,u_tipBounds.xy+(imageUV*u_flip*0.5+0.5)*u_tipBounds.zw,u_tipImageEnabled,u_tipImageDomain,u_tipImageUVShift) : brushTipSample(u_tip,u_tipBounds.xy+(imageUV*u_flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);`)
     replace('vec4 dualSample=brushTipSample(u_dual,u_dualBounds.xy+(dualUV*0.5+0.5)*u_dualBounds.zw,u_dualTipPacking);', `if(u_dualImageEnabled>0.5) {
         vec2 pixel=vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y)-u_dabCenter;
         dualUV=mat2(cos(u_dualProceduralAngle),-sin(u_dualProceduralAngle),sin(u_dualProceduralAngle),cos(u_dualProceduralAngle))*pixel/u_dualProceduralGeometry.xy;

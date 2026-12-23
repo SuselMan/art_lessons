@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 import { assignmentLayerId } from '@grafetto/shared'
 import { expect, it } from 'vitest'
 
@@ -88,7 +89,7 @@ it('opens an assignment after a restored ribbon leaves replay scratch on the les
   const { engine } = createTestEngine({ userId: 'teacher' }, { width: 32, height: 32 })
   engine.setBaseLayers(['L'])
   const stroke = makeStroke('teacher', 'L', [dab(5, 5), dab(14, 14)], {
-    tool: 'watercolor', preset: 'normal:100:40:PB29:round', strokeId: 'restored-gesture',
+    tool: 'digitalBrush', preset: glazePreset(40), strokeId: 'restored-gesture',
   })
   engine.appendOperation(stroke, 'remote')
   engine['_completeSettle']()

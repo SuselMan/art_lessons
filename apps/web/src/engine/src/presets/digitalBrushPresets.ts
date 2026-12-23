@@ -1,6 +1,6 @@
 import type{BrushDynamic}from'@grafetto/shared'
 import { clamp } from 'lodash-es'
-import { evaluateBrushCurve as curveAt } from '@grafetto/shared'
+import { evaluateBrushCurve as curveAt, watercolorModifiers } from '@grafetto/shared'
 
 import { encodePuddleTuning, readPuddleTuning, type PuddleParameters } from '../watercolor/puddle/PuddleParameters'
 import { normalizeBrush } from './brushNormalization'
@@ -666,13 +666,9 @@ export function digitalBrushFromPreset(presetName: string | undefined): Resolved
   const base=normalizeBrush(rawBrushFromPreset(presetName)),pressure=digitalBrushPressureFromPreset(presetName)
   const brush = compoundPressureBrush(base, pressure)
   if (!brush.watercolor) return brush
-  const mix = { ...brush.watercolor }
   const modifiers = tokenModifiers(presetName)
-  for (const modifier of modifiers) {
-    const match = /^(water|pigment)-(100|[0-9]{1,2})$/.exec(modifier)
-    if (match) mix[match[1] as 'water' | 'pigment'] = Number(match[2]) / 100
-  }
-  const puddleTuning = mix.version === 5 ? readPuddleTuning(modifiers) : undefined
+  const mix = { ...brush.watercolor, ...watercolorModifiers(modifiers) }
+  const puddleTuning = readPuddleTuning(modifiers)
   return !puddleTuning && mix.water === brush.watercolor.water && mix.pigment === brush.watercolor.pigment
     ? brush
     : { ...brush, watercolor: mix, puddleTuning }

@@ -23,7 +23,7 @@ import { createTipState, tipFootprint, type TipInput } from './src/dabs/tipFootp
 /** Tools that narrow the head of a stroke *after* the footprint is computed —
  *  the one place a recorded dab still disagrees with the cursor, and the
  *  remaining item of ADR 012 §8. */
-const TAPERED = new Set<ToolType>(['brushPen', 'watercolor'])
+const TAPERED = new Set<ToolType>(['brushPen'])
 
 const BASE_SIZE = 24
 const TILT_X = 30
@@ -41,7 +41,6 @@ const TOOLS: Array<{ tool: ToolType; preset: string }> = [
   { tool: 'marker',     preset: 'bullet:0.3' },
   { tool: 'marker',     preset: 'chisel:0.6' },
   { tool: 'brushPen',   preset: 'normal' },
-  { tool: 'watercolor', preset: 'normal' },
   { tool: 'digitalBrush', preset: 'brush:hard-round@1' },
   // The flat tip specifically: its render-time multiplier is 0.25, so it is the
   // preset that made the cursor's missing scale impossible to miss (#547).

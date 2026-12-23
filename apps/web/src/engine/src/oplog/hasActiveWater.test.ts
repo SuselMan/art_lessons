@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Operation } from '@grafetto/shared'
 import { makeStroke } from '../../testing/engineTestUtils'
 import { WET_DRY_MS } from '../paper/paperWetness'
@@ -8,8 +8,17 @@ import { OperationLog } from './OperationLog'
 import { hasActiveWater, wetReplayOperationIds } from './hasActiveWater'
 
 const now = 1000000
-const water = (layerId = 'L', preset = 'normal:100:0') => makeStroke('A', layerId, [], {
-  tool: 'watercolor', preset, timestamp: now - 100, washId: 'water', strokeId: 'clear',
+const descriptor = {
+  ...DIGITAL_BRUSHES[0], id: 'imported-0f6613dcb06e426cbc165a4b', version: 31,
+  watercolor: { version: 5 as const, water: 0.95, pigment: 1 },
+}
+beforeEach(() => installBrushLibrary({
+  schemaVersion: 1, assets: [], skipped: [],
+  brushes: [{ descriptor, name: 'Glaze', source: 'fixture.kpp', warnings: [] }],
+}))
+const water = (layerId = 'L', amount = 1) => makeStroke('A', layerId, [], {
+  tool: 'digitalBrush', preset: digitalBrushPreset(descriptor.id, 31, true, { water: amount, pigment: 0 }),
+  timestamp: now - 100, washId: 'water', strokeId: 'clear',
 })
 const reset = (type: 'paper_dry' | 'layer_clear', layerId = 'L'): Operation =>
   ({ type, id: 'reset', userId: 'A', timestamp: now, ...(type === 'layer_clear' ? { layerId } : {}) }) as Operation
@@ -19,23 +28,15 @@ describe('network snapshot active water gate', () => {
     expect(hasActiveWater([water(), makeStroke('A', 'L', [])], 'L', now)).toBe(true)
   })
   it('protects shallow water too, but not a dry pigment brush', () => {
-    expect(hasActiveWater([water('L', 'normal:1:100')], 'L', now)).toBe(true)
-    expect(hasActiveWater([water('L', 'normal:0:100')], 'L', now)).toBe(false)
+    expect(hasActiveWater([water('L', 0.01)], 'L', now)).toBe(true)
+    expect(hasActiveWater([water('L', 0)], 'L', now)).toBe(false)
   })
   it('respects the recorded water setting of a stamped watercolor brush', () => {
-    const descriptor = {
-      ...DIGITAL_BRUSHES[0], id: 'imported-a805', version: 1,
-      watercolor: { version: 1 as const, water: 0.95, pigment: 1 },
-    }
-    installBrushLibrary({
-      schemaVersion: 1, assets: [], skipped: [],
-      brushes: [{ descriptor, name: 'Watercolor fixture', source: 'fixture.kpp', warnings: [] }],
-    })
     const stroke = (preset: string) => makeStroke('A', 'L', [], {
       tool: 'digitalBrush', preset, timestamp: now - 100,
     })
-    const wet = stroke(digitalBrushPreset(descriptor.id, 1))
-    const dry = stroke(digitalBrushPreset(descriptor.id, 1, true, { water: 0, pigment: 1 }))
+    const wet = stroke(digitalBrushPreset(descriptor.id, 31))
+    const dry = stroke(digitalBrushPreset(descriptor.id, 31, true, { water: 0, pigment: 1 }))
     expect(hasActiveWater([wet], 'L', now)).toBe(true)
     expect(hasActiveWater([wet], 'L', wet.timestamp + WET_DRY_MS)).toBe(false)
     expect(hasActiveWater([wet, reset('paper_dry')], 'L', now)).toBe(false)

@@ -1,38 +1,35 @@
+import { glazePreset } from './testing/glazeFixture'
 import { describe, expect, it, vi } from 'vitest'
 import { createTestEngine, makeLayerAdd, paperReady, simulatePredictedSamples, simulateStrokeEnd, simulateStrokeMove, simulateStrokeStart } from './testing/engineTestUtils'
 
-describe('watercolor unsupported transient previews (#728)', () => {
-  async function setup(tool: 'watercolor' | 'pencil' | 'eraser', previews = true) {
+describe('watercolor transient previews (#728)', () => {
+  async function setup(tool: 'digitalBrush' | 'pencil' | 'eraser', previews = true) {
     const { engine } = createTestEngine({ userId: 'a', liveTipSegment: previews, predictPointer: previews }, { width: 64, height: 64 })
     await paperReady(engine)
     engine.appendOperation(makeLayerAdd('a', 'L'))
     engine.setActiveLayer('L')
     engine.setTool(tool)
-    if (tool === 'watercolor') engine.setPencil('normal:100:100:PB29:round')
+    if (tool === 'digitalBrush') engine.setPencil(glazePreset())
     engine.setSize(8)
     return engine
   }
 
-  it('does not allocate or schedule empty watercolor tip/prediction frames', async () => {
-    const engine = await setup('watercolor')
-    simulateStrokeStart(engine, 8, 8)
-    expect(engine['_tipBuf']).toBeNull()
-    expect(engine['_previewBuf']).toBeNull()
-    const schedule = vi.spyOn(engine as unknown as { _scheduleDisplay(): void }, '_scheduleDisplay')
-    // A duplicate point produces no canonical dabs; there is no tip to refresh.
-    simulateStrokeMove(engine, 8, 8)
-    expect(schedule).not.toHaveBeenCalled()
-    schedule.mockClear()
-    simulatePredictedSamples(engine, [{ x: 12, y: 8 }, { x: 16, y: 8 }])
-    expect(schedule).not.toHaveBeenCalled()
-    expect(engine['_liveTip']).toBe(true)
-    engine.destroy()
+  it('keeps predicted watercolor input out of the journal and paper wetness', async () => {
+    const engine = await setup('digitalBrush')
+    try {
+      simulateStrokeStart(engine, 8, 8)
+      const before = engine.getOperations().map(op => op.id)
+      const wet = engine.getWatercolorPerf().wetCells
+      simulatePredictedSamples(engine, [{ x: 12, y: 8 }, { x: 16, y: 8 }])
+      expect(engine.getOperations().map(op => op.id)).toEqual(before)
+      expect(engine.getWatercolorPerf().wetCells).toBe(wet)
+    } finally { engine.destroy() }
   })
 
   it('keeps physical final dabs identical with preview options enabled or disabled', async () => {
     const tapes = []
     for (const previews of [false, true]) {
-      const engine = await setup('watercolor', previews)
+      const engine = await setup('digitalBrush', previews)
       simulateStrokeStart(engine, 8, 8)
       simulateStrokeMove(engine, 20, 10)
       simulateStrokeMove(engine, 35, 18)

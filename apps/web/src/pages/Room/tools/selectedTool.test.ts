@@ -36,11 +36,11 @@ describe('selectedTool', () => {
 
   it('ignores a passing gesture — the eyedropper does not make the room forget the brush', () => {
     const storage = memoryStorage()
-    saveSelectedTool(storage, 'room1', 'watercolor', 'watercolor')
-    saveSelectedTool(storage, 'room1', 'eyedropper', 'watercolor')
-    saveSelectedTool(storage, 'room1', 'transform', 'watercolor')
-    saveSelectedTool(storage, 'room1', 'annotatePen', 'watercolor')
-    expect(loadSelectedTool(storage, 'room1')?.tool).toBe('watercolor')
+    saveSelectedTool(storage, 'room1', 'marker', 'marker')
+    saveSelectedTool(storage, 'room1', 'eyedropper', 'marker')
+    saveSelectedTool(storage, 'room1', 'transform', 'marker')
+    saveSelectedTool(storage, 'room1', 'annotatePen', 'marker')
+    expect(loadSelectedTool(storage, 'room1')?.tool).toBe('marker')
   })
 
   it('drops a stored name this build does not restore', () => {

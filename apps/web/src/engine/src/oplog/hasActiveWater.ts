@@ -1,7 +1,6 @@
-import type { Operation } from '@grafetto/shared'
+import { glazeMix, isWashStroke, type Operation } from '@grafetto/shared'
 import { WET_DRY_MS } from '../paper/paperWetness'
 import { digitalBrushFromPreset } from '../presets/digitalBrushPresets'
-import { watercolorMixFromPreset } from '../presets/watercolorPresets'
 
 /** Network snapshots store pixels, not ephemeral water or solvent sources.
  * Consume done operations only: undone/revoked donors cannot keep a layer wet. */
@@ -12,10 +11,10 @@ export function hasActiveWater(ops: readonly Operation[], layerId: string, now: 
       active = false
     } else if (!active && op.type === 'stroke' && op.layerId === layerId
       && now - op.timestamp < WET_DRY_MS) {
-      if (op.tool === 'watercolor') active = watercolorMixFromPreset(op.preset).water > 0
-      else if (op.tool === 'digitalBrush') {
+      if (op.tool === 'digitalBrush') {
         try {
-          active = (digitalBrushFromPreset(op.preset).watercolor?.water ?? 0) > 0
+          const mix = glazeMix(op.preset)
+          active = mix ? mix.water !== 0 : (digitalBrushFromPreset(op.preset).watercolor?.water ?? 0) > 0
         } catch {
           // Keep the replay tail while the exact imported brush is unavailable.
           active = true
@@ -33,7 +32,7 @@ export function wetReplayOperationIds(ops: readonly Operation[]): Set<string> {
   for (const op of ops) {
     if (op.type === 'paper_dry') layers.clear()
     else if (op.type === 'layer_clear') layers.delete(op.layerId)
-    else if (op.type === 'stroke' && (op.tool === 'watercolor' || (op.tool === 'digitalBrush' && op.washId))) {
+    else if (op.type === 'stroke' && isWashStroke(op)) {
       let ids = layers.get(op.layerId)
       if (!ids) { ids = new Set(); layers.set(op.layerId, ids) }
       ids.add(op.id)

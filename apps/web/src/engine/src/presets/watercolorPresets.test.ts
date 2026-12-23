@@ -9,30 +9,18 @@
 import { describe, expect, it } from 'vitest'
 import { ribbonWaterDelivery } from '../dabs/ribbonStrokeMath'
 
-import { BRUSH_PEN_HEAD_TAPER, BRUSH_PEN_PRESSURE_SMOOTHING_PX, shapingForBrushPenPreset } from './brushPenPresets'
-import { createTipState, tipFootprint } from '../dabs/tipFootprint'
-import type { DabShapingProfile } from './dabShaping'
-
-import type { Dab } from '@grafetto/shared'
-
 import {
-  WATERCOLOR_PRESET, watercolorWidth, watercolorResponseFromPreset,
-  shapingForWatercolorPreset, applyWatercolorEndTaper, WATERCOLOR_HEAD_TAPER,
-  DEFAULT_WATERCOLOR_RESPONSE, watercolorWaterLoad, watercolorWaterStep, watercolorStandingWater, watercolorBrushRunsDry, watercolorBloomStrength, watercolorPuddleMerge, watercolorSpreadBudget, watercolorFrontSteps, watercolorCarryStrides, WC_CARRY_RATE, WC_CARRY_MAX_STEPS, WC_CARRY_HORIZON,
+  WATERCOLOR_PRESET, watercolorResponseFromPreset,
+  watercolorWaterLoad, watercolorWaterStep, watercolorStandingWater, watercolorBrushRunsDry, watercolorBloomStrength, watercolorPuddleMerge, watercolorSpreadBudget, watercolorFrontSteps, watercolorCarryStrides, WC_CARRY_RATE, WC_CARRY_MAX_STEPS, WC_CARRY_HORIZON,
   watercolorPigmentLoad, watercolorPigmentRun, watercolorPigmentRate, watercolorWaterEffects, watercolorPigmentEffects,
   watercolorWaterClock, watercolorPaperDrained,
-  watercolorTravelRadius, watercolorSpreadRadius, watercolorNibFromPreset,
-  watercolorPresetString, watercolorMixFromPreset, WATERCOLOR_MIX_BY_PRESET,
-  WATERCOLOR_MIX_DEFAULT, applyWatercolorPooling, watercolorPigmentFromPreset,
+  watercolorTravelRadius, watercolorSpreadRadius,
+  watercolorPresetString, watercolorMixFromPreset,
+  WATERCOLOR_MIX_DEFAULT, watercolorPigmentFromPreset,
   watercolorWashSignature, watercolorStartExcess, watercolorPuddleDepth, WC_FILM_STAND,
 } from './watercolorPresets'
 import { watercolorPigmentByCode, WATERCOLOR_PIGMENTS, DEFAULT_WATERCOLOR_PIGMENT } from './watercolorPigments'
-import { brushPenWidth } from './brushPenPresets'
 import { ribbonProfileFor } from '../dabs/ribbonProfile'
-
-function dabAt(x: number, y: number, size = 30): Dab {
-  return { x, y, pressure: 0.5, tiltX: 0, tiltY: 0, size, aspectRatio: 1, angle: 0, opacity: 1, t: 0 }
-}
 
 describe('watercolor preset (#468, ADR 011 §5)', () => {
   it('is transparent, not covering — the whole material in one number', () => {
@@ -156,151 +144,6 @@ describe('standing water (#536, ADR 011 §17.21)', () => {
   it('keeps everything on paper that is already wet, whatever the retention', () => {
     expect(watercolorStandingWater(1, 0.15, 1, 1)).toBeCloseTo(1, 9)
     expect(watercolorStandingWater(1, 0.15, 0, 1)).toBeCloseTo(0.15, 9)
-  })
-})
-
-describe('watercolor pressure → width', () => {
-  it('never goes below its own width floor, however light the touch', () => {
-    // A loaded round brush keeps a belly in contact with the paper; it cannot
-    // be coaxed to a hairline the way a stiff nib can.
-    expect(watercolorWidth(0, 'normal')).toBeCloseTo(0.32, 5)
-    expect(watercolorWidth(0, 'soft')).toBeCloseTo(0.32, 5)
-    expect(watercolorWidth(0, 'firm')).toBeCloseTo(0.32, 5)
-  })
-
-  it('reaches full nominal width at full pressure', () => {
-    for (const r of ['soft', 'normal', 'firm'] as const) {
-      expect(watercolorWidth(1, r)).toBeCloseTo(1, 5)
-    }
-  })
-
-  it('is monotone in pressure', () => {
-    for (const r of ['soft', 'normal', 'firm'] as const) {
-      let prev = -Infinity
-      for (let i = 0; i <= 40; i++) {
-        const w = watercolorWidth(i / 40, r)
-        expect(w).toBeGreaterThanOrEqual(prev)
-        prev = w
-      }
-    }
-  })
-
-  it('starts wider than the brush pen at every pressure below full', () => {
-    // The two share a curve and differ only in floor (0.32 against 0.15), which
-    // is the one thing that makes a brush a brush rather than a nib. If a
-    // refactor ever collapses the two, this is what catches it.
-    for (let i = 0; i < 40; i++) {
-      const p = i / 40
-      expect(watercolorWidth(p, 'normal')).toBeGreaterThan(brushPenWidth(p, 'normal'))
-    }
-  })
-
-  it('opens up earlier on soft than on firm through the middle of the range', () => {
-    expect(watercolorWidth(0.35, 'soft')).toBeGreaterThan(watercolorWidth(0.35, 'firm'))
-  })
-})
-
-describe('watercolor preset slot carries the pressure response', () => {
-  it('round-trips a valid response', () => {
-    expect(watercolorResponseFromPreset('firm')).toBe('firm')
-    expect(watercolorResponseFromPreset('soft')).toBe('soft')
-  })
-
-  it('falls back to the default for a missing or unrecognized token', () => {
-    // Same defensive default markerNibFromPreset takes: an operation recorded
-    // by an older or misbehaving client must still replay, not throw.
-    expect(watercolorResponseFromPreset(undefined)).toBe(DEFAULT_WATERCOLOR_RESPONSE)
-    expect(watercolorResponseFromPreset('2B')).toBe(DEFAULT_WATERCOLOR_RESPONSE)
-    expect(watercolorResponseFromPreset('')).toBe(DEFAULT_WATERCOLOR_RESPONSE)
-  })
-})
-
-describe('watercolor dab shaping', () => {
-  it('smooths pressure over a distance, and less than the brush pen does', () => {
-    // #482 corrected this test along with the thing it tested. It used to
-    // assert `pressureSmoothing > 0.35` under the title "smooths harder than
-    // the brush pen" — but that knob was a per-sample one-pole weight, and the
-    // filter is `y += (u - y) * k`, so a bigger k follows the input *more*
-    // closely. The assertion and its own title said opposite things, and the
-    // number satisfied the one nobody meant.
-    //
-    // Both halves are now the same units as everything else: a distance, where
-    // larger really does mean steadier. The value is the old one converted, not
-    // retuned, so what the tool feels like is unchanged and only the claim
-    // about it is honest — see WATERCOLOR_PRESSURE_SMOOTHING_PX.
-    const px = shapingForWatercolorPreset('normal').pressureSmoothingPx
-    expect(px).toBeDefined()
-    expect(px!).toBeLessThan(BRUSH_PEN_PRESSURE_SMOOTHING_PX)
-    // And it is a real filter, not an accidental zero.
-    expect(px!).toBeGreaterThan(1)
-  })
-
-  it('broadens with tilt but never enough to compete with pressure', () => {
-    const { aspect, size } = shapingForWatercolorPreset('normal')
-    // #489: aspect takes pressure now; the round nib ignores it, and that it
-    // ignores it is part of what this asserts — a round brush broadens by being
-    // laid over, not by being pressed.
-    expect(aspect(0, 0.5)).toBeCloseTo(1, 5)
-    expect(aspect(0, 1)).toBeCloseTo(aspect(0, 0.05), 9)
-    const fullTilt = aspect(1, 0.5)
-    expect(fullTilt).toBeGreaterThan(1)
-    // The whole tilt range must move the footprint less than pressure does, or
-    // the tool turns into a charcoal stick. Pressure spans 0.32 → 1.0, i.e. a
-    // factor of ~3.1; tilt must stay well under that. (size takes tiltNorm as
-    // its second argument since #305; this profile ignores it.)
-    expect(fullTilt).toBeLessThan(size(1, 0) / size(0, 0))
-  })
-})
-
-describe('watercolor tapers', () => {
-  it('lands rather than arrives at a point', () => {
-    // The brush pen's head starts at 0.35 of full width. A loaded brush puts
-    // its belly down more or less at once, so this must be far shallower.
-    // #482: profile data now, applied inside tipFootprint rather than as a
-    // post-pass over already-made dabs.
-    expect(WATERCOLOR_HEAD_TAPER.startScale).toBeGreaterThan(0.6)
-    expect(WATERCOLOR_HEAD_TAPER.lengthPx).toBeLessThan(BRUSH_PEN_HEAD_TAPER.lengthPx)
-  })
-
-  it('ramps back to full width over its own length, and does not restart', () => {
-    // A stroke arrives in batches whose boundaries are an artefact of pointer
-    // event timing. The taper used to need `arcLenBefore` threaded through it
-    // by PencilEngine to survive one; the arc is stroke state now, so there is
-    // nothing left to forget to pass.
-    const shaping = shapingForWatercolorPreset('normal')
-    const state = createTipState()
-    const at = (ds: number) => tipFootprint(shaping, {
-      x: 0, y: 0, pressure: 0.8, tiltX: 0, tiltY: 0, baseSize: 30,
-      pathAngle: 0, ds, speed: 0, cameraAngle: 0,
-    }, state).size
-
-    const head = at(0)
-    const past = (at(20), at(20))   // two batches, both well past the taper
-    expect(head).toBeLessThan(past)
-    expect(head / past).toBeCloseTo(WATERCOLOR_HEAD_TAPER.startScale, 5)
-  })
-
-  it('leaves a stroke that ends slowly almost untouched', () => {
-    const dabs = [dabAt(0, 0), dabAt(2, 0), dabAt(4, 0)]
-    applyWatercolorEndTaper(dabs, 0)
-    expect(dabs[dabs.length - 1].size / 30).toBeGreaterThan(0.85)
-  })
-
-  it('narrows a fast flick more than a slow lift, but never to a point', () => {
-    const slow = [dabAt(0, 0), dabAt(6, 0), dabAt(12, 0)]
-    const fast = [dabAt(0, 0), dabAt(6, 0), dabAt(12, 0)]
-    applyWatercolorEndTaper(slow, 0.2)
-    applyWatercolorEndTaper(fast, 4)
-    const slowTip = slow[slow.length - 1].size
-    const fastTip = fast[fast.length - 1].size
-    expect(fastTip).toBeLessThan(slowTip)
-    // ADR 011 §5: a wet brush drags a damp streak, it does not end in a
-    // calligraphic point the way the brush pen's 0.75 depth does.
-    expect(fastTip / 30).toBeGreaterThan(0.5)
-  })
-
-  it('is a no-op on an empty batch', () => {
-    expect(() => applyWatercolorEndTaper([], 2)).not.toThrow()
   })
 })
 
@@ -467,18 +310,7 @@ describe('water and pigment as two quantities (#468 v4, ADR 011 §4)', () => {
     expect(watercolorPigmentEffects(0.02).strength).toBeGreaterThan(0)
   })
 
-  it('gives the three named mixes genuinely different characters', () => {
-    const { dry, damp, wet } = WATERCOLOR_MIX_BY_PRESET
-    // Dry brush is the corner one slider could never reach: little water *and*
-    // much pigment at the same time.
-    expect(dry.water).toBeLessThan(0.3)
-    expect(dry.pigment).toBeGreaterThan(0.8)
-    // Wet is the opposite corner, not simply "more of the same".
-    expect(wet.water).toBeGreaterThan(0.85)
-    expect(wet.pigment).toBeLessThan(dry.pigment)
-    expect(damp.water).toBeGreaterThan(dry.water)
-    expect(damp.water).toBeLessThan(wet.water)
-  })
+
 })
 
 describe('the mix rides the preset string (#468 v4)', () => {
@@ -490,14 +322,6 @@ describe('the mix rides the preset string (#468 v4)', () => {
     expect(back.pigment).toBeCloseTo(0.78, 2)
   })
 
-  it('still reads a stroke recorded before the mix existed', () => {
-    // The Operation Log is permanent: every watercolor stroke drawn under v1-v3
-    // carries a bare response token and must keep replaying.
-    expect(watercolorResponseFromPreset('normal')).toBe('normal')
-    expect(watercolorMixFromPreset('normal')).toEqual(WATERCOLOR_MIX_DEFAULT)
-    expect(watercolorMixFromPreset(undefined)).toEqual(WATERCOLOR_MIX_DEFAULT)
-  })
-
   it('falls back rather than throwing on a malformed string', () => {
     expect(watercolorMixFromPreset('normal:abc:12')).toEqual(WATERCOLOR_MIX_DEFAULT)
     expect(watercolorMixFromPreset(':::')).toEqual(WATERCOLOR_MIX_DEFAULT)
@@ -507,37 +331,6 @@ describe('the mix rides the preset string (#468 v4)', () => {
     const wild = watercolorMixFromPreset('normal:400:-70')
     expect(wild.water).toBe(1)
     expect(wild.pigment).toBe(0)
-  })
-})
-
-describe('pooling at the end of a wet stroke (#468 v4, ADR 011 §4.3)', () => {
-  const tail = (): Dab[] => [dabAt(0, 0), dabAt(10, 0), dabAt(20, 0)]
-
-  it('leaves a puddle when a wet brush is lifted slowly', () => {
-    const dabs = tail()
-    applyWatercolorPooling(dabs, 0, 0.95)
-    expect(dabs.length).toBeGreaterThan(3)
-    // The repeats sit exactly where the brush stopped — a puddle is more paint
-    // in one place, not a wider mark.
-    const last = dabs[dabs.length - 1]
-    expect(last.x).toBe(20)
-    expect(last.y).toBe(0)
-  })
-
-  it('leaves none on a quick flick, however wet', () => {
-    const dabs = tail()
-    applyWatercolorPooling(dabs, 4, 0.95)
-    expect(dabs).toHaveLength(3)
-  })
-
-  it('leaves none from a dry brush, however slowly it is lifted', () => {
-    const dabs = tail()
-    applyWatercolorPooling(dabs, 0, 0.15)
-    expect(dabs).toHaveLength(3)
-  })
-
-  it('is a no-op on an empty batch', () => {
-    expect(() => applyWatercolorPooling([], 0, 1)).not.toThrow()
   })
 })
 
@@ -725,163 +518,6 @@ describe('watercolorTravelRadius / watercolorSpreadRadius (#489)', () => {
   })
 })
 
-// ─── #489: the flat nib ─────────────────────────────────────────────────────
-
-describe('watercolor flat nib (#489)', () => {
-  const flat = (angle = 0) => shapingForWatercolorPreset(
-    watercolorPresetString('normal', WATERCOLOR_MIX_DEFAULT, undefined, 'chisel'),
-    { angle, anchor: 'canvas' },
-  )
-
-  it('keeps the broad edge at the nominal size whatever the pressure', () => {
-    // The rule #336 settled for the marker: the number in the toolbar is the
-    // width of the mark the flat side lays down. Here it has to hold across the
-    // whole pressure range, because pressure moves the proportions rather than
-    // the scale — which is the entire difference between a flat brush and a
-    // felt chisel.
-    const { size, aspect } = flat()
-    for (const p of [0.05, 0.2, 0.5, 0.8, 1]) {
-      expect(size(p, 0) * aspect(0, p)).toBeCloseTo(1, 9)
-    }
-  })
-
-  it('gets thicker and less elongated as it is pressed — never round', () => {
-    const { size, aspect } = flat()
-    const light = size(0.05, 0)
-    const heavy = size(1, 0)
-    expect(heavy).toBeGreaterThan(light * 2)
-    expect(aspect(0, 0.05)).toBeGreaterThan(aspect(0, 1))
-    // A flat that reaches 1:1 has stopped being a flat — and this bound used to
-    // say 1.5, which is not that standard applied but a gesture at it. The first
-    // pass shipped 1.85 under a firm hand, passed here, and Ilya's verdict on
-    // seeing it was "явно видно квадраты". At the pressures a hand actually
-    // uses it has to stay unmistakably longer than it is wide, or picking a
-    // flat buys nothing over the round brush beside it.
-    expect(aspect(0, 1)).toBeGreaterThan(2.2)
-    expect(aspect(0, 0.6)).toBeGreaterThan(2.8)
-  })
-
-  it('ignores tilt, unlike the round nib it shares a tool with', () => {
-    const { aspect } = flat()
-    expect(aspect(1, 0.5)).toBeCloseTo(aspect(0, 0.5), 9)
-    // And the round one does not, which is what makes this a difference in the
-    // nib rather than a difference in the tool.
-    const round = shapingForWatercolorPreset('normal')
-    expect(round.aspect(1, 0.5)).toBeGreaterThan(round.aspect(0, 0.5))
-  })
-
-  it('holds the angle it is given, in the frame it is given', () => {
-    const OFF = 0.7
-    const { angle } = flat(OFF)
-    // canvas anchor: neither tilt, nor travel, nor the camera turns it.
-    expect(angle(0, 0, 0, 0, 0)).toBeCloseTo(OFF, 9)
-    expect(angle(80, 60, 40, 2.1, 1.3)).toBeCloseTo(OFF, 9)
-  })
-})
-
-describe('watercolor nib rides the preset string (#489)', () => {
-  it('round-trips through the string', () => {
-    for (const nib of ['round', 'chisel', 'flex'] as const) {
-      const s = watercolorPresetString('firm', { water: 0.4, pigment: 0.6 }, 'PB29', nib)
-      expect(watercolorNibFromPreset(s)).toBe(nib)
-      // ...without disturbing the four fields that were already there.
-      expect(watercolorResponseFromPreset(s)).toBe('firm')
-      expect(watercolorMixFromPreset(s).water).toBeCloseTo(0.4, 6)
-      expect(watercolorPigmentFromPreset(s)).toBe('PB29')
-    }
-  })
-
-  it('every string recorded before #489 is a round brush, not a malformed one', () => {
-    expect(watercolorNibFromPreset('normal')).toBe('round')                    // v1
-    expect(watercolorNibFromPreset('normal:60:40')).toBe('round')              // v4
-    expect(watercolorNibFromPreset('normal:60:40:PB29')).toBe('round')         // v5
-    expect(watercolorNibFromPreset(undefined)).toBe('round')
-    expect(watercolorNibFromPreset('normal:60:40:PB29:nonsense')).toBe('round')
-  })
-
-  it('and an old string still shapes the round nib exactly as it did', () => {
-    const before = shapingForWatercolorPreset('normal:60:40:PB29')
-    const after = shapingForWatercolorPreset(
-      watercolorPresetString('normal', { water: 0.6, pigment: 0.4 }, 'PB29', 'round'),
-    )
-    for (const p of [0.1, 0.5, 1]) {
-      expect(after.size(p, 0)).toBeCloseTo(before.size(p, 0), 9)
-      expect(after.aspect(0.5, p)).toBeCloseTo(before.aspect(0.5, p), 9)
-    }
-  })
-})
-
-// ─── #489: the flexible round nib ───────────────────────────────────────────
-
-describe('watercolor flex nib (#489)', () => {
-  const flexPreset = watercolorPresetString('normal', WATERCOLOR_MIX_DEFAULT, undefined, 'flex')
-
-  it('is the round nib plus a bend, not a separate brush', () => {
-    const flex = shapingForWatercolorPreset(flexPreset)
-    const round = shapingForWatercolorPreset('normal')
-    expect(flex.tipBend).toBeDefined()
-    expect(round.tipBend).toBeUndefined()
-    // Width response, tilt ovality and head taper are the round brush's own.
-    for (const p of [0.1, 0.5, 1]) expect(flex.size(p, 0)).toBeCloseTo(round.size(p, 0), 9)
-    expect(flex.aspect(0.8, 0.5)).toBeCloseTo(round.aspect(0.8, 0.5), 9)
-    expect(flex.headTaper).toBe(round.headTaper)
-  })
-
-  // Driven through tipFootprint rather than asserted on the profile: bending is
-  // stroke state, so "does it bend" is only answerable by dragging it.
-  const dragShaping = (shaping: DabShapingProfile, steps: number, dsPx: number, speed: number) => {
-    const state = createTipState()
-    let x = 0
-    let out = tipFootprint(shaping, {
-      x, y: 0, pressure: 0.8, tiltX: 0, tiltY: 0, baseSize: 30,
-      pathAngle: 0, ds: 0, speed, cameraAngle: 0,
-    }, state)
-    for (let i = 0; i < steps; i++) {
-      x += dsPx
-      out = tipFootprint(shaping, {
-        x, y: 0, pressure: 0.8, tiltX: 0, tiltY: 0, baseSize: 30,
-        pathAngle: 0, ds: dsPx, speed, cameraAngle: 0,
-      }, state)
-    }
-    return { footprint: out, x }
-  }
-  const drag = (presetName: string, steps: number, dsPx: number, speed: number) =>
-    dragShaping(shapingForWatercolorPreset(presetName), steps, dsPx, speed)
-
-  it('starts round and elongates as it is dragged', () => {
-    const first = drag(flexPreset, 0, 0, 1)
-    const dragged = drag(flexPreset, 30, 4, 1)
-    // Touchdown: nothing has dragged it yet, so it is the round brush's own
-    // shape — which is what makes the hover cursor and the first dab agree.
-    expect(first.footprint.aspectRatio).toBeCloseTo(1, 6)
-    expect(dragged.footprint.aspectRatio).toBeGreaterThan(1.5)
-  })
-
-  it('bends further than the pen it borrows the mechanism from', () => {
-    // The claim is relative, so it is measured relatively — against the brush
-    // pen itself, dragged identically. The absolute number is a first pass and
-    // will move; that a loaded sable is more compliant than a nib built to
-    // spring back should not.
-    const wet = dragShaping(shapingForWatercolorPreset(flexPreset), 40, 4, 1).footprint.aspectRatio
-    const pen = dragShaping(shapingForBrushPenPreset('normal'), 40, 4, 1).footprint.aspectRatio
-    expect(wet).toBeGreaterThan(pen)
-    // And the round nib does not bend at all, which is what makes this a
-    // property of the nib rather than of the tool.
-    expect(drag('normal', 40, 4, 1).footprint.aspectRatio).toBeCloseTo(1, 6)
-  })
-
-  it('drags its load behind the hand, and only at speed', () => {
-    const fast = drag(flexPreset, 40, 4, 3)
-    const slow = drag(flexPreset, 40, 4, 0.2)
-    // The contact patch sits behind the point on the path...
-    expect(fast.footprint.x).toBeLessThan(fast.x)
-    // ...by more when the hand is moving faster, and by nothing when it is
-    // barely moving: slow careful work should land under the brush.
-    expect(fast.x - fast.footprint.x).toBeGreaterThan(slow.x - slow.footprint.x)
-    expect(slow.x - slow.footprint.x).toBeCloseTo(0, 6)
-  })
-})
-
 describe('what keeps a wash open (#536)', () => {
   const blue: [number, number, number] = [0.1, 0.2, 0.7]
 
@@ -893,14 +529,6 @@ describe('what keeps a wash open (#536)', () => {
     const water = watercolorPresetString('normal', { water: 0.95, pigment: 0 }, 'PB29')
     const paint = watercolorPresetString('normal', { water: 0.5, pigment: 0.8 }, 'PB29')
     expect(watercolorWashSignature(water, blue)).toBe(watercolorWashSignature(paint, blue))
-  })
-
-  it('survives changing brush and pressure feel', () => {
-    // Swapping brushes mid-wash is ordinary. Neither the nib nor how the stylus
-    // is read says anything about what is lying on the paper.
-    const round = watercolorPresetString('soft', WATERCOLOR_MIX_DEFAULT, 'PB29', 'round')
-    const flat = watercolorPresetString('firm', WATERCOLOR_MIX_DEFAULT, 'PB29', 'chisel')
-    expect(watercolorWashSignature(round, blue)).toBe(watercolorWashSignature(flat, blue))
   })
 
   it('continues across a different paint or a different colour (#536, §17.19)', () => {
@@ -1080,7 +708,7 @@ describe('the deposit has to fit in the buffer it is written to (#536)', () => {
     2 * ribbonProfileFor('watercolor', preset, 0).depositPerRadius
 
   it('leaves room for several glazes on top of the first', () => {
-    for (const preset of ['normal:55:60:PB29:round', 'normal:92:42:PB29:round', 'normal:18:88:PB29:round']) {
+    for (const preset of ['normal:55:60:PB29', 'normal:92:42:PB29', 'normal:18:88:PB29']) {
       // Comfortably inside the buffer…
       expect(singlePass(preset)).toBeLessThan(0.7)
       // …and not so far inside that a pass writes nothing a later one can add
@@ -1094,8 +722,8 @@ describe('the deposit has to fit in the buffer it is written to (#536)', () => {
     // rather than scaling the deposit itself, which is what keeps this true at
     // both ends of the slider. If that ever moves back onto the dose, this is
     // the test that says so.
-    const weak = ribbonProfileFor('watercolor', 'normal:55:5:PB29:round', 0)
-    const strong = ribbonProfileFor('watercolor', 'normal:55:100:PB29:round', 0)
+    const weak = ribbonProfileFor('watercolor', 'normal:55:5:PB29', 0)
+    const strong = ribbonProfileFor('watercolor', 'normal:55:100:PB29', 0)
     expect(strong.depositPerRadius).toBe(weak.depositPerRadius)
     expect(strong.pigmentStrength).toBeGreaterThan(weak.pigmentStrength)
   })
@@ -1105,8 +733,8 @@ describe('the deposit has to fit in the buffer it is written to (#536)', () => {
     // density off the deposit, so moving either alone changes the tool’s tone
     // rather than its behaviour. A pass has to reach the saturation point and
     // then some, or the curve is flat everywhere the tool is used.
-    const profile = ribbonProfileFor('watercolor', 'normal:55:60:PB29:round', 0)
-    expect(singlePass('normal:55:60:PB29:round')).toBeGreaterThan(profile.saturateInk)
+    const profile = ribbonProfileFor('watercolor', 'normal:55:60:PB29', 0)
+    expect(singlePass('normal:55:60:PB29')).toBeGreaterThan(profile.saturateInk)
   })
 })
 

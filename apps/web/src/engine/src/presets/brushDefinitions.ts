@@ -7,15 +7,12 @@ import { digitalBrushFromPreset, digitalBrushPressureFromPreset } from './digita
 import { LINER_PRESET } from './linerPresets'
 import { markerNibFromPreset } from './markerPresets'
 import { resolvePencilPreset } from './pencilPresets'
-import { WATERCOLOR_PRESET } from './watercolorPresets'
 
 const MARKER_BULLET = Object.freeze({ opacity: 0.45, hardness: 0.78, sizeMultiplier: 1 })
 const MARKER_CHISEL = Object.freeze({ opacity: 0.36, hardness: 0.68, sizeMultiplier: 1 })
 const cached = new Map<string, BrushDefinition>()
 
-/** UI/old-log adapter only. Model execution consumes the same definition for
- * built-ins and imports. Keep historical tools/tokens readable, including
- * watercolor, even while a model is not offered for new drawing. */
+/** Resolve the recorded tool and preset to its executable definition. */
 export function brushDefinitionForTool(tool: ToolType, preset = ''): BrushDefinition {
   if (tool !== 'digitalBrush') preset = baseNativePreset(preset)
   const key = JSON.stringify([tool, preset]), previous = cached.get(key)
@@ -37,7 +34,6 @@ function resolveDefinition(tool: ToolType, preset: string): BrushDefinition {
   const deposit = tool === 'liner' ? LINER_PRESET
     : tool === 'marker' ? markerNibFromPreset(preset) === 'chisel' ? MARKER_CHISEL : MARKER_BULLET
     : tool === 'brushPen' ? BRUSH_PEN_PRESET
-    : tool === 'watercolor' ? WATERCOLOR_PRESET
     : tool === 'charcoal' ? charcoalPresetFor(preset)
     : resolvePencilPreset(preset)
   return Object.freeze({ format: BRUSH_DEFINITION_FORMAT, id: `grafetto:${tool}:${preset}`, version: 1,

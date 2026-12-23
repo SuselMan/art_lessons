@@ -3,7 +3,7 @@ import { createTestEngine, dab, makeLayerAdd, makeStroke, pointerSample } from '
 import { RibbonStrokeScratch } from './src/buffers/RibbonStrokeScratch'
 import { AccumulationBuffer } from './src/buffers/AccumulationBuffer'
 import { ribbonProfileFor } from './src/dabs/ribbonProfile'
-import { presetForTool } from './src/presets/resolvePreset'
+import { WATERCOLOR_PRESET } from './src/presets/watercolorPresets'
 import { DIGITAL_BRUSHES, digitalBrushPreset } from './src/presets/digitalBrushPresets'
 import { installBrushLibrary } from './src/presets/importedBrushes'
 
@@ -19,7 +19,7 @@ function suspendedHalfResolution() {
   scratch.diffusePending = true
   const bounds = { minX: 100, minY: 100, maxX: 1500, maxY: 1500 }
   vi.spyOn(engine as unknown as { _resolveWithinSheet: typeof engine['_resolveWithinSheet'] }, '_resolveWithinSheet').mockReturnValue([{ buffer: tile, originX: 0, originY: 0, contentRect: null }])
-  scratch.noteFinish({ target, preset: presetForTool('watercolor', 'normal:100:100:PB29:round'), profile: ribbonProfileFor('watercolor', 'normal:100:100:PB29:round'), color: [0.3, 0.2, 0.7], opacity: 1, bounds, fieldSeed: [0, 0], landedWet: 0, wetPeak: 0, radiusPx: 80, dwellMs: 0 })
+  scratch.noteFinish({ target, preset: WATERCOLOR_PRESET, profile: ribbonProfileFor('watercolor', 'normal:100:100:PB29:round'), color: [0.3, 0.2, 0.7], opacity: 1, bounds, fieldSeed: [0, 0], landedWet: 0, wetPeak: 0, radiusPx: 80, dwellMs: 0 })
   const acquire = vi.spyOn(pool, 'acquire'), released = vi.spyOn(pool, 'release')
   engine['_finishRibbonStroke'](scratch, false, false, true)
   const resident = new Set(Object.values(scratch.peek(tile)!))
@@ -85,7 +85,7 @@ it('keeps clear stamped water without settling until pigment enters the wash', (
   const prepare = vi.spyOn(engine['_settlePlan'], 'prepare')
   try {
     source.stampWatercolor = {
-      material: { version: 1, water: 0.6, pigment: 0 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
+      material: { version: 5, water: 0.6, pigment: 0 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
     }
     engine['_finishStampWatercolor'](source, true, false, 'wash')
     const scratch = engine['_replayRibbonChunks'].get('wash')!.scratch
@@ -94,7 +94,7 @@ it('keeps clear stamped water without settling until pigment enters the wash', (
     expect(engine['_washReveals'].size).toBe(0)
 
     source.stampWatercolor = {
-      material: { version: 1, water: 0.6, pigment: 1 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
+      material: { version: 5, water: 0.6, pigment: 1 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
     }
     engine['_finishStampWatercolor'](source, true, false, 'wash')
     expect(prepare).toHaveBeenCalledOnce()
@@ -118,7 +118,7 @@ it('uses the pre-stroke pixels and only the solvent load for a stamped settle', 
   const source = new RibbonStrokeScratch(pool, false, false)
   const stamp = source.getOrCreate(buffer)
   source.stampWatercolor = {
-    material: { version: 1, water: 0.6, pigment: 1 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
+    material: { version: 5, water: 0.6, pigment: 1 }, target, bounds, color: [0.2, 0.4, 0.6], radius: 40, opacity: 1,
   }
   const liveCopy = vi.spyOn(buffer, 'copyTo')
   const originalCopy = vi.spyOn(stamp.original, 'copyTo')
@@ -152,7 +152,7 @@ it('uses the pre-stroke pixels and only the solvent load for a stamped settle', 
 it('slices a peer stamped settle and waits for it when rebuilding on redo', async () => {
   const descriptor = {
     ...DIGITAL_BRUSHES[0], id: 'imported-ac8051', version: 1,
-    watercolor: { version: 1 as const, water: 0.6, pigment: 1 },
+    watercolor: { version: 5 as const, water: 0.6, pigment: 1 },
   }
   installBrushLibrary({
     schemaVersion: 1, assets: [], skipped: [],
@@ -278,7 +278,7 @@ it('slices a peer stamped settle and waits for it when rebuilding on redo', asyn
 it('keeps the previous wash available until a stamped gesture records its final chunk', async () => {
   const descriptor = {
     ...DIGITAL_BRUSHES[0], id: 'imported-ac8052', version: 1,
-    watercolor: { version: 1 as const, water: 0.6, pigment: 1 },
+    watercolor: { version: 5 as const, water: 0.6, pigment: 1 },
   }
   installBrushLibrary({
     schemaVersion: 1, assets: [], skipped: [],

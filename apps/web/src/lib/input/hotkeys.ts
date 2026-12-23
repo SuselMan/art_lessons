@@ -108,10 +108,6 @@ export const HOTKEY_ACTIONS: readonly HotkeyActionDef[] = [
   // B for brush — the letter the tool is named after, and free (see the list
   // above: A/C/E/G/H/I/L/M/R/S/T/U/Z were taken, B was not).
   { id: 'toggleBrushPen', category: 'tools', labelKey: 'hotkey.toggleBrushPen', default: { code: 'KeyB', mod: false, shift: false } },
-  // #468 — W for watercolor. B was already spent on the brush pen, and of what
-  // is still free (D/F/J/K/N/O/P/Q/V/W/X/Y) it is the only letter the tool is
-  // actually named after in either language the app ships.
-  { id: 'toggleWatercolor', category: 'tools', labelKey: 'hotkey.toggleWatercolor', default: { code: 'KeyW', mod: false, shift: false } },
   // #547 — D for the digital brush. B is the brush pen's and the obvious letter
   // is therefore gone; D is the initial of the half of the name that
   // distinguishes it ("digital"/"цифровая") in both languages the app ships,

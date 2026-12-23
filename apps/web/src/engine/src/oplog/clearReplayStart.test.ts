@@ -66,8 +66,8 @@ describe('clearReplayStart', () => {
     expect(start(log)).toBe(1)
   })
   it('leaves watercolour and structural/material operations on the full replay path', () => {
-    expect(start(journal([stroke('old', { tool: 'watercolor' }), clear]))).toBe(0)
-    expect(start(journal([stroke('old'), clear, stroke('new', { tool: 'watercolor' })]))).toBe(0)
+    expect(start(journal([stroke('old', { preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31', washId: 'wet' }), clear]))).toBe(0)
+    expect(start(journal([stroke('old'), clear, stroke('new', { preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31', washId: 'wet' })]))).toBe(0)
     const duplicate: Operation = { id: 'copy', type: 'layer_duplicate', userId: 'alice', layerId: 'ink', sourceId: 'other', timestamp: 0, name: 'copy', index: 0, parentId: null, sourceOpacity: 1, sourceVisible: true }
     expect(start(journal([duplicate, stroke('old'), clear]))).toBe(0)
   })

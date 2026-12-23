@@ -1,3 +1,4 @@
+import { glazePreset } from '../../engine/testing/glazeFixture'
 import { expect, it, vi } from 'vitest'
 import type { Operation, OperationUndoOperation, OperationRedoOperation } from '@grafetto/shared'
 
@@ -58,7 +59,7 @@ it.each([
   engine.setBaseLayers(['L'])
   const wc = (x: number, seq: number): Operation => ({
     ...makeStroke('A', 'L', [dab(x, 4, { size: 2, opacity: 0.5 })]),
-    tool: 'watercolor', preset: 'normal:100:60:PB29:round', strokeId: 'gesture-' + seq, seq,
+    tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 'gesture-' + seq, seq,
   })
   const before = wc(2, 1), after = wc(6, 3)
   const clear: Operation = { id: 'clear2', type: 'layer_clear', layerId: 'L', userId: 'A', timestamp: 2, seq: 2 }
@@ -94,9 +95,9 @@ it.each([
 it('drains the real confirmed stream before requesting first snapshot at the advanced watermark', async () => {
   const engine = createTestEngine({ userId: 'reader' }, { width: 8, height: 8 }).engine
   engine.setBaseLayers(['L'])
-  const before: Operation = { ...makeStroke('A', 'L', [dab(2, 4)]), tool: 'watercolor', strokeId: 'before', seq: 1 }
+  const before: Operation = { ...makeStroke('A', 'L', [dab(2, 4)]), tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 'before', seq: 1 }
   const clear: Operation = { id: 'clear2', type: 'layer_clear', layerId: 'L', userId: 'A', timestamp: 2, seq: 2 }
-  const after: Operation = { ...makeStroke('A', 'L', [dab(6, 4)]), tool: 'watercolor', strokeId: 'after', seq: 3 }
+  const after: Operation = { ...makeStroke('A', 'L', [dab(6, 4)]), tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 'after', seq: 3 }
   const undo: OperationUndoOperation = { id: 'peerUndo4', type: 'operation_undo', userId: 'A', timestamp: 4, targetOpId: clear.id }
   const latestKnownSeqRef = { current: 3 }, lastConfirmedSeqRef = { current: 3 }
   const replayGate = createReplayGate<{ seq: number; operation: Operation }>()

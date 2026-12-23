@@ -314,7 +314,7 @@ export type BrushCategory = 'line' | 'paint' | 'wet' | 'soft' | 'texture' | 'sca
  *    over. See digitalBrushMixer. */
 export type BrushModel = 'ribbon' | 'stamp' | 'mixer'
 
-export type StampedWatercolorVersion = 1 | 2 | 3 | 4 | 5
+export type StampedWatercolorVersion = 5
 
 export interface BrushDescriptor {
   /** Solvent deposited from the finished stamp mask, plus the pigment load. */
@@ -804,7 +804,7 @@ function isBrushLibraryWithMaskContext(value:unknown,limits:{maxBytes?:number;ma
     if (d.watercolor !== undefined) {
       const material = d.watercolor
       if (maskRoot !== undefined || !record(material) || Object.keys(material).length !== 3
-        || (material.version !== 1 && material.version !== 2 && material.version !== 3 && material.version !== 4 && material.version !== 5) || !numberIn(material.water, 0.01, 1) || !numberIn(material.pigment, 0.01, 1)
+        || material.version !== 5 || !numberIn(material.water, 0.01, 1) || !numberIn(material.pigment, 0.01, 1)
         || d.model !== 'stamp' || !record(d.tip) || d.tip.kind !== 'bitmap' || d.tip.animation !== undefined
         || d.tip.color !== undefined || !record(d.behavior) || d.behavior.dual !== undefined || d.behavior.erase
         || !record(d.behavior.rendering) || d.behavior.rendering.accumulation !== 'alphaDarken'

@@ -1,5 +1,5 @@
 import { annotationRejection } from './annotationPolicy.js'
-import { needsReview } from '@grafetto/shared'
+import { GLAZE_ID, glazeMix, needsReview } from '@grafetto/shared'
 import type { StructuralBoard } from './structuralLog.js'
 import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
@@ -68,6 +68,14 @@ export interface GateLesson {
 export function operationRejectReason(
   record: GateBoard, lesson: GateLesson, userId: string, op: Operation,
 ): RejectReason | null {
+  // An old tab or an offline queue must not add strokes no client can replay.
+  if (op.type === 'stroke') {
+    if ((op.tool as string) === 'watercolor') return 'invalid_operation'
+    if (op.tool === 'digitalBrush' && typeof op.preset === 'string') {
+      if (op.preset.startsWith('brush:imported-7b6dfbc3f7cd44270cf59757@')
+        || (op.preset.startsWith(`brush:${GLAZE_ID}@`) && !glazeMix(op.preset))) return 'invalid_operation'
+    }
+  }
   if (!hasValidRecordedPenOperation(op) || !hasValidBrushRandomContext(op) || !hasValidBrushSourceContext(op) || !hasValidStrokeEndSample(op)) return 'invalid_operation'
   // (#176) Who is asking, whether the lesson is closed or frozen — the
   // lesson's; what the operation targets and whether that is locked or gone

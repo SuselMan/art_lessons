@@ -3,8 +3,8 @@ import { shapingForTool } from '../presets/dabShaping'
 import { PRESSURE_RESPONSES } from '../presets/brushPenPresets'
 import { createTipState, maxNibReach, tipFootprint } from './tipFootprint'
 
-function footprint(tool: 'brushPen' | 'watercolor', response: string, baseSize: number, pressure: number) {
-  const shaping = shapingForTool(tool, tool === 'watercolor' ? `${response}:0.7:0.7:0:flex` : response)
+function footprint(tool: 'brushPen', response: string, baseSize: number, pressure: number) {
+  const shaping = shapingForTool(tool, response)
   return tipFootprint(shaping, {
     x: 0, y: 0, ds: 0, speed: 0, baseSize, pressure,
     tiltX: 0, tiltY: 0, pathAngle: 0, cameraAngle: 0,
@@ -12,7 +12,7 @@ function footprint(tool: 'brushPen' | 'watercolor', response: string, baseSize: 
 }
 
 describe('flexible nib hairlines', () => {
-  for (const tool of ['brushPen', 'watercolor'] as const) {
+  for (const tool of ['brushPen'] as const) {
     for (const response of PRESSURE_RESPONSES) {
       it(`${tool}/${response}: feather contact stays thin at every nominal size`, () => {
         for (const size of [2, 10, 40, 100, 500]) {
@@ -39,29 +39,6 @@ describe('flexible nib hairlines', () => {
     expect(footprint('brushPen', 'normal', 0.4, 0.05).size).toBeCloseTo(0.4)
   })
 })
-
-it('pen and wet flexible nib share the same width response', () => {
-  for (const response of PRESSURE_RESPONSES) {
-    for (const size of [2, 40, 500]) {
-      for (const pressure of [0.02, 0.1, 0.5, 0.9, 1]) {
-        expect(footprint('watercolor', response, size, pressure).size)
-          .toBeCloseTo(footprint('brushPen', response, size, pressure).size, 10)
-      }
-    }
-  }
-})
-
-it('rigid watercolor nibs retain their original size response', () => {
-  for (const nib of ['round', 'chisel']) {
-    const shaping = shapingForTool('watercolor', `normal:0.7:0.7:0:${nib}`)
-    const result = tipFootprint(shaping, {
-      x: 0, y: 0, ds: 0, speed: 0, baseSize: 100, pressure: 0.02,
-      tiltX: 0, tiltY: 0, pathAngle: 0, cameraAngle: 0,
-    }, null)
-    expect(result.size).toBeCloseTo(100 * shaping.size(0.02, 0), 10)
-  }
-})
-
 
 it('speed cannot erase the point contact of a large flexible nib', () => {
   const shaping = shapingForTool('brushPen', 'normal')

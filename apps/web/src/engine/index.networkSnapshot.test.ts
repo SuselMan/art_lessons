@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 // Engine-level tests for #149's bakeNetworkSnapshot — the network-upload
 // counterpart to _takeCheckpoint's local undo checkpoint (same allResident()
 // tile gather, just serialized via snapshotCodec instead of kept in memory)
@@ -637,7 +638,7 @@ describe('pending shared dry cannot enter an older snapshot watermark (#728)', (
     // Real log water donor with no new pixels: isolate the publication gate,
     // not software-GL transport. Its encoded history remains required.
     engine.appendOperation(makeStroke('A', 'L', [], {
-      id: 'water', tool: 'watercolor', preset: 'normal:100:0',
+      id: 'water', tool: 'digitalBrush', preset: glazePreset(0),
       washId: 'wet', timestamp: Date.now(), seq: 1,
     }), 'remote')
     return engine

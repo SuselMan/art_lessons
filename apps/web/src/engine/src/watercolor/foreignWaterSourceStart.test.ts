@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { packDabs, strokeDabs, type Dab, type Operation } from '@grafetto/shared'
+import { GLAZE_REF, packDabs, strokeDabs, type Dab, type Operation } from '@grafetto/shared'
 import type { LogEntry } from '../oplog/OperationLog'
 import { foreignWaterSourceStart } from './foreignWater'
 
-const stroke = (id: string, gesture = id, layerId = 'L'): Operation => ({ id, type: 'stroke', userId: 'u', timestamp: 0, layerId, tool: 'watercolor', preset: 'normal:100:100:PB29:round', color: [0, 0, 0], dabs: [], strokeId: gesture }) as Operation
+const stroke = (id: string, gesture = id, layerId = 'L'): Operation => ({ id, type: 'stroke', userId: 'u', timestamp: 0, layerId, tool: 'digitalBrush', preset: GLAZE_REF, color: [0, 0, 0], dabs: [], strokeId: gesture }) as Operation
 const entry = (op: Operation, state: LogEntry['state'] = 'done'): LogEntry => ({ op, state })
 const clear = (id: string, layerId = 'L'): Operation => ({ id, type: 'layer_clear', userId: 'u', timestamp: 0, layerId })
 const dry: Operation = { id: 'dry', type: 'paper_dry', userId: 'u', timestamp: 0 }
@@ -18,7 +18,7 @@ function collect(entries: LogEntry[], gesture: string | undefined, layer: string
     if (gesture && op.type === 'stroke' && op.strokeId === gesture) break
     if (e.state !== 'done') continue
     if (op.type === 'paper_dry' || (op.type === 'layer_clear' && op.layerId === layer)) output.length = 0
-    if (op.type !== 'stroke' || op.tool !== 'watercolor' || op.layerId !== layer) continue
+    if (op.type !== 'stroke' || op.tool !== 'digitalBrush' || op.layerId !== layer) continue
     decodeCalls++
     output.push({ id: op.id, dabs: strokeDabs(op) })
   }

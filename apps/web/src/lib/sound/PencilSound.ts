@@ -608,7 +608,6 @@ export const TOOL_SOUND_CONFIGS: Record<ToolType, GrainVariant | null> = {
   // per-tool sound is its own piece of work, not part of a tool epic). A wet
   // brush is close to silent on paper anyway, so this is the least wrong of
   // the variants that exist rather than a considered choice.
-  watercolor: LINER_SOUND_VARIANT_3,
   // #547 — silent, and this one is a decision rather than a borrow.
   //
   // Every other entry here reuses a neighbour's recipe because the tool is a
@@ -634,7 +633,6 @@ export const TOOL_SOUND_DEFAULTS: Record<ToolType, GrainVariant | null> = {
   charcoal: cloneGrain(PENCIL_SOUND_VARIANT_3),
   liner: cloneGrain(LINER_SOUND_VARIANT_3),
   brushPen: cloneGrain(LINER_SOUND_VARIANT_3),
-  watercolor: cloneGrain(LINER_SOUND_VARIANT_3),
   digitalBrush: null,
   marker: null,
 }

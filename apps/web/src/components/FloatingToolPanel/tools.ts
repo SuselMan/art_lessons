@@ -42,7 +42,6 @@ export const TOOL_DISPLAY: Record<FloatingPanelTool, ToolFace> = {
   liner: { icon: 'stylus', labelKey: 'tool.liner' },
   marker: { icon: 'ink_highlighter', labelKey: 'tool.marker' },
   brushPen: { icon: 'brush', labelKey: 'tool.brushPen' },
-  watercolor: { icon: 'water_drop', labelKey: 'tool.watercolor' },
   digitalBrush: { icon: 'format_paint', labelKey: 'tool.digitalBrush' },
   eraser: { icon: 'ink_eraser', labelKey: 'tool.eraser' },
   smudge: { icon: 'smudge', labelKey: 'tool.smudge' },

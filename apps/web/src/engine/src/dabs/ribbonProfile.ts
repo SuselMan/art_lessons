@@ -1077,14 +1077,14 @@ function digitalBrushRibbon(presetName: string | undefined): RibbonProfile {
  *  geometry that gave the thing its name. ADR 013 §9 records the rename as owed
  *  work rather than doing it inside a feature branch. */
 export function isRibbonTool(tool: ToolType): boolean {
-  return tool === 'marker' || tool === 'brushPen' || tool === 'watercolor'
+  return tool === 'marker' || tool === 'brushPen'
     || tool === 'digitalBrush'
 }
 
 export { WATERCOLOR_WET_BLOOM }
 
 export function ribbonProfileFor(
-  tool: ToolType, presetName: string | undefined,
+  tool: ToolType | 'watercolor', presetName: string | undefined,
   /** (#536) How wet the paper was where this gesture came down, 0..1 — read
    *  back from the stroke's recorded profile, never from a live clock. */
   paperWet = 0,

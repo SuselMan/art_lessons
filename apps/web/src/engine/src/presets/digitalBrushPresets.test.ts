@@ -134,14 +134,14 @@ describe('the recorded preset token (ADR 013 §7)', () => {
 it('records the stamped watercolor mix without changing legacy strokes or dry brushes', () => {
   const descriptor = {
     ...DIGITAL_BRUSHES[0], id: 'imported-ac805', version: 1,
-    watercolor: { version: 1 as const, water: 0.95, pigment: 1 },
+    watercolor: { version: 5 as const, water: 0.95, pigment: 1 },
   }
   installBrushLibrary({
     schemaVersion: 1, assets: [], skipped: [],
     brushes: [{ descriptor, name: 'Watercolor fixture', source: 'fixture.kpp', warnings: [] }],
   })
   const preset = digitalBrushPreset(descriptor.id, 1, { size: false }, { water: 0, pigment: 0.374 })
-  expect(digitalBrushFromPreset(preset).watercolor).toEqual({ version: 1, water: 0, pigment: 0.37 })
+  expect(digitalBrushFromPreset(preset).watercolor).toEqual({ version: 5, water: 0, pigment: 0.37 })
   expect(digitalBrushPressureFromPreset(preset).size).toBe(false)
   const legacyPreset = digitalBrushPreset(descriptor.id, 1)
   expect(digitalBrushFromPreset(legacyPreset).watercolor).toEqual(descriptor.watercolor)
@@ -154,10 +154,9 @@ it('replays bounded M70 overrides only on the current watercolor material', () =
     ...DIGITAL_BRUSHES[0], id: 'imported-ac806', version: 31,
     watercolor: { version: 5 as const, water: 0.95, pigment: 1 },
   }
-  const hybrid = { ...descriptor, version: 30, watercolor: { ...descriptor.watercolor, version: 4 as const } }
   installBrushLibrary({
     schemaVersion: 1, assets: [], skipped: [],
-    brushes: [descriptor, hybrid].map(brush => ({
+    brushes: [descriptor].map(brush => ({
       descriptor: brush, name: 'Watercolor fixture', source: 'fixture.kpp', warnings: [],
     })),
   })
@@ -167,7 +166,7 @@ it('replays bounded M70 overrides only on the current watercolor material', () =
   expect(digitalBrushFromPreset(preset).puddleTuning).toEqual({
     hueStrength: 0, massThreshold: 0.341, minimumRegionArea: 8640,
   })
-  expect(digitalBrushFromPreset(preset.replace('@31', '@30')).puddleTuning).toBeUndefined()
+  expect(() => digitalBrushFromPreset(preset.replace('@31', '@30'))).toThrow()
   expect(digitalBrushFromPreset(digitalBrushPreset(descriptor.id, 31)).puddleTuning).toBeUndefined()
   expect(digitalBrushFromPreset(`${preset}:m70-h-1001:m70-a-99999`).puddleTuning)
     .toEqual(digitalBrushFromPreset(preset).puddleTuning)

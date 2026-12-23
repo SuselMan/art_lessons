@@ -28,6 +28,17 @@ vec4 integerImageSample(sampler2D image,vec2 uv,float enabled,vec4 domain,vec4 s
  if(enabled<0.5)return texture2D(image,uv+shift.xy);
  if(gl_FragCoord.x<domain.x || gl_FragCoord.y<domain.y || gl_FragCoord.x>=domain.z || gl_FragCoord.y>=domain.w)return vec4(0.0);
  if(shift.z==0.0)return texture2D(image,uv+shift.xy);
+ // Mode 2 selects explicit bilinear interpolation for watercolor.
+ // Fixed-function filtering rounds differently on mobile and desktop GPUs.
+ if(enabled>1.5) {
+   vec2 size=shift.zw, xy=(uv+shift.xy)*size-0.5;
+   vec2 origin=floor(xy)+0.5, t=fract(xy);
+   vec4 a=texture2D(image,origin/size), b=texture2D(image,(origin+vec2(1,0))/size);
+   vec4 c=texture2D(image,(origin+vec2(0,1))/size), d=texture2D(image,(origin+vec2(1,1))/size);
+   a=floor(a*255.0+0.5); b=floor(b*255.0+0.5);
+   c=floor(c*255.0+0.5); d=floor(d*255.0+0.5);
+   return mix(mix(a,b,t.x),mix(c,d,t.x),t.y)/255.0;
+ }
  vec2 p=(uv+shift.xy)*shift.zw-0.5,base=floor(p);
  vec2 w=floor(fract(p)*65536.0);
  vec2 l=imageLerp(imageGrayAlpha(image,base,shift.zw),imageGrayAlpha(image,base+vec2(0,1),shift.zw),w.y);

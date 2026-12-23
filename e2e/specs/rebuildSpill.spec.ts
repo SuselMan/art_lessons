@@ -208,6 +208,7 @@ async function hashes(page: Page, layerId: string) {
 // The compact variant uses a single bounded tile and does not cover tile boundaries.
 for (const compact of [false, true]) {
 test(`five watercolor authors survive undo, late continuation, redo and fresh replay without finished-wash spills${compact ? ' (compact single tile)' : ''}`, { tag: '@two-browsers' }, async ({ page, browser, playwright }) => {
+  test.skip(!process.env.GRAFETTO_BRUSH_LIBRARY_DIR, 'Requires the Glaze catalog')
   test.skip(compact && process.env.E2E_WATERCOLOR_COMPACT !== '1', 'Set E2E_WATERCOLOR_COMPACT=1 for the compact fixture')
   const idleBaseline = process.env.E2E_REBUILD_IDLE_BASELINE === '1'
   // Keep the original scenario budget after extending the gate deadline.
@@ -266,8 +267,8 @@ test(`five watercolor authors survive undo, late continuation, redo and fresh re
     const paint = async (i: number, y: number) => {
       const donor = donors[i], id = randomUUID()
       const ack = await donor.socket.timeout(10_000).emitWithAck('operation', {
-        id, type: 'stroke', strokeId: id, washId: donor.washId, userId: donor.userId, layerId, timestamp: Date.now(),
-        tool: 'watercolor', preset: 'normal:55:60:PB29:round', color: [0.1 + i * 0.1, 0.2, 0.5],
+        id, type: 'stroke', strokeId: id, washId: donor.washId, userId: donor.userId, layerId, timestamp: Date.now() - 3_600_000,
+        tool: 'digitalBrush', strokeEnd: true, preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31:water-55:pigment-60', color: [0.1 + i * 0.1, 0.2, 0.5],
         dabs: Array.from({ length: 8 }, (_, n) => ({ x: (compact ? 150 : 780) + i * 10 + n * 16, y: y + n * 4, pressure: 0.8, tiltX: 0, tiltY: 0, size: 40, aspectRatio: 1, angle: 0, opacity: 0.5, t: n * 20 })),
       }) as { ok: boolean }
       expect(ack.ok).toBe(true)
@@ -276,7 +277,7 @@ test(`five watercolor authors survive undo, late continuation, redo and fresh re
     await Promise.all(donors.map((_, i) => paint(i, (compact ? 150 : 1100) + i * 30)))
     await Promise.all([page, peer].map(p => waitForOperations(p, 'stroke', 6)))
     await Promise.all([page, peer].map(settled))
-    const firstWash = await page.evaluate(() => window.__engine!.getOperations().find(o => o.type === 'stroke' && o.tool === 'watercolor')!)
+    const firstWash = await page.evaluate(() => window.__engine!.getOperations().find(o => o.type === 'stroke' && o.tool === 'digitalBrush' && o.washId)!)
     if (firstWash.type !== 'stroke') throw new Error('missing watercolor')
     const firstDonor = donors.findIndex(d => d.washId === firstWash.washId)
     expect(firstDonor).toBeGreaterThanOrEqual(0)

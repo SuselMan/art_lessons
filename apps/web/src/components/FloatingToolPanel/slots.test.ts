@@ -265,7 +265,7 @@ describe('parsePanelLayout', () => {
 
   it('carries a pinned material or shape tool into its group', () => {
     const raw = JSON.stringify([
-      { kind: 'tool', tool: 'watercolor' },
+      { kind: 'tool', tool: 'marker' },
       { kind: 'tool', tool: 'shape' },
       null, null, null, null, null, null,
     ])

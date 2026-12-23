@@ -5,7 +5,7 @@ import { createRoom, inkHashes, joinRoom, operations, setBrushSize, waitForRoomR
 test.use({ viewport: { width: 1000, height: 700 }, video: 'off' })
 
 test('Bristles-4 Glaze draws and dries through the regular brush controls', async ({ page, browser }) => {
-  test.skip(!process.env.GRAFETTO_BRUSH_LIBRARY_DIR, 'Requires the operator Bristles-4 Glaze @27 catalog')
+  test.skip(!process.env.GRAFETTO_BRUSH_LIBRARY_DIR, 'Requires the operator Bristles-4 Glaze @31 catalog')
   test.setTimeout(300_000)
   const roomId = await createRoom(page, 'E2E watercolor glaze')
   await waitForRoomReady(page)

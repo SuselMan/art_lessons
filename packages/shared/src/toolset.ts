@@ -8,7 +8,7 @@
 // their own (#509/#510), shown *instead* of these rather than alongside them,
 // and a room's toolset has no say over a mode it never competes with.
 export const TOGGLEABLE_TOOLS = [
-  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor', 'digitalBrush',
+  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush',
   'eraser', 'smudge', 'eyedropper',
   // (#525) The shape tool is one entry, not four: which of the four shapes it
   // draws is a setting on the tool, so a room cannot offer the ellipse and
@@ -25,7 +25,7 @@ export type ToggleableTool = (typeof TOGGLEABLE_TOOLS)[number]
  *  tools in every other sense: neither can put a mark on an empty sheet, so a
  *  room offering only those is exactly as unusable as one offering nothing. */
 export const TOOLSET_MATERIAL_TOOLS: readonly ToggleableTool[] = [
-  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor',
+  'pencil', 'charcoal', 'liner', 'marker', 'brushPen',
   // #547 — the digital brush lays material like the rest, and a room offering
   // only it is a perfectly good digital-painting lesson. That it imitates no
   // physical material is a fact about the mark, not about whether the tool can
@@ -64,11 +64,11 @@ export function sanitizeEnabledTools(value: unknown): ToggleableTool[] | undefin
   if (!Array.isArray(value)) return undefined
   const picked = new Set(value.filter(isToggleableTool))
   if (picked.size === 0) return undefined
-  const ordered = TOGGLEABLE_TOOLS.filter(tool => tool !== 'watercolor' && picked.has(tool))
+  const ordered = TOGGLEABLE_TOOLS.filter(tool => picked.has(tool))
   if (!ordered.some(tool => TOOLSET_MATERIAL_TOOLS.includes(tool))) return undefined
   // Every tool enabled is not a restriction, it is the default spelled out —
   // store it as the default so a later-added tool is not excluded by it.
-  if (ordered.length === TOGGLEABLE_TOOLS.length - 1) return undefined
+  if (ordered.length === TOGGLEABLE_TOOLS.length) return undefined
   return ordered
 }
 
@@ -80,8 +80,6 @@ export function sanitizeEnabledTools(value: unknown): ToggleableTool[] | undefin
  *  and reading a restricted list as "everything not in it is off" would have
  *  taken the annotation rail away from every room that restricted anything. */
 export function isToolEnabledInRoom(enabledTools: readonly ToggleableTool[] | undefined, tool: string): boolean {
-  // The watercolor experiment lives in its own branch. Keep its wire type and
-  // replay support, but do not offer new strokes until the model is integrated.
   if (tool === 'watercolor') return false
   if (!enabledTools) return true
   if (!isToggleableTool(tool)) return true

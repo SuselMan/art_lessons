@@ -2,7 +2,6 @@ import type { BrushDefinition, ToolType } from '@grafetto/shared'
 import { brushDefinitionForTool } from './brushDefinitions'
 import { shapingForBrushPenPreset } from './brushPenPresets'
 import { shapingForDigitalBrush } from './digitalBrushPresets'
-import { shapingForWatercolorPreset } from './watercolorPresets'
 import { shapingForMarkerPreset, type NibAngleConfig } from './markerPresets'
 import { charcoalNibFromPreset } from './charcoalPresets'
 import { DEFAULT_TILT_RESPONSE, type TiltResponse } from './tiltCurve'
@@ -32,7 +31,6 @@ export function shapingForBrushDefinition(
     case 'liner': return LINER_DAB_SHAPING
     case 'marker': return shapingForMarkerPreset(preset, nibAngle)
     case 'brushPen': return shapingForBrushPenPreset(preset)
-    case 'watercolor': return shapingForWatercolorPreset(preset, nibAngle)
     case 'digital': return shapingForDigitalBrush(definition.parameters.brush, definition.parameters.pressure)
     case 'charcoal': return charcoalNibFromPreset(preset) !== 'chisel'
       ? CHARCOAL_SHAPING_BY_RESPONSE[tiltResponse]

@@ -1,4 +1,4 @@
-import { isTransientReject, paintedLayerIds } from '@grafetto/shared'
+import { isWashStroke, isTransientReject, paintedLayerIds } from '@grafetto/shared'
 import type { Operation, RejectReason, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
 import { recoveredContent, recoveryQueue, type Recovery } from './recoveryQueue'
@@ -202,7 +202,7 @@ export class Outbox {
       .filter((e): e is OutboxEntry => !!e?.heldReason && !!author && e.op.userId === author)
     const canSeparate = entries.length > 0 && entries.every(({ op, heldReason }) =>
       heldReason === 'stale_source' && op.longReconnect && isRecoverableContentOp(op) &&
-      (op.type !== 'stroke' || !['eraser', 'smudge', 'watercolor'].includes(op.tool)))
+      (op.type !== 'stroke' || (!['eraser', 'smudge'].includes(op.tool) && !isWashStroke(op))))
     const base = entries[0]?.op.reviewedSeq
     const content = entries.map(e => e.op).filter(isRecoverableContentOp)
     const { history, visible } = recoveredContent(content, this.pending.values())

@@ -8,17 +8,6 @@ import type { OperationBase } from './operationBase.js'
 
 export type ToolType =
   | 'pencil' | 'eraser' | 'smudge' | 'liner' | 'marker' | 'charcoal' | 'brushPen'
-  // #468, ADR 011 — an experiment, and deliberately not in docs/TOOLSET.md
-  // until it earns a place there. Sits in the union rather than behind a flag
-  // because the Operation Log is permanent: the moment one watercolor stroke
-  // is recorded in a real room, every client must keep replaying it forever,
-  // so the wire type has to know the tool from the first stroke onward.
-  | 'watercolor'
-  // #547, ADR 013 — the digital brush. In the union from the first stroke for
-  // exactly the reason watercolor is, stated directly above: the Operation Log
-  // is permanent, so the wire type has to know the tool the moment one stroke
-  // is recorded in a real room.
-  //
   // Unlike every other member here, this one does not name a material. What
   // varies between its brushes rides the `preset` slot as `brush:<id>@<version>`
   // — versioned, because a brush that is retuned must not repaint the strokes
@@ -193,4 +182,32 @@ export type StrokeOperation = OperationBase & {
    *  Absent when the stroke landed on dry paper, which is most strokes, and
    *  absent from every stroke recorded before this existed. Both read as dry. */
   wet?: string
+}
+
+export const GLAZE_ID = 'imported-0f6613dcb06e426cbc165a4b'
+export const GLAZE_VERSION = 31
+export const GLAZE_REF = `brush:${GLAZE_ID}@${GLAZE_VERSION}`
+
+/** Match the renderer: the last valid modifier wins, even before the library loads. */
+export function glazeMix(preset?: string) {
+  if (!preset || (preset !== GLAZE_REF && !preset.startsWith(GLAZE_REF + ':'))) return
+  return watercolorModifiers(preset.split(':').slice(2))
+}
+
+export function watercolorModifiers(tokens: readonly string[]) {
+  const mix: { water?: number, pigment?: number } = {}
+  for (const token of tokens) {
+    const match = /^(water|pigment)-(100|[0-9]{1,2})$/.exec(token)
+    if (match) mix[match[1] as 'water' | 'pigment'] = Number(match[2]) / 100
+  }
+  return mix
+}
+
+/** The renderer assigns washId at pen-up. Earlier chunks must take part in
+ * conflict detection too, even on a server without a loaded brush catalog. */
+export function isWashStroke(op: Pick<StrokeOperation, 'tool' | 'washId' | 'preset'>): boolean {
+  if (op.tool !== 'digitalBrush') return false
+  if (op.washId) return true
+  const mix = glazeMix(op.preset)
+  return mix !== undefined && mix.water !== 0
 }

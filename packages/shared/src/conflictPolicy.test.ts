@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { advanceHistory, decideConflict, describeConflict, type LayerFacts } from './conflictPolicy.js'
+import { needsReview, advanceHistory, decideConflict, describeConflict, type LayerFacts } from './conflictPolicy.js'
 import type { Operation } from './operations.js'
 
 const author = { userId: 'A', timestamp: 0 }
@@ -75,5 +75,39 @@ describe('layer conflicts in accepted server order', () => {
     expect(advanceHistory(entry, { ...paint, userId: 'A' })).toBe('gone')
     expect(advanceHistory(entry, { ...redo, targetOpId: add.id })).toBe('done')
     expect(advanceHistory({ op: add, state: 'done' }, undo)).toBe('undone')
+  })
+})
+
+describe('reviewing a wet board after reconnect', () => {
+  const wet = { ...paint, seq: 1, tool: 'digitalBrush', washId: 'wash',
+    preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31:water-95:pigment-100' } satisfies Operation
+  const dry = { ...author, id: 'dry', type: 'paper_dry', reviewedSeq: 0 } satisfies Operation
+
+  it('does not silently dry a peer wash on another layer', () => {
+    expect(needsReview(dry, 2, [wet])).toBe(true)
+    expect(needsReview({ ...dry, reviewedSeq: 1 }, 2, [wet])).toBe(false)
+    expect(needsReview(dry, 2, [{ ...wet, userId: author.userId }])).toBe(false)
+    expect(needsReview(dry, 2, [{ ...paint, seq: 1 }])).toBe(false)
+  })
+
+  it.each(['operation_undo', 'operation_redo', 'operation_revoke'] as const)('checks the wash behind %s', type => {
+    const event = { type, userId: wet.userId, id: 'control', targetOpId: wet.id, seq: 2, timestamp: 1 }
+    expect(needsReview({ ...dry, reviewedSeq: 1 }, 3, [wet, event])).toBe(true)
+  })
+
+  it('reviews chunks before pen-up and distinguishes dry pigment and other versions', () => {
+    const chunk = { ...wet, washId: undefined }
+    expect(needsReview(dry, 2, [chunk])).toBe(true)
+    expect(needsReview(dry, 2, [{ ...chunk, preset: wet.preset.replace('water-95', 'water-0') }])).toBe(false)
+    expect(needsReview(dry, 2, [{ ...chunk, preset: wet.preset + ':water-0:water-42' }])).toBe(true)
+    expect(needsReview(dry, 2, [{ ...chunk, preset: wet.preset + ':water-00:water-101' }])).toBe(false)
+    expect(needsReview(dry, 2, [{ ...chunk, preset: wet.preset.replace('@31', '@310') }])).toBe(false)
+  })
+
+  it('reviews a queued wash after a remote dry without blocking ordinary brushes', () => {
+    const history = [{ ...dry, seq: 1 }]
+    expect(needsReview({ ...wet, longReconnect: true }, 2, history)).toBe(true)
+    expect(needsReview({ ...paint, longReconnect: true }, 2, history)).toBe(false)
+    expect(needsReview(wet, 2, history)).toBe(false)
   })
 })

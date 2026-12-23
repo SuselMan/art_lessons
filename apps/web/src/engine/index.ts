@@ -51,8 +51,6 @@ import { hasOpenBrushStroke } from './src/oplog/openBrushStroke'
 import { clearReplayStart } from './src/oplog/clearReplayStart'
 import { cancelRestoreGeneration } from './restoreGeneration'
 import { GpuBudgetFence } from './src/raster/GpuBudgetFence'
-import { WatercolorPresentationOwners, type MaterialPresentationOwner } from './src/watercolor/WatercolorPresentationOwners'
-import { WatercolorPresentationRaster } from './src/watercolor/WatercolorPresentationRaster'
 import { hasActiveWater, wetReplayOperationIds } from './src/oplog/hasActiveWater'
 import { LayerCompositor, type CompositeItem, type StampWashPresentation, type WashReveal } from './src/raster/LayerCompositor'
 export type { CompositeItem } from './src/raster/LayerCompositor'
@@ -63,7 +61,6 @@ import { M81_DEFAULTS } from './src/watercolor/puddle/ProofFlow'
 import { WatercolorCanonicalFIFO } from './src/watercolor/WatercolorCanonicalFIFO'
 import { WatercolorSettleQueue, type WatercolorSettleLifecycle, type WatercolorSettleQueueContext } from './src/watercolor/WatercolorSettleQueue'
 import { destroyField, type SettleField } from './src/buffers/SettleField'
-import { WC_HALF_RES_RADIUS_PX } from './src/watercolor/settleResolution'
 import { WatercolorPasses } from './src/raster/WatercolorPasses'
 import { RibbonPasses } from './src/raster/RibbonPasses'
 import { RibbonStrokePainter, stampReplayBatchSize, type RibbonLiveComposite, type RibbonStrokePainterContext } from './src/dabs/RibbonStrokePainter'
@@ -153,16 +150,14 @@ export {
   digitalBrushFromPreset, digitalBrushPreset, digitalBrushFlowFromPreset, digitalBrushPressureFromPreset,
   type BrushDescriptor, type BrushTip, type BrushCategory, type BrushPressureSettings,
 } from './src/presets/digitalBrushPresets'
-import { appendWatercolorLift } from './src/presets/watercolorLift'
 
 
 
-import { PaperWetness, quantizeWet, isDryProfile, wetAt, wetPeak, wetDryMsFor, WET_CELL_PX, WET_DRY_MS } from './src/paper/paperWetness'
+import { PaperWetness, isDryProfile, wetAt, wetDryMsFor, WET_CELL_PX } from './src/paper/paperWetness'
 import { wetOverlayPixels, wetOverlayWorkspace, type WetOverlayWorkspace } from './src/paper/wetOverlayPixels'
 
 export { WATERCOLOR_ROUND } from './src/presets/watercolorPresets'
 
-import { foreignWaterSourceStart, type WaterSource } from './src/watercolor/foreignWater'
 
 import { isRibbonTool, ribbonProfileFor, type RibbonProfile } from './src/dabs/ribbonProfile'
 import {
@@ -170,7 +165,7 @@ import {
   PRESSURE_RESPONSES, DEFAULT_PRESSURE_RESPONSE, isPressureResponse, brushPenWidth,
   type PressureResponse,
 } from './src/presets/brushPenPresets'
-import { applyWatercolorEndTaper, watercolorWashSignature, mottleSeedFromStrokeId, applyWatercolorPooling, watercolorBloomStrength, watercolorBloomPush, watercolorPuddleMerge, WC_RIM_BAND_PX, watercolorPaperDrained, watercolorMixFromPreset, watercolorPresetString } from './src/presets/watercolorPresets'
+import { WATERCOLOR_PRESET, mottleSeedFromStrokeId, watercolorBloomStrength, watercolorBloomPush, watercolorPuddleMerge, WC_RIM_BAND_PX, watercolorMixFromPreset, watercolorPresetString } from './src/presets/watercolorPresets'
 import { HapticGrain, type HapticGrainStats } from './src/presets/HapticGrain'
 import {
   applyMatrix, invertMatrix, toMat3, translationMatrix, composeMatrix, scaleMatrix,
@@ -249,19 +244,6 @@ export { TILT_RESPONSES, DEFAULT_TILT_RESPONSE, isTiltResponse, tiltResponseT, t
 // #454 — the brush pen's own response setting, the pressure counterpart of
 // the tilt one right above. Re-exported for toolSchemas.ts, which owns the
 // UI side of it.
-export {
-  WATERCOLOR_MIX_PRESETS, WATERCOLOR_MIX_BY_PRESET, WATERCOLOR_MIX_DEFAULT,
-  watercolorPresetString, watercolorMixFromPreset, isWatercolorMixPreset,
-  watercolorPigmentFromPreset,
-  // #489: the nib list, for the settings panel that offers it.
-  WATERCOLOR_NIBS, DEFAULT_WATERCOLOR_NIB, isWatercolorNib, watercolorNibFromPreset,
-  type WatercolorMix, type WatercolorMixPreset, type WatercolorNib,
-} from './src/presets/watercolorPresets'
-export {
-  WATERCOLOR_PIGMENTS, WATERCOLOR_PIGMENT_CODES, WATERCOLOR_PIGMENT_SWATCHES,
-  DEFAULT_WATERCOLOR_PIGMENT, watercolorPigmentByCode, isWatercolorPigmentCode,
-  type WatercolorPigment,
-} from './src/presets/watercolorPigments'
 export { PRESSURE_RESPONSES, DEFAULT_PRESSURE_RESPONSE, isPressureResponse, brushPenWidth, type PressureResponse }
 
 export { brushTipOutline, TIP_OUTLINE_GRID } from './src/presets/brushTipOutline'
@@ -336,8 +318,6 @@ export interface PencilEngineOptions {
   joinedTouch?: boolean
   /** Diagnostic OFF: defer one admitted joined native UP behind its predecessor. */
   joinedFinishDeferred?: boolean
-  /** Experimental bounded live watercolor material presentation. */
-  materialPresentation?: boolean
   /** (#650) Where the engine's own diagnostic lines go — the on-device ring
    *  buffer in the app (lib/observability/diagLog). Handed in rather than
    *  imported, so engine code knows nothing of the app around it; omitted, the
@@ -1497,14 +1477,6 @@ const CHECKPOINT_REFUSAL_ALARM = 20
 // raising them separately (see apps/server/src/index.ts's maxHttpBufferSize)
 // already buys. See _flushStrokeChunk's own comment for the mechanism.
 const STROKE_DAB_CHUNK_LIMIT = 800
-/** (#536, §17.43) ...and a watercolour chunk is also cut by its SPAN: the
- *  settle works in a field capped at 1536 px a side (_diffuseWashOps), and a
- *  sheet-wide sweep whose chunk outgrew it settled inside a window with a
- *  wall at its edge - the front, the carry and the tide stopped at a
- *  straight line, and the paint past it never reached the dry target
- *  (Ilya's room HcpkzwNX: vertical seams through every big wash). Cut at a
- *  span that leaves room for the field's pad on both sides. */
-const WC_STROKE_CHUNK_SPAN_PX = 1100
 
 /** (#536, ADR 011 §17.12) How long the screen takes to converge on a wash's
  *  settled picture after pen-up. Presentation only: the layer holds the dry
@@ -2094,26 +2066,6 @@ export class PencilEngine implements PencilEngineAPI {
   private _wcExpeditedDry = false
   private readonly _wcAsyncDryTo = new Map<RibbonStrokeScratch, number>()
   private readonly _wcAsyncOwners = new Map<RibbonStrokeScratch, number>()
-  private readonly _wcAsyncPresentations = new Map<RibbonStrokeScratch, Map<number, { buf: AccumulationBuffer; origin: { x: number; y: number }; pending: Map<object, Dab[]>; preset: string; color: [number, number, number] }>>()
-  /** Local material presentation experiment. Canonical operators unchanged. */
-  private _wcMaterialPresentation = false
-  private readonly _wcMaterialOwners = new WatercolorPresentationOwners<{
-    buffer: AccumulationBuffer; pool: RibbonScratchPool; raster: WatercolorPresentationRaster; scratches: Set<RibbonStrokeScratch>
-  }>(64 * 1024 * 1024, 24, extent => {
-    const buffer = new AccumulationBuffer(this.gl, extent.width, extent.height)
-    buffer.clear()
-    const pool = new RibbonScratchPool(this.gl)
-    const raster = new WatercolorPresentationRaster(buffer, extent, pool,
-      { ...this._ribbonPainterContext, markPaperDamage: () => {} })
-    return { buffer, pool, raster, scratches: new Set<RibbonStrokeScratch>() }
-  }, (material, lost) => {
-    material.raster.release(lost)
-    if (lost) material.pool.forget(); else { material.pool.destroy(); material.buffer.destroy() }
-  })
-  private readonly _wcMaterialKeys = new Map<object, {
-    scratch: RibbonStrokeScratch; gesture: number
-    owner: MaterialPresentationOwner<{ buffer: AccumulationBuffer; pool: RibbonScratchPool; raster: WatercolorPresentationRaster; scratches: Set<RibbonStrokeScratch> }>
-  }>()
   private readonly _wcCanonical = new WatercolorCanonicalFIFO({
     blocked: () => !!this._settle || this._contextLost || this.gl.isContextLost(),
     advance: (work, current) => this._advanceAsyncCanonical(work, current),
@@ -2169,7 +2121,7 @@ export class PencilEngine implements PencilEngineAPI {
   private readonly _ribbonPainterContext: RibbonStrokePainterContext = {
     dabPool: () => this._dabPool,
     scratchPool: () => this._ribbonScratchPool,
-    resolveWaterPreset: name => this._resolvePreset('watercolor', name),
+    resolveWaterPreset: () => WATERCOLOR_PRESET,
     infinite: () => this._infinite,
     minmaxExt: () => this._minmaxExt,
     setLiveComposite: value => { this._liveComposite = value },
@@ -2572,7 +2524,6 @@ export class PencilEngine implements PencilEngineAPI {
   /** (#536, §17.43) The current chunk's dab bounds, for the span cut - and
    *  (§17.63) its widest dab's half-size across the long axis, before the
    *  preset's size multiplier. */
-  private _strokeChunkBox: { minX: number; minY: number; maxX: number; maxY: number; half: number } | null = null
   private _airbrushTimer: ReturnType<typeof setTimeout> | null=null
   private _airbrushInput?:PointerData
   private _authorCameraAngle=0
@@ -3043,10 +2994,9 @@ export class PencilEngine implements PencilEngineAPI {
   /** Only accepted logical dabs may enter the live stream or durable operation. */
   private _acceptGridAuthorDabs(dabs:readonly Dab[]):void{
     this._strokeDabs.push(...dabs)
-    for(const dab of dabs)this._noteChunkDab(dab)
     if(!this._generatorInput264&&this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
     if(this._gridAuthor&&!this._gridAuthor.firstPublished&&dabs.some(isGridRenderableDab137)){this._gridAuthor.firstPublished=true;this._flushStrokeChunk()}
-    else if(this._strokeDabs.length>=STROKE_DAB_CHUNK_LIMIT||this._chunkSpanExceeded())this._flushStrokeChunk()
+    else if(this._strokeDabs.length>=STROKE_DAB_CHUNK_LIMIT)this._flushStrokeChunk()
   }
   private _paintGridAuthorDabs(target:ILayerBuffer,dabs:Dab[],paint:NonNullable<ReturnType<typeof digitalBrushMixer>>|undefined):void{
     const owner=this,strokeId=this._strokeId!,execution=brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
@@ -3176,7 +3126,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._ribbonPainter.diagnosticBandBatch = options.bandBatch ?? false
     this._wcJoinedFinishDeferred = options.joinedFinishDeferred ?? false
     this._wcAsyncFinish = options.asyncFinish ?? false
-    this._wcMaterialPresentation = options.materialPresentation ?? false
     this._diagLog = options.diagLog ?? (() => {})
     this._infinite = options.infinite ?? false
     this._wcGradientFibres = options.gradientFibres ?? false
@@ -3208,7 +3157,6 @@ export class PencilEngine implements PencilEngineAPI {
     },
     previews: () => this._previews,
     transientPreviews: () => this._asyncLocalPreviewTiles(),
-    materialPresentations: () => this._materialPresentationLayers(),
     reveals: () => this._washReveals,
     drawReveal: (...args) => this._drawTileReveal(...args),
     activeId: () => this._activeId,
@@ -3893,8 +3841,7 @@ export class PencilEngine implements PencilEngineAPI {
     // structural operations (a dry, a layer change) still land it now.
     if (op.type !== 'stroke') return false
     return !!this._settle || !!this._strokeLayerId && (
-      op.tool === 'watercolor'
-      || op.tool === 'digitalBrush' && (digitalBrushFromPreset(op.preset).watercolor?.water ?? 0) > 0
+      op.tool === 'digitalBrush' && (digitalBrushFromPreset(op.preset).watercolor?.water ?? 0) > 0
     )
   }
 
@@ -4082,7 +4029,7 @@ export class PencilEngine implements PencilEngineAPI {
           this._log.revoke(op.id)
           break
         }
-        if (buf && source === 'remote' && op.tool === 'watercolor' && op.washId) {
+        if (buf && source === 'remote' && op.tool === 'digitalBrush' && op.washId) {
           this._checkpointBeforeWash(op.layerId, op.washId, op.userId, op.timestamp, op.id)
         }
         if (buf) {
@@ -4131,19 +4078,13 @@ export class PencilEngine implements PencilEngineAPI {
           const allDabs = strokeDabs(op)
           const skip = this._claimLivePaintedDabs(op, allDabs.length)
           const dabs = skip ? allDabs.slice(skip) : allDabs
-          // (§17.52) A peer's operation arriving live settles over frames;
-          // a history batch (the display suspended) stays synchronous.
           const spread = source === 'remote' && this._displaySuspendDepth === 0
-          if (spread && op.tool === 'watercolor' && dabs.length && (op.washId ?? op.strokeId)
-            && typeof requestAnimationFrame === 'function') {
-            this._paintOpOverFrames(buf, op, dabs) // (§17.72)
-          } else {
+          {
             const previousGridDirect=this._gridDirectOperation
             this._gridDirectOperation=op
-            let standing:ReadonlyMap<Dab,number>|undefined
-            try{standing = (dabs.length || readStrokeEndSample(op))
-              ? this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spread, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)
-              : undefined}finally{this._gridDirectOperation=previousGridDirect}
+            try {
+              if (dabs.length || readStrokeEndSample(op)) this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spread, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)
+            } finally { this._gridDirectOperation = previousGridDirect }
             // A committed final op can contain only dabs already claimed by the live stream.
             if (op.strokeEnd && op.strokeId) {
               // The final operation can be entirely claimed by live painting.
@@ -4155,9 +4096,6 @@ export class PencilEngine implements PencilEngineAPI {
                 this._finishStampWatercolor(open.scratch, false, spread, op.washId, op)
               }
             }
-            // (#536) The same dabs, and the same slice: whatever the live stream
-            // already delivered has already wet the paper here.
-            this._wetFromForeignStroke(op.layerId, op.tool, op.preset, dabs, op.timestamp, standing, op.id)
           }
           this._snapshots.markDirty(op.layerId)
           // (#468) Never mid-wash, the same rule the local path follows one
@@ -4819,6 +4757,7 @@ export class PencilEngine implements PencilEngineAPI {
 
   setPencil(type: string): void  {if(type!==this._opts.pencilType&&this._gridAuthor?.committed&&this._authorInput.isParked)this._cancelOwnedAuthor(false);if(type!==this._opts.pencilType)this._cancelGridAuthorStart();this._opts.pencilType = type}
   setTool(tool: ToolType): void  {
+    if ((tool as string) === 'watercolor') throw new Error('Unsupported tool')
     if(tool!==this._opts.tool&&this._gridAuthor?.committed&&this._authorInput.isParked)this._cancelOwnedAuthor(false)
     if(tool!==this._opts.tool)this._cancelGridAuthorStart()
 
@@ -5290,7 +5229,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (this.isSnapshotHistoryRepairPending(packet.layerId)) return
     if (this._contextLost || this.gl.isContextLost()) return
     if (this._cancelledPeerStreams.has(liveStrokeKey(peerId, packet.strokeId, ''))) return
-    if (!canonicalExecution && this._wcAsyncFinish && packet.tool !== 'watercolor' && this._wcCanonical.pending && this._queueAsyncPeerLive(peerId, packet)) return
+    if (!canonicalExecution && this._wcAsyncFinish && this._wcCanonical.pending && this._queueAsyncPeerLive(peerId, packet)) return
     const revealing = this._peerPreviews.get(peerId)?.queue[0]
     if (revealing && this._statefulPeerPreview(revealing.op) && !revealing.claimed && revealing.op.strokeId === packet.strokeId
       && revealing.op.layerId === packet.layerId) {
@@ -5379,7 +5318,6 @@ export class PencilEngine implements PencilEngineAPI {
     // the Surface's GPU reset under it - and a picture settled in
     // packet-sized steps that no reload reproduces. Nothing painted, nothing
     // claimed: the operation paints all of its dabs when it arrives.
-    if (packet.tool === 'watercolor') { live.liveOffset += packet.dabs.length; return }
     // (§17.52) Other tools paint into the layer now: a spread settle lands first.
     if (this._settle) this._completeSettle()
 
@@ -5415,12 +5353,11 @@ export class PencilEngine implements PencilEngineAPI {
     // deliberately left undefined for the same reason it is on the replay
     // path: both tools recover it from their own gesture state, and passing a
     // second, independently-tracked copy is how the two get to disagree.
-    const standing = this._paintDabs(buf, dabs, packet.tool, packet.preset, packet.color, peerId, undefined, undefined, packet.strokeId, packet.washId, wet, mottleSeedFromStrokeId(packet.strokeId), undefined, undefined, undefined, brushExecutionContext(packet.brushRandom,packet.brushSource)
+    this._paintDabs(buf, dabs, packet.tool, packet.preset, packet.color, peerId, undefined, undefined, packet.strokeId, packet.washId, wet, mottleSeedFromStrokeId(packet.strokeId), undefined, undefined, undefined, brushExecutionContext(packet.brushRandom,packet.brushSource)
     )
     // (#536) A peer's water reaches this client's paper as they lay it, not
     // when their operation lands — the point of the live stream is that the
     // other person's mark is there to work into while they are still drawing.
-    this._wetFromForeignStroke(packet.layerId, packet.tool, packet.preset, dabs, null, standing)
     this._snapshots.markDirty(packet.layerId)
     if (packet.layerId !== this._activeId) this._invalidateSplitCache()
     if (this._deferredSnapshotInstalls.has(packet.layerId)) this._scheduleDisplay()
@@ -5624,11 +5561,6 @@ export class PencilEngine implements PencilEngineAPI {
           this._snapshots.markDirty(op.layerId)
           if (op.layerId !== this._activeId) this._invalidateSplitCache()
         }
-      } else if (this._wcAsyncFinish && op.tool === 'watercolor') {
-        // Peer reveal is transient: no shared canonical scratch/solver here.
-        const waterOnly = watercolorMixFromPreset(op.preset).pigment <= 0
-        const marks = due.map(d => ({ ...d, opacity: d.opacity * (waterOnly ? 0.12 : 0.5) }))
-        this._stamps.paint(state.buf, this._translateDabs(marks, state.origin), op.tool, op.preset, waterOnly ? [0.5, 0.5, 0.5] : op.color)
       } else this._paintDabs(state.buf, this._translateDabs(due, state.origin), op.tool, op.preset, op.color, op.userId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(op.brushRandom,op.brushSource))
       // (#697) Every peer owns a reveal timer, but all peers share one
       // screen. Coalesce their composites without delaying log commits.
@@ -5653,7 +5585,7 @@ export class PencilEngine implements PencilEngineAPI {
         this._settleLayers()
       }
       this._releaseLegacyPreviewCarrier(op)
-      const hold = this._wcAsyncFinish && (op.tool === 'watercolor' || state.waitingCanonical) && (this._wcCanonical.pending || this._opQueue.length > 0 || this._rebuildJobs.size > 0 || this._pendingRebuilds.size > 0)
+      const hold = this._wcAsyncFinish && state.waitingCanonical && (this._wcCanonical.pending || this._opQueue.length > 0 || this._rebuildJobs.size > 0 || this._pendingRebuilds.size > 0)
       state.waitingCanonical = hold
       if (!hold) state.buf.clear()
       if (state.queue.length) this._startPeerPreviewHead(peerId)
@@ -6070,7 +6002,6 @@ export class PencilEngine implements PencilEngineAPI {
     for (let i = best?.start ?? 0; i < ops.length; i++) {
       const op = ops[i]
       if (op.type !== 'stroke' || best?.cp.covered?.has(op.id)) continue
-      if (op.tool === 'watercolor') return true
       if (op.tool === 'digitalBrush') {
         const brush = digitalBrushFromPreset(op.preset)
         if ((brush.watercolor?.water ?? 0) > 0 || stampReplayBatchSize(brush)) return true
@@ -6231,7 +6162,6 @@ export class PencilEngine implements PencilEngineAPI {
    *  it carries a gesture across its chunk operations). */
   private _replaysInSlices(op: PixelOperation): op is StrokeOperation {
     if (op.type !== 'stroke' || !(op.washId ?? op.strokeId)) return false
-    if (op.tool === 'watercolor') return true
     if (op.tool !== 'digitalBrush' || op.generatorInput264 || this._isCanonicalBeginOperation(op)) return false
     const brush = digitalBrushFromPreset(op.preset)
     // This native bitmap path carries spacing and accumulation on the
@@ -6265,7 +6195,6 @@ export class PencilEngine implements PencilEngineAPI {
     let r = this._runSlice(p.work)
     if (!r.done && r.value === -1) r = p.work.next() // the finish, in this step
     if (!r.done) return false
-    this._wetFromForeignStroke(job.layerId, op.tool, op.preset, p.dabs, op.timestamp, r.value, op.id)
     job.part = null
     return true
   }
@@ -6307,39 +6236,6 @@ export class PencilEngine implements PencilEngineAPI {
     return r
   }
 
-  /** (§17.72) A peer's watercolour operation arriving live, drawn over frames
-   *  the way a rebuild draws it: as a settle whose first entries are slices of
-   *  the drawing, so everything that already waits for a settle in flight (the
-   *  next operation, the author's own pen, a snapshot) waits for this too. Its
-   *  landing runs the stroke's finish, which starts the operation's own settle
-   *  - spread as before. One operation drawn in one piece was up to 0.94 s of
-   *  GPU on the Surface. */
-  private _paintOpOverFrames(buf: ILayerBuffer, op: StrokeOperation, dabs: Dab[]): void {
-    const work = this._ribbonDabsWork(buf, dabs, op.tool, op.preset, op.color, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), true, REBUILD_BAND_PIECE_TRIS, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, undefined, op
-    )
-    const land = (): void => {
-      let r = work.next()
-      while (!r.done) r = work.next()
-      this._wetFromForeignStroke(op.layerId, op.tool, op.preset, dabs, op.timestamp, r.value, op.id)
-    }
-    const first = this._runSlice(work)
-    if (first.done) { this._wetFromForeignStroke(op.layerId, op.tool, op.preset, dabs, op.timestamp, first.value, op.id); return }
-    const scratch = first.value === -1 ? null : this._replayRibbonChunks.get(op.washId ?? op.strokeId ?? '')?.scratch
-    if (!scratch) { land(); return }
-    const ops: Array<() => void> = [() => {}]
-    const step = (): void => {
-      const r = this._runSlice(work)
-      if (!r.done && r.value !== -1) ops.push(step)
-    }
-    ops.push(step)
-    this._startSettle(scratch, ops, land, {
-      // The first slice may be entirely auxiliary water import, before the
-      // recipient owns a tile. Cache identity distinguishes this from a
-      // destroyed/replaced wash without treating an empty scratch as dead.
-      isAlive: () => this._replayRibbonChunks.get(op.washId ?? op.strokeId ?? '')?.scratch === scratch,
-      abort: () => { work.return(undefined) },
-    })
-  }
 
   /** Default OFF: actual completion clock only for experimental canonical continuations. */
   private _wcContinuationGpuFence = false
@@ -6726,15 +6622,13 @@ export class PencilEngine implements PencilEngineAPI {
         const dabs=accepted?wholeDabs.slice(accepted):wholeDabs
         const previousGridOperation=this._gridReplayOperation
         this._gridReplayOperation=op
-        let standing:ReadonlyMap<Dab,number>|undefined
-        try{standing = this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spreadSettle, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)}finally{this._gridReplayOperation=previousGridOperation}
+        try{this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spreadSettle, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)}finally{this._gridReplayOperation=previousGridOperation}
         // (#536) Replaying the log restores the water too, for the handful of
         // strokes young enough to still be wet. That is what makes undo behave:
         // undo drops the layer's whole field (PaperWetness.forgetLayer, which
         // cannot be selective — the field is not in the log) and the rebuild
         // that follows puts back the water of every stroke that survived. Older
         // ones cost one subtraction each and deposit nothing.
-        this._wetFromForeignStroke(layerId, op.tool, op.preset, dabs, op.timestamp, standing, op.id)
         break
       }
       case 'layer_clear':
@@ -7111,7 +7005,7 @@ export class PencilEngine implements PencilEngineAPI {
     // the tablet ("undo виснет, тормозит"); a long stroke is five chunk
     // operations by itself. Checkpoints come four times as often while the
     // watercolour is what is being laid down.
-    const interval = this._strokeTool === 'watercolor' ? CHECKPOINT_INTERVAL_WATERCOLOR : CHECKPOINT_INTERVAL
+    const interval = this._strokeTool === 'digitalBrush' && digitalBrushFromPreset(this._strokePreset).watercolor ? CHECKPOINT_INTERVAL_WATERCOLOR : CHECKPOINT_INTERVAL
     if (count === 0 || count % interval !== 0) return
     // Deferred off the stroke-completion path (#121): a full-canvas
     // readPixels right as the pointer lifts can stall the GPU pipeline long
@@ -7628,9 +7522,9 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _hasPhysicalOrdinaryInk(layerId: string): boolean {
-    if (this._strokeLayerId && this._strokeTool !== 'watercolor'
+    if (this._strokeLayerId
       && (this._strokeLayerId === layerId || this._strokeExtraLayerIds.includes(layerId))) return true
-    return [...this._peerLiveStrokes.values()].some(live => live.layerId === layerId && live.tool !== 'watercolor' && !live.ended && live.paintedTotal > 0)
+    return [...this._peerLiveStrokes.values()].some(live => live.layerId === layerId && !live.ended && live.paintedTotal > 0)
   }
 
   private _cancelDeferredSnapshot(layerId: string): void {
@@ -8205,7 +8099,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(this._wcAsyncLocalStroke)this._releaseAsyncLocalTool(this._wcAsyncLocalStroke,lost)
     this._wcAsyncLocalStroke=null;this._ribbonStrokeScratch=null
     this._strokeId=null;this._strokeLayerId=null;this._strokeBrushRandom=undefined;this._strokeBrushSource=undefined
-    this._strokeDabs=[];this._strokeExtraLayerIds=[];this._strokeChunkTail=undefined;this._strokeChunkBox=null
+    this._strokeDabs=[];this._strokeExtraLayerIds=[];this._strokeChunkTail=undefined
     this._liveDabQueue=[];this._strokeWet='';this._liveWetQueue='';this._previewBuf=null;this._tipBuf=null
     this._paperWet.dropPending();this._authorSnapshot=undefined
     if(this._dwellTimer){clearInterval(this._dwellTimer);this._dwellTimer=null}
@@ -8439,7 +8333,7 @@ export class PencilEngine implements PencilEngineAPI {
     // at all (rather than trying to special-case the paint path) means
     // there is nothing to later "fix up" — matches how `_locked` already
     // blocks drawing for a different reason, just orthogonal to it.
-    if ( this._wcAsyncFinish && this._wcAsyncError !== null || !this._paper.loaded || this._contextLost || this.gl.isContextLost()) {
+    if ((this._wcAsyncFinish && this._wcAsyncError !== null) || !this._paper.loaded || this._contextLost || this.gl.isContextLost()) {
       // (#517) Both refusals below are correct and both are silent, which is
       // indistinguishable from the input layer having dropped the stroke —
       // and telling those two apart is the whole question in the iPad report.
@@ -8470,26 +8364,7 @@ export class PencilEngine implements PencilEngineAPI {
     // wash - replay order again.
     const oldJob = this._settle
     if (this._wcJoinedTouchLease !== oldJob) this._wcJoinedTouchLease = null
-    const openTouch = this._wash
-    const touchInputs = oldJob ? this._wcJoinedTouchInputs.get(oldJob) : undefined
-    const touchNow = performance.now()
-    const touchSignature = watercolorWashSignature(snapshot.opts.pencilType, snapshot.opts.graphiteColor)
-    const joinedTouch = this._wcJoinedTouch && !this._wcAsyncFinish && !this._wcMaterialPresentation
-      && this._wcSourceFilmRebase && !this._settlePlan.splitQuanta
-      && snapshot.opts.tool === 'watercolor' && oldJob !== null && openTouch !== null
-      && oldJob.scratch === openTouch.scratch && this._wcJoinedTouchLease === null
-      && oldJob.scratch.live
-      && touchInputs !== undefined && touchInputs.gesture === oldJob.scratch.gesture
-      && ((this._wcJoinedTouchMixed && touchInputs.finish?.gesture === touchInputs.gesture)
-        || (touchInputs.preset === snapshot.opts.pencilType
-          && touchInputs.color.every((c, i) => c === snapshot.opts.graphiteColor[i])))
-      && openTouch.layerId === layerId && openTouch.signature === touchSignature
-      && touchNow - openTouch.endedAt <= WASH_JOIN_MS
-      && (this._paperWet.anyWetNear(layerId, e.x, e.y, snapshot.opts.size * 0.75, touchNow)
-        || watercolorMixFromPreset(snapshot.opts.pencilType).pigment <= 0 && this._paperWet.anyWet(layerId, touchNow)
-        || touchNow - openTouch.endedAt <= WASH_RECENT_MS)
-    if (joinedTouch) this._wcJoinedTouchLease = oldJob
-    else if (oldJob && !this._wcAsyncFinish) this._completeSettle()
+    if (oldJob && !this._wcAsyncFinish) this._completeSettle()
     this._strokeLayerId = layerId
     this._dabs.cameraMirror=snapshot.cameraMirror??0
     this._dabs.cameraAngle=snapshot.cameraAngle
@@ -8515,13 +8390,7 @@ export class PencilEngine implements PencilEngineAPI {
     // Joining needs the same paint on the same layer, soon enough that the last
     // one has not dried. Change any of those and you are painting a second
     // wash over a first, which is glazing and must behave like it.
-    // (#536) Watercolor answers this for itself, and the difference is the
-    // point: the generic form below is the whole preset string, and for this
-    // tool that string carries the mix — so moving either slider ended the
-    // wash. See watercolorWashSignature.
-    const washSignature = this._strokeTool === 'watercolor'
-      ? watercolorWashSignature(snapshot.opts.pencilType, snapshot.opts.graphiteColor)
-      : `${snapshot.opts.pencilType}|${snapshot.opts.graphiteColor.join(',')}`
+    const washSignature = `${snapshot.opts.pencilType}|${snapshot.opts.graphiteColor.join(',')}`
     // (#536) The gesture's own record of what it painted into. Cleared here
     // rather than at pen-up so a stroke refused above cannot leave a stale
     // profile behind for the next one to inherit.
@@ -8569,7 +8438,7 @@ export class PencilEngine implements PencilEngineAPI {
       // in 5% of the tile against 0.35% with the settle landed here (rig
       // parityzz). The replay settles each operation before the next one
       // paints; the author has to as well.
-      if (this._settle && !this._wcAsyncFinish && !(joinedTouch && joins && this._wcJoinedTouchLease === this._settle)) this._completeSettle()
+      if (this._settle && !this._wcAsyncFinish) this._completeSettle()
       if (joins && open) {
         this._washId = open.id
         this._ribbonStrokeScratch = open.scratch
@@ -8600,7 +8469,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._strokeId = this._gridAuthor?.committed?this._gridAuthor.strokeId:this._strokeBrushRandom
       ? createBrushRandomStrokeId(createBrushSourceNonce(nanoid(10),this._strokeBrushSource), this._strokeBrushRandom)
       : nanoid(10)
-    this._wcAsyncLocalStroke = this._wcAsyncFinish && this._strokeTool !== 'watercolor' ? this._strokeId : null
+    this._wcAsyncLocalStroke = this._wcAsyncFinish ? this._strokeId : null
     if (this._wcAsyncLocalStroke) this._wcAsyncLocalTools.set(this._wcAsyncLocalStroke, { layers: new Map(), ended: false, queued: 0, execution:brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource) })
     // (#429) No preceding emit: the first packet goes out immediately. It
     // makes the first packet of a gesture go out with the first dabs painted
@@ -8629,7 +8498,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._generatorChildSampler264=this._generatorInput264?new DabSystem():null
     if(this._generatorChildSampler264)this._configureAuthorSampler(this._generatorChildSampler264,snapshot,brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource))
     this._strokeChunkTail = undefined
-    this._strokeChunkBox = null
     // #482: the running arc length and the speed-contact factor both used to
     // live here as per-stroke engine fields. They are tip state now (TipState),
     // reset by DabSystem alongside the bend and the input filters — one record
@@ -8659,7 +8527,7 @@ export class PencilEngine implements PencilEngineAPI {
     // Particle advances its solver on the document layer. A speculative
     // accumulation buffer cannot render it and must not advance the gesture.
     const previewBrush = this._strokeTool === 'digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType) : undefined
-    const canPaintPreview = this._strokeTool !== 'watercolor' && !previewBrush?.particle &&
+    const canPaintPreview = !previewBrush?.particle &&
       !(previewBrush && this._beginCapability(previewBrush))
     if (this._predictPointer && canPaintPreview) {
       this._previewBuf = this._previewBufPool.acquire(this.canvas.width, this.canvas.height)
@@ -8748,7 +8616,7 @@ export class PencilEngine implements PencilEngineAPI {
       const t0 = performance.now()
       this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childMove264)
       painted = true
-      if (this._strokeTool === 'watercolor') {
+      if (this._strokeTool === 'digitalBrush' && digitalBrushFromPreset(this._strokePreset).watercolor) {
         this._wcPerf.batchAt.push(t0)
         this._wcPerf.batchMs.push(performance.now() - t0)
         if (this._wcPerf.batchAt.length > 600) { this._wcPerf.batchAt.splice(0, 300); this._wcPerf.batchMs.splice(0, 300) }
@@ -8763,7 +8631,7 @@ export class PencilEngine implements PencilEngineAPI {
         if (e2e > this._dbgMaxE2e) this._dbgMaxE2e = e2e
       }
     }
-    if (this._liveTip && this._strokeTool !== 'watercolor') {
+    if (this._liveTip) {
       this._refreshTip(e.speed)
       painted = true
       if (this._debug) {
@@ -8881,17 +8749,6 @@ export class PencilEngine implements PencilEngineAPI {
     // narrows by at most 15%, a brush pen by up to 75%, which is what turns a
     // quick flick into a point instead of a cut-off tube (ADR 009 §4).
     if (this._strokeTool === 'brushPen') applyBrushPenEndTaper(dabs, e.speed)
-    // #468 — structurally identical, shallower numbers: a wet brush leaves a
-    // damp streak, not a calligraphic point.
-    if (this._strokeTool === 'watercolor') {
-      applyWatercolorEndTaper(dabs, e.speed)
-      // #468 v4, ADR 011 §4.3 — a wet brush set down and lifted slowly leaves a
-      // puddle, not the round cap a swept nib gives. After the taper on
-      // purpose: the repeats copy the already-tapered last dab, so the pool
-      // sits at the tip's real width instead of re-widening it.
-      applyWatercolorPooling(dabs, e.speed, ribbonProfileFor('watercolor', this._strokePreset).waterLevel)
-      appendWatercolorLift(dabs, this._strokeChunkTail ? [this._strokeChunkTail, ...this._strokeDabs] : this._strokeDabs)
-    }
     if (dabs.length || childEnd264?.length) this._paintStrokeDabs(dabs, e.speed, e.timeStamp - this._strokeStartTimestamp,childEnd264)
     const grid=this._gridAuthor
     if(grid?.committed&&this._authorInput.isParked){
@@ -9032,7 +8889,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._generatorInput264 = null
     this._generatorChildSampler264 = null
     this._strokeChunkTail = undefined
-    this._strokeChunkBox = null
     // (#536) …and only now may the *next* stroke read it. It has been on screen
     // since the first dab — see PaperWetness._pending on why those are two
     // different questions.
@@ -9159,70 +9015,10 @@ export class PencilEngine implements PencilEngineAPI {
     // the real previous dab regardless of where the last batch happened to
     // end, so a smudge stroke smears continuously across _onMove's own
     // internal batching instead of restarting at each call.
-    // (#536) What the paper under these dabs was already carrying, resolved
-    // *before* they are painted and before they wet it themselves — otherwise
-    // a stroke reads its own water back and every mark believes it was laid
-    // into a puddle.
-    //
-    // Quantized here rather than at pen-up, and that is load-bearing: the value
-    // the live mark uses has to be the value replay will read, or the stroke
-    // redraws itself when the room reloads. One sample per WET_SAMPLE_STRIDE
-    // dabs, appended in order, so a packet already sent stays a prefix of what
-    // the operation will eventually carry.
-    let batchWet: string | undefined
-    if (this._strokeTool === 'watercolor') {
-      const now = performance.now()
-      let seen = ''
-      const nibMul = this._resolvePreset(this._strokeTool, this._strokePreset).sizeMultiplier
-      for (const dab of dabs) seen += quantizeWet(this._paperWet.sampleUnderNib(layerId, dab.x, dab.y, dab.size * 0.5 * nibMul * Math.max(dab.aspectRatio, 1), now))
-      this._strokeWet += seen
-      this._liveWetQueue += seen
-      batchWet = seen
-    }
-    const standing = this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, batchWet, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource),childInput264
+    this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, undefined, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource),childInput264
     )
     this._paintExtraLayers(dabs)
-    // …and this stroke's own water is *queued*, not laid. It reaches the paper
-    // at pen-up.
-    //
-    // Laying it here looked right and was wrong in a way that quietly disabled
-    // the whole feature: this method runs once per pointer event, so the second
-    // batch of a stroke sampled the water the first batch had just put down.
-    // Every mark therefore believed it was painting into a puddle — a stroke on
-    // dry paper recorded a profile like "08008000000" — and once every stroke
-    // reads wet, actually laying water first stops meaning anything. Which is
-    // exactly how it behaved.
-    //
-    // (#536, §17.21) What each dab left standing, as the ribbon build worked it
-    // out (watercolorStandingWater) — the same number it wrote into the wash's
-    // coverage .b, so the puddle this field draws is the puddle the diffusion
-    // runs in. It used to be the nominal mix for every dab, on the argument
-    // that a patch of paper barely cares which end of the stroke wetted it;
-    // but the brush's water runs out along a stroke now, and a dry brush wets
-    // nothing — so the sheen ran on where the record had stopped, and pigment
-    // dropped into the far end of a scribbled puddle had nothing to run in.
-    if (this._strokeTool === 'watercolor') {
-      const now = performance.now()
-      const water = watercolorMixFromPreset(this._strokePreset).water
-      for (let i = 0; i < dabs.length; i++) {
-        const dab = dabs[i]
-        // (#536) …and takes some away first, where there was any. The brush's
-        // half of this exchange is in watercolorWaterClock, back in the ribbon
-        // build; this is the paper's half, and the two are deliberately not
-        // derived from one another — see watercolorPaperDrained.
-        //
-        // Read from the digit this batch just recorded rather than from the
-        // field, which is the same discipline the sampling above follows: the
-        // recorded number is the one the mark was built from, so the paper and
-        // the mark cannot come to different conclusions about how wet it was.
-        const drained = watercolorPaperDrained(wetAt(batchWet, i), water)
-        if (drained > 0) this._paperWet.drain(layerId, dab.x, dab.y, dab.size * 0.5, drained)
-        this._paperWet.deposit(layerId, dab.x, dab.y, dab.size * 0.5, standing?.get(dab) ?? water, now, true, this._dabPool.get(dab) ?? 0)
-      }
-      this._scheduleDryingRepaint()
-    }
     this._strokeDabs.push(...dabs)
-    for (const d of dabs) this._noteChunkDab(d)
     // (#429) Same dab objects, queued for the live channel — see
     // onLiveStrokeDabs on why both paths must read the one baked result.
     if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(...dabs); this._emitLiveDabsIfDue() }
@@ -9238,7 +9034,7 @@ export class PencilEngine implements PencilEngineAPI {
     // A stroke held down long enough (a big fill, a slow scribble) can
     // accumulate dabs indefinitely — see STROKE_DAB_CHUNK_LIMIT's own
     // comment on why that's a real problem, not just a memory nicety.
-    if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT || this._chunkSpanExceeded()) this._flushStrokeChunk()
+    if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT) this._flushStrokeChunk()
   }
 
   /** (#520) Lays this batch of already-baked dabs into every *other* layer the
@@ -9345,14 +9141,13 @@ export class PencilEngine implements PencilEngineAPI {
     // silently doesn't.
     this._paintExtraLayers([dab])
     this._strokeDabs.push(dab)
-    this._noteChunkDab(dab)
     // (#429) A dwell dab is a real dab of this gesture — it goes into the
     // operation, so it has to go down the live channel too, or a peer's
     // pre-painted prefix would drift out of step with the operation's own
     // dab count and the claim would skip the wrong ones.
     if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
     if (this._strokeLayerId !== this._activeId) this._invalidateSplitCache()
-    if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT || this._chunkSpanExceeded()) this._flushStrokeChunk()
+    if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT) this._flushStrokeChunk()
     this._scheduleDisplay()
   }
 
@@ -9422,34 +9217,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._liveWetQueue = ''
   }
 
-  private _noteChunkDab(d: Dab): void {
-    const b = this._strokeChunkBox
-    const half = d.size * 0.5 * Math.max(d.aspectRatio, 1)
-    if (!b) { this._strokeChunkBox = { minX: d.x, minY: d.y, maxX: d.x, maxY: d.y, half }; return }
-    if (half > b.half) b.half = half
-    if (d.x < b.minX) b.minX = d.x
-    if (d.x > b.maxX) b.maxX = d.x
-    if (d.y < b.minY) b.minY = d.y
-    if (d.y > b.maxY) b.maxY = d.y
-  }
-
-  /** (#536, §17.43) Whether the watercolour chunk in progress has grown past
-   *  the settle field's reach - see WC_STROKE_CHUNK_SPAN_PX. */
-  private _chunkSpanExceeded(): boolean {
-    const b = this._strokeChunkBox
-    if (!b || this._strokeTool !== 'watercolor') return false
-    // (#536, §17.63) Doubled only when the settle will really run at half
-    // resolution, and that is decided by the nib the dabs drew (the settle's
-    // radiusPx: size under pressure, times the preset's multiplier, along the
-    // long axis) - not by the size slider. A 96 px brush at pressure 0.8 has a
-    // 43 px nib: full resolution, a field capped at 1536 px, and a 2200 px chunk
-    // settled in a window cut to the middle of it, a straight wall through the
-    // wash (the seam §17.43 cut chunks to prevent).
-    const nib = b.half * this._resolvePreset(this._strokeTool, this._strokePreset).sizeMultiplier
-    const span = WC_STROKE_CHUNK_SPAN_PX * (nib >= WC_HALF_RES_RADIUS_PX ? 2 : 1)
-    return Math.max(b.maxX - b.minX, b.maxY - b.minY) + this._opts.size > span
-  }
-
   /** Flushes the in-progress stroke's accumulated dabs as a complete
    *  StrokeOperation without ending the stroke itself — same Operation
    *  shape _onEnd's own dispatch builds, just none of _onEnd's stroke
@@ -9488,7 +9255,6 @@ export class PencilEngine implements PencilEngineAPI {
     }
     this._strokeChunkTail = this._strokeDabs[this._strokeDabs.length - 1]
     this._strokeDabs = []
-    this._strokeChunkBox = null
     // Drained with the dabs it belongs to: the next chunk's profile starts at
     // its own first dab, exactly as a replayed operation's does.
     this._strokeWet = ''
@@ -9706,7 +9472,7 @@ export class PencilEngine implements PencilEngineAPI {
     }
     // Logical input remains immediate. Only isolated display copies may change
     // before the preceding canonical solver has landed.
-    if (!strokeId && this._wcAsyncLocalStroke && tool !== 'watercolor') {
+    if (!strokeId && this._wcAsyncLocalStroke) {
       const layerId = [...this._layers].find(([, buffer]) => buffer === target)?.[0]
       if (layerId) { this._paintAsyncLocalTool(layerId, dabs, tool, presetName, color, prevDab); return undefined }
     }
@@ -9737,23 +9503,6 @@ export class PencilEngine implements PencilEngineAPI {
     // #454: two tools now, dispatched by isRibbonTool rather than by name —
     // the brush pen needs the identical stroke-scoped coverage/composite
     // structure and differs only in its RibbonProfile.
-    if (tool === 'watercolor' && ribbonScratch) {
-      if (!this._wcAsyncFinish && this._wcSourceFilmRebase && this._settle?.scratch === ribbonScratch) {
-        ribbonScratch.trackRunningSource = this._wcSourceFilmRebase
-      }
-      // Native input and decoded operations must enter CPU geometry at the
-      // same codec precision. Keep the recorded dabs and standing keys intact.
-      const canonical = dabs.map(codecDab)
-      const standing = this._paintRibbonDabs(target, canonical, tool, presetName, color, ribbonScratch, prevDab ? codecDab(prevDab) : undefined, strokeId, washId, wetProfile, strokeSeed, spreadSettle, strokeEnd, strokeEndSample, execution)
-      if (!standing) return undefined
-      const originalKeys = new Map(standing)
-      for (let i = 0; i < canonical.length; i++) {
-        if (canonical[i] === dabs[i] || !standing.has(canonical[i])) continue
-        originalKeys.delete(canonical[i])
-        originalKeys.set(dabs[i], standing.get(canonical[i])!)
-      }
-      return originalKeys
-    }
     // #560: the live marker must build the same CPU bands as its recorded
     // float32 dabs. At pi/2, rounding can flip which box face supplies support.
     if (tool === 'marker') {
@@ -9880,42 +9629,6 @@ export class PencilEngine implements PencilEngineAPI {
     const chunk = ribbonScratch ? null : this._replayChunkScratch(target, strokeId, stampWash ? undefined : washId, dabs, initialProfile, !!generatorSecondaryInput264?.length)
     const scratch = ribbonScratch ?? chunk?.scratch ?? new RibbonStrokeScratch(this._ribbonScratchPool, initialProfile.ink, initialProfile.normalizeDeposit)
     const profile = ribbonProfileFor(tool, presetName, scratch.finishContext?.landedWet ?? wetAt(wetProfile, 0))
-    if (profile.normalizeDeposit && wetPeak(wetProfile) > 0 && scratch.foreignSources === null) {
-      // A prior wet region is geometry, not another pigment accumulation.
-      // Keep wash ids intact; the recorded contacts alone permit entry into it.
-      const entries = this._log.entries
-      const own = ribbonScratch === this._ribbonStrokeScratch
-      const gestureId = strokeId ?? (own ? this._strokeId : undefined)
-      const sourceWashId = washId ?? (own ? this._washId : undefined)
-      const current = gestureId ? entries.find(e => e.op.type === 'stroke' && e.op.strokeId === gestureId)?.op : undefined
-      const layerId = current && 'layerId' in current ? current.layerId : own ? this._strokeLayerId : undefined
-      const at = current?.timestamp ?? Date.now()
-      const sources: WaterSource[] = []
-      const start = foreignWaterSourceStart(entries, gestureId, layerId)
-      for (let i = start; i < entries.length; i++) {
-        const e = entries[i]
-        const op = e.op
-        if (gestureId && op.type === 'stroke' && op.strokeId === gestureId) break
-        if (e.state !== 'done') continue
-        if (op.type === 'paper_dry' || (op.type === 'layer_clear' && op.layerId === layerId)) sources.length = 0
-        if (op.type !== 'stroke' || op.tool !== 'watercolor' || op.layerId !== layerId
-          || op.washId === sourceWashId || at - op.timestamp > WET_DRY_MS || at < op.timestamp) continue
-        const mix = watercolorMixFromPreset(op.preset)
-        if (mix.water < 0.5) continue
-        const mul = this._resolvePreset('watercolor', op.preset).sizeMultiplier
-        const gesture = op.strokeId ?? op.id
-        let source = sources.find(s => s.gesture === gesture)
-        if (!source) { source = { gesture, footprints: [], chunks: [] }; sources.push(source) }
-        const sourceDabs = strokeDabs(op)
-        if (this._ribbonPainter.diagnosticForeignSolvent && !source.chunks?.some(c => c.id === op.id)) source.chunks?.push({ id: op.id, preset: op.preset, color: op.color, dabs: sourceDabs, wet: op.wet, seed: mottleSeedFromStrokeId(op.strokeId) })
-        for (const d of sourceDabs) source.footprints.push({
-          x: d.x, y: d.y, radius: d.size * 0.5 * mul, aspect: Math.max(1, d.aspectRatio), angle: d.angle,
-        })
-      }
-      // A peer preview has no committed operation yet. Do not cache a miss:
-      // its final recorded op supplies the authoritative layer and timestamp.
-      if (layerId) scratch.foreignSources = sources
-    }
     // `prevDab` is threaded the same way smudge threads its own
     // (SmudgePainter.paint): the dab immediately before dabs[0] may come from a
     // *previous* call in the same stroke (see _paintDabs' own doc comment on
@@ -10040,24 +9753,8 @@ export class PencilEngine implements PencilEngineAPI {
     canonicalBeginRuntime?:CanonicalBeginRuntime,
     generatorSecondaryInput264?:readonly Dab[],
   ): Generator<number, void, void> {
-    const deferred = this._wcAsyncFinish && deferComposite && scratch === this._ribbonStrokeScratch
     yield* this._ribbonPainter.paint(target, dabs, preset, presetName, profile, color, scratch, prevDab, wetProfile, strokeSeed, deferComposite, pieceTris,
-      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime,generatorSecondaryInput264, ...(deferred ? { deferMaterial: request => {
-        this._holdAsyncScratch(scratch)
-        const presentation = this._showAsyncPresentation(scratch, request.metadata.gesture, request.presentationDabs, presetName, color)
-        const owner = this
-        let released = false
-        const release = (lost: boolean): void => {
-          if (released) return
-          released = true
-          owner._releaseAsyncPresentationItem(scratch, request.metadata.gesture, presentation, lost)
-          owner._releaseAsyncScratch(scratch, lost)
-        }
-        this._wcCanonical.enqueue({
-          execute: function* () { yield* request.execute(); release(false) },
-          cancel: lost => { request.cancel(lost); release(lost) },
-        })
-      } } : {}) })
+      { waterOnly: false, segmented: false, brushExecution:execution,canonicalBeginRuntime,generatorSecondaryInput264 })
   }
 
   /** #573 — a digital brush stroke on the `stamp` model: see
@@ -10451,7 +10148,7 @@ export class PencilEngine implements PencilEngineAPI {
       const rebuildingLayer = !!layerId && (this._rebuildJobs.has(layerId) || this._pendingRebuilds.has(layerId)
         || this.isSnapshotHistoryRepairPending(layerId))
       skipContacts = !!layerId && !rebuildingLayer && !unrecordedPeerInk && pureWaterLayerProof(this._log.entries, layerId, this._snapshots.hasCoverage(layerId),
-        this._strokeLayerId === layerId && (this._strokeTool !== 'watercolor' || watercolorMixFromPreset(this._opts.pencilType).pigment > 0))
+        this._strokeLayerId === layerId)
     }
     return this._settlePlan.prepare(scratch, targets, bounds, bloom, radiusPx, water, landedWet, standing, wetPeak, dwellMs, preview, skipContacts, finishMetadata ? { ...finishMetadata, dryCtx: (this._wcJoinedTouchMixed || this._wcJoinedFinishDeferred) && scratch.dryCtx
       ? { ...structuredClone({ ...scratch.dryCtx, target: undefined }), target: scratch.dryCtx.target }
@@ -11026,7 +10723,6 @@ export class PencilEngine implements PencilEngineAPI {
     const { w, h } = this._tileSize(), cells = tilesOverlappingRect(rect, w, h)
     let used = 0
     for (const owner of this._wcAsyncLocalTools.values()) for (const clone of owner.layers.values()) used += clone.copied.size * w * h * 4 * 8
-    for (const films of this._wcAsyncPresentations.values()) for (const film of films.values()) used += film.buf.width * film.buf.height * 4
     for (const peer of this._wcAsyncPeerStreams.values()) if (peer.buf) used += peer.buf.width * peer.buf.height * 4
     const missing = cells.filter(c => !layer.copied.has(`${c.tileX},${c.tileY}`)).length
     // Conservative allowance includes up to eight ribbon buffers per tile.
@@ -11066,115 +10762,6 @@ export class PencilEngine implements PencilEngineAPI {
     this._scheduleDisplay()
   }
 
-  /** Provisional stamps are presentation only. The actual source commands
-   * are queued separately and never sample this buffer. */
-  private _materialPresentationLayers(): ReadonlyMap<string, {
-    buffer: AccumulationBuffer; originX: number; originY: number; worldWidth: number; worldHeight: number
-  }> {
-    const result = new Map<string, { buffer: AccumulationBuffer; originX: number; originY: number; worldWidth: number; worldHeight: number }>()
-    for (const owner of this._wcMaterialOwners.layers.values()) {
-      const ready = [...owner.material.scratches].every(scratch => !this._wcAsyncOwners.has(scratch)
-        && this._settle?.scratch !== scratch)
-        && ![...this._washReveals.values()].some(reveal => reveal.layerId === owner.layerId)
-        && this._strokeLayerId !== owner.layerId
-      if (this._wcMaterialOwners.releaseReady(owner, ready)) { this._wetTexAt = 0; continue }
-      result.set(owner.layerId, { buffer: owner.material.buffer, ...owner.extent })
-    }
-    return result
-  }
-  private _showMaterialPresentation(scratch: RibbonStrokeScratch, gesture: number,
-    dabs: readonly Dab[], preset: string, color: [number, number, number]): object {
-    const layerId = this._strokeLayerId
-    if (!layerId) throw new Error('Material preview requires a layer owner')
-    const view = this._camera.liveFrame().view
-    const existed = this._wcMaterialOwners.layers.has(layerId)
-    const owner = this._wcMaterialOwners.acquire(layerId, { originX: view.minX, originY: view.minY,
-      worldWidth: view.maxX - view.minX, worldHeight: view.maxY - view.minY }, 512)
-    if (!existed) {
-      const e = owner.extent
-      const frame: CameraFrame = { wx: e.originX + e.worldWidth / 2, wy: e.originY + e.worldHeight / 2,
-        centerX: e.width / 2, centerY: e.height / 2, scale: e.width / e.worldWidth, angle: 0, view }
-      for (const tile of this._layers.get(layerId)?.resolveVisible(view) ?? []) {
-        this._drawTileComposite(frame, tile.buffer.texture, tile.originX, tile.originY,
-          tile.buffer.width, tile.buffer.height, 1, owner.material.buffer.fbo, e.width, e.height)
-      }
-    }
-    owner.material.scratches.add(scratch)
-    const key = this._wcMaterialOwners.hold(owner)
-    this._wcMaterialKeys.set(key, { scratch, gesture, owner })
-    this._wetTexAt = 0
-    try {
-      owner.material.raster.paint(this._strokeId ?? `local:${gesture}`, dabs,
-        this._resolvePreset('watercolor', preset), preset, ribbonProfileFor('watercolor', preset), color)
-    } catch (error) {
-      this._wcMaterialKeys.delete(key)
-      this._wcMaterialOwners.retire(owner, key)
-      // A failed partially-drawn presentation must not shadow canonical paint.
-      this._wcMaterialOwners.cancelOwner(owner, this._contextLost || this.gl.isContextLost())
-      throw error
-    }
-    this._invalidateSplitCache()
-    this._scheduleDisplay()
-    return key
-  }
-  private _showAsyncPresentation(scratch: RibbonStrokeScratch, gesture: number, dabs: readonly Dab[], preset: string, color: [number, number, number]): object | null {
-    if (this._wcMaterialPresentation) return this._showMaterialPresentation(scratch, gesture, dabs, preset, color)
-    const bytes = this.canvas.width * this.canvas.height * 4
-    let used = 0
-    for (const films of this._wcAsyncPresentations.values()) for (const held of films.values()) used += held.buf.width * held.buf.height * 4
-    for (const held of this._wcAsyncPeerStreams.values()) if (held.buf) used += held.buf.width * held.buf.height * 4
-    let films = this._wcAsyncPresentations.get(scratch)
-    if (!films) { films = new Map(); this._wcAsyncPresentations.set(scratch, films) }
-    let held = films.get(gesture)
-    if (!held) {
-      if (used + bytes > 64 * 1024 * 1024) {
-        if (!films.size) this._wcAsyncPresentations.delete(scratch)
-        return null
-      }
-      const buf = new AccumulationBuffer(this.gl, this.canvas.width, this.canvas.height)
-      buf.clear()
-      held = { buf, origin: this._cameraCenteredOrigin(), pending: new Map(), preset, color: [...color] }
-      films.set(gesture, held)
-    }
-    const key = {}
-    const waterOnly = watercolorMixFromPreset(preset).pigment <= 0
-    const marks = dabs.map(d => ({ ...d, opacity: d.opacity * (waterOnly ? 0.12 : 0.5) }))
-    held.pending.set(key, marks)
-    this._stamps.paint(held.buf, this._translateDabs(marks, held.origin), 'watercolor', preset, waterOnly ? [0.5, 0.5, 0.5] : color)
-    this._scheduleDisplay()
-    return key
-  }
-  private _releaseAsyncPresentationItem(scratch: RibbonStrokeScratch, gesture: number, key: object | null, lost: boolean): void {
-    const material = key ? this._wcMaterialKeys.get(key) : undefined
-    if (material && key) {
-      this._wcMaterialKeys.delete(key)
-      this._wcMaterialOwners.retire(material.owner, key)
-      if (lost) this._wcMaterialOwners.cancelOwner(material.owner, true)
-      this._scheduleDisplay()
-      return
-    }
-
-    const held = this._wcAsyncPresentations.get(scratch)?.get(gesture)
-    if (!held || !key) return
-    held.pending.delete(key)
-    if (lost || !held.pending.size) { this._releaseAsyncPresentation(scratch, gesture, lost); return }
-    held.buf.clear()
-    const waterOnly = watercolorMixFromPreset(held.preset).pigment <= 0
-    for (const marks of held.pending.values()) this._stamps.paint(held.buf, this._translateDabs(marks, held.origin), 'watercolor', held.preset, waterOnly ? [0.5, 0.5, 0.5] : held.color)
-  }
-  private _releaseAsyncPresentation(scratch: RibbonStrokeScratch, gesture: number, lost: boolean): void {
-    for (const [key, item] of this._wcMaterialKeys) if (item.scratch === scratch && item.gesture === gesture) {
-      this._wcMaterialKeys.delete(key)
-      this._wcMaterialOwners.retire(item.owner, key)
-      if (lost) this._wcMaterialOwners.cancelOwner(item.owner, true)
-    }
-
-    const films = this._wcAsyncPresentations.get(scratch), held = films?.get(gesture)
-    if (!held) return
-    films!.delete(gesture)
-    if (!films!.size) this._wcAsyncPresentations.delete(scratch)
-    if (!lost) held.buf.destroy()
-  }
   /** Unrecorded foreign live packets must not drain the canonical solver.
    * Their original watermark advances only after queued physical execution. */
   private _advanceAsyncCanonical(work: Generator<number, void, void>, current: () => boolean): IteratorResult<number, void> {
@@ -11201,7 +10788,6 @@ export class PencilEngine implements PencilEngineAPI {
       // Unknown/gapped streams take the existing CPU-only desync path.
       if (live?.desynced || packet.packetSeq !== (live?.nextPacketSeq ?? 0)) return false
       let bytes = 0
-      for (const films of this._wcAsyncPresentations.values()) for (const h of films.values()) bytes += h.buf.width * h.buf.height * 4
       for (const h of this._wcAsyncPeerStreams.values()) if (h.buf) bytes += h.buf.width * h.buf.height * 4
       const requested = this.canvas.width * this.canvas.height * 4
       const buf = bytes + requested <= 64 * 1024 * 1024 ? new AccumulationBuffer(this.gl, this.canvas.width, this.canvas.height) : null
@@ -11255,8 +10841,6 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _clearAsyncPresentations(lost: boolean): void {
-    this._wcMaterialKeys.clear()
-    this._wcMaterialOwners.clear(lost)
     this._wetTexAt = 0
     for (const id of [...this._wcAsyncLocalTools.keys()]) this._releaseAsyncLocalTool(id, lost)
     if (this._wcAsyncLocalStroke) {
@@ -11272,7 +10856,6 @@ export class PencilEngine implements PencilEngineAPI {
       if (held.buf && !lost) held.buf.destroy()
       held.buf = null
     }
-    for (const [scratch, films] of this._wcAsyncPresentations) for (const gesture of [...films.keys()]) this._releaseAsyncPresentation(scratch, gesture, lost)
   }
 
   /** Share the latest stamped wash while its water is live and its original
@@ -11329,28 +10912,26 @@ export class PencilEngine implements PencilEngineAPI {
     if (!wet?.bounds) return
     source.stampWatercolor = undefined
     if (wet.opacity <= 0 || wet.material.water <= 0) return
-    const { bounds: stampBounds, target, color, radius, opacity, material } = wet
+    const { bounds: stampBounds, target, color, opacity, material } = wet
     const name = watercolorPresetString('normal', material)
     const profile = ribbonProfileFor('watercolor', name)
     profile.stampMaterialVersion = material.version
     profile.puddleTuning = this._watercolorProof?.tuning ?? wet.puddleTuning
-    if (material.version >= 2) profile.compositeInkMode = 11
-    const preset = this._resolvePreset('watercolor', name)
+    profile.compositeInkMode = 11
+    const preset = WATERCOLOR_PRESET
     const wash = washId ? this._replayChunkScratch(target, undefined, washId, [], profile, true) : null
     const scratch = wash?.scratch ?? new RibbonStrokeScratch(this._ribbonScratchPool, true, true)
     const previous = scratch.finishContext ?? scratch.dryCtx
     if (previous) scratch.beginStroke()
-    const miniMaterial = material.version >= 3
-    const bounds = miniMaterial && previous ? {
+    const bounds = previous ? {
       minX: Math.min(previous.bounds.minX, stampBounds.minX),
       minY: Math.min(previous.bounds.minY, stampBounds.minY),
       maxX: Math.max(previous.bounds.maxX, stampBounds.maxX),
       maxY: Math.max(previous.bounds.maxY, stampBounds.maxY),
     } : stampBounds
     const tau = pigmentAbsorption(color)
-    const delivery = ribbonWaterDelivery(profile)
-    const washRadius = miniMaterial ? 40 : radius
-    const pad = watercolorSettlePadding(washRadius, miniMaterial ? 1 : profile.waterLevel, miniMaterial ? 1 : delivery.water * delivery.retain, !this._wcAb.opDry)
+    const washRadius = 40
+    const pad = watercolorSettlePadding(washRadius, 1, 1, !this._wcAb.opDry)
     const age = op && !this._watercolorProofSheet ? Math.max(0, Date.now() - op.timestamp) : 0
     const layerId = reveal && !this._dryAtPenUp ? this._strokeLayerId
       : op && age < wetDryMsFor(material.water) && (this._watercolorProofSheet || this._mayReplayWet(op.id)) ? op.layerId : null
@@ -11397,14 +10978,14 @@ export class PencilEngine implements PencilEngineAPI {
       if (material.pigment > 0) scratch.pigmentInputsKnownZero = false
       scratch.paints.add(color.join(','))
       scratch.noteFinish({ target, preset, profile, color, opacity: 1, bounds, stampSourceBounds: stampBounds, fieldSeed: seed,
-        landedWet: 0, wetPeak: miniMaterial ? 1 : 0, radiusPx: washRadius, dwellMs: 0 })
+        landedWet: 0, wetPeak: 1, radiusPx: washRadius, dwellMs: 0 })
       scratch.diffusePending = true
       this._stampSettles.set(scratch, null)
       // Rebuilds already wait for each settle before swapping the layer.
       // Let them advance this independent scratch one solver step at a time.
       const spread = (spreadSettle || this._inJobStep) && !this._historicalSourceDepth
       const wetTargets = targets.filter(tile => scratch.peek(tile.buffer))
-      this._finishRibbonStroke(scratch, reveal, reveal && !(material.version === 5 && this._watercolorProofSheet), spread, undefined, wetTargets, !!wash)
+      this._finishRibbonStroke(scratch, reveal, reveal && !this._watercolorProofSheet, spread, undefined, wetTargets, !!wash)
       return this._settle?.scratch === scratch ? scratch : undefined
     } finally {
       if (!wash && this._settle?.scratch !== scratch) scratch.destroy()
@@ -11490,15 +11071,14 @@ export class PencilEngine implements PencilEngineAPI {
           owner._finishRibbonStroke(scratch, reveal, fade, spread, finish)
           // Hold the physical owner until its solver really lands.
           while (owner._settle?.scratch === scratch) yield 0
-          owner._releaseAsyncPresentation(scratch, finish.gesture, false)
           release(false)
         },
-        cancel: lost => { owner._releaseAsyncPresentation(scratch, finish.gesture, lost); release(lost) },
+        cancel: release,
       })
       return
     }
     if (this._wcJoinedFinishDeferred && this._wcJoinedTouch && !this._wcAsyncFinish
-      && !this._wcMaterialPresentation && this._wcSourceFilmRebase && !this._settlePlan.splitQuanta
+      && this._wcSourceFilmRebase && !this._settlePlan.splitQuanta
       && !owned && reveal && fade && scratch === this._ribbonStrokeScratch
       && this._wcJoinedTouchLease === this._settle && this._settle?.scratch === scratch
       && this._wcJoinedTouchInputs.get(this._settle)?.finish?.gesture === this._wcJoinedTouchInputs.get(this._settle)?.gesture
@@ -11695,7 +11275,7 @@ export class PencilEngine implements PencilEngineAPI {
       // Dev probe for the rig: what this settle was given.
       if(!this._historicalSourceDepth)Object.assign(globalThis, { __wcSettle: { bloom, radiusPx: ctx.radiusPx, landedWet: ctx.landedWet, wetPeak: ctx.wetPeak, merge: watercolorPuddleMerge(ctx.wetPeak), reveal } })
       const delivery = ribbonWaterDelivery(profile)
-      const miniMaterial = (profile.stampMaterialVersion ?? 0) >= 3
+      const miniMaterial = profile.stampMaterialVersion === 5
       const standing = miniMaterial ? 1 : delivery.water * (delivery.retain + (1 - delivery.retain) * Math.min(1, ctx.landedWet))
       // (§17.42) ...and what the group tide will need, should the wash dry
       // as one component.
@@ -12036,32 +11616,6 @@ export class PencilEngine implements PencilEngineAPI {
     return this._wetReplayIds.has(opId)
   }
 
-  private _wetFromForeignStroke(
-    layerId: string, tool: ToolType, preset: string, dabs: Dab[], atMs: number | null,
-    /** (#536, §17.21) What the ribbon build just worked out each dab left
-     *  standing (_paintDabs' return) — the mix is only the fallback for a dab
-     *  it did not paint. */
-    standing?: ReadonlyMap<Dab, number>, opId?: string,
-  ): void {
-    if (this._historicalSourceDepth || (opId && !this._mayReplayWet(opId))) return
-    if (tool !== 'watercolor' || !dabs.length) return
-    // A null timestamp is a live packet: it is happening now, by definition.
-    const age = atMs === null ? 0 : Math.min(Math.max(Date.now() - atMs, 0), WET_DRY_MS)
-    if (age >= WET_DRY_MS) return
-    const now = performance.now() - age
-    const water = watercolorMixFromPreset(preset).water
-    // The nib's own radius, as the ribbon lays it (size x sizeMultiplier),
-    // not the brush's nominal one: the wet map draws the standing water's
-    // meniscus at the wet patch's edge, and at the nominal radius that bead
-    // sat ten pixels outside the paint at every stroke end - a thin grey
-    // arc off each cap that read as an outline of nothing.
-    const sizeMul = this._resolvePreset(tool, preset).sizeMultiplier
-    for (const dab of dabs) {
-      this._paperWet.deposit(layerId, dab.x, dab.y, dab.size * 0.5 * sizeMul * Math.max(dab.aspectRatio, 1), standing?.get(dab) ?? water, now, false, this._dabPool.get(dab) ?? 0)
-    }
-    this._scheduleDryingRepaint()
-  }
-
   private _scheduleDryingRepaint(): void {
     if (this._watercolorProofSheet || this._dryingTimer) return
     const tick = (): void => {
@@ -12143,8 +11697,7 @@ export class PencilEngine implements PencilEngineAPI {
           mask.pixels, wet.opacity, wet.material.water, now)
       }
     }
-    const wetSources = [this._paperWet, ...(layerId && visible.has(layerId) ? [this._livePaperWet] : []), ...[...this._wcMaterialOwners.layers.values()]
-      .filter(owner => visible.has(owner.layerId)).map(owner => owner.material.raster.paperWet)]
+    const wetSources = [this._paperWet, ...(layerId && visible.has(layerId) ? [this._livePaperWet] : [])]
       .filter(source => source.peak(now) > 0.01)
     if (!wetSources.length) { this._wetRect = [0, 0, -1, -1]; return }
     const bounds = wetSources.map(source => source.bounds(now)).filter((b): b is NonNullable<typeof b> => !!b)
@@ -12447,7 +12000,6 @@ export class PencilEngine implements PencilEngineAPI {
     // (ONE, ONE_MINUS_SRC_ALPHA) blend as AccumulationBuffer.beginDraw() —
     // visual only, never written into any layer's real buffer.
     if (this._previewBuf) blendPreview(this._previewBuf.texture, this._previewBufOrigin)
-    for (const films of this._wcAsyncPresentations.values()) for (const held of films.values()) blendPreview(held.buf.texture, held.origin)
     for (const held of this._wcAsyncPeerStreams.values()) if (held.buf) blendPreview(held.buf.texture, held.origin)
 
     // Live remote-stroke reveals (#37 follow-up v2): one per peer currently

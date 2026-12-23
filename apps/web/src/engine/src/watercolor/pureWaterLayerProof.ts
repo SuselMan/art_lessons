@@ -1,5 +1,5 @@
 import { pixelWriteLayerIds, type LogEntry } from '../oplog/OperationLog'
-import { watercolorMixFromPreset } from '../presets/watercolorPresets'
+import { glazeMix, isWashStroke } from '@grafetto/shared'
 
 /** Full ordered history, with UNKNOWN restored prefixes always rejected.
  * This is a conservative permission to skip a zero-input pigment operator. */
@@ -9,7 +9,7 @@ export function pureWaterLayerProof(entries: readonly LogEntry[], layerId: strin
   for (const { op, state } of entries) {
     if (state !== 'done' || !pixelWriteLayerIds(op).includes(layerId)) continue
     if (op.type === 'layer_clear') { zero = true; continue }
-    if (op.type !== 'stroke' || op.tool !== 'watercolor' || watercolorMixFromPreset(op.preset).pigment > 0) zero = false
+    if (op.type !== 'stroke' || !isWashStroke(op) || glazeMix(op.preset)?.pigment !== 0) zero = false
   }
   return zero
 }

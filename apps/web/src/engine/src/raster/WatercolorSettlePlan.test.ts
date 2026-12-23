@@ -1203,7 +1203,7 @@ it('keeps M81 proof drops on the same native grid when padding grows beyond the 
   scratch.solventFilm(tile)
   plan.proofFlow = { ...FLOW_DEFAULTS, model: 'M81' }
   vi.spyOn(scratch, 'finishContext', 'get').mockReturnValue({
-    profile: { stampMaterialVersion: 4 },
+    profile: { stampMaterialVersion: 5 },
   } as RibbonStrokeScratch['finishContext'])
   const storage = vi.spyOn(scratch, 'noteStorageBounds')
   const ctx = (plan as unknown as { ctx: { fieldFor(w: number, h: number): SettleField } }).ctx

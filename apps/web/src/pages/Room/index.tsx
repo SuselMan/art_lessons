@@ -16,7 +16,7 @@ import type {
 } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import {
-  PencilEngine, graphitePresetToken, type PencilEngineAPI, type PencilGradeName, WATERCOLOR_MIX_BY_PRESET, isWatercolorMixPreset, type AreaImage,
+  PencilEngine, graphitePresetToken, type PencilEngineAPI, type PencilGradeName, type AreaImage,
 } from '../../engine'
 import { FilterPanel } from '../../components/FilterPanel'
 import { ColorFlyout } from '../../components/ColorFlyout'
@@ -748,20 +748,6 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // handleConnect reconnect branch below).
   const lastJoinAttemptRef = useRef<{ name: string; password?: string; auto?: boolean } | null>(null)
 
-  // #468 v4 — the named mix is a *shortcut* for the two sliders, not a fourth
-  // independent setting: choosing one writes water and pigment, and moving
-  // either slider afterwards simply leaves the named value stale rather than
-  // fighting it. Keeping the presets as the only writers of the pair would mean
-  // a user could never depart from them; keeping them independent would mean
-  // two sources of truth for one brush.
-  const watercolorMixName = toolSettings.watercolor.mix as string
-  useEffect(() => {
-    if (!isWatercolorMixPreset(watercolorMixName)) return
-    const next = WATERCOLOR_MIX_BY_PRESET[watercolorMixName]
-    setToolSetting('watercolor', 'water', next.water)
-    setToolSetting('watercolor', 'pigment', next.pigment)
-  }, [watercolorMixName, setToolSetting])
-
   // Read directly inside useViewport's native pointerdown listener — see
   // that hook's doc comment for why a ref (checked synchronously, before
   // React ever re-renders) is required here instead of just having the
@@ -1043,7 +1029,6 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         joinedTouch: !import.meta.env.DEV || joinedTouchQaEnabled(import.meta.env.DEV, import.meta.env.VITE_QA_JOINED_TOUCH, location.search),
         bandBatch: import.meta.env.DEV && new URLSearchParams(location.search).get('qaBandBatch') === '1',
         joinedFinishDeferred: joinedFinishDeferredQaEnabled(import.meta.env.DEV, import.meta.env.VITE_QA_JOINED_FINISH_DEFERRED, window.location.search),
-        materialPresentation: false,
         diagLog,
         infinite: engineInfinite,
         // (#470) The sheet, in world units. The canvas is the viewport now, so

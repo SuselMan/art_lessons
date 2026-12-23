@@ -952,6 +952,18 @@ describe('review after reconnect', () => {
 })
 
 describe('fork held work', () => {
+  it('keeps stale watercolor on its source for review even before pen-up', async () => {
+    const storage = createInMemoryOutboxStorage()
+    const box = new Outbox({ storage, roomId: ROOM, send: vi.fn(),
+      recovery: { author: () => 'user-a', complete: vi.fn(), plan: vi.fn() } })
+    await storage.put({ roomId: ROOM, recovery: 'source', heldReason: 'stale_source', attempts: 1, nextRetryAt: 0,
+      op: { ...op('wet'), tool: 'digitalBrush', preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31',
+        reviewedSeq: 4, longReconnect: true } })
+    await box.hydrate()
+    expect(box.heldChanges().canSeparate).toBe(false)
+    box.dispose()
+  })
+
   async function setup() {
     const storage = createInMemoryOutboxStorage()
     const recovery = { author: () => 'user-a', complete: vi.fn(), plan: vi.fn() }

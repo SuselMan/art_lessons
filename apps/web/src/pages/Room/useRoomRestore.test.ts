@@ -1,3 +1,4 @@
+import { glazePreset } from '../../engine/testing/glazeFixture'
 import { expect, it, vi } from 'vitest'
 import type { Operation } from '@grafetto/shared'
 import { createTestEngine, dab, makeStroke } from '../../engine/testing/engineTestUtils'
@@ -29,8 +30,8 @@ it('forwards opt-in through the real Room hook without duplicating restore on un
   const off = createTestEngine({ userId: 'reader' }, { width: 8, height: 8 }).engine
   const on = createTestEngine({ userId: 'reader' }, { width: 8, height: 8 }).engine
   off.setBaseLayers(['L']); on.setBaseLayers(['L'])
-  const first: Operation = { ...makeStroke('A', 'L', [dab(2, 4)]), tool: 'watercolor', preset: 'normal:100:100:PB29:round', strokeId: 'first', seq: 1 }
-  const last: Operation = { ...makeStroke('A', 'L', [dab(6, 4)]), tool: 'watercolor', preset: 'normal:100:100:PB29:round', strokeId: 'last', seq: 3 }
+  const first: Operation = { ...makeStroke('A', 'L', [dab(2, 4)]), tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 'first', seq: 1 }
+  const last: Operation = { ...makeStroke('A', 'L', [dab(6, 4)]), tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 'last', seq: 3 }
   const ops: Operation[] = [first, { type: 'layer_clear', id: 'clear', userId: 'A', timestamp: 2, layerId: 'L', seq: 2 }, last]
   let target = on
   const apply = vi.fn((op: Operation) => target.appendOperation(op, 'remote'))

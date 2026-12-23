@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { Readable, Transform } from 'node:stream'
 import type { FastifyInstance } from 'fastify'
-import {DEFAULT_BRUSH_SELECTION,brushAssetIds,isBrushPattern,isBrushLibrary,type BrushPattern,type BrushAsset,type BrushImportJob} from '@grafetto/shared'
+import {GLAZE_ID,GLAZE_VERSION,GLAZE_REF,DEFAULT_BRUSH_SELECTION,brushAssetIds,isBrushPattern,isBrushLibrary,type BrushPattern,type BrushAsset,type BrushImportJob} from '@grafetto/shared'
 import { apiRoute } from '../http/apiRoute.js'
 import { mayReadBoardContent,mayPublishBoardBrushResource } from '../rooms/boardContentAccess.js'
 import { loadBrushLibrary } from './brushLibrary.js'
@@ -25,40 +25,13 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
   const operator=await loadBrushLibrary(directory)
   const glaze = operator.manifest.brushes.find(({ descriptor }) =>
     descriptor.id === 'imported-982177a1a1f445dc3f773b5f' && descriptor.version === 27)
-  const watercolorId = 'imported-0f6613dcb06e426cbc165a4b'
-  const watercolorRef = `brush:${watercolorId}@31`
-  const legacyFlowId = 'imported-7b6dfbc3f7cd44270cf59757'
   if (glaze) {
     operator.manifest.brushes.push({
-      ...glaze,
-      archived: true,
-      replacedBy: watercolorRef,
-      name: 'Акварель · Bristles-4 Glaze',
-      descriptor: { ...glaze.descriptor, id: watercolorId, category: 'wet', watercolor: { version: 1, water: 0.95, pigment: 1 } },
-    }, {
-      ...glaze,
-      archived: true,
-      replacedBy: watercolorRef,
-      name: 'Акварель · Bristles-4 Glaze',
-      descriptor: { ...glaze.descriptor, id: watercolorId, version: 28, category: 'wet', watercolor: { version: 2, water: 0.95, pigment: 1 } },
-    }, {
-      ...glaze,
-      archived: true,
-      replacedBy: watercolorRef,
-      name: 'Акварель · Bristles-4 Glaze',
-      descriptor: { ...glaze.descriptor, id: watercolorId, version: 29, category: 'wet', watercolor: { version: 3, water: 0.95, pigment: 1 } },
-    }, {
       ...glaze,
       archived: undefined,
       replacedBy: undefined,
       name: 'Акварель · Bristles-4 Glaze',
-      descriptor: { ...glaze.descriptor, id: watercolorId, version: 31, category: 'wet', watercolor: { version: 5, water: 0.95, pigment: 1 } },
-    }, {
-      ...glaze,
-      archived: true,
-      replacedBy: watercolorRef,
-      name: 'Акварель · Bristles-4 Glaze · прежнее растекание',
-      descriptor: { ...glaze.descriptor, id: legacyFlowId, version: 30, category: 'wet', watercolor: { version: 4, water: 0.95, pigment: 1 } },
+      descriptor: { ...glaze.descriptor, id: GLAZE_ID, version: GLAZE_VERSION, category: 'wet', watercolor: { version: 5, water: 0.95, pigment: 1 } },
     })
   }
 
@@ -103,7 +76,7 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
   const catalog=async(owner:string,room?:string)=> {
     if (!room) return merge(activeStock, storage.library('owners',owner))
     const { scope, infinite } = await brushSelectionRoom(room)
-    const selection = infinite ? [...DEFAULT_BRUSH_SELECTION] : gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [watercolorRef] : []), ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
+    const selection = infinite ? [...DEFAULT_BRUSH_SELECTION] : gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [GLAZE_REF] : []), ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
     storage.bindSelectionScope(room,scope)
     const historical = storage.library('rooms',room), shared = gallery.selectedLibrary(scope)
     const historyRefs = new Set([...historical.brushes, ...shared.brushes].map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`))

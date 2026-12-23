@@ -24,7 +24,7 @@ import { clampToolSize140, defaultToolSettings, type ToolSettingsMap, type UiToo
 /** The tools that put marks on a layer — the ones whose stroke becomes a
  *  `StrokeOperation`, i.e. exactly `ToolType` from `@grafetto/shared`. */
 export const DRAWING_TOOLS = [
-  'pencil', 'eraser', 'smudge', 'liner', 'marker', 'charcoal', 'brushPen', 'watercolor',
+  'pencil', 'eraser', 'smudge', 'liner', 'marker', 'charcoal', 'brushPen',
   'digitalBrush',
 ] as const satisfies readonly UiToolId[]
 
@@ -101,10 +101,10 @@ export function isDrawingTool(tool: EditorTool): tool is DrawingTool {
 // this type only means "what do I switch back to when the eraser is toggled
 // off?".
 export type PrimaryDrawingTool =
-  | 'pencil' | 'charcoal' | 'liner' | 'marker' | 'brushPen' | 'watercolor' | 'digitalBrush'
+  | 'pencil' | 'charcoal' | 'liner' | 'marker' | 'brushPen' | 'digitalBrush'
 
 export const PRIMARY_DRAWING_TOOLS: readonly PrimaryDrawingTool[] = [
-  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor', 'digitalBrush',
+  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush',
 ]
 
 /** (#544) Exported because the toolbar asks it too: its one drawing button is

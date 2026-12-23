@@ -1059,7 +1059,6 @@ export const ru: Dictionary = {
   'hotkey.toggleLiner': 'Переключить линер / карандаш',
   'hotkey.toggleMarker': 'Переключить маркер / карандаш',
   'hotkey.toggleBrushPen': 'Переключить перо / карандаш',
-  'hotkey.toggleWatercolor': 'Переключить акварель / карандаш',
   'hotkey.toggleDigitalBrush': 'Переключить цифровую кисть / карандаш',
   'hotkey.toggleEyedropper': 'Переключить пипетку',
   'hotkey.toggleRuler': 'Переключить линейку',

@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 import { expect, it } from 'vitest'
 import { createTestEngine, makeLayerAdd, makeStroke } from './testing/engineTestUtils'
 import { OperationLog } from './src/oplog/OperationLog'
@@ -10,7 +11,7 @@ it('network layer quiet rejects closed-but-wet donors independently of open wash
     _openWashes(ops: ReturnType<OperationLog['doneOperations']>, now: number): { open: string[] };
   }
   const water = makeStroke('A', 'L', [], {
-    tool: 'watercolor', preset: 'normal:100:0', washId: 'wet', timestamp: Date.now(),
+    tool: 'digitalBrush', preset: glazePreset(0), washId: 'wet', timestamp: Date.now(),
   })
   internal._log.append(water)
   internal._log.append(makeStroke('A', 'L', []))

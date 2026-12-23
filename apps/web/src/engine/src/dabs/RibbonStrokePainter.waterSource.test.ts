@@ -1,3 +1,4 @@
+import { WATERCOLOR_PRESET } from '../presets/watercolorPresets'
 import { describe, expect, it, vi } from 'vitest'
 import type { Dab } from '@grafetto/shared'
 import { createTestEngine } from '../../testing/engineTestUtils'
@@ -23,7 +24,7 @@ describe('auxiliary water source execution', () => {
     const nib = vi.spyOn(ctx, 'drawRibbonNibPass'), composite = vi.spyOn(ctx, 'drawRibbonCompositeRect'), live = vi.spyOn(ctx, 'setLiveComposite')
     const target = probe._layers.get('source')!, mark = vi.spyOn(target, 'markContentPainted')
     const scratch = new RibbonStrokeScratch(probe._ribbonScratchPool, false, false)
-    const preset = probe._resolvePreset('watercolor', presetName), profile = ribbonProfileFor('watercolor', presetName, 0)
+    const preset = WATERCOLOR_PRESET, profile = ribbonProfileFor('watercolor', presetName, 0)
     try {
       for (const _ of painter.paintWaterSource(target, dabs, preset, presetName, profile, [0.2, 0, 0.6], scratch, undefined, '000', [1, 2])) void _
       expect(profile.pigmentStrength).toBeGreaterThan(0)
@@ -41,7 +42,7 @@ describe('auxiliary water source execution', () => {
     engine.initLayer('source')
     const probe = engine as unknown as Probe, painter = probe._ribbonPainter
     painter.diagnosticSegmentDelivery = 'combined'; painter.diagnosticSolventField = true
-    const target = probe._layers.get('source')!, preset = probe._resolvePreset('watercolor', presetName)
+    const target = probe._layers.get('source')!, preset = WATERCOLOR_PRESET
     const aux = new RibbonStrokeScratch(probe._ribbonScratchPool, false, false)
     const pigment = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
     const ctx = (painter as unknown as { ctx: RibbonStrokePainterContext }).ctx
@@ -72,7 +73,7 @@ describe('auxiliary water source execution', () => {
     painter.diagnosticSourceCopySlices = copySlices
     const scratch = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
     scratch.foreignSources = [{ gesture: 'donor', footprints: [{ x: 20, y: 32, radius: 20, aspect: 1, angle: 0 }], chunks: [{ id: 'donor-op', preset: presetName, color: [0.2, 0, 0.6], dabs, wet: '000', seed: [1, 2] }] }]
-    const work = painter.paint(probe._layers.get('source')!, dabs, probe._resolvePreset('watercolor', presetName), presetName, ribbonProfileFor('watercolor', presetName, 1), [0.2, 0, 0.6], scratch, undefined, 'fff', [1, 2], false, 256)
+    const work = painter.paint(probe._layers.get('source')!, dabs, WATERCOLOR_PRESET, presetName, ribbonProfileFor('watercolor', presetName, 1), [0.2, 0, 0.6], scratch, undefined, 'fff', [1, 2], false, 256)
     work.next()
     const owned = (painter as unknown as { auxiliaryWater: Set<RibbonStrokeScratch> }).auxiliaryWater
     expect(owned.size).toBe(1)
@@ -97,7 +98,7 @@ it('tracks exact cleared pigment provenance and rejects restored or legacy sourc
   const probe = engine as unknown as Probe, painter = probe._ribbonPainter, target = probe._layers.get('source')!
   const scratch = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
   try {
-    const paint = (name: string) => { for (const _ of painter.paint(target, dabs, probe._resolvePreset('watercolor', name), name, ribbonProfileFor('watercolor', name), [0.2,0,0.6], scratch, undefined)) void _ }
+    const paint = (name: string) => { for (const _ of painter.paint(target, dabs, WATERCOLOR_PRESET, name, ribbonProfileFor('watercolor', name), [0.2,0,0.6], scratch, undefined)) void _ }
     paint('normal:100:0:PB29:round')
     expect(scratch.pigmentInputsKnownZero).toBe(true)
     const snap = scratch.snapshot(probe.gl, () => ({ originX: 0, originY: 0 }))!
@@ -106,7 +107,7 @@ it('tracks exact cleared pigment provenance and rejects restored or legacy sourc
     restored.destroy()
     const legacy = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
     painter.diagnosticPigmentRecord = false
-    for (const _ of painter.paint(target, dabs, probe._resolvePreset('watercolor', 'normal:100:0:PB29:round'), 'normal:100:0:PB29:round', ribbonProfileFor('watercolor', 'normal:100:0:PB29:round'), [0.2,0,0.6], legacy, undefined)) void _
+    for (const _ of painter.paint(target, dabs, WATERCOLOR_PRESET, 'normal:100:0:PB29:round', ribbonProfileFor('watercolor', 'normal:100:0:PB29:round'), [0.2,0,0.6], legacy, undefined)) void _
     expect(legacy.pigmentInputsKnownZero).toBe(false)
     legacy.destroy()
     painter.diagnosticPigmentRecord = true
@@ -132,7 +133,7 @@ describe('geometry batching in physical painter', () => {
       return original(...args)
     })
     const scratch = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
-    const preset = probe._resolvePreset('watercolor', presetName)
+    const preset = WATERCOLOR_PRESET
     try {
       for (const _ of painter.paint(probe._layers.get('source')!, dabs, preset, presetName, ribbonProfileFor('watercolor', presetName, 1), [0.2, 0, 0.6], scratch, undefined, 'fff', [1, 2], false, 256)) void _
       expect(calls.length).toBeGreaterThan(0)
@@ -154,7 +155,7 @@ it('retains recorded contact wetness when deferred material owns copied dab keys
   const ctx = (painter as unknown as { ctx: RibbonStrokePainterContext }).ctx
   const nib = vi.spyOn(ctx, 'drawRibbonNibPass')
   const presetName = 'normal:100:0:PB29:round'
-  const preset = probe._resolvePreset('watercolor', presetName)
+  const preset = WATERCOLOR_PRESET
   const profile = ribbonProfileFor('watercolor', presetName, 13 / 15)
   const scratch = new RibbonStrokeScratch(probe._ribbonScratchPool, true, true)
   const requests: PreparedRibbonMaterial[] = []

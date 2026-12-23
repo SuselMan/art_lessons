@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Operation } from '@grafetto/shared'
 import { clearedInBatch } from './clearedInBatch'
 
-const stroke = (id: string, gesture = id, layerId = 'L', tool = 'watercolor'): Extract<Operation, { type: 'stroke' }> =>
-  ({ id, type: 'stroke', userId: 'u', timestamp: 0, layerId, tool, preset: 'normal:100:60:PB29:round', color: [0, 0, 0], dabs: [], strokeId: gesture }) as Extract<Operation, { type: 'stroke' }>
+const stroke = (id: string, gesture = id, layerId = 'L', tool = 'digitalBrush'): Extract<Operation, { type: 'stroke' }> =>
+  ({ id, type: 'stroke', userId: 'u', timestamp: 0, layerId, tool, preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31', color: [0, 0, 0], dabs: [], strokeId: gesture }) as Extract<Operation, { type: 'stroke' }>
 const clear = (id = 'clear', layerId = 'L'): Operation => ({ id, type: 'layer_clear', layerId, userId: 'u', timestamp: 0 })
 const seq = (ops: Operation[]): Operation[] => ops.map((o, i) => ({ ...o, seq: i + 1 }))
 const plan = (ops: Operation[]) => [...clearedInBatch(seq(ops), ['L', 'B'])].sort()

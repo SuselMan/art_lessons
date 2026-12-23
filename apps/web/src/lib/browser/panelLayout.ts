@@ -14,7 +14,7 @@
  *  tool, because the `drawing` role resolves into exactly this set — it is
  *  what "whichever one I was last drawing with" ranges over. */
 export const FLOATING_PRIMARY_TOOLS = [
-  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor', 'digitalBrush',
+  'pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush',
 ] as const
 
 export type FloatingPrimaryTool = (typeof FLOATING_PRIMARY_TOOLS)[number]

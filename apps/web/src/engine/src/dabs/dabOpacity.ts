@@ -134,26 +134,6 @@ export function bakeDabOpacity(
     // reconstruct a finished pixel from a coverage buffer and one scalar
     // (DAB_FRAG's u_inkMode=9 branch reads u_opacity, not a per-dab value).
     //
-    // Its own: how dark a wash comes out is already modelled, and modelled
-    // somewhere better — inkLoad accumulates distance-normalized deposit and
-    // the composite saturates it (WATERCOLOR_SATURATE_INK). Adding a speed or
-    // pressure term to alpha *as well* would be two mechanisms competing to
-    // express one physical quantity, which is how the marker's own density
-    // got hard to reason about before "Ревизия v1.5" separated them.
-    // (#468 v9) …times how much paint is in the water. This is pigment's one
-    // and only route to the finished pixel: the deposit is now a constant
-    // (watercolorPigmentEffects), so nothing else scales with it and the
-    // control stays linear. Constant across a stroke, which is what lets the
-    // composite reconstruct a finished pixel from a coverage buffer and one
-    // scalar at all.
-    // (#536) …and no longer times how much paint is in the water. That factor
-    // moved onto the deposit (DAB_FRAG's u_inkStrength), because a wash spans
-    // several strokes and they are allowed to carry different amounts of
-    // paint — that is precisely what "lay clean water, then take colour into
-    // it" is. With it here, the composite reconstructed the whole wash from
-    // one scalar taken from whichever stroke opened it, so a wash that began
-    // with clean water rendered every stroke after it invisible at pen-up.
-    else if (tool === 'watercolor') dab.opacity = preset.opacity * opacity
     // Charcoal (#304 §3, plus #305's broad-side lightening): shares pencil's
     // speed curve deliberately — "slower stroke -> denser deposit" is equally
     // true of both materials — and adds one term graphite has no analogue

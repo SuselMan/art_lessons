@@ -8,7 +8,7 @@ it('uploads ribbon endpoint pressure to a non-origin tile, alongside all other a
   if (!gl) throw new Error('test GL unavailable')
   const upload = vi.spyOn(gl, 'bufferData')
   engine.appendOperation(makeLayerAdd('u', 'L'))
-  engine.appendOperation(makeStroke('u', 'L', [dab(1040, 20, { size: 20, pressure: 0.8 }), dab(1080, 20, { size: 20, pressure: 0.2 })], { tool: 'watercolor', preset: 'normal:100:100:PB29:round' }))
+  engine.appendOperation(makeStroke('u', 'L', [dab(1040, 20, { size: 20, pressure: 0.8 }), dab(1080, 20, { size: 20, pressure: 0.2 })], { tool: 'marker', preset: 'bullet:8' }))
   const uploaded: unknown[] = upload.mock.calls.map(call => call[1])
   const bands = uploaded.filter((a): a is Float32Array => a instanceof Float32Array && a.length >= RIBBON_FLOATS_PER_VERTEX * 12 && a.length % RIBBON_FLOATS_PER_VERTEX === 0)
   expect(bands.length).toBeGreaterThan(0)

@@ -1,4 +1,4 @@
-import type { Operation } from '@grafetto/shared'
+import { isWashStroke, type Operation } from '@grafetto/shared'
 
 /** Diagnostic only: a complete first join's watercolor strokes overwritten
  * by a later clear. Every operation still enters the canonical log. Unknown
@@ -16,7 +16,7 @@ export function clearedInBatch(ops: readonly Operation[], liveLayerIds: readonly
       case 'stroke':
         // Smudge/sample/copy and unknown tools may read another layer. A
         // watercolor stroke consumes only its recorded dabs and its own film.
-        if (op.tool !== 'watercolor' || !layers.has(op.layerId) || !op.strokeId) return none
+        if (!isWashStroke(op) || !layers.has(op.layerId) || !op.strokeId) return none
         break
       case 'layer_clear':
         if (!layers.has(op.layerId)) return none

@@ -43,6 +43,16 @@ const revoke = (userId: string): Operation => ({ ...base(userId), type: 'operati
 
 const reason = (b: GateBoard, l: GateLesson, op: Operation) => operationRejectReason(b, l, op.userId, op)
 
+it('rejects retired watercolor tools and revisions from old offline clients', () => {
+  const wet = { ...stroke(OWNER), tool: 'digitalBrush' as const }
+  expect(reason(board(), lesson(), { ...wet, tool: 'watercolor' } as unknown as Operation)).toBe('invalid_operation')
+  for (const rev of [27, 28, 29, 30, 31]) {
+    const preset = `brush:imported-0f6613dcb06e426cbc165a4b@${rev}:water-95`
+    expect(reason(board(), lesson(), { ...wet, preset })).toBe(rev === 31 ? null : 'invalid_operation')
+  }
+  expect(reason(board(), lesson(), { ...wet, preset: 'brush:imported-7b6dfbc3f7cd44270cf59757@27' })).toBe('invalid_operation')
+})
+
 it('rejects incomplete marker258 geometry before owner permission bypass',()=>{
  const dab={x:1,y:2,size:.01,pressure:1,tiltX:0,tiltY:0,angle:0,aspectRatio:1,opacity:1,t:0}
  const complete={...dab,markerSourceSize:.01,markerSourceScale:1}

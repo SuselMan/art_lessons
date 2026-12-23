@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { createTestEngine, makeLayerAdd, paperReady, simulateStroke } from './testing/engineTestUtils'
@@ -11,8 +12,8 @@ it('refreshes the coarse level when an asynchronous watercolor settle lands', as
     engine.appendOperation(makeLayerAdd('author', 'L'))
     engine.setActiveLayer('L')
     engine.setCompositeOrder([{ id: 'L', opacity: 1 }])
-    engine.setTool('watercolor')
-    engine.setPencil('normal:55:60:PB29:round')
+    engine.setTool('digitalBrush')
+    engine.setPencil(glazePreset(60))
     engine.setSize(24)
     await paperReady(engine)
     simulateStroke(engine, [{ x: 16, y: 32 }, { x: 32, y: 40 }, { x: 48, y: 32 }])

@@ -1,12 +1,6 @@
-import type { Dab } from '@grafetto/shared'
 import { clamp } from 'lodash-es'
 
-import { gain, PRESSURE_RESPONSES, DEFAULT_PRESSURE_RESPONSE, isPressureResponse, type PressureResponse } from './brushPenPresets'
-import { anchoredAngleShaping, tiltOrPathAngle, DEFAULT_NIB_ANCHOR,
-  type DabShapingProfile, type HeadTaperProfile, type TipBendProfile } from './brushGeometry'
-// Type-only, so it is erased and cannot join the import cycle this file's
-// header warns about. The config is not marker-specific any more (#489).
-import type { NibAngleConfig } from './markerPresets'
+import { gain, DEFAULT_PRESSURE_RESPONSE, isPressureResponse, type PressureResponse } from './brushPenPresets'
 import type { PencilPreset } from './pencilPresets'
 import { DEFAULT_WATERCOLOR_PIGMENT, isWatercolorPigmentCode } from './watercolorPigments'
 
@@ -96,7 +90,6 @@ const WATERCOLOR_MIN_PRESSURE = 0.05
 /** Same three named feels the brush pen offers (#454, and #409's tilt responses
  *  before it), same curve, same k. Re-exported under this tool's own name so a
  *  future divergence has somewhere to land without touching call sites. */
-export const WATERCOLOR_PRESSURE_RESPONSES = PRESSURE_RESPONSES
 export const DEFAULT_WATERCOLOR_RESPONSE = DEFAULT_PRESSURE_RESPONSE
 
 const WATERCOLOR_RESPONSE_K: Record<PressureResponse, number> = {
@@ -106,226 +99,10 @@ const WATERCOLOR_RESPONSE_K: Record<PressureResponse, number> = {
 }
 
 /** Width as a fraction of the nominal size, for an already-floored pressure. */
-export function watercolorWidth(pressure: number, response: PressureResponse): number {
+function watercolorWidth(pressure: number, response: PressureResponse): number {
   return WATERCOLOR_WIDTH_FLOOR + (1 - WATERCOLOR_WIDTH_FLOOR) * gain(pressure, WATERCOLOR_RESPONSE_K[response])
 }
 
-/** A wet brush is heavier and slower than a pen nib, and its own load damps
- *  hand tremor before the paper ever sees it.
- *
- *  #482: expressed as a distance, like every other input filter now, and the
- *  move corrected a claim as well as a unit. This shipped as a per-sample
- *  weight of 0.55, documented as smoothing "harder than the brush pen's 0.35"
- *  with a test asserting `> 0.35` — both backwards, because the filter is
- *  `y += (u - y) * k` and a larger k tracks the input *more* closely. So the
- *  wet brush was in fact the twitchier of the two.
- *
- *  Converted rather than retuned: 0.55 at the reference the pen's own 10 px was
- *  picked against (500 px/s on a 120 Hz stylus, samples ~4.2 px apart) is
- *  5.3 px. That is deliberately still shorter than the pen's 10 px — i.e. the
- *  documentation was wrong and the number stays — because changing how someone
- *  else's live experiment feels is not this branch's business. What is fixed is
- *  that the number now means the same thing on every device. */
-const WATERCOLOR_PRESSURE_SMOOTHING_PX = 5.3
-
-/** #482: profile data rather than a post-pass. Barely a taper at all — a
- *  loaded brush lands rather than arrives at a point. */
-export const WATERCOLOR_HEAD_TAPER: HeadTaperProfile = { startScale: 0.72, lengthPx: 6 }
-
-// ─── Dab shaping ────────────────────────────────────────────────────────────
-
-function watercolorShapingFor(response: PressureResponse): DabShapingProfile {
-  return {
-    size:   pressure => watercolorWidth(Math.max(pressure, WATERCOLOR_MIN_PRESSURE), response),
-    // Slightly more tilt-driven ovality than the brush pen's 0.25: laying a
-    // round brush over genuinely does broaden its footprint into an oval, and
-    // that is how a wash is actually laid. Still nowhere near enough for tilt
-    // to compete with pressure for control of the width — the moment it does,
-    // this stops being a brush and starts being a charcoal stick.
-    aspect: tiltNorm => 1 + 0.40 * tiltNorm,
-    angle:  tiltOrPathAngle,
-    pressureSmoothingPx: WATERCOLOR_PRESSURE_SMOOTHING_PX,
-    // #482, ADR 012 §8 — same move as the brush pen's, same reason.
-    headTaper: WATERCOLOR_HEAD_TAPER,
-  }
-}
-
-// ─── Nibs (#489) ────────────────────────────────────────────────────────────
-//
-// Until now this tool had exactly one nib and spent no part of its preset
-// string on saying so. Three now, and the vocabulary is deliberately the same
-// word the marker uses for the same shape: after #482 a nib is a shape a tool
-// wears, not a property of the tool, and two names for one shape would put that
-// back.
-//
-//   round   the brush as it shipped — a soft round belly that opens under
-//           pressure. Still the default, and still what every stroke recorded
-//           before this parses as.
-//   chisel  a flat. A painter calls it that; the token stays `chisel` so the
-//           marker's flat side and this one are one word.
-//   flex    a pointed brush that bends and trails, the brush pen's nib wet.
-export const WATERCOLOR_NIBS = ['round', 'chisel', 'flex'] as const
-export type WatercolorNib = (typeof WATERCOLOR_NIBS)[number]
-export const DEFAULT_WATERCOLOR_NIB: WatercolorNib = 'round'
-
-export function isWatercolorNib(v: string): v is WatercolorNib {
-  return (WATERCOLOR_NIBS as readonly string[]).includes(v)
-}
-
-/** Fifth field of the preset string, absent from every stroke recorded before
- *  #489 — which therefore replay as the round brush they were drawn with. */
-export function watercolorNibFromPreset(presetName: string | undefined): WatercolorNib {
-  const token = presetName?.split(':')[4]
-  return token && isWatercolorNib(token) ? token : DEFAULT_WATERCOLOR_NIB
-}
-
-// ─── The flat (#489) ────────────────────────────────────────────────────────
-//
-// A flat brush is not a wet marker chisel, and the difference is the one thing
-// worth getting right here. A felt chisel is a solid wedge: its footprint is a
-// fixed 5:1 and pressing it only scales the whole thing. A flat brush is a row
-// of hairs held in a ferrule — the ferrule sets the *width* and does not move,
-// while pressing splays the hairs and lengthens the patch along the handle. So
-// pressure drives its **proportions**, not its scale, which is why `aspect`
-// needed pressure at all (dabShaping.ts's own note).
-//
-// That falls out as: `size` is the thickness and `aspect` is exactly its
-// reciprocal, so the long axis stays at the nominal size whatever the pressure.
-// The number in the toolbar is therefore the broad edge — the width of the mark
-// the flat side lays down — which is both what a brush is sold by and the same
-// rule #336 settled for the marker's chisel.
-//
-// Held on edge a real flat lays a line thinner than this floor, but that is a
-// technique (turning the brush up on its corner), not a lighter touch — the
-// same distinction WATERCOLOR_WIDTH_FLOOR is drawn on for the round nib.
-const WATERCOLOR_FLAT_THICKNESS_FLOOR = 0.18
-/** Fully loaded and pressed. Still elongated: a flat that reaches 1:1 has
- *  stopped being a flat — and the first pass put this at 0.55, which by that
- *  same standard had very nearly stopped. It reads as 1.85:1 under a firm hand
- *  and 2.1:1 under an ordinary one, and the whole point of picking a flat is
- *  that it does not look like the round brush next to it. 0.40 keeps it at
- *  about 2.5:1 pressed, which is where a real one that is being leaned on
- *  sits. */
-const WATERCOLOR_FLAT_THICKNESS_CEIL = 0.40
-
-function watercolorFlatThickness(pressure: number, response: PressureResponse): number {
-  const p = Math.max(pressure, WATERCOLOR_MIN_PRESSURE)
-  return WATERCOLOR_FLAT_THICKNESS_FLOOR
-    + (WATERCOLOR_FLAT_THICKNESS_CEIL - WATERCOLOR_FLAT_THICKNESS_FLOOR) * gain(p, WATERCOLOR_RESPONSE_K[response])
-}
-
-// ─── The flexible round (#489) ──────────────────────────────────────────────
-//
-// The brush pen's nib, wet. Not a copy of its numbers: every one of them moves
-// the same way and for one reason, which is that a loaded sable is heavier and
-// more compliant than a synthetic tip built to spring back. So it bends
-// further, it takes longer to come round, and it drags its load further behind
-// the hand. Stating the direction is the point — the magnitudes are a first
-// pass like everything else here, and if they are wrong they should be wrong
-// consistently rather than each having drifted on its own.
-//
-// Everything else is the round nib unchanged: same width response, same tilt
-// ovality, same head taper. This *is* the round brush — bending is what a round
-// brush does when you drag it, and #472 built that as a profile field precisely
-// so a second tool could take it without taking the first tool's ink model.
-
-/** Elongation at full pressure, against the pen's 0.85. */
-const WATERCOLOR_FLEX_ELONGATION = 1.05
-/** Distance the nib takes to come round, in its own widths — the pen's 1.5. A
- *  brush's fibres are longer relative to their width and carry water, and the
- *  lag is of the order of that length. */
-const WATERCOLOR_FLEX_LAG_WIDTHS = 2.2
-/** Floor under that, world px. Above the pen's 6 for the same reason the ratio
- *  is above its 1.5. */
-const WATERCOLOR_FLEX_MIN_LAG_PX = 8
-/** Trail at full speed and full bend, in nib widths. Well under the lag
- *  distance, and it has to be: the trail eases in over that distance, so a
- *  deeper one would grow faster than the dabs advance and hand the ribbon two
- *  consecutive dabs reversed along the path. 0.30 against 2.2 is nowhere near
- *  it — the same margin the pen keeps at 0.18 against 1.5. */
-const WATERCOLOR_FLEX_TRAIL_WIDTHS = 0.30
-/** A loaded brush starts to lag the hand sooner than a pen nib does (0.5/2.5):
- *  it is the water that lags, and there is more of it. */
-const WATERCOLOR_FLEX_SPEED_SLOW = 0.35
-const WATERCOLOR_FLEX_SPEED_FAST = 2.0
-
-function watercolorFlexTipBend(response: PressureResponse): TipBendProfile {
-  return {
-    // The same curve as the width and with the same k, for the reason the pen
-    // gives at length: one deformation is happening, and width and length are
-    // two views of it, so a brush described as "firm" should be as reluctant to
-    // lengthen as it is to widen.
-    elongation: pressure =>
-      1 + WATERCOLOR_FLEX_ELONGATION * gain(Math.max(pressure, WATERCOLOR_MIN_PRESSURE), WATERCOLOR_RESPONSE_K[response]),
-    lagWidths: WATERCOLOR_FLEX_LAG_WIDTHS,
-    minLagPx: WATERCOLOR_FLEX_MIN_LAG_PX,
-    trailWidths: speed => WATERCOLOR_FLEX_TRAIL_WIDTHS
-      * clamp01((speed - WATERCOLOR_FLEX_SPEED_SLOW) / (WATERCOLOR_FLEX_SPEED_FAST - WATERCOLOR_FLEX_SPEED_SLOW)),
-  }
-}
-
-function watercolorFlexShaping(response: PressureResponse): DabShapingProfile {
-  // Built from watercolorShapingFor rather than by spreading the round table:
-  // both tables are evaluated at module load, and this one is above it, so
-  // reading it here is a temporal dead zone — the same trap this file's own
-  // header warns about for the import cycle, in local form. The factory is a
-  // function declaration and is hoisted, so it is safe at any point.
-  return { ...watercolorShapingFor(response), tipBend: watercolorFlexTipBend(response) }
-}
-
-const WATERCOLOR_FLEX_BY_RESPONSE: Record<PressureResponse, DabShapingProfile> = {
-  soft:   watercolorFlexShaping('soft'),
-  normal: watercolorFlexShaping('normal'),
-  firm:   watercolorFlexShaping('firm'),
-}
-
-/** ADR 004 §1's ~45deg, the same default the marker's chisel falls back to —
- *  one shape, one resting angle.
- *
- *  A function, and it has to be. This file and dabShaping.ts import each other,
- *  and the header above states the rule: only function declarations and
- *  type-only imports may cross that edge. `anchoredAngleShaping` is a
- *  declaration and is hoisted; `DEFAULT_NIB_ANCHOR` is a `const`, so reading it
- *  while this module's body runs is a read into dabShaping's temporal dead zone
- *  whenever dabShaping is the module entered first.
- *
- *  Which is exactly what happened — the browser threw "Cannot access
- *  DEFAULT_NIB_ANCHOR before initialization" on the first real page load, with
- *  the whole suite green, because a test file entering through this module
- *  finishes dabShaping before this body runs and never sees it. Deferring the
- *  read to call time is the fix; the rule in the header is why it was avoidable
- *  in the first place. */
-function watercolorDefaultNibAngle(): NibAngleConfig {
-  return { angle: Math.PI / 4, anchor: DEFAULT_NIB_ANCHOR }
-}
-
-function watercolorChiselShaping(response: PressureResponse, nibAngle: NibAngleConfig): DabShapingProfile {
-  return {
-    size:   pressure => watercolorFlatThickness(pressure, response),
-    // Tilt ignored outright, unlike the round nib's 1 + 0.40 * tiltNorm. Laying
-    // a round brush over genuinely broadens its footprint because the belly is
-    // what touches; a flat's footprint is a row of hairs in a ferrule, and
-    // leaning it rocks it onto a corner rather than widening it. Modelling that
-    // rocking is a real thing to do and is not this pass.
-    aspect: (_tiltNorm, pressure) => 1 / watercolorFlatThickness(pressure, response),
-    angle:  anchoredAngleShaping(nibAngle.angle, nibAngle.anchor),
-    pressureSmoothingPx: WATERCOLOR_PRESSURE_SMOOTHING_PX,
-    headTaper: WATERCOLOR_HEAD_TAPER,
-  }
-}
-
-const WATERCOLOR_SHAPING_BY_RESPONSE: Record<PressureResponse, DabShapingProfile> = {
-  soft:   watercolorShapingFor('soft'),
-  normal: watercolorShapingFor('normal'),
-  firm:   watercolorShapingFor('firm'),
-}
-
-/** Same free `presetName` slot the brush pen uses for its pressure response,
- *  and for the same reason (#454): no size ladder and no nib list means the
- *  per-stroke string that carries a pencil grade or a marker nib is available,
- *  so the setting rides the recorded StrokeOperation with no new field. A peer
- *  replays the stroke with the response it was drawn with, not whatever they
- *  have selected. */
 export function watercolorResponseFromPreset(presetName: string | undefined): PressureResponse {
   // First field only since v4: the string is `response:water:pigment` now (see
   // watercolorPresetString). A bare `normal` — every watercolor stroke recorded
@@ -334,23 +111,6 @@ export function watercolorResponseFromPreset(presetName: string | undefined): Pr
   const token = presetName?.split(':')[0]
   return token && isPressureResponse(token) ? token : DEFAULT_WATERCOLOR_RESPONSE
 }
-
-/** dabShaping.ts's shapingForTool dispatches here for tool === 'watercolor'.
- *
- *  Only the round nib comes out of the prebuilt table: the flat's angle is a
- *  live per-stroke setting, so it is a factory for exactly the reason the
- *  marker's chisel is one (markerPresets.ts's own note). Every other nib stays
- *  a lookup that allocates nothing, which is what #309 cleared this path for. */
-export function shapingForWatercolorPreset(
-  presetName: string | undefined, nibAngle?: NibAngleConfig,
-): DabShapingProfile {
-  const response = watercolorResponseFromPreset(presetName)
-  const nib = watercolorNibFromPreset(presetName)
-  if (nib === 'chisel') return watercolorChiselShaping(response, nibAngle ?? watercolorDefaultNibAngle())
-  if (nib === 'flex') return WATERCOLOR_FLEX_BY_RESPONSE[response]
-  return WATERCOLOR_SHAPING_BY_RESPONSE[response]
-}
-
 // ─── Water and pigment (#468 v4, ADR 011 §4) ───────────────────────────────
 //
 // v4's central idea, and the first thing here that is a *model of a brush*
@@ -383,28 +143,6 @@ export interface WatercolorMix {
 }
 
 export const WATERCOLOR_MIX_DEFAULT: WatercolorMix = { water: 0.55, pigment: 0.60 }
-
-/** The three named states the tool ships with. A user who never opens the two
- *  sliders still gets three genuinely different brushes, which is the point:
- *  the parameters exist so that presets can mean something, not so that
- *  everyone has to tune them. */
-export const WATERCOLOR_MIX_PRESETS = ['dry', 'damp', 'wet'] as const
-export type WatercolorMixPreset = (typeof WATERCOLOR_MIX_PRESETS)[number]
-
-export const WATERCOLOR_MIX_BY_PRESET: Record<WatercolorMixPreset, WatercolorMix> = {
-  // Little water, much pigment. The brush is barely damp, so it only reaches
-  // the crests of the paper and lays a broken, scratchy, strongly coloured
-  // mark — the state the test sheet had no example of at all before v4.
-  dry:  { water: 0.18, pigment: 0.88 },
-  damp: { water: 0.55, pigment: 0.60 },
-  // Much water, less pigment: a flood that travels well past the brush and
-  // dries pale, with tidelines wherever it happened to sit still.
-  wet:  { water: 0.92, pigment: 0.42 },
-}
-
-export function isWatercolorMixPreset(v: string): v is WatercolorMixPreset {
-  return (WATERCOLOR_MIX_PRESETS as readonly string[]).includes(v)
-}
 
 // ─── What water controls ────────────────────────────────────────────────────
 
@@ -1240,17 +978,14 @@ export function watercolorRimShare(rim: number, radiusPx: number, bandPx = WC_RI
  *  "щетина хорошо видна только на крупной кисти", and it is arithmetic rather
  *  than perception.
  *
- *  The flat needs no correction and must not be given one: its shaping puts the
- *  thickness on the minor axis and its reciprocal on the aspect, so the long
- *  axis — which is the ferrule — already cancels out pressure exactly. */
+ */
 export function watercolorFerrulePx(
   minorPx: number, aspectRatio: number, pressure: number, presetName: string | undefined,
 ): number {
   const long = minorPx * Math.max(aspectRatio, 1)
-  if (watercolorNibFromPreset(presetName) === 'chisel') return long
   const response = watercolorResponseFromPreset(presetName)
   const shrunkBy = watercolorWidth(Math.max(pressure, WATERCOLOR_MIN_PRESSURE), response)
-    * WATERCOLOR_HEAD_TAPER.startScale
+    * 0.72
   // Capped rather than trusted blindly: if a stroke ever reaches here without
   // the head taper applied — a resumed gesture, a hand-built operation — the
   // correction would invent a brush several times the size of the mark, and a
@@ -1599,34 +1334,12 @@ export function watercolorWaterStep(segmentLengthPx: number, radiusPx: number): 
   return segmentLengthPx / Math.max(radiusPx, 0.5)
 }
 
-// ─── Preset string (#468 v4) ────────────────────────────────────────────────
-//
-// The tool started with no size ladder and no nib list, so the per-stroke
-// `preset` string — the same slot that carries a pencil grade or a marker nib —
-// was free. v1 spent it on the pressure response alone; v4 packed the mix into
-// it too, v5 added which paint, and #489 a nib after all:
-//
-//     response : water% : pigment% : pigmentCode : nib
-//
-// Each field was added on the end and each is absent from every stroke recorded
-// before it, so a short string is not a malformed one — it is an older stroke,
-// and it replays as what it was drawn with.
-//
-// Riding the existing string rather than adding Operation fields is deliberate
-// and matches what the marker already does with `${nib}:${size}`: #366 exists
-// to shrink operation payloads, and every new field is paid for by every
-// operation in every room forever. It also means a peer replays the stroke with
-// the mix it was actually drawn with rather than whatever they have selected.
-//
-// A string with no mix in it — every watercolor stroke recorded before v4 —
-// parses to the default, so it still replays.
-
+// Internal ribbon material key. Room operations use the digital brush reference.
 export function watercolorPresetString(
   response: PressureResponse, mixLevels: WatercolorMix, pigmentCode = DEFAULT_WATERCOLOR_PIGMENT,
-  nib: WatercolorNib = DEFAULT_WATERCOLOR_NIB,
 ): string {
   const pct = (v: number): number => Math.round(clamp01(v) * 100)
-  return `${response}:${pct(mixLevels.water)}:${pct(mixLevels.pigment)}:${pigmentCode}:${nib}`
+  return `${response}:${pct(mixLevels.water)}:${pct(mixLevels.pigment)}:${pigmentCode}`
 }
 
 /** (#468 v5) Which paint the stroke was made with — the Colour Index code, the
@@ -1682,82 +1395,4 @@ export function watercolorMixFromPreset(presetName: string | undefined): Waterco
   const pigment = Number(parts[2])
   if (!Number.isFinite(water) || !Number.isFinite(pigment)) return WATERCOLOR_MIX_DEFAULT
   return { water: clamp01(water / 100), pigment: clamp01(pigment / 100) }
-}
-
-// ─── Pooling at the end of a wet stroke (#468 v4, ADR 011 §4.3) ─────────────
-
-/** Slow enough at liftoff to count as having stopped rather than flicked. */
-const POOL_SPEED_MAX = 0.9
-/** Below this much water there is nothing to pool. */
-const POOL_WATER_MIN = 0.45
-/** Most extra dabs a pool can add, at a dead stop with a full brush. */
-const POOL_MAX_DABS = 7
-
-/** Appends repeat dabs at the stroke's last position when a wet brush is set
- *  down and lifted slowly, so the end of the mark carries a real puddle instead
- *  of the round cap a swept nib leaves.
- *
- *  Extra *dabs* rather than a special-case term, and that is what makes it
- *  work at all: they are recorded on the operation like any others, so every
- *  participant replays the same pool and an undo removes it with the stroke.
- *  A term that existed only at draw time would show on the artist's screen and
- *  nowhere else — the exact failure ADR 009 §4 documents for tapers.
- *
- *  They land on top of each other, so the ribbon's dwell-creep distance gives
- *  them a real deposit (see _markerSegmentLength) without widening the mark:
- *  more pigment in one place, which is what a puddle is. */
-export function applyWatercolorPooling(dabs: Dab[], exitSpeed: number, water: number): void {
-  if (!dabs.length || water < POOL_WATER_MIN) return
-  const slowness = clamp01(1 - exitSpeed / POOL_SPEED_MAX)
-  const wetness = clamp01((water - POOL_WATER_MIN) / (1 - POOL_WATER_MIN))
-  const extra = Math.round(POOL_MAX_DABS * slowness * wetness)
-  if (extra <= 0) return
-  const last = dabs[dabs.length - 1]
-  for (let i = 0; i < extra; i++) dabs.push({ ...last })
-}
-
-// ─── Taper (ADR 011 §5) ─────────────────────────────────────────────────────
-// Both ends far shallower than the brush pen's. That tool tapers to 0.35 at the
-// head and up to 0.75 at the tail because a flexible ink nib genuinely does
-// arrive and leave at a point. A loaded brush does not: it *lands* — it puts
-// down its belly and a small pool of pigment more or less at once — and when it
-// leaves it drags a last damp streak rather than a calligraphic point.
-//
-// The head is baked from arc length, never from speed, for the architectural
-// reason ADR 009 states and that applies unchanged here: head dabs are painted
-// before the stroke's entry speed has been measured, and arc length is known
-// immediately and deterministically.
-
-
-const TAIL_SPEED_SLOW = 0.5
-const TAIL_SPEED_FAST = 2.5
-const TAIL_LEN_SLOW_PX = 3
-const TAIL_LEN_FAST_PX = 16
-const TAIL_DEPTH_SLOW = 0.10
-const TAIL_DEPTH_FAST = 0.40
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * clamp01(t)
-}
-
-/** Narrows the end of a stroke, in place. Structurally applyBrushPenEndTaper
- *  with shallower numbers, including its honest limit (ADR 009 §4, unchanged
- *  here): the tail can never reach further back than the stroke's last
- *  segment, because doing so would mean unpainting pixels already on canvas. */
-export function applyWatercolorEndTaper(dabs: Dab[], exitSpeed: number): void {
-  if (!dabs.length) return
-  const t = (exitSpeed - TAIL_SPEED_SLOW) / (TAIL_SPEED_FAST - TAIL_SPEED_SLOW)
-  const tailPx = lerp(TAIL_LEN_SLOW_PX, TAIL_LEN_FAST_PX, t)
-  const depth  = lerp(TAIL_DEPTH_SLOW, TAIL_DEPTH_FAST, t)
-
-  let dist = 0
-  for (let i = dabs.length - 1; i >= 0; i--) {
-    if (i < dabs.length - 1) {
-      const next = dabs[i + 1]
-      dist += Math.hypot(next.x - dabs[i].x, next.y - dabs[i].y)
-    }
-    if (dist >= tailPx) break
-    const u = dist / tailPx
-    dabs[i].size *= 1 - depth * (1 - u)
-  }
 }

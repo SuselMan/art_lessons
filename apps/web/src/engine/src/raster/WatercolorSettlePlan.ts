@@ -154,14 +154,14 @@ export class WatercolorSettlePlan {
     const finishContext = finishMetadata?.finish ?? scratch.finishContext
     const stampProfile = (finishContext ?? metadata.dryCtx)?.profile
     const stampVersion = stampProfile?.stampMaterialVersion ?? 0
-    const miniMaterial = isolatedStampMaterial && stampVersion >= 3
+    const miniMaterial = isolatedStampMaterial && stampVersion === 5
     const proof = miniMaterial ? this.flowFor(stampVersion) : undefined
     const previousFlow = this.landedFlow.get(scratch)
     this.landedFlow.delete(scratch)
     const legacy = proof?.model === 'master' || proof?.model === 'front8'
     const liveEdge = proof?.model === 'M73'
     const m15 = proof?.model === 'M15'
-    const legacyExchange = isolatedStampMaterial && (stampVersion === 4 || legacy)
+    const legacyExchange = isolatedStampMaterial && legacy
     let started = 0
     const splitQuanta = this.splitQuanta && presentationOwnerLocked
     const lazyContacts = this.lazyContacts && presentationOwnerLocked
@@ -225,7 +225,7 @@ export class WatercolorSettlePlan {
       x1 = Math.min(maxFieldSide, x1)
       y1 = Math.min(maxFieldSide, y1)
     }
-    const halfResolutionSpan = stampVersion >= 4 || proof?.model === 'M79' || proof?.model === 'M80' || proof?.model === 'M81' ? maxFieldSide : WC_HALF_RES_SPAN_PX
+    const halfResolutionSpan = stampVersion === 5 || proof?.model === 'M79' || proof?.model === 'M80' || proof?.model === 'M81' ? maxFieldSide : WC_HALF_RES_SPAN_PX
     if ((miniMaterial || radiusPx >= WC_HALF_RES_RADIUS_PX) && Math.max(x1 - x0, y1 - y0) > halfResolutionSpan) S = 2
     const CAP = maxFieldSide * S
     if (x1 - x0 > CAP) { const c = (x0 + x1) * 0.5; x0 = Math.floor(c - CAP / 2); x1 = x0 + CAP }

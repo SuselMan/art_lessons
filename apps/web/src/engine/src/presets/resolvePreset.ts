@@ -11,7 +11,6 @@ import { brushDefinitionForTool } from './brushDefinitions'
 import { charcoalNibFromPreset, type CharcoalPreset } from './charcoalPresets'
 import { digitalBrushScallops } from './digitalBrushPresets'
 import { GRAPHITE_GRAIN_DEFAULT, type PencilPreset } from './pencilPresets'
-import { watercolorNibFromPreset } from './watercolorPresets'
 
 /** Material parameters come from the same serialized definition as geometry.
  * The tool/preset pair is retained only as the existing UI/log entry point. */
@@ -46,7 +45,6 @@ export function renderSizeScale(tool: ToolType, presetName: string): number {
  *  the engine's _paintDabs inkMode comment gives: two switches for one question
  *  drift apart. */
 export function nibScallops(tool: ToolType, presetName: string): boolean {
-  if (tool === 'watercolor') return watercolorNibFromPreset(presetName) !== 'round'
   if (tool === 'charcoal') return charcoalNibFromPreset(presetName) === 'chisel'
   // #547 — asked of the brush rather than hardcoded, because here the answer
   // is a property of the preset: the round four scallop no more than

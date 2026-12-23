@@ -266,11 +266,6 @@ describe('option pickers (#335, #391)', () => {
     expect(selectFields.map(f => `${f.toolId}.${f.key}`).sort()).toEqual(
       // Tool *types* — what the tool draws (#335) …
       ['charcoal.type', 'colorPencil.grade', 'marker.nib', 'pencil.grade',
-        // … including, since #489, the watercolor brush's own nib. Deliberately
-        // the same field name and the same glyphs as the marker's: after #482 a
-        // nib is a shape a tool wears, and two tools wearing one shape should
-        // not have two names for it.
-        'watercolor.nib',
         // … and, since #501, the charcoal stick's, which is the third tool to
         // wear one and the first where the round nib is the shipped default
         // rather than the new option.
@@ -290,17 +285,13 @@ describe('option pickers (#335, #391)', () => {
         // tool getting this field is a deliberate edit here. Watercolor (#468)
         // is the second, and it is the same physical fact both times — a nib or
         // a brush whose contact patch opens under the hand.
-        'brushPen.pressureResponse', 'watercolor.pressureResponse',
+        'brushPen.pressureResponse',
         // … and which brush is in hand (#547). Unlike every entry above it,
         // this one does not choose a property *of* a tool — it chooses the tool,
         // because a digital brush is its brush set (ADR 013 §1). It is also the
         // reason the list stops being a list of settings: expect more of these
         // as the set grows, and expect them to be the only select this tool has.
         'digitalBrush.brush',
-        // … and watercolor's named mix (#468 v4), which is a shortcut for its
-        // two sliders rather than a material or a mode — the first select here
-        // that writes *other* fields instead of standing alone.
-        'watercolor.mix',
         // … and the chisel nib's frame of reference (#482, ADR 012 §3). The
         // first select here that answers "relative to what" rather than "which
         // one": it replaced a per-tool boolean and a global app toggle that
@@ -309,7 +300,7 @@ describe('option pickers (#335, #391)', () => {
         // third since #501. None of those is a second decision: it is the same
         // nib on another tool, so it gets the same question about what its
         // angle is measured against.
-        'marker.anchor', 'watercolor.anchor', 'charcoal.anchor',
+        'marker.anchor', 'charcoal.anchor',
         // … and the shape tool's four (#529): which shape it draws, and the
         // three geometric choices its stroke makes — where it sits against the
         // contour, how it turns a corner, how it ends. Each is picked the same
@@ -366,7 +357,7 @@ describe('option pickers (#335, #391)', () => {
       const nib = TOOL_SCHEMAS[toolId].nib
       return nib?.valueType.kind === 'enumOptions' && nib.valueType.options.includes('chisel')
     })
-    expect(wearsChisel.sort()).toEqual(['charcoal', 'marker', 'watercolor'])
+    expect(wearsChisel.sort()).toEqual(['charcoal', 'marker'])
 
     for (const toolId of wearsChisel) {
       const angle = TOOL_SCHEMAS[toolId].angle
@@ -539,7 +530,7 @@ describe('slider scales (#390)', () => {
       // that. (The list is in sorted order, which is why it is interleaved
       // rather than appended.)
       'brushPen.size', 'charcoal.size', 'colorPencil.size', 'digitalBrush.size', 'eraser.size',
-      'marker.size', 'pencil.size', 'shape.strokeWidth', 'smudge.size', 'watercolor.size',
+      'marker.size', 'pencil.size', 'shape.strokeWidth', 'smudge.size',
     ])
   })
 

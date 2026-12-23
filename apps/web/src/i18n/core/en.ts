@@ -1227,7 +1227,6 @@ export const en = {
   'hotkey.toggleLiner': 'Toggle liner / pencil',
   'hotkey.toggleMarker': 'Toggle marker / pencil',
   'hotkey.toggleBrushPen': 'Toggle brush pen / pencil',
-  'hotkey.toggleWatercolor': 'Toggle watercolor / pencil',
   'hotkey.toggleDigitalBrush': 'Toggle digital brush / pencil',
   'hotkey.toggleEyedropper': 'Toggle eyedropper',
   'hotkey.toggleRuler': 'Toggle ruler',

@@ -10,8 +10,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { pressureMapOf } from '../../lib/input/pressureCalibration'
 import {
   nativePaperPreset, graphitePresetToken, charcoalPresetString, DEFAULT_CHARCOAL_TYPE, DEFAULT_NIB_ANCHOR, DEFAULT_TILT_RESPONSE, digitalBrushFromPreset,
-  digitalBrushPreset, isCharcoalNib, isCharcoalType, isNibAnchor, isPressureResponse, isTiltResponse,
-  isWatercolorNib, watercolorPresetString,
+  digitalBrushPreset, isCharcoalNib, isCharcoalType, isNibAnchor, isTiltResponse,
   type PencilEngineAPI, type PencilGradeName,
 } from '../../engine'
 import { useRoomStore } from '../../stores/roomStore'
@@ -157,35 +156,11 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
     })
     return () => controller.abort()
   }, [drawingTool, digitalBrushPresetName, digitalBrushId, preparationKey,gradientPalette,pattern, canvasGradient.pending, engineEpoch, engineRef, t])
-  // #468 v4 — the whole watercolor mix rides the one preset slot as
-  // `response:water:pigment` (watercolorPresetString). Same trick the marker
-  // plays with `${nib}:${size}`, and for the same reason: #366 exists to shrink
-  // operation payloads, so a new Operation field is paid for by every operation
-  // in every room forever, while a slot that already exists is free.
-  const watercolorResponse = toolSettings.watercolor.pressureResponse as string
-  const watercolorWater = toolSettings.watercolor.water as number
-  const watercolorPigment = toolSettings.watercolor.pigment as number
-  // #489 — and which brush, as a fifth field. Absent from every stroke recorded
-  // before it, which is why they replay as the round nib they were drawn with.
-  const watercolorNib = toolSettings.watercolor.nib as string
-  const watercolorPreset = watercolorPresetString(
-    isPressureResponse(watercolorResponse) ? watercolorResponse : 'normal',
-    { water: watercolorWater, pigment: watercolorPigment },
-    // (#536) The paint code rides the preset string as its fourth field, but
-    // the choice of a tube is gone from the UI: the colour comes from the
-    // ordinary picker like every other tool's, and every stroke records the
-    // default paint's behavioural numbers. A stroke recorded with another
-    // code still replays with it.
-    undefined,
-    isWatercolorNib(watercolorNib) ? watercolorNib : undefined,
-  )
-
   // The cursor uses the same preset as the recorded stroke.
   const cursorPresetName = drawingTool === 'marker' ? `${markerNib}:${markerSize}`
     : drawingTool === 'liner' ? linerSize
     : drawingTool === 'charcoal' ? charcoalPreset
     : drawingTool === 'brushPen' ? brushPenResponse
-    : drawingTool === 'watercolor' ? watercolorPreset
     : drawingTool === 'digitalBrush' ? (strokeBrushPreset ?? 'hard-round')
     : drawingTool === 'pencil' ? graphitePresetToken(pencilGrade) : pencilGrade
   // #278/#279 → #482, ADR 012 §3. The frame the chisel's angle is measured in

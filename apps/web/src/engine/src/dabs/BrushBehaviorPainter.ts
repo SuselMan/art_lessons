@@ -1705,7 +1705,10 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       if(state.washColor && color.some((value,index)=>value!==state.washColor![index]))state.washVaryingPigment=true
       state.washColor??=[...color]
     }
+    // The fixed-function blend rounds differently on Adreno and Radeon.
+    // Small mask errors are amplified by the wet footprint at the edge.
     const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!((maskMaterialRoot||usesNativePixelMaterials(brush))&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.colorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
+    const needsFeedback = !!brush.watercolor || !constantPigment
     const inkMapper=this.bristleInkMapper(brush,state)
     const incoming = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the
@@ -1752,7 +1755,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           placed.flow=flow*st.flowScale
           placed.ceiling=ceiling
           placed.pressure=dab.pressure
-          if(wash){placed.washAverage=wash.average;placed.washFeedback=!wash.canBlend || !constantPigment}
+          if(wash){placed.washAverage=wash.average;placed.washFeedback=!wash.canBlend || needsFeedback}
           emitted[count++]=placed
         }
         emitted.length=count
@@ -1794,7 +1797,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
           if (behavior.mirror?.vertical && st.flipY < 0) aligned.y = st.y
         }
         return {...st,...(aligned??{}),...(circleBand ? {aspect:1,angle:0} : {}),radius:st.cosmeticPen ? .5 : (brush.version===195||brush.version===209||brush.version===273)&&brush.tangentNormal&&st.segmentLength!==undefined?.5:st.size*placedSizeMultiplier*.5,flow:emptyAutoGenerator?0:placedFlow,ceiling:emptyAutoGenerator?0:ceiling,pressure:dab.pressure,
-          ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || !constantPigment} : {})}
+          ...(wash ? {washAverage:wash.average,washFeedback:!wash.canBlend || needsFeedback} : {})}
       })
     })
     const precision = behavior.precision
@@ -2147,10 +2150,13 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
               const childBounds = dualImage?.bounds ?? dualBounds
               gl.uniform4f(u.u_tipBounds, mainBounds?.x ?? 0, mainBounds?.y ?? 0, mainBounds?.width ?? 1, mainBounds?.height ?? 1)
               gl.uniform4f(u.u_dualBounds, childBounds?.x ?? 0, childBounds?.y ?? 0, childBounds?.width ?? 1, childBounds?.height ?? 1)
-              setUniform(u.u_tipImageEnabled, mainImage ? 1 : 0)
+              // Mode 2 reconstructs watercolor coverage at fragment centers.
+              const explicitFilter = !!brush.watercolor && !!mainImage && !mainImage.nearest
+              setUniform(u.u_tipImageEnabled, explicitFilter ? 2 : mainImage ? 1 : 0)
               setUniform(u.u_dualImageEnabled, dualImage ? 1 : 0)
               const tipShift = mainImage ? nativeImageUVShift(mainImage, s.radius*s.aspect, s.radius, s.angle, s.flipX, s.flipY) : [0,0] as const
-              gl.uniform4f(u.u_tipImageUVShift, tipShift[0], tipShift[1], mainImage?.nearest ? mainImage.width : 0, mainImage?.nearest ? mainImage.height : 0)
+              const sampledImage = mainImage?.nearest || explicitFilter ? mainImage : undefined
+              gl.uniform4f(u.u_tipImageUVShift, tipShift[0], tipShift[1], sampledImage?.width ?? 0, sampledImage?.height ?? 0)
               gl.uniform4f(u.u_dualImageUVShift, 0, 0, 0, 0)
               if (mainImage) gl.uniform4f(u.u_tipImageDomain, ...nativeImageDomainUniform(nativeImageDomain(brush.tip,s.x,s.y,s.radius*s.aspect,s.radius,s.angle), tile.originX,tile.originY,coverage.height))
               if (dualImage && secondary) {
@@ -2541,7 +2547,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         original = ceiling
       }
       const finalAlphaControl=(rawAlpha||inOutBlend)?[state.opacity,1,state.opacity] as const:undefined
-      const wetUnderlay = brush.watercolor && brush.watercolor.version !== 1 && brush.watercolor.water > 0 && brush.watercolor.pigment > 0
+      const wetUnderlay = brush.watercolor && brush.watercolor.water > 0 && brush.watercolor.pigment > 0
         ? this.ctx.wetBrushUnderlay?.(scratch, tile, bounds, brush.watercolor.version) : undefined
       const restoreReveal = brush.watercolor ? this.ctx.preserveWatercolorReveal?.(tile, bounds) : undefined
       try {

@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RibbonStrokeScratch } from './src/buffers/RibbonStrokeScratch'
@@ -16,7 +17,7 @@ function setup() {
   return { engine, committed, local, gl: engine['gl'] }
 }
 function stroke(id: string, seq: number): StrokeOperation {
-  return { ...makeStroke('peer', 'L', [dab(16, 20), dab(36, 20)], { tool: 'watercolor', preset: 'normal:100:40:PB29:round' }), id, seq }
+  return { ...makeStroke('peer', 'L', [dab(16, 20), dab(36, 20)], { tool: 'digitalBrush', preset: glazePreset(40) }), id, seq }
 }
 function history(type: 'operation_undo' | 'operation_redo' | 'operation_revoke', id: string, targetOpId: string): Operation {
   return { type, id, userId: 'peer', targetOpId, timestamp: Date.now() }
@@ -129,7 +130,7 @@ describe('confirmed journal while WebGL is lost', () => {
     engine['_stepPeerPreview']('peer')
     const incoming = stroke('incoming-preview', 2)
     engine.previewOperation(incoming)
-    engine.appendPeerLiveDabs('peer', { strokeId: 'live', layerId: 'L', tool: 'watercolor', preset: incoming.preset, color: incoming.color, packetSeq: 0, dabs: [dab(20, 20)] })
+    engine.appendPeerLiveDabs('peer', { strokeId: 'live', layerId: 'L', tool: 'digitalBrush', preset: incoming.preset, color: incoming.color, packetSeq: 0, dabs: [dab(20, 20)] })
     expect(committed.mock.calls.map(([op]) => op.id)).toEqual(['queued-preview', 'incoming-preview'])
     expect(engine['_log'].entries.map(e => e.op.id)).toEqual(['queued-preview', 'incoming-preview'])
     expect(engine['_peerPreviews'].size).toBe(0)
@@ -167,16 +168,12 @@ describe('confirmed journal while WebGL is lost', () => {
     lost.mockRestore()
   })
 
-  it('keeps positive standing contact water on a recorded dry-pigment stroke', () => {
-    const { engine } = setup(); const d = dab(16, 20)
-    const op = { ...stroke('dry-pigment', 1), preset: 'normal:0:100:PB29:round', dabs: [d] }
+  it('does not rehydrate a recorded wash behind a dry barrier', () => {
+    const { engine } = setup()
+    const op = { ...stroke('wash', 1), washId: 'wash' }
     engine['_log'].append(op)
-    engine['_wetFromForeignStroke']('L', 'watercolor', op.preset, [d], Date.now(), new Map([[d, 0.7]]), op.id)
-    expect(engine['_paperWet'].sample('L', 16, 20, performance.now())).toBeGreaterThan(0)
+    expect(engine['_mayReplayWet'](op.id)).toBe(true)
     engine['_log'].append({ type: 'paper_dry', id: 'barrier', userId: 'peer', timestamp: Date.now() })
-    engine['_paperWet'].clear()
-    engine['_wetFromForeignStroke']('L', 'watercolor', op.preset, [d], Date.now(), new Map([[d, 0.7]]), op.id)
-    expect(engine['_paperWet'].peak(performance.now())).toBe(0)
+    expect(engine['_mayReplayWet'](op.id)).toBe(false)
   })
-
 })

@@ -110,7 +110,7 @@ export function QuickSettingsBar({
           live in the full settings panel instead (Ilya, 05.09): the rail is
           for what a hand reaches for mid-gesture. */}
       {shapeFrame && <ShapeFrameFields frame={shapeFrame} onChange={onShapeFrameChange} />}
-      {(settingsToolId === 'watercolor' || selectedBrush?.watercolor) && <WatercolorDryButton onDry={onWatercolorDry} />}
+      {selectedBrush?.watercolor && <WatercolorDryButton onDry={onWatercolorDry} />}
       {/* (#446) What can be done with a selection, as buttons rather than
           only as Ctrl+C/X/V. A tablet is a first-class target here and has
           no modifier keys at all: without these, cut/copy/paste — the half

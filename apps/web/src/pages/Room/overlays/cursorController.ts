@@ -48,7 +48,6 @@ const PAINTS_DABS = {
   marker: true,
   charcoal: true,
   brushPen: true,
-  watercolor: true,
   // #547 — and the digital brush most of all: its size curve spans 0.08 to 1.0
   // of the slider, so what the mark will actually be is less predictable from
   // the number in the panel than for any other tool here.

@@ -1,3 +1,4 @@
+import { isWashStroke } from '@grafetto/shared'
 import type { LogEntry, PixelOperation } from './OperationLog'
 
 /** A clear is a raster replay boundary, never a journal/history boundary.
@@ -14,7 +15,7 @@ export function clearReplayStart(entries: readonly LogEntry[], ops: readonly Pix
   // Structural operations can carry other layer/material state. Watercolour
   // also publishes wetness outside this layer's pixel buffer. Leave both alone.
   if (ops.some(op => op.type !== 'stroke' && op.type !== 'layer_clear'
-    || op.type === 'stroke' && op.tool === 'watercolor')) return 0
+    || op.type === 'stroke' && isWashStroke(op))) return 0
   const clear = ops[cut]
   if (clear.type !== 'layer_clear') return 0
   const boundary = entries.findIndex(entry => entry.op.id === clear.id)

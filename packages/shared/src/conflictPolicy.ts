@@ -1,5 +1,6 @@
 // ADR 019. Pure rules for a single accepted event or a proposed layer operation.
 // Authentication, locks, deduplication and durable recovery belong to the callers.
+import { isWashStroke } from './stroke.js'
 import { operationLayerIds } from './layers.js'
 import { paintedLayerIds, type Operation } from './operations.js'
 import { operationReadLayerIds } from './pixelReadDependencies.js'
@@ -197,10 +198,10 @@ export function needsReview(op: Operation, nextSeq: number, history: readonly Op
       byId ??= new Map(history.map(item => [item.id, item]))
       const target = byId.get(event.targetOpId)
       if (!target || paintedLayerIds(target).some(id => ids.has(id)) ||
-        (dry && target.type === 'stroke' && target.tool === 'watercolor')) return true
+        (dry && target.type === 'stroke' && isWashStroke(target))) return true
     }
-    if (dry && event.type === 'stroke' && event.tool === 'watercolor') return true
-    if (event.type === 'paper_dry' && op.type === 'stroke' && op.tool === 'watercolor') return true
+    if (dry && event.type === 'stroke' && isWashStroke(event)) return true
+    if (event.type === 'paper_dry' && op.type === 'stroke' && isWashStroke(op)) return true
     if (paintedLayerIds(event).some(id => ids.has(id))) return true
   }
   return false

@@ -5,10 +5,7 @@ import { pickerImportedBrushes } from './brushCatalog'
 import {
   PENCIL_GRADES, DEFAULT_GRAPHITE_COLOR, LINER_SIZES_MM, CHARCOAL_TYPES, DEFAULT_CHARCOAL_TYPE,
   TILT_RESPONSES, PRESSURE_RESPONSES, DEFAULT_PRESSURE_RESPONSE,
-  WATERCOLOR_MIX_PRESETS, WATERCOLOR_MIX_DEFAULT,
   type PencilGradeName, type LinerSizeMm, type CharcoalType, type TiltResponse, type PressureResponse,
-  type WatercolorMixPreset,
-  WATERCOLOR_NIBS, DEFAULT_WATERCOLOR_NIB, type WatercolorNib,
   CHARCOAL_NIBS, DEFAULT_CHARCOAL_NIB, type CharcoalNib,
   NIB_ANCHORS, type NibAnchor,
 } from '../../engine'
@@ -45,7 +42,7 @@ import type { IconName } from '../../icons/iconNames'
 // selectable (colorPencil has a schema and no toolbar slot yet — #188).
 
 export type UiToolId =
-  | 'pencil' | 'colorPencil' | 'charcoal' | 'liner' | 'marker' | 'brushPen' | 'watercolor'
+  | 'pencil' | 'colorPencil' | 'charcoal' | 'liner' | 'marker' | 'brushPen'
   | 'digitalBrush'
   | 'eraser' | 'smudge' | 'eyedropper' | 'ruler' | 'transform' | 'selection' | 'grid' | 'hand' | 'fill'
   // (#509, #510) The two annotation tools. They are UiToolIds and deliberately
@@ -535,160 +532,6 @@ const brushPenSchema = (): ToolSchema => ({
   },
 })
 
-// Watercolor (#468, ADR 011 §5). The same three-control shape the brush pen
-// settled on, and for the same reason: the tool's identity is a material, not a
-// parameter set, so anything beyond size, colour and how the brush answers the
-// hand belongs in the model rather than on a slider.
-//
-// Notably absent, and deliberately: wetness, drying time, flow, pigment
-// granularity, edge darkening. Those are the parameters a fluid simulation
-// would expose, and there is no fluid simulation here (ADR 011 §2). Exposing
-// them as sliders over a per-stroke approximation would be a UI that promises
-// physics the engine does not have.
-const watercolorSchema = (): ToolSchema => ({
-  // #489: which brush, before anything about what is in it. The glyphs are the
-  // marker's own nib icons for the two shapes it already has — after #482 a nib
-  // is a shape a tool wears, and drawing the same shape twice would say the
-  // opposite. `brush` stands for the flexible round, which is the brush pen's
-  // tip wet and carries that tool's own icon for the same reason.
-  nib: {
-    nameKey: 'tool.field.nib',
-    valueType: { kind: 'enumOptions', options: WATERCOLOR_NIBS },
-    optionLabelKeys: {
-      round: 'tool.nib.round',
-      chisel: 'tool.nib.chisel',
-      flex: 'tool.nib.flex',
-    },
-    optionIcons: {
-      round: MARKER_NIB_ICONS.bullet,
-      chisel: MARKER_NIB_ICONS.chisel,
-      flex: 'brush',
-    },
-    uiControls: ['select'],
-    quickAccess: true,
-    // The brush as it shipped, and the one every stroke recorded before #489
-    // replays as. A new nib should not change what the tool does to someone who
-    // never asked for one.
-    default: DEFAULT_WATERCOLOR_NIB satisfies WatercolorNib,
-  },
-  // Three named states, and they are what most users will ever touch: the two
-  // sliders exist so that these can mean something, not so that everyone has to
-  // tune them. Picking one writes both sliders (see Room's own handler).
-  mix: {
-    nameKey: 'tool.field.mix',
-    valueType: { kind: 'enumOptions', options: WATERCOLOR_MIX_PRESETS },
-    optionLabelKeys: {
-      dry: 'tool.watercolorMix.dry',
-      damp: 'tool.watercolorMix.damp',
-      wet: 'tool.watercolorMix.wet',
-    },
-    optionIcons: {
-      dry: 'humidity_low',
-      damp: 'humidity_mid',
-      wet: 'humidity_high',
-    },
-    uiControls: ['select'],
-    quickAccess: true,
-    default: 'damp' satisfies WatercolorMixPreset,
-  },
-  size: {
-    nameKey: 'tool.field.size',
-    valueType: { kind: 'numberRange', min: 1, max: MAX_TOOL_SIZE_PX, step: 1, format: pxFormat, scale: expScale },
-    uiControls: ['slider', 'input'],
-    quickAccess: true,
-    // Well above the brush pen's 12: a wash brush is bought broad, and the
-    // tool's whole point is covering area. A light touch runs at 0.32 of this
-    // (WATERCOLOR_WIDTH_FLOOR), so 32 spans roughly 10-32px.
-    default: 32,
-  },
-  // Same three named feels the brush pen offers, riding the same free preset
-  // slot (watercolorPresets.ts's watercolorResponseFromPreset). Not in quick
-  // access: picked once to suit a hand, then left alone.
-  pressureResponse: {
-    nameKey: 'tool.field.pressureResponse',
-    valueType: { kind: 'enumOptions', options: PRESSURE_RESPONSES },
-    optionLabelKeys: {
-      soft: 'tool.pressureResponse.soft',
-      normal: 'tool.pressureResponse.normal',
-      firm: 'tool.pressureResponse.firm',
-    },
-    optionCurves: PRESSURE_RESPONSE_CURVES,
-    uiControls: ['select'],
-    quickAccess: false,
-    default: DEFAULT_PRESSURE_RESPONSE satisfies PressureResponse,
-  },
-  // #489: the flat's angle and the frame it is held in — the same two controls
-  // the marker's chisel has, deliberately spelled the same way rather than
-  // given this tool's own vocabulary. Hidden for the round and flexible nibs,
-  // which have no angle to set: a round footprint would show nothing, and a
-  // flexible one is pointed by the drag (tipFootprint.ts's bend), so a dial
-  // here would be a control that visibly does nothing.
-  //
-  // Default 45deg matches the marker's and the engine's own fallback. The
-  // anchor defaults to `screen` for the reason the marker's does — a nib that
-  // stays put on the screen is what shipped, and someone rotating the paper
-  // under their hand is not asking their brush to turn with it.
-  angle: {
-    nameKey: 'tool.field.angle',
-    valueType: { kind: 'numberRange', min: 0, max: 360, step: 1 / 60, format: formatDegreesMinutes, parse: degreesMinutesParse },
-    uiControls: ['slider'],
-    quickAccess: true,
-    default: 45,
-    visibleWhen: v => v.nib === 'chisel',
-  },
-  anchor: {
-    nameKey: 'tool.field.anchor',
-    valueType: { kind: 'enumOptions', options: NIB_ANCHORS },
-    optionLabelKeys: {
-      canvas: 'tool.anchor.canvas',
-      screen: 'tool.anchor.screen',
-      barrel: 'tool.anchor.barrel',
-    },
-    optionIcons: {
-      canvas: 'grid_on',
-      screen: 'screen_rotation_alt',
-      barrel: 'stylus',
-    },
-    uiControls: ['select'],
-    default: 'screen' satisfies NibAnchor,
-    visibleWhen: v => v.nib === 'chisel',
-  },
-  // #468 v4, ADR 011 §4 — the two quantities the brush actually carries, and
-  // deliberately *two* rather than one "wetness" slider. The interesting states
-  // are not on a line: little water with much pigment is a dry brush, much
-  // water with little pigment is a pale flood, and no single control can reach
-  // both.
-  //
-  // There is no opacity slider here on purpose. Pigment *is* how strong the
-  // paint is; a second control for the same axis would be two knobs fighting
-  // over one quantity, and it is exactly what let earlier versions read as an
-  // opacity brush with texture on it.
-  water: {
-    nameKey: 'tool.field.water',
-    valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
-    uiControls: ['slider'],
-    quickAccess: true,
-    default: WATERCOLOR_MIX_DEFAULT.water,
-  },
-  pigment: {
-    nameKey: 'tool.field.pigment',
-    valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
-    uiControls: ['slider'],
-    quickAccess: true,
-    default: WATERCOLOR_MIX_DEFAULT.pigment,
-  },
-  // Unlike the ink tools, black is a poor identity default here — watercolor is
-  // a colour medium first, and a black wash is the one thing watercolourists
-  // are taught to avoid. A mid blue is the honest "this is paint" swatch.
-  color: {
-    nameKey: 'tool.field.color',
-    valueType: { kind: 'color' },
-    uiControls: ['swatch'],
-    quickAccess: true,
-    default: [0.22, 0.35, 0.62],
-  },
-})
-
 // Charcoal (#304, ADR 005 §1): the three real charcoal types ride the same
 // enumOptions control PENCIL_GRADES already uses — one toolbar slot with a
 // type selector, deliberately not three separate tools (see the ADR for why
@@ -1059,7 +902,6 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
   marker: markerSchema(),
   brushPen: brushPenSchema(),
   digitalBrush: digitalBrushSchema(),
-  watercolor: watercolorSchema(),
   eraser: {
     brush: {
       nameKey: 'tool.field.brush',
@@ -1719,7 +1561,7 @@ export function toolColorField(toolId: ColorCapableTool, swatch: ShapeSwatch): s
 }
 
 export const COLOR_CAPABLE_TOOLS = [
-  'pencil', 'colorPencil', 'charcoal', 'liner', 'marker', 'brushPen', 'watercolor', 'digitalBrush',
+  'pencil', 'colorPencil', 'charcoal', 'liner', 'marker', 'brushPen', 'digitalBrush',
   'fill', 'grid',
   // (#529) The shape tool carries two colours; `toolColorField` above resolves
   // which one every colour control is acting on. Being here is what gives it

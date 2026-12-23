@@ -189,7 +189,6 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
   if (is('toggleLiner')) { toggleTool('liner'); return }
   if (is('toggleMarker')) { toggleTool('marker'); return }
   if (is('toggleBrushPen')) { toggleTool('brushPen'); return }
-  if (is('toggleWatercolor')) { toggleTool('watercolor'); return }
   if (is('toggleDigitalBrush')) { toggleTool('digitalBrush'); return }
   // (#405) The four that used to be modes, selected through the same
   // registry and the same toggle-off-to-your-drawing-tool rule as the rest.

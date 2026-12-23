@@ -1,3 +1,4 @@
+import { glazePreset } from './testing/glazeFixture'
 import { Buffer } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AccumulationBuffer } from './src/buffers/AccumulationBuffer'
@@ -25,7 +26,7 @@ async function setup(edge = 1024) {
   engine.appendOperation(makeLayerAdd('host', 'L'), 'remote')
   engine.setCompositeOrder([{ id: 'L', opacity: 1 }])
   engine.appendOperation(makeStroke('peer', 'L', [dab(200, 200, { size: 8 }), dab(220, 204, { size: 8 })], {
-    tool: 'watercolor', preset: 'normal:55:60:PB29:round', strokeId: 's1', washId: 'w1',
+    tool: 'digitalBrush', preset: glazePreset(60), strokeEnd: true, strokeId: 's1', washId: 'w1',
   }), 'remote')
   I._completeSettle()
   const chunk = I._replayRibbonChunks.get('w1')!

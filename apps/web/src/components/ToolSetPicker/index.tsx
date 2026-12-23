@@ -58,7 +58,7 @@ export function ToolSetPicker({ value, onChange, disabled, utilitiesOnly, classN
   // spelled-out list of all fifteen, or the next tool this app ships would be
   // excluded by every toolset ever saved (see sanitizeEnabledTools).
   const enabled = new Set<ToggleableTool>(value ?? TOGGLEABLE_TOOLS)
-  const visibleTool = (tool: string) => !utilitiesOnly || !['pencil','liner','marker','charcoal','brushPen','eraser','smudge','digitalBrush','watercolor'].includes(tool)
+  const visibleTool = (tool: string) => !utilitiesOnly || !['pencil','liner','marker','charcoal','brushPen','eraser','smudge','digitalBrush'].includes(tool)
   const displayed = TOGGLEABLE_TOOLS.filter(visibleTool)
   const materialsLeft = TOOLSET_MATERIAL_TOOLS.filter(tool => enabled.has(tool))
   const allOn = enabled.size === TOGGLEABLE_TOOLS.length

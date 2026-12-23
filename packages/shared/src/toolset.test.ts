@@ -14,6 +14,13 @@ describe('sanitizeEnabledTools', () => {
     expect(sanitizeEnabledTools(['eraser', 'pencil'])).toEqual(['pencil', 'eraser'])
   })
 
+  it('removes the standalone watercolor even in unrestricted rooms', () => {
+    expect(isToolEnabledInRoom(undefined, 'watercolor')).toBe(false)
+    expect(sanitizeEnabledTools(['watercolor', 'digitalBrush'])).toEqual(['digitalBrush'])
+    const subset = TOGGLEABLE_TOOLS.slice(0, -1)
+    expect(sanitizeEnabledTools(subset)).toEqual(subset)
+  })
+
   it('dedupes', () => {
     expect(sanitizeEnabledTools(['pencil', 'pencil', 'eraser'])).toEqual(['pencil', 'eraser'])
   })
@@ -45,14 +52,14 @@ describe('sanitizeEnabledTools', () => {
 
   it('every material alone is a legal toolset', () => {
     for (const material of TOOLSET_MATERIAL_TOOLS) {
-      expect(sanitizeEnabledTools([material])).toEqual(material === 'watercolor' ? undefined : [material])
+      expect(sanitizeEnabledTools([material])).toEqual([material])
     }
   })
 })
 
 describe('isToolEnabledInRoom', () => {
   it('offers everything when the room does not restrict', () => {
-    for (const tool of TOGGLEABLE_TOOLS) expect(isToolEnabledInRoom(undefined, tool)).toBe(tool !== 'watercolor')
+    for (const tool of TOGGLEABLE_TOOLS) expect(isToolEnabledInRoom(undefined, tool)).toBe(true)
   })
 
   it('offers only what is listed', () => {

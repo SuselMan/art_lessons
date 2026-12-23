@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { Operation, StrokeOperation } from '@grafetto/shared'
 import { pureWaterLayerProof } from './pureWaterLayerProof'
 import type { LogEntry } from '../oplog/OperationLog'
-const water = (overrides: Partial<StrokeOperation> = {}): StrokeOperation => ({ id: 'water', type: 'stroke', userId: 'a', timestamp: 0, layerId: 'L', tool: 'watercolor', preset: 'normal:100:0:PB29:round', color: [0,0,1], dabs: [], ...overrides })
+const water = (overrides: Partial<StrokeOperation> = {}): StrokeOperation => ({ id: 'water', type: 'stroke', userId: 'a', timestamp: 0, layerId: 'L', tool: 'digitalBrush', preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31:water-100:pigment-0', color: [0,0,1], dabs: [], ...overrides })
 const entry = (op: Operation, state: LogEntry['state'] = 'done'): LogEntry => ({ op, state })
 const clear: Operation = { id: 'clear', type: 'layer_clear', userId: 'a', timestamp: 1, layerId: 'L' }
-const pigment = water({ id: 'paint', preset: 'normal:100:100:PB29:round' })
+const pigment = water({ id: 'paint', preset: 'brush:imported-0f6613dcb06e426cbc165a4b@31:water-100:pigment-100' })
 describe('conservative zero-pigment layer proof', () => {
+  it('rejects overridden zero pigment and unknown brushes carrying a wash id', () => {
+    for (const preset of [water().preset + ':pigment-60', 'brush:unknown@1:pigment-0']) {
+      expect(pureWaterLayerProof([entry(water({ preset, washId: 'wash' }))], 'L', false, false)).toBe(false)
+    }
+  })
   it('permits fresh layer and repeated water but not a restored unknown prefix', () => {
     expect(pureWaterLayerProof([], 'L', false, false)).toBe(true)
     expect(pureWaterLayerProof([entry(water()), entry(water({ id: 'w2' }))], 'L', false, false)).toBe(true)
