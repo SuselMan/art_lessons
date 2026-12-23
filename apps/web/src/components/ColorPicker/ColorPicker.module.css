@@ -13,6 +13,18 @@
   width: 208px;
 }
 
+/* The background picker lives in a padded popover or modal. */
+.picker[data-recent] {
+  --palette-swatch-width: calc((100% - 4 * var(--space-6)) / 5);
+  width: 100%;
+  padding: 0;
+  gap: var(--space-12);
+}
+
+.picker[data-recent] .surface {
+  max-height: max(144px, 100dvh - 300px);
+}
+
 /* One square area every mode is drawn into (#344). Before this each mode was
    whatever height its own parts added up to — 164px for the strip, 184 for the
    ring — so switching modes shoved the hex field and the palette below it up

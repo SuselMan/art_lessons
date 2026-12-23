@@ -400,13 +400,16 @@
   text-align: right;
 }
 
-
+.backgroundColorBody {
+  padding: var(--space-16);
+  overflow-y: auto;
+}
 
 .backgroundColorActions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: var(--space-8);
+  padding: 0 var(--space-16) var(--space-16);
 }
 
 .dragOverlay {

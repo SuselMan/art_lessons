@@ -100,6 +100,8 @@
 }
 
 .colorPopover {
+  box-sizing: content-box;
+  width: calc(5 * var(--touch-target-sm) + 4 * var(--space-6));
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -112,16 +114,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-}
-
-.recentColors {
-  width: calc(5 * var(--touch-target-sm) + 4 * var(--space-6));
-  align-self: center;
-}
-
-.colorPopover:has(.recentColors) > :first-child {
-  padding: 0;
-  width: 100%;
 }
 
 .colorReset {

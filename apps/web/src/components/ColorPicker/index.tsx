@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type ComponentType } fr
 
 import { useT } from '../../i18n'
 import { rgbToHsv, hsvToRgb, rgbToHex, hexToRgb, type Hsv } from '../../lib/browser/color'
+import { PaletteSwatches } from '../PaletteBar'
 import { TextInput } from '../TextInput'
 import { OptionGroup } from '../OptionGroup'
 import { BarSquare } from './modes/BarSquare'
@@ -29,6 +30,7 @@ interface ColorPickerProps {
   value: [number, number, number]
   onChange: (rgb: [number, number, number]) => void
   /** Which surface to draw. Defaults to the shape this picker has always had. */
+  recentColors?: string[]
   mode?: ColorPickerMode
   /** Omit to pin the picker to `mode` and hide the switch entirely — that's
    *  what CreateRoom's paper-color popover wants, where the job is picking a
@@ -54,6 +56,7 @@ interface ColorPickerProps {
 export const ColorPicker = memo(function ColorPicker({
   value,
   onChange,
+  recentColors,
   mode = DEFAULT_COLOR_PICKER_MODE,
   onModeChange,
 }: ColorPickerProps) {
@@ -88,7 +91,7 @@ export const ColorPicker = memo(function ColorPicker({
   const showModes = onModeChange !== undefined && COLOR_PICKER_MODES.length > 1
 
   return (
-    <div className={styles.picker}>
+    <div className={styles.picker} data-recent={recentColors ? true : undefined}>
       {showModes && (
         <OptionGroup
           variant="segmented"
@@ -129,6 +132,9 @@ export const ColorPicker = memo(function ColorPicker({
           }}
         />
       </div>
+      {recentColors && recentColors.length > 0 && (
+        <PaletteSwatches palette={recentColors} value={value} onSelect={onChange} />
+      )}
     </div>
   )
 })

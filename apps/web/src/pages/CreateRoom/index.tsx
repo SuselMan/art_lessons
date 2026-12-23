@@ -23,8 +23,7 @@ import { useT, type TFunction, type TranslationKey } from '../../i18n'
 import { PaperPreview } from '../../components/PaperPreview'
 import { AppHeader } from '../../components/AppHeader'
 import { OptionGroup } from '../../components/OptionGroup'
-import { PaletteSwatches } from '../../components/PaletteBar'
-import { readPaperColors, rememberPaperColor } from './paperColors'
+import { readPaperColors, rememberPaperColor } from '../../lib/browser/paperColors'
 import { ColorPicker } from '../../components/ColorPicker'
 import {
   EMPTY_ROOM_ACCESS_DRAFT, RoomAccessControl, type RoomAccessDraft,
@@ -402,17 +401,9 @@ export function CreateRoom() {
               <div className={styles.colorPopover} onClick={e => e.stopPropagation()}>
                 <ColorPicker
                   value={paperColor ?? hexToRgb(DEFAULT_PAPER_COLORS[paper])}
+                  recentColors={history.colors}
                   onChange={setPaperColor}
                 />
-                {history.colors.length > 0 && (
-                  <div className={styles.recentColors}>
-                    <PaletteSwatches
-                      palette={history.colors}
-                      value={hexToRgb(resolvedPaperColorHex)}
-                      onSelect={setPaperColor}
-                    />
-                  </div>
-                )}
                 {paperColor && (
                   <button type="button" className={styles.colorReset} onClick={() => setPaperColor(null)}>
                     {t('create.useDefaultColor')}

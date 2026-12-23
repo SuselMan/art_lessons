@@ -16,7 +16,7 @@
 }
 
 .swatch {
-  width: var(--touch-target-sm);
+  width: var(--palette-swatch-width, var(--touch-target-sm));
   height: var(--touch-target-sm);
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);

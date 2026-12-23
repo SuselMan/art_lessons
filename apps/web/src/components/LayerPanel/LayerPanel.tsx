@@ -24,6 +24,8 @@ import type { LayerState, OperationDraft } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
 import { hexToRgb, rgbToHex } from '../../lib/browser/color'
+import { localAuthor } from '../../lib/browser/localAuthor'
+import { readPaperColors, rememberPaperColor } from '../../lib/browser/paperColors'
 import { Button } from '../Button'
 import { Modal } from '../Modal'
 import { ColorPicker } from '../ColorPicker'
@@ -128,7 +130,11 @@ export const LayerPanel = memo(function LayerPanel({
   const activeItem = items[activeId]
   const backgroundColor = layerState.backgroundColor ?? initialBackgroundColor
   const [backgroundDraft, setBackgroundDraft] = useState<[number, number, number] | null>(null)
-  const openBackgroundColor = useCallback(() => setBackgroundDraft(hexToRgb(backgroundColor)), [backgroundColor])
+  const [recentColors, setRecentColors] = useState<string[]>([])
+  const openBackgroundColor = useCallback(() => {
+    setRecentColors(readPaperColors(localAuthor()).colors)
+    setBackgroundDraft(hexToRgb(backgroundColor))
+  }, [backgroundColor])
 
   const flatList = useMemo(() => buildFlatList(layerState), [layerState])
   const flatIds  = useMemo(() => flatList.map(f => f.id), [flatList])
@@ -1254,11 +1260,14 @@ export const LayerPanel = memo(function LayerPanel({
       </div>
       {backgroundDraft && (
         <Modal title={t('layers.backgroundColor')} size="sm" onClose={() => setBackgroundDraft(null)}>
-          <ColorPicker value={backgroundDraft} onChange={setBackgroundDraft} />
+          <div className={styles.backgroundColorBody}>
+            <ColorPicker value={backgroundDraft} onChange={setBackgroundDraft} recentColors={recentColors} />
+          </div>
           <div className={styles.backgroundColorActions}>
-            <Button variant="subtle" onClick={() => setBackgroundDraft(null)}>{t('common.cancel')}</Button>
+            <Button variant="secondary" onClick={() => setBackgroundDraft(null)}>{t('common.cancel')}</Button>
             <Button onClick={() => {
               const color = rgbToHex(backgroundDraft)
+              rememberPaperColor(localAuthor(), color)
               if (color !== backgroundColor.toLowerCase()) onOp({ type: 'layer_background_color', color })
               setBackgroundDraft(null)
             }}>{t('common.save')}</Button>
