@@ -5,12 +5,36 @@ import { useT } from '../../i18n'
 import { Icon } from '../Icon'
 import styles from './PaletteBar.module.css'
 
-interface PaletteBarProps {
+interface SwatchProps {
   palette: string[]
   value: [number, number, number]
   onSelect: (rgb: [number, number, number]) => void
+}
+
+interface PaletteBarProps extends SwatchProps {
   onAdd: (color: string) => void
   onRemove: (color: string) => void
+}
+
+export function PaletteSwatches({ palette, value, onSelect }: SwatchProps) {
+  const t = useT()
+  const currentHex = rgbToHex(value)
+  return (
+    <div className={styles.swatches}>
+      {palette.map(color => (
+        <button
+          type="button"
+          aria-pressed={color.toLowerCase() === currentHex.toLowerCase()}
+          key={color}
+          className={clsx(styles.swatch, color.toLowerCase() === currentHex.toLowerCase() && styles.swatchActive)}
+          style={{ background: color }}
+          title={color}
+          aria-label={t('palette.selectColor', { color })}
+          onClick={() => onSelect(hexToRgb(color))}
+        />
+      ))}
+    </div>
+  )
 }
 
 // Room palette (#190 epic): swatches below the ColorPicker, plus a single
@@ -25,18 +49,7 @@ export const PaletteBar = memo(function PaletteBar({ palette, value, onSelect, o
 
   return (
     <div className={styles.bar}>
-      <div className={styles.swatches}>
-        {palette.map(color => (
-          <button
-            key={color}
-            className={clsx(styles.swatch, color.toLowerCase() === currentHex.toLowerCase() && styles.swatchActive)}
-            style={{ background: color }}
-            title={color}
-            aria-label={t('palette.selectColor', { color })}
-            onClick={() => onSelect(hexToRgb(color))}
-          />
-        ))}
-      </div>
+      <PaletteSwatches palette={palette} value={value} onSelect={onSelect} />
       <button
         className={styles.toggleBtn}
         title={t(inPalette ? 'palette.remove' : 'palette.add')}

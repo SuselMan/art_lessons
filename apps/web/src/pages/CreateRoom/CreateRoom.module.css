@@ -114,6 +114,16 @@
   box-shadow: var(--shadow-lg);
 }
 
+.recentColors {
+  width: calc(5 * var(--touch-target-sm) + 4 * var(--space-6));
+  align-self: center;
+}
+
+.colorPopover:has(.recentColors) > :first-child {
+  padding: 0;
+  width: 100%;
+}
+
 .colorReset {
   font-size: 12px;
   font-weight: 600;

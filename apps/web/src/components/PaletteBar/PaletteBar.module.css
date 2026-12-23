@@ -44,3 +44,8 @@
   cursor: pointer;
 }
 .toggleBtn:hover { border-color: var(--color-accent); }
+
+.swatch:focus-visible {
+  outline: 2px solid var(--color-text-bright);
+  outline-offset: 2px;
+}

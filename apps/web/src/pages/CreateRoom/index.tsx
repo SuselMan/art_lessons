@@ -7,7 +7,7 @@ import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
 import { Notice } from '../../components/Notice'
 import { BrushSetPicker } from '../../components/BrushGallery/BrushSetPicker'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import { nanoid } from 'nanoid'
@@ -23,6 +23,8 @@ import { useT, type TFunction, type TranslationKey } from '../../i18n'
 import { PaperPreview } from '../../components/PaperPreview'
 import { AppHeader } from '../../components/AppHeader'
 import { OptionGroup } from '../../components/OptionGroup'
+import { PaletteSwatches } from '../../components/PaletteBar'
+import { readPaperColors, rememberPaperColor } from './paperColors'
 import { ColorPicker } from '../../components/ColorPicker'
 import {
   EMPTY_ROOM_ACCESS_DRAFT, RoomAccessControl, type RoomAccessDraft,
@@ -187,7 +189,11 @@ export function CreateRoom() {
   // null = "follow the selected texture's own default" (DEFAULT_PAPER_COLORS
   // below); becomes a concrete RGB the moment the creator touches the picker,
   // and from then on stays fixed regardless of which texture card is picked.
-  const [paperColor,  setPaperColor]  = useState<[number, number, number] | null>(null)
+  const authorId = me?.userId ?? localAuthor()
+  const history = useMemo(() => readPaperColors(authorId), [authorId])
+  const [chosenColor, setPaperColor] = useState<[number, number, number] | null>()
+  const paperColor = chosenColor !== undefined ? chosenColor
+    : history.followPaper || !history.colors[0] ? null : hexToRgb(history.colors[0])
   const [colorPickerOpen, setColorPickerOpen] = useState(false)
   const colorPickerRef = useRef<HTMLDivElement>(null)
   const [sizePreset,  setSizePreset]  = useState<SizePreset>('a3')
@@ -244,7 +250,8 @@ export function CreateRoom() {
   }
 
   async function enter(path: string, { state }: { state: CreatorNavState }) {
-    if (offline || !navigator.onLine) {
+    const draft = offline || !navigator.onLine
+    if (draft) {
       const author = localAuthor()
       if (!author || state.password || state.invites?.length) {
         setEntering(false)
@@ -256,11 +263,10 @@ export function CreateRoom() {
         setError(t('create.storageFailed'))
         return
       }
-      // A stale history entry must never recreate a draft as a different user.
-      navigate(path)
-      return
     }
-    navigate(path, { state })
+    rememberPaperColor(authorId, paperColor ? resolvedPaperColorHex : null)
+    // A stale history entry must never recreate a draft as a different user.
+    navigate(path, draft ? undefined : { state })
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -398,6 +404,15 @@ export function CreateRoom() {
                   value={paperColor ?? hexToRgb(DEFAULT_PAPER_COLORS[paper])}
                   onChange={setPaperColor}
                 />
+                {history.colors.length > 0 && (
+                  <div className={styles.recentColors}>
+                    <PaletteSwatches
+                      palette={history.colors}
+                      value={hexToRgb(resolvedPaperColorHex)}
+                      onSelect={setPaperColor}
+                    />
+                  </div>
+                )}
                 {paperColor && (
                   <button type="button" className={styles.colorReset} onClick={() => setPaperColor(null)}>
                     {t('create.useDefaultColor')}
