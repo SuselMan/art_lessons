@@ -19,11 +19,8 @@ interface SettingFieldProps {
   /** 'toolbar': narrow vertical quick-access rendering (left toolbar).
    *  'panel': wider horizontal rendering (the "Tool settings" side-panel tab, #197). */
   layout: 'toolbar' | 'panel'
-  /** Called when a 'swatch' control (color fields) is clicked — SettingField
-   *  itself has no opinion on what a full color-editing surface looks like
-   *  (that's ColorPicker, opened elsewhere via the existing 'color' SidePanel
-   *  tab); this just reports the intent to expand. */
-  onExpand?: () => void
+  /** Anchor the colour flyout to the swatch that opened it. */
+  onExpand?: (anchor: HTMLButtonElement) => void
 }
 
 const ENUM_TRACK_HEIGHT = 128
@@ -263,7 +260,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
       style={{ background: rgbToHex(rgb) }}
       title={label}
       aria-label={label}
-      onClick={onExpand}
+      onClick={event => onExpand?.(event.currentTarget)}
     />
   )
 }

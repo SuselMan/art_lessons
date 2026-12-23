@@ -10,8 +10,8 @@ import { TOOL_SCHEMAS, toolSettingDescriptor, type UiToolId } from '../../../lib
 import styles from '../Room.module.css'
 
 export interface ToolSettingsTabProps {
-  /** Opens the colour flyout on the rail's well for this colour field. */
-  onExpandColor: (key: string) => void
+  /** Opens the colour flyout beside the selected field. */
+  onExpandColor: (key: string, anchor: HTMLButtonElement) => void
   /** Resizes the open shape (#530). */
   onShapeFrameChange: (frame: ShapeFrame) => void
 }
@@ -53,14 +53,7 @@ export function ToolSettingsTab({ onExpandColor, onShapeFrameChange }: ToolSetti
           value={toolSettings[settingsToolId][key]}
           onChange={v => setToolSetting(settingsToolId, key, v)}
           layout="panel"
-          // (#542) Every colour field, not just the one named
-          // `color` — a shape's two are `strokeColor`/`fillColor`
-          // and were left without a way to expand at all. They
-          // all open the same flyout, on the well in the rail:
-          // this tab is only ever on screen next to it, and one
-          // surface in one place beats a popover that chases
-          // whichever copy of a swatch was pressed.
-          onExpand={descriptor.valueType.kind === 'color' ? () => onExpandColor(key) : undefined}
+          onExpand={descriptor.valueType.kind === 'color' ? anchor => onExpandColor(key, anchor) : undefined}
         />
       ))}
       {/* (#530) The ratio presets, here rather than in the quick

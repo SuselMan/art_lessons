@@ -1609,7 +1609,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           uiHidden={uiHidden} annotationRail={annotationRail} compact={compact}
           toolOffered={toolOffered} selectTool={selectTool}
           railWellRef={railWellRef} well={well} wellLabel={wellLabel}
-          colorExpanded={colorFlyoutAt === 'rail'} openRailColorSurface={openRailColorSurface}
+          colorExpanded={colorFlyoutAt === railWellRef} openRailColorSurface={openRailColorSurface}
           drawingGroupTool={drawingGroupTool} drawingGroupOptions={drawingGroupOptions}
           drawingGroupValue={drawingGroupValue} eraserGroupOptions={eraserGroupOptions} smudgeGroupOptions={smudgeGroupOptions}
           eraserGroupValue={eraserGroupValue} smudgeGroupValue={smudgeGroupValue} selectGroupMember={selectGroupMember}
@@ -1839,7 +1839,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         <ColorFlyout
           open={colorFlyoutAt !== null}
           onDismiss={closeColorFlyout}
-          anchorRef={colorFlyoutAt === 'panel' ? panelWellRef : railWellRef}
+          anchorRef={colorFlyoutAt ?? railWellRef}
+          placement={colorFlyoutAt !== railWellRef && colorFlyoutAt !== panelWellRef && handedness === 'right' ? 'left' : 'right'}
           {...colorContent}
         />
 

@@ -181,7 +181,7 @@ export function useToolColor({ engineRef, engineEpoch, socketRef }: ToolColorDep
   // that opened it needs none of that: the surface goes where the colour
   // already is, in either chrome state, which is the point of the well having
   // a fixed home in each.
-  const [colorFlyoutAt, setColorFlyoutAt] = useState<'rail' | 'panel' | null>(null)
+  const [colorFlyoutAt, setColorFlyoutAt] = useState<RefObject<HTMLButtonElement | null> | null>(null)
   const railWellRef = useRef<HTMLButtonElement>(null)
   const panelWellRef = useRef<HTMLButtonElement>(null)
   const closeColorFlyout = useCallback(() => setColorFlyoutAt(null), [])
@@ -193,25 +193,19 @@ export function useToolColor({ engineRef, engineEpoch, socketRef }: ToolColorDep
    *  question (Ilya, 10.09). */
   const openRailColorSurface = useCallback((side?: 'stroke' | 'fill') => {
     if (side) setShapeSwatch(side)
-    setColorFlyoutAt(at => side ? 'rail' : (at === 'rail' ? null : 'rail'))
+    setColorFlyoutAt(at => !side && at === railWellRef ? null : railWellRef)
   }, [setShapeSwatch])
-  // A colour swatch in the full settings tab opens the *rail's* surface, not
-  // one chasing the swatch that was pressed: that tab is only ever on screen
-  // beside the rail, and one surface in one fixed place beats a popover that
-  // follows whichever copy of a swatch was clicked. Which field was pressed
-  // still matters — it points the surface at that colour first, so a shape's
-  // fill swatch edits the fill rather than whichever of the two was last
-  // selected.
-  const expandColorField = useCallback((key: string) => {
+  const expandColorField = useCallback((key: string, anchor: HTMLButtonElement) => {
     if (key === 'strokeColor') setShapeSwatch('stroke')
     if (key === 'fillColor') setShapeSwatch('fill')
-    openRailColorSurface()
-  }, [setShapeSwatch, openRailColorSurface])
+    // A new anchor identity also repositions the open flyout on touch.
+    setColorFlyoutAt(at => at?.current === anchor ? null : { current: anchor })
+  }, [setShapeSwatch])
 
   // The floating panel's well opens the same flyout, hung off itself.
   const openPanelColorSurface = useCallback((side?: 'stroke' | 'fill') => {
     if (side) setShapeSwatch(side)
-    setColorFlyoutAt('panel')
+    setColorFlyoutAt(panelWellRef)
   }, [setShapeSwatch])
 
   return {

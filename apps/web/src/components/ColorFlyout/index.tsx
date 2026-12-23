@@ -138,16 +138,17 @@ interface ColorFlyoutProps extends ColorFlyoutContent {
   /** The well the popover hangs off. Held by the caller because there is more
    *  than one and which is in play changes at the moment of opening. */
   anchorRef: React.RefObject<HTMLElement | null>
+  placement?: 'left' | 'right'
 }
 
-export function ColorFlyout({ open, onDismiss, anchorRef, ...content }: ColorFlyoutProps) {
+export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', ...content }: ColorFlyoutProps) {
   const t = useT()
   const { popupRef, style } = usePopupAnchor<HTMLElement, HTMLDivElement>(open, onDismiss, {
     // Beside the well, never under it. Both wells this hangs off sit inside
     // something worth keeping in view while a colour is being chosen — the
     // tool rail, and the floating panel's own ring of slots — and a popup this
     // tall dropped below either of them covers it whole.
-    placement: 'right',
+    placement,
     triggerRef: anchorRef,
     dismissOnTouch: false,
     // The stroke/fill row appears and disappears with the tool, and the
