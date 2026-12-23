@@ -53,12 +53,29 @@ try {
         assert.equal(await page.locator('[data-copy=help]').getAttribute('href'), new URL(url).pathname+'help/')
         if (!javaScriptEnabled) assert(await page.locator('[data-language-link]').isVisible())
         else {
-          assert(await page.locator('.language').isVisible())
+          await page.locator('.language').waitFor({ state: 'visible', timeout: 5000 })
           await page.selectOption('.language', ru ? 'en' : 'ru')
           assert.equal(page.url(), ru ? origin+'/' : origin+'/ru/')
           assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), page.url())
         }
       }
+    }
+    if (javaScriptEnabled) {
+      await page.route(origin + '/my-lessons', route => route.fulfill({ body: 'My projects' }))
+      for (const path of ['/', '/ru/']) {
+        // Hold the session response until the rest of the landing has loaded.
+        let session
+        await page.route(origin + '/api/auth/session', route => { session = route }, { times: 1 })
+        await page.goto(origin + path)
+        assert.equal(await page.locator('h1').isVisible(), false, path)
+        await session.fulfill({ json: { signedIn: true } })
+        await page.waitForURL(origin + '/my-lessons', { timeout: 5000 })
+      }
+      await page.goto(origin + '/ru/#brushes')
+      assert(await page.locator('h1').isVisible())
+      await page.route(origin + '/api/auth/session', route => route.abort(), { times: 1 })
+      await page.goto(origin + '/')
+      await page.locator('h1').waitFor({ state: 'visible', timeout: 5000 })
     }
     assert.deepEqual(errors, [])
     console.log(urls.length, 'pages OK, JS:', javaScriptEnabled)

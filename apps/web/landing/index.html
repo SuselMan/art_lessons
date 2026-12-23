@@ -4,6 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f8f7f3" />
+    <!-- Start before first paint, independent of the landing modules and stylesheets. -->
+    <script>
+      if ((location.pathname === '/' || location.pathname === '/ru/') && !location.hash) {
+        const root = document.documentElement
+        const showLanding = () => { root.style.visibility = '' }
+        const timeout = setTimeout(showLanding, 3000)
+        root.style.visibility = 'hidden'
+        fetch('/api/auth/session', { cache: 'no-store' })
+          .then(response => response.ok ? response.json() : null)
+          .then(session => {
+            clearTimeout(timeout)
+            // Once the visitor can interact with the page, never redirect them away.
+            if (session?.signedIn === true && root.style.visibility === 'hidden' && !location.hash) {
+              location.replace('/my-lessons')
+            } else {
+              showLanding()
+            }
+          })
+          .catch(showLanding)
+      }
+    </script>
     <title>Grafetto — Online Drawing App & Collaborative Art Studio</title>
     <meta
       name="description"
@@ -37,7 +58,6 @@
     <link rel="stylesheet" href="/src/styles/tokens.css" />
     <link rel="stylesheet" href="/landing/landing.css" />
     <script type="module" blocking="render" src="/landing/locale.ts"></script>
-    <script type="module" src="/landing/session.ts"></script>
     <!-- <script type="module" src="/landing/try.ts"></script> -->
     <script type="module" src="/landing/examples.ts"></script>
     <script type="module" blocking="render" src="/src/lib/browser/publicTheme.ts"></script>
