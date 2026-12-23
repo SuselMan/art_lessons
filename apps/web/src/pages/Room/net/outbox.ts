@@ -142,6 +142,7 @@ export class Outbox {
   private readonly batch?: ReturnType<typeof recoveryQueue>
   private readonly onStorageBlocked?: (blocked: boolean) => void
   private readonly unmirrored = new Set<string>()
+  private readonly waitingGestures = new Set<string>()
   private readonly waitingHistory = new Set<string>()
   private readonly successors = new Map<string, string>()
 
@@ -322,6 +323,7 @@ export class Outbox {
     this.disposed = true
     this.batch?.reset()
     this.successors.clear()
+    this.waitingGestures.clear()
     this.waitingHistory.clear()
     this.waiting.length = 0
     this.pending.clear()
@@ -561,7 +563,7 @@ export class Outbox {
         }
         if (entry.recovery === 'source') {
           if (isRecoverableContentOp(entry.op)) {
-            this.batch?.add(entry, entry.op)
+            this.recoverSource(entry)
             continue
           }
           // Legacy clears can still be parked here by a previous build.
@@ -580,6 +582,32 @@ export class Outbox {
       this.inFlight.add(opId)
       void this.runAttempt(opId)
     }
+  }
+
+  // The quiet timer can expire between replies for two chunks. Wait for
+  // all verdicts before handing a gesture and its Undo to the batcher.
+  private recoverGesture(op: Operation): void {
+    if (!this.batch || op.type !== 'stroke' || !op.strokeId || op.userId !== this.recovery?.author()) return
+    const sources: OutboxEntry[] = []
+    for (const entry of this.pending.values()) {
+      const part = entry.op
+      if (part.type !== 'stroke' || part.strokeId !== op.strokeId || part.userId !== op.userId) continue
+      if (!entry.recovery) {
+        this.waitingGestures.add(op.strokeId)
+        return
+      }
+      if (entry.recovery === 'source' && !entry.heldReason) sources.push(entry)
+    }
+    this.waitingGestures.delete(op.strokeId)
+    for (const entry of sources) {
+      if (entry.op.type === 'stroke') this.batch.add(entry, entry.op)
+    }
+  }
+
+  private recoverSource(entry: OutboxEntry): void {
+    const { op } = entry
+    if (op.type === 'stroke' && op.strokeId) this.recoverGesture(op)
+    else if (isRecoverableContentOp(op)) this.batch?.add(entry, op)
   }
 
   // A dependent copy cannot make progress until its predecessor does.
@@ -660,7 +688,7 @@ export class Outbox {
           if (this.canSend && !this.canSend()) return
           this.onSettled?.(entry.op, result)
           if (automatic && saved.recovery === 'source' && entry.op.userId === this.recovery?.author() && isRecoverableContentOp(entry.op)) {
-            this.batch?.add(saved, entry.op)
+            this.recoverSource(saved)
           } else {
             this.stallChain(opId)
             if (!saved.heldReason) this.onStalled?.(entry.op)
@@ -671,6 +699,8 @@ export class Outbox {
         }
         this.pending.delete(opId)
         this.markStored(opId)
+        if (this.batch && entry.op.type === 'stroke' && entry.op.strokeId && !entry.recovery &&
+            this.waitingGestures.has(entry.op.strokeId)) this.recoverGesture(entry.op)
         if (result.ok && entry.report) this.recovery?.complete(entry.report)
         const successor = this.successors.get(opId)
         this.successors.delete(opId)

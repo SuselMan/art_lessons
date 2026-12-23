@@ -26,6 +26,30 @@ function setup() {
 }
 
 describe('durable recovery', () => {
+  it.each(['first', 'last'])('keeps an undone gesture together when the %s part is slow', async slow => {
+    vi.useFakeTimers()
+    try {
+      const { storage, open, send, recovery } = setup()
+      const part = { ...stroke, strokeId: 'gesture' }
+      for (const op of [{ ...part, id: 'first' }, { ...part, id: 'last', timestamp: 2 },
+        { id: 'u', type: 'operation_undo' as const, targetOpId: 'last', userId: 'A', timestamp: 3 }]) {
+        await storage.put({ op, roomId: 'room', attempts: 0, nextRetryAt: 0 })
+      }
+      send.mockImplementation(async op => {
+        if (op.id === slow) await new Promise(resolve => setTimeout(resolve, 1200))
+        return op.type === 'stroke' && op.layerId === 'old' ? gone : ok
+      })
+      const queue = open()
+      await queue.resendAll()
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(recovery.plan).not.toHaveBeenCalled()
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(['first', 'last'])
+      expect(await storage.getAll()).toEqual([])
+      expect(queue.pendingCount).toBe(0)
+      queue.dispose()
+    } finally { vi.useRealTimers() }
+  })
+
   it.each([false, true])('folds offline history before publishing recovered work (redo %s)', async redo => {
     vi.useFakeTimers()
     try {
