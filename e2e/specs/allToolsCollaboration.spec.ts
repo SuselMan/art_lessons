@@ -10,6 +10,19 @@ import {
   waitForOperations, waitForRoomReady,
 } from '../support/room'
 
+// Keep full-resolution pixels inside the browser for the marker precision
+// check. Like inkHashes, ignore resident tiles that contain no ink.
+function markerTiles(id: string) {
+  type Tile = { originX: number; originY: number; buffer: { readPixels(): Uint8Array } }
+  const engine = window.__engine as unknown as { _layers: Map<string, { allResident(): Tile[] }> }
+  const result = new Map<string, Uint8Array>()
+  for (const tile of engine._layers.get(id)!.allResident()) {
+    const pixels = tile.buffer.readPixels()
+    if (pixels.some((v, i) => i % 4 === 3 && v > 0)) result.set([tile.originX, tile.originY].join(','), pixels)
+  }
+  return result
+}
+
 // QA-003 (#689): every drawing tool through the actual input pipeline, the
 // live channel, undo/redo, and a newly joined browser's history replay.
 // Watercolor is intentionally not offered until its experimental model is integrated.
@@ -74,16 +87,39 @@ for (const tool of tools) {
       await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
       const drawn = await inkHashes(page, layer)
       expect(drawn).not.toEqual(before)
+      const marker = tool === 'marker' ? await page.evaluateHandle(markerTiles, layer) : null
       await page.keyboard.press('Control+z')
       await waitForOperations(peer, 'operation_undo')
       for (const client of [page, peer]) await expect.poll(() => inkHashes(client, layer)).toEqual(before)
       await page.keyboard.press('Control+Shift+z')
       await waitForOperations(peer, 'operation_redo')
-      for (const client of [page, peer]) await expect.poll(() => inkHashes(client, layer)).toEqual(drawn)
+      // #560 markerCodec bounds live vs replay rounding to one byte level.
+      // Undo and agreement between clients after Redo remain byte-exact.
+      if (marker) {
+        await expect.poll(async () => {
+          const replay = await page.evaluateHandle(markerTiles, layer)
+          try {
+            return await marker.evaluate((live, replay) => {
+              if (live.size !== replay.size) return 256
+              let max = 0
+              for (const [key, a] of live) {
+                const b = replay.get(key)
+                if (!b || b.length !== a.length) return 256
+                for (let i = 0; i < a.length; i++) max = Math.max(max, Math.abs(a[i] - b[i]))
+              }
+              return max
+            }, replay)
+          } finally { await replay.dispose() }
+        }).toBeLessThanOrEqual(1)
+        await marker.dispose()
+      }
+      const restored = marker ? await inkHashes(page, layer) : drawn
+      for (const client of [page, peer]) await expect.poll(() => inkHashes(client, layer)).toEqual(restored)
 
       const late = await lateContext.newPage()
       await joinRoom(late, roomId, 'History witness')
       await waitForOperations(late, 'operation_redo')
+      if (marker) await expect.poll(() => inkHashes(late, layer)).toEqual(restored)
       const bounds = await contentBounds(page, layer)
       expect(bounds).not.toBeNull()
       const sample = async (target: typeof page) => target.evaluate(rect => {
