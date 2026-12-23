@@ -28,6 +28,8 @@ export interface RemoteOperationsDeps {
   engineRef: RefObject<PencilEngineAPI | null>
   boardId: string
   onHistoryRepairFailure: () => void
+  /** Restored local drafts still own their history until the server confirms them. */
+  localPending?: ReadonlySet<string>
   /** The board stream's applied ids and deferred meta-ops — see useBoardStream. */
   appliedOpIdsRef: RefObject<Set<string>>
   deferredOpsQueueRef: RefObject<Operation[]>
@@ -47,7 +49,7 @@ export interface RemoteOperationsDeps {
  *  and backfilled behind it for undo. Out of Room — the three restore steps
  *  are what restoreRoomState is handed. */
 export function useRemoteOperations({
-  engineRef, boardId, onHistoryRepairFailure, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
+  localPending, engineRef, boardId, onHistoryRepairFailure, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
   confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary, deferTransport,
 }: RemoteOperationsDeps) {
   const currentBoard = useRef(boardId)
@@ -77,7 +79,7 @@ export function useRemoteOperations({
       return
     }
     appliedOpIdsRef.current.add(op.id)
-    try { engineRef.current?.appendOperation(op, 'remote') } catch {
+    try { engineRef.current?.appendOperation(op, localPending?.has(op.id) && op.seq === undefined ? 'localReplay' : 'remote') } catch {
       appliedOpIdsRef.current.delete(op.id)
       repairFailure.current()
       return
@@ -90,7 +92,7 @@ export function useRemoteOperations({
     // path the author's own layer_transform comes back through here like any
     // peer's (see dispatchOp's outbox branch and #289 §7/§11).
     resolveTransformCommit(op.id)
-  }, [engineRef, appliedOpIdsRef, markActive, resolveTransformCommit, confirmOwnOperation, noteOperationSeq])
+  }, [localPending, engineRef, appliedOpIdsRef, markActive, resolveTransformCommit, confirmOwnOperation, noteOperationSeq])
 
   // (#169) Re-checks every deferred meta-op (see deferredOpsQueueRef's own
   // doc comment) after a backfill page lands — anything whose target has

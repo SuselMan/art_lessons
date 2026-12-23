@@ -737,8 +737,8 @@ export const en = {
   'room.offline.title': 'No connection',
   'room.offline.body': 'This project lives on the server, so opening it needs a connection.',
   'room.offline.pending': {
-    one: 'Your {n} unsent stroke is safe on this device and will be sent automatically.',
-    other: 'Your {n} unsent strokes are safe on this device and will be sent automatically.',
+    one: 'Your {n} unsent change is safe on this device and will be sent automatically.',
+    other: 'Your {n} unsent changes are safe on this device and will be sent automatically.',
   },
   'room.offline.retrying': 'Trying to reconnect…',
 
@@ -770,8 +770,8 @@ export const en = {
   'room.glLost.retry': 'Reload',
   'room.connection.offline': 'No connection — reconnecting…',
   'room.connection.offlineWithPending': {
-    one: 'No connection. {n} stroke is saved on this device and will be sent once you reconnect.',
-    other: 'No connection. {n} strokes are saved on this device and will be sent once you reconnect.',
+    one: 'No connection. {n} change is saved on this device and will be sent once you reconnect.',
+    other: 'No connection. {n} changes are saved on this device and will be sent once you reconnect.',
   },
   // (#376) The header's permanent save indicator, which took over the case
   // the connection banner used to cover with "Saving N strokes…" — see
@@ -787,8 +787,8 @@ export const en = {
   'room.connection.separate': 'Move to new layers',
   'room.connection.export': 'Download JSON',
   'room.connection.stalled': {
-    one: '{n} stroke could not be sent yet — it is kept on this device and will be retried.',
-    other: '{n} strokes could not be sent yet — they are kept on this device and will be retried.',
+    one: '{n} change could not be sent yet — it is kept on this device and will be retried.',
+    other: '{n} changes could not be sent yet — they are kept on this device and will be retried.',
   },
   'room.lostWork': 'Some of what you drew was not saved — the layer was deleted by another participant.',
   // (#312) The recoverable case: the strokes came back and are already on a

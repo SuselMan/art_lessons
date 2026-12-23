@@ -895,8 +895,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     if (assignmentRuntime.current) assignmentRuntime.current.defer(apply)
     else apply()
   }, [assignmentRuntime])
+  const localPending = useMemo(() => new Set(local?.pending), [local])
   const { applyRemoteOp, restoreFromSnapshot, backfillHistory, repairSnapshotHistory } = useRemoteOperations({
-    engineRef, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
+    localPending, engineRef, appliedOpIdsRef, deferredOpsQueueRef, restoredLayerStateRef, markActive, resolveTransformCommit,
     confirmOwnOperation, noteOperationSeq, syncFromLog, checkSnapshotBoundary, deferTransport,
     boardId: boardId ?? id ?? '', onHistoryRepairFailure: () => setRestoreFailure('transfer'),
   })
@@ -1206,7 +1207,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const { dispatchOp, handleUndo, handleRedo, undoAtLimit } = useOperationDispatch({
     expiredUndoId, latestKnownSeqRef,
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
-      hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id),
+      hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id, appliedOpIdsRef.current),
       enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,

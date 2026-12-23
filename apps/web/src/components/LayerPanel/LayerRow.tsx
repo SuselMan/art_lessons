@@ -139,7 +139,7 @@ function LayerRowImpl({
     setNodeRef,
     transform,
     transition,
-  } = useSortable({ id: item.id, disabled: isBackground })
+  } = useSortable({ id: item.id, disabled: isBackground || offline })
 
   const commit = () => {
     const v = nameRef.current?.value.trim()

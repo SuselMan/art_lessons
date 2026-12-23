@@ -598,7 +598,7 @@ type EngineHandler = (data: PointerData) => void
 // 'local' (default) — a genuinely local action; triggers onLocalOperation for
 // broadcast. 'remote' — applying an operation that arrived from another
 // participant (room_state replay, peer_operation); must not be re-broadcast.
-export type OperationSource = 'local' | 'remote' | 'generatorRecovery264'
+export type OperationSource = 'local' | 'remote' | 'generatorRecovery264' | 'localReplay'
 
 // (#263) See PencilEngineAPI.peekUndo/peekRedo's own doc comments.
 export interface StructuralUndoRedoPeek {

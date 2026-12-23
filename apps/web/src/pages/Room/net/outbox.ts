@@ -1,7 +1,7 @@
 import { isTransientReject, paintedLayerIds } from '@grafetto/shared'
 import type { Operation, RejectReason, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
-import { recoveryQueue, type Recovery } from './recoveryQueue'
+import { recoveredContent, recoveryQueue, type Recovery } from './recoveryQueue'
 import type { OutboxEntry, OutboxStorage } from './outboxStorage'
 
 const INITIAL_BACKOFF_MS = 1000
@@ -142,6 +142,7 @@ export class Outbox {
   private readonly batch?: ReturnType<typeof recoveryQueue>
   private readonly onStorageBlocked?: (blocked: boolean) => void
   private readonly unmirrored = new Set<string>()
+  private readonly waitingHistory = new Set<string>()
   private readonly successors = new Map<string, string>()
 
   constructor(deps: OutboxDeps) {
@@ -152,13 +153,20 @@ export class Outbox {
     this.recovery = deps.recovery
     if (deps.recovery) this.batch = recoveryQueue(deps.recovery, deps.storage,
       () => !this.disposed && (this.canSend?.() ?? true),
+      () => this.pending.values(),
       (sources, next) => {
         if (this.disposed) return
         for (const source of sources) {
+          this.waitingHistory.delete(source.op.id)
           this.pending.delete(source.op.id)
           this.stalled.delete(source.op.id)
         }
-        if (!next.length) { void this.resendAll(); return }
+        if (!next?.length) {
+          this.onPendingChange?.(this.pending.size, this.stalled.size)
+          this.settleIdleWaiters()
+          if (!next) void this.resendAll()
+          return
+        }
         for (const entry of next) this.pending.set(entry.op.id, entry)
         this.onPendingChange?.(this.pending.size, this.stalled.size)
         for (const entry of next) this.attempt(entry.op.id)
@@ -179,9 +187,9 @@ export class Outbox {
     this.schedule = deps.schedule ?? ((fn, ms) => { setTimeout(fn, ms) })
   }
 
-  hasPendingHistory(targetOpId: string): boolean {
+  hasPendingHistory(targetOpId: string, applied?: ReadonlySet<string>): boolean {
     for (const { op } of this.pending.values()) {
-      if ((op.type === 'operation_undo' || op.type === 'operation_redo') && op.targetOpId === targetOpId) return true
+      if ((op.type === 'operation_undo' || op.type === 'operation_redo') && op.targetOpId === targetOpId && !applied?.has(op.id)) return true
     }
     return false
   }
@@ -195,16 +203,19 @@ export class Outbox {
       heldReason === 'stale_source' && op.longReconnect && isRecoverableContentOp(op) &&
       (op.type !== 'stroke' || !['eraser', 'smudge', 'watercolor'].includes(op.tool)))
     const base = entries[0]?.op.reviewedSeq
-    const canFork = base !== undefined && entries.length === this.pending.size && entries.every(({ op, heldReason, recovery }) =>
+    const content = entries.map(e => e.op).filter(isRecoverableContentOp)
+    const { history, visible } = recoveredContent(content, this.pending.values())
+    const canFork = base !== undefined && entries.length + history.length === this.pending.size && entries.every(({ op, heldReason, recovery }) =>
       recovery === 'source' && heldReason === 'stale_source' && op.longReconnect &&
       op.reviewedSeq === base && isRecoverableContentOp(op))
-    return { entries, canSeparate, forkBase: canFork ? base : undefined }
+    return { entries, history, visible, canSeparate, forkBase: canFork ? base : undefined }
   }
 
   private forking = false
 
   async forkHeldChanges(create: (id: string, throughSeq: number) => Promise<string>) {
-    const { entries, forkBase } = this.heldChanges()
+    const { entries, history, visible, forkBase } = this.heldChanges()
+    const sources = [...entries, ...history]
     const active = () => !this.disposed && this.canSend?.() !== false && this.disconnectedAt === undefined
     if (this.forking || !active() || forkBase === undefined) return
     this.forking = true
@@ -212,16 +223,17 @@ export class Outbox {
       const roomId = await create(this.roomId, forkBase)
       if (!roomId || roomId === this.roomId) throw new Error('Invalid recovery room')
       if (!active() || this.heldChanges().forkBase !== forkBase ||
-          entries.some(e => this.pending.get(e.op.id) !== e)) return
+          sources.length !== this.pending.size || sources.some(e => this.pending.get(e.op.id) !== e)) return
       const next: OutboxEntry[] = []
-      for (const { op } of entries.sort((a, b) => a.op.timestamp - b.op.timestamp)) {
+      for (const op of visible.sort((a, b) => a.timestamp - b.timestamp)) {
         const copy = { ...op, id: crypto.randomUUID() }
         delete copy.longReconnect
         next.push({ op: copy, roomId, attempts: 0, nextRetryAt: 0, recovery: 'replacement', after: next.at(-1)?.op.id })
       }
-      const won = await this.storage.replace(entries, next)
+      const won = await this.storage.replace(sources, next)
       if (this.disposed) return
-      for (const { op } of entries) {
+      for (const { op } of sources) {
+        this.waitingHistory.delete(op.id)
         this.stalled.delete(op.id)
         this.pending.delete(op.id)
       }
@@ -310,6 +322,7 @@ export class Outbox {
     this.disposed = true
     this.batch?.reset()
     this.successors.clear()
+    this.waitingHistory.clear()
     this.waiting.length = 0
     this.pending.clear()
     this.stalled.clear()
@@ -530,6 +543,15 @@ export class Outbox {
         this.onPendingChange?.(this.pending.size, this.stalled.size)
         continue
       }
+      // A refused stroke may be recovered with a different id. Its offline
+      // history must wait for the verdict, even when sends run concurrently.
+      const op = entry.op
+      if (this.recovery && (op.type === 'operation_undo' || op.type === 'operation_redo')
+          && this.pending.has(op.targetOpId) && isRecoverableContentOp(this.pending.get(op.targetOpId)!.op)) {
+        if (this.stalled.has(op.targetOpId)) this.stalled.add(opId)
+        this.waitingHistory.add(opId)
+        continue
+      }
       if (entry.recovery) {
         if (entry.heldReason || !this.recovery || entry.op.userId !== this.recovery.author() || entry.recovery === 'blocked') {
           this.stallChain(opId)
@@ -566,6 +588,10 @@ export class Outbox {
     let current: string | undefined = id
     while (current && this.pending.has(current) && !this.stalled.has(current)) {
       this.stalled.add(current)
+      for (const id of this.waitingHistory) {
+        const op = this.pending.get(id)?.op
+        if ((op?.type === 'operation_undo' || op?.type === 'operation_redo') && op.targetOpId === current) this.stalled.add(id)
+      }
       current = this.successors.get(current)
     }
   }
@@ -649,6 +675,13 @@ export class Outbox {
         const successor = this.successors.get(opId)
         this.successors.delete(opId)
         if (successor) this.attempt(successor)
+        for (const id of this.waitingHistory) {
+          const history = this.pending.get(id)?.op
+          if (history && (history.type === 'operation_undo' || history.type === 'operation_redo') && history.targetOpId === opId) {
+            this.waitingHistory.delete(id)
+            this.attempt(id)
+          }
+        }
         // Settle against this board before yielding to IndexedDB. A page turn
         // during deletion must neither invoke the next board's refs nor lose
         // a definitive target_gone recovery payload.

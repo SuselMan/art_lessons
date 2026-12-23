@@ -74,24 +74,34 @@ export function createBrushSourceNonce(nonce:string,source?:BrushSourceContext):
   return source ? `bs1_${brushSourceKey(source)}_${nonce}` : nonce
 }
 
-/** JSON persistence may round a captured double to its immediate IEEE-754
- * neighbour. Keep the recorded source and normal key unchanged; only the
- * integrity-word check has this one-ULP compatibility window for rotation. */
-function matchesSourceKey(source:BrushSourceContext,key:string):boolean {
-  if(brushSourceKey(source)===key)return true
-  const rotation=source.normalRotation
-  if(rotation===undefined)return false
-  const bytes=new DataView(new ArrayBuffer(8))
-  bytes.setFloat64(0,rotation)
-  const bits=bytes.getBigUint64(0)
-  for(const direction of[-1,1]as const){
-    let adjacent:number
-    if(rotation===0)adjacent=direction*Number.MIN_VALUE
-    else{
-      bytes.setBigUint64(0,bits+BigInt(rotation>0?direction:-direction))
-      adjacent=bytes.getFloat64(0)
+// A JSON round trip through the database can move each captured double
+// independently by one representable value. Never change the stored sample.
+function neighbours(value: number, limit: number): number[] {
+  const values = [value]
+  const bytes = new DataView(new ArrayBuffer(8))
+  bytes.setFloat64(0, value)
+  const bits = bytes.getBigUint64(0)
+  for (const delta of [-1n, 1n]) {
+    bytes.setBigUint64(0, bits + delta)
+    const next = value === 0 ? Number(delta) * Number.MIN_VALUE : bytes.getFloat64(0)
+    if (Math.abs(next) <= limit) values.push(next)
+  }
+  return values
+}
+
+function matchesSourceKey(source: BrushSourceContext, key: string): boolean {
+  if (brushSourceKey(source) === key) return true
+  if (source.normalRotation !== undefined) {
+    for (const normalRotation of neighbours(source.normalRotation, Math.PI * 2).slice(1)) {
+      if (brushSourceKey({ ...source, normalRotation }) === key) return true
     }
-    if(Number.isFinite(adjacent)&&Math.abs(adjacent)<=Math.PI*2&&brushSourceKey({...source,normalRotation:adjacent})===key)return true
+  }
+  if (source.clone) {
+    const { x, y, offsetX, offsetY } = source.clone
+    const [xs, ys, dxs, dys] = [x, y, offsetX, offsetY].map(v => neighbours(v, 1e7))
+    for (const x of xs) for (const y of ys) for (const offsetX of dxs) for (const offsetY of dys) {
+      if (brushSourceKey({ ...source, clone: { x, y, offsetX, offsetY } }) === key) return true
+    }
   }
   return false
 }

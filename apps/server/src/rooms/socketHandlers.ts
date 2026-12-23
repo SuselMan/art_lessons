@@ -934,6 +934,10 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           if (existing.type === 'stroke' && existing.generatorInput264) {
             broadcastOperation(roomId, existing.seq!, existing)
           }
+          // A gated history command has no optimistic entry to confirm by ACK alone.
+          if (existing.userId === userId && (existing.type === 'operation_undo' || existing.type === 'operation_redo')) {
+            socket.emit('operation_confirmed', { seq: existing.seq!, operation: existing })
+          }
           ack?.({ ok: true, seq: existing.seq!, duplicate: true })
           return
         }
@@ -966,6 +970,10 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
           }
           const duplicate = findDuplicateOperation(roomId, op.id)
           if (duplicate) {
+            // A gated history command has no optimistic entry to confirm by ACK alone.
+            if (duplicate.userId === userId && (duplicate.type === 'operation_undo' || duplicate.type === 'operation_redo')) {
+              socket.emit('operation_confirmed', { seq: duplicate.seq!, operation: duplicate })
+            }
             ack?.({ ok: true, seq: duplicate.seq!, duplicate: true })
             return
           }

@@ -965,6 +965,17 @@ describe('fork held work', () => {
     return { box, storage, deps }
   }
 
+  it('omits undone offline work from a fork and consumes its history', async () => {
+    const { box, storage } = await setup()
+    await storage.put({ roomId: ROOM, attempts: 0, nextRetryAt: 0,
+      op: { type: 'operation_undo', targetOpId: 'old20', timestamp: 30, userId: 'user-a', id: 'undo' } })
+    await box.resendAll()
+    expect(await box.forkHeldChanges(async () => 'copy')).toBe('copy')
+    expect(await storage.getAll(ROOM)).toEqual([])
+    expect((await storage.getAll('copy')).map(e => e.op.timestamp)).toEqual([10])
+    box.dispose()
+  })
+
   it('moves only once, replays in drawing order after a cold join and never resends to the source', async () => {
     const { box, storage, deps } = await setup()
     const create = vi.fn(async () => 'copy')

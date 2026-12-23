@@ -1179,7 +1179,7 @@ export const LayerPanel = memo(function LayerPanel({
         onPointerUp={handlePointerUp}
       >
         <DndContext
-          sensors={offline ? [] : sensors}
+          sensors={sensors}
           collisionDetection={collisionDetection}
           onDragStart={onDragStart}
           onDragMove={onDragMove}

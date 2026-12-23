@@ -26,6 +26,24 @@ function setup() {
 }
 
 describe('durable recovery', () => {
+  it.each([false, true])('folds offline history before publishing recovered work (redo %s)', async redo => {
+    vi.useFakeTimers()
+    try {
+      const { storage, open, send } = setup()
+      const undo = { id: 'u', type: 'operation_undo', targetOpId: 's', userId: 'A', timestamp: 2 } as const
+      for (const op of [stroke, undo, ...(redo ? [{ ...undo, id: 'r', type: 'operation_redo' as const, timestamp: 3 }] : [])]) {
+        await storage.put({ op, roomId: 'room', attempts: 0, nextRetryAt: 0 })
+      }
+      const queue = open()
+      await queue.resendAll()
+      await vi.advanceTimersByTimeAsync(801)
+      expect(send.mock.calls.map(([op]) => op.id)).toEqual(redo ? ['s', 'add', 'copy'] : ['s'])
+      expect(await storage.getAll()).toEqual([])
+      expect(queue.pendingCount).toBe(0)
+      queue.dispose()
+    } finally { vi.useRealTimers() }
+  })
+
   it.each(['stale_clear', 'stale_delete'] as const)('retries the reviewed version after a lost ack and stops on %s', async reason => {
     const { storage, open, send, recovery } = setup()
     const common = { id: 'reviewed', userId: 'A', timestamp: 2, visibleSeq: 3 }

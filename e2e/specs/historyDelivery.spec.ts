@@ -1,0 +1,55 @@
+import { test, expect } from '@playwright/test'
+import { activeLayerId, createRoom, drawStroke, inkHashes, waitForOperations, waitForRoomReady } from '../support/room'
+
+for (const loseConfirmation of [false, true]) {
+  test(loseConfirmation ? 'retry restores a lost Undo confirmation exactly once'
+    : 'Redo works before the Undo acknowledgement arrives', async ({ page }) => {
+    let ackPrefix = ''
+    let release: (() => void) | undefined
+    let confirmations = 0
+    await page.routeWebSocket(/socket\.io/, socket => {
+      const server = socket.connectToServer()
+      socket.onMessage(message => {
+        // Socket.IO event 42<id>[...] is answered by 43<id>[...].
+        const match = /^42(\d+)\["operation",/.exec(String(message))
+        if (!ackPrefix && match && String(message).includes('"operation_undo"')) ackPrefix = '43' + match[1] + '['
+        server.send(message)
+      })
+      server.onMessage(message => {
+        if (ackPrefix && !release && String(message).startsWith(ackPrefix)) {
+          release = () => socket.send(message)
+          return
+        }
+        if (String(message).includes('"operation_confirmed"') && String(message).includes('"operation_undo"')) {
+          confirmations++
+          if (loseConfirmation && confirmations === 1) return
+        }
+        socket.send(message)
+      })
+    })
+    const room = await createRoom(page)
+    await waitForRoomReady(page)
+    const layer = await activeLayerId(page)
+    const pixels = () => inkHashes(page, layer)
+    const saved = page.getByRole('status').filter({ hasText: 'Saved' })
+    await drawStroke(page, [[420, 330], [580, 340]])
+    await waitForOperations(page, 'stroke')
+    await expect(saved).toBeVisible()
+    const ink = await pixels()
+    expect(ink.length).toBeGreaterThan(0)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => !!release).toBe(true)
+    await expect.poll(() => confirmations, { timeout: 25000 }).toBeGreaterThanOrEqual(loseConfirmation ? 2 : 1)
+    await expect.poll(pixels).toEqual([])
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(pixels).toEqual(ink)
+    if (!loseConfirmation) release?.()
+    await expect(saved).toBeVisible()
+    const response = await page.request.get('/api/rooms/' + room + '/operations?beforeSeq=20&limit=18')
+    const log = await response.json() as { type: string }[]
+    expect(log.map(op => op.type).sort()).toEqual(['operation_redo', 'operation_undo', 'stroke'])
+    await page.reload()
+    await waitForRoomReady(page)
+    await expect.poll(pixels).toEqual(ink)
+  })
+}
