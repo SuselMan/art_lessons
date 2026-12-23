@@ -14,6 +14,7 @@ interface ModalProps {
    *  opening (see modalSlot). The caller owns the open/closed state — Modal
    *  never keeps its own. */
   onClose: () => void
+  dismissOnTouch?: boolean
   children: ReactNode
   /** Visible header title. Omit for a dialog that draws its own head — then
    *  `ariaLabel` supplies the accessible name instead. */
@@ -41,10 +42,11 @@ const FOCUSABLE_SELECTOR = [
  *
  *  Content is free-form: the shell provides the box (and an optional header),
  *  each caller lays out its own body and owns its own scroll region. */
-export function Modal({ onClose, children, title, ariaLabel, size = 'md', className }: ModalProps) {
+export function Modal({ onClose, dismissOnTouch = true, children, title, ariaLabel, size = 'md', className }: ModalProps) {
   const t = useT()
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  const touchBackdrop = useRef(false)
 
   // Read through a ref so the slot entry below stays stable for the lifetime
   // of this instance while still calling the *current* onClose.
@@ -121,7 +123,10 @@ export function Modal({ onClose, children, title, ariaLabel, size = 'md', classN
       // Only a click that both started and ended on the backdrop itself
       // closes — replaces the `stopPropagation` each old copy had to put on
       // its own box to keep inner clicks from closing the dialog.
-      onClick={e => { if (e.target === e.currentTarget) onCloseRef.current() }}
+      onPointerDownCapture={e => { touchBackdrop.current = e.pointerType === 'touch' }}
+      onClick={e => {
+        if (e.target === e.currentTarget && (dismissOnTouch || !touchBackdrop.current)) onCloseRef.current()
+      }}
       onKeyDown={handleKeyDown}
       // Keeps keys landing here after a click on the backdrop that didn't
       // close the dialog (a drag that ended outside), which would otherwise

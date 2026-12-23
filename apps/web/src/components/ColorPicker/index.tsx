@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useRef, useState, type ComponentType } fr
 import { useT } from '../../i18n'
 import { rgbToHsv, hsvToRgb, rgbToHex, hexToRgb, type Hsv } from '../../lib/browser/color'
 import { PaletteSwatches } from '../PaletteBar'
+import { IconButton } from '../Button'
 import { TextInput } from '../TextInput'
 import { OptionGroup } from '../OptionGroup'
 import { BarSquare } from './modes/BarSquare'
@@ -29,8 +30,9 @@ const MODE_SURFACES: Record<ColorPickerMode, ComponentType<ColorPickerModeProps>
 interface ColorPickerProps {
   value: [number, number, number]
   onChange: (rgb: [number, number, number]) => void
-  /** Which surface to draw. Defaults to the shape this picker has always had. */
   recentColors?: string[]
+  onClose?: () => void
+  /** Which surface to draw. Defaults to the shape this picker has always had. */
   mode?: ColorPickerMode
   /** Omit to pin the picker to `mode` and hide the switch entirely — that's
    *  what CreateRoom's paper-color popover wants, where the job is picking a
@@ -57,6 +59,7 @@ export const ColorPicker = memo(function ColorPicker({
   value,
   onChange,
   recentColors,
+  onClose,
   mode = DEFAULT_COLOR_PICKER_MODE,
   onModeChange,
 }: ColorPickerProps) {
@@ -92,19 +95,24 @@ export const ColorPicker = memo(function ColorPicker({
 
   return (
     <div className={styles.picker} data-recent={recentColors ? true : undefined}>
-      {showModes && (
-        <OptionGroup
-          variant="segmented"
-          iconOnly
-          options={COLOR_PICKER_MODES.map(id => ({
-            id,
-            label: t(COLOR_PICKER_MODE_META[id].label),
-            icon: COLOR_PICKER_MODE_META[id].icon,
-          }))}
-          active={mode}
-          onSelect={onModeChange}
-          ariaLabel={t('palette.mode')}
-        />
+      {(showModes || onClose) && (
+        <div className={styles.heading}>
+          {showModes ? (
+            <OptionGroup
+              variant="segmented"
+              iconOnly
+              options={COLOR_PICKER_MODES.map(id => ({
+                id,
+                label: t(COLOR_PICKER_MODE_META[id].label),
+                icon: COLOR_PICKER_MODE_META[id].icon,
+              }))}
+              active={mode}
+              onSelect={onModeChange}
+              ariaLabel={t('palette.mode')}
+            />
+          ) : <span>{t('create.paperColor')}</span>}
+          {onClose && <IconButton icon="close" variant="ghost" aria-label={t('common.close')} onClick={onClose} />}
+        </div>
       )}
 
       {/* Every mode is drawn into the same square area, so switching one for

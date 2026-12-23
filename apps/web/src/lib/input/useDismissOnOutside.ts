@@ -46,7 +46,7 @@ export function useDismissOnOutside(
   open: boolean,
   ref: RefObject<HTMLElement | null> | RefObject<HTMLElement | null>[],
   onDismiss: () => void,
-  passive = false,
+  { passive = false, dismissOnTouch = true }: { passive?: boolean; dismissOnTouch?: boolean } = {},
 ): void {
   const onDismissRef = useRef(onDismiss)
   onDismissRef.current = onDismiss
@@ -63,6 +63,7 @@ export function useDismissOnOutside(
     openDismissLayers++
     if (passive) passiveLayers++
     function onPointerDown(e: PointerEvent) {
+      if (!dismissOnTouch && e.pointerType === 'touch') return
       const refs = Array.isArray(refsRef.current) ? refsRef.current : [refsRef.current]
       const attached = refs.filter(r => r.current)
       // Nothing mounted to compare against — same as before, that's not an
@@ -81,5 +82,5 @@ export function useDismissOnOutside(
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open, passive])
+  }, [open, passive, dismissOnTouch])
 }

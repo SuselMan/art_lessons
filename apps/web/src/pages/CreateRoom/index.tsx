@@ -231,7 +231,7 @@ export function CreateRoom() {
 
   const resolvedPaperColorHex = paperColor ? rgbToHex(paperColor) : DEFAULT_PAPER_COLORS[paper]
 
-  useDismissOnOutside(colorPickerOpen, colorPickerRef, () => setColorPickerOpen(false))
+  useDismissOnOutside(colorPickerOpen, colorPickerRef, () => setColorPickerOpen(false), { dismissOnTouch: false })
 
   function toggleOrientation() {
     setOrientation(o => (o === 'portrait' ? 'landscape' : 'portrait'))
@@ -398,9 +398,10 @@ export function CreateRoom() {
               onClick={() => setColorPickerOpen(o => !o)}
             />
             {colorPickerOpen && (
-              <div className={styles.colorPopover} onClick={e => e.stopPropagation()}>
+              <div role="dialog" aria-label={t('create.paperColor')} className={styles.colorPopover} onClick={e => e.stopPropagation()}>
                 <ColorPicker
                   value={paperColor ?? hexToRgb(DEFAULT_PAPER_COLORS[paper])}
+                  onClose={() => setColorPickerOpen(false)}
                   recentColors={history.colors}
                   onChange={setPaperColor}
                 />

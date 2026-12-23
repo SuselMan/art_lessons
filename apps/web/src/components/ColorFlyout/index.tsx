@@ -66,6 +66,7 @@ export interface ColorFlyoutContent {
   onChange: (rgb: [number, number, number]) => void
   mode: ColorPickerMode
   onModeChange: (mode: ColorPickerMode) => void
+  onClose?: () => void
   palette: string[]
   onAddPaletteColor: (color: string) => void
   onRemovePaletteColor: (color: string) => void
@@ -75,7 +76,7 @@ export interface ColorFlyoutContent {
 /** The surface itself, with no opinion on where it is drawn. Rendered directly
  *  by the side panel's Color tab, and by the popover below. */
 export function ColorFlyoutBody({
-  value, onChange, mode, onModeChange, palette, onAddPaletteColor, onRemovePaletteColor, pair,
+  value, onChange, mode, onModeChange, onClose, palette, onAddPaletteColor, onRemovePaletteColor, pair,
 }: ColorFlyoutContent) {
   const t = useT()
   const activeOn = pair ? (pair.active === 'stroke' ? pair.strokeOn : pair.fillOn) : true
@@ -119,7 +120,7 @@ export function ColorFlyoutBody({
           ><Icon name="block" /></button>
         </div>
       )}
-      <ColorPicker value={value} onChange={onChange} mode={mode} onModeChange={onModeChange} />
+      <ColorPicker onClose={onClose} value={value} onChange={onChange} mode={mode} onModeChange={onModeChange} />
       <PaletteBar
         palette={palette}
         value={value}
@@ -148,6 +149,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, ...content }: ColorFly
     // tall dropped below either of them covers it whole.
     placement: 'right',
     triggerRef: anchorRef,
+    dismissOnTouch: false,
     // The stroke/fill row appears and disappears with the tool, and the
     // palette grows as colours are saved from inside this very popover — both
     // change its height while it stays open.
@@ -158,7 +160,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, ...content }: ColorFly
 
   return createPortal(
     <div ref={popupRef} className={styles.flyout} style={style} role="dialog" aria-label={t('room.panel.color')}>
-      <ColorFlyoutBody {...content} />
+      <ColorFlyoutBody {...content} onClose={onDismiss} />
     </div>,
     document.body,
   )

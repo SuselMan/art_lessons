@@ -1259,7 +1259,7 @@ export const LayerPanel = memo(function LayerPanel({
         </DndContext>
       </div>
       {backgroundDraft && (
-        <Modal title={t('layers.backgroundColor')} size="sm" onClose={() => setBackgroundDraft(null)}>
+        <Modal dismissOnTouch={false} title={t('layers.backgroundColor')} size="sm" onClose={() => setBackgroundDraft(null)}>
           <div className={styles.backgroundColorBody}>
             <ColorPicker value={backgroundDraft} onChange={setBackgroundDraft} recentColors={recentColors} />
           </div>
