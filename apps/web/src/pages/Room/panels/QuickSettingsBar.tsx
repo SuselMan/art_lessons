@@ -1,4 +1,5 @@
 import{digitalBrushFromPreset}from'../../../engine'
+import { useQuickSettingsFit } from './useQuickSettingsFit'
 import clsx from 'clsx'
 
 import type { ShapeFrame } from '@grafetto/shared'
@@ -54,6 +55,7 @@ export function QuickSettingsBar({
   transformSelectionAvailable, onWatercolorDry, onCloneSourcePick,
 }: QuickSettingsBarProps): React.JSX.Element {
   const t = useT()
+  const barRef = useQuickSettingsFit(compact)
   // Every `EditorTool` is a `UiToolId` by construction — see settingsToolId
   // in ToolSettingsTab for why the selected tool's schema is always the one shown.
   const settingsToolId: UiToolId = useRoomStore(s => s.tool)
@@ -77,7 +79,7 @@ export function QuickSettingsBar({
 
 
   return (
-    <aside className={clsx(
+    <aside ref={barRef} data-dry={selectedBrush?.watercolor ? true : undefined} className={clsx(
       styles.quickSettingsBar,
       uiHidden && (compact ? styles.uiHidden : styles.quickSettingsBarMinimal),
       styles.strokeBlockable,

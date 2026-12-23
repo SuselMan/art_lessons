@@ -114,7 +114,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
             min={valueType.min} max={valueType.max} step={valueType.step}
             onChange={onChange} format={format} parse={valueType.parse} label={label}
           />
-          <div className={styles.toolbarTrack}>
+          <div className={styles.toolbarTrack} data-quick-track>
             <PrecisionSlider
               value={numValue}
               min={valueType.min} max={valueType.max} step={valueType.step}
