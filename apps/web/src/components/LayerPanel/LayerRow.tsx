@@ -173,7 +173,7 @@ function LayerRowImpl({
         isBackground && styles.rowBackground,
         isDragOverFolder && styles.rowDragTarget,
       )}
-      {...(!isBackground && attributes)}
+      {...(!isBackground && !offline && attributes)}
       {...listeners}
       onClick={e => onActivate(item.id, e)}
       onPointerDown={e => { listeners?.onPointerDown?.(e); onPointerDown?.(item.id, e) }}

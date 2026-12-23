@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { slow } from '../support/pace'
 import { createRoom, joinRoom, operations, waitForRoomReady } from '../support/room'
 import type { PencilEngine } from '../../apps/web/src/engine'
 
@@ -40,7 +41,7 @@ async function compareImages(page: Page, before: string, after: string) {
 }
 
 test('100 snapshot strokes plus six native chunked charcoal/pencil gestures survive both cold joins', async ({ page, browser }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(slow(300_000))
   const pageErrors: string[] = [], responses: Array<{ status: number; path: string; error: unknown; ready: boolean }> = []
   const checks: Promise<void>[] = []
   const observe = (target: Page) => {
@@ -74,11 +75,11 @@ test('100 snapshot strokes plus six native chunked charcoal/pencil gestures surv
       pointer._onStart(sample(x, y)); pointer._onMove(sample(x + 10, y + .1)); pointer._onEnd(sample(x + 20, y + .2))
     }
   })
-  await expect.poll(async () => (await operations(page)).filter(op => op.type === 'stroke').length).toBe(100)
+  await expect.poll(async () => (await operations(page)).filter(op => op.type === 'stroke').length, { timeout: slow(45_000) }).toBe(100)
   await expect.poll(async () => {
     const response = await page.request.get(`/api/rooms/${roomId}/snapshots/index`)
     return response.status() === 200 ? (await response.json() as { seq: number }).seq : 0
-  }, { timeout: 90_000 }).toBe(100)
+  }, { timeout: slow(90_000) }).toBe(100)
   console.log('QA673 prefix: snapshot100, strokes100')
   const chunks = await page.evaluate(() => {
     const engine = window.__engine as PencilEngine

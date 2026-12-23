@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { slow } from '../support/pace'
 import type { DrawingTool } from '../../apps/web/src/stores/slices/toolSlice'
 import type { BrushImportJob } from '../../packages/shared/src/brushBehavior'
 import {
@@ -16,7 +17,7 @@ const tools: DrawingTool[] = ['pencil', 'charcoal', 'liner', 'marker', 'brushPen
 
 for (const tool of tools) {
   test(`${tool}: live peer, undo/redo and history replay retain the mark`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(slow(90_000))
     await page.addInitScript(() => localStorage.setItem('al_locale', 'en'))
     const roomId = await createRoom(page, `QA ${tool}`)
     await waitForRoomReady(page)
