@@ -12,12 +12,12 @@ import { handleEditorKey, type EditorKeyContext } from './editorHotkeys'
 
 const DEFAULTS = Object.fromEntries(HOTKEY_ACTIONS.map(a => [a.id, a.default]))
 
-interface Press { key?: string; code?: string; ctrlKey?: boolean; shiftKey?: boolean }
+interface Press { key?: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }
 
 function press(init: Press) {
   const e = {
     key: init.key ?? '', code: init.code ?? '',
-    ctrlKey: !!init.ctrlKey, metaKey: false, shiftKey: !!init.shiftKey, altKey: false,
+    ctrlKey: !!init.ctrlKey, metaKey: !!init.metaKey, shiftKey: !!init.shiftKey, altKey: false,
     preventDefault: vi.fn(),
   }
   return e
@@ -121,6 +121,20 @@ describe('Enter and Esc belong to whatever gesture is open', () => {
 })
 
 describe('the clipboard keys act only on something', () => {
+  it.each(['ctrlKey', 'metaKey'] as const)('handles Cyrillic %s shortcuts including paste with a pencil', modifier => {
+    const { ctx, send } = setup({ tool: 'selection' })
+    useRoomStore.getState().setSelection(SQUARE)
+    send({ key: 'с', code: 'KeyC', [modifier]: true })
+    send({ key: 'ч', code: 'KeyX', [modifier]: true })
+    expect(ctx.copySelection).toHaveBeenCalledOnce()
+    expect(ctx.cutSelection).toHaveBeenCalledOnce()
+    useRoomStore.getState().setSelection(null)
+    useClipboardStore.getState().setMeta({ roomId: 'R', x: 0, y: 0, width: 1, height: 1, updatedAt: 0 })
+    const pencil = setup({ tool: 'pencil' })
+    expect(pencil.send({ key: 'м', code: 'KeyV', [modifier]: true }).preventDefault).toHaveBeenCalled()
+    expect(pencil.ctx.pasteClipboard).toHaveBeenCalledOnce()
+  })
+
   it('Ctrl+C / Ctrl+X / Delete with a selection', () => {
     useRoomStore.getState().setSelection(SQUARE)
     const { ctx, send } = setup()

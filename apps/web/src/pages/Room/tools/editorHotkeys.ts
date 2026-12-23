@@ -117,7 +117,10 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
   // link is never swallowed by the canvas.
   const modKey = e.ctrlKey || e.metaKey
   if (modKey && !e.shiftKey && !e.altKey) {
-    const key = e.key.toLowerCase()
+    // Keep logical shortcuts on Latin layouts (including Dvorak). On
+    // Cyrillic layouts the same physical keys report с, ч, м instead.
+    const letter = e.key.toLowerCase()
+    const key = /^[a-z]$/.test(letter) ? letter : e.code.replace(/^Key/, '').toLowerCase()
     if ((key === 'c' || key === 'x') && useRoomStore.getState().selection) {
       e.preventDefault()
       if (key === 'c') ctx.copySelection()
