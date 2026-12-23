@@ -323,7 +323,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // groups the rail and the floating panel show — see useToolChoice.
   const {
     toolOffered, selectTool, selectGroupMember, toggleTool, drawingGroupOptions, drawingGroupTool, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue,
-    galleryOpen, openGallery, closeGallery, drawingGroupActive, shapeKind, shapeKindOptions, panelGroups, floatingSlotTool,
+    galleryRole, openGallery, closeGallery, drawingGroupActive, shapeKind, shapeKindOptions, panelGroups, floatingSlotTool,
     brushSelectionPending,
   } = useToolChoice(id, engineRef)
   // (#405) The one selected tool — a drawing tool, or one of the four that
@@ -1884,7 +1884,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         strokeStats={strokeStats} hapticStats={hapticStats} tapDebug={tapDebug}
         engineRef={engineRef} pencilSoundRef={pencilSoundRef} tool={tool} drawingTool={drawingTool}
       />
-      {!config?.infinite && <RoomBrushGallery key={boardId} open={galleryOpen} onClose={closeGallery} />}
+      {!config?.infinite && <RoomBrushGallery key={boardId} open={galleryRole !== null} initialRole={galleryRole ?? ''} onClose={closeGallery} />}
     </div>
   )
 }

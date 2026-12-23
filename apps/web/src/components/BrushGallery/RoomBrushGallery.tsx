@@ -1,4 +1,4 @@
-import { NATIVE_GALLERY_BRUSHES, galleryBrushRole, galleryBrushCategory, type BrushGalleryItem } from '@grafetto/shared'
+import { NATIVE_GALLERY_BRUSHES, galleryBrushRole, galleryBrushCategory, type BrushGalleryRole, type BrushGalleryItem } from '@grafetto/shared'
 import { importedBrushes } from '../../engine/brushLibrary'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../../lib/api/api'
@@ -6,7 +6,7 @@ import { currentNativeBrushPreviews, currentBrushRoom, currentBrushSelection, re
 import { useRoomStore } from '../../stores/roomStore'
 import { useT } from '../../i18n'
 import { BrushGallery } from './BrushGallery'
-export function RoomBrushGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function RoomBrushGallery({ open, initialRole, onClose }: { open: boolean; initialRole?: BrushGalleryRole | ''; onClose: () => void }) {
   const t = useT()
   const id = useRoomStore(s => s.boardId)
   useRoomStore(s => s.brushLibraryRevision)
@@ -77,7 +77,7 @@ export function RoomBrushGallery({ open, onClose }: { open: boolean; onClose: ()
     ...NATIVE_GALLERY_BRUSHES.filter(b => selected.includes(b.reference)).map(b => ({ ...b, source: 'Grafetto', favorite: false, strokePreview: currentNativeBrushPreviews()[b.tool] })),
     ...importedBrushes().filter(b => selected.includes(`brush:${b.descriptor.id}@${b.descriptor.version}`)).map(b => ({ reference: `brush:${b.descriptor.id}@${b.descriptor.version}`, name: b.name, source: b.source, role: galleryBrushRole(b), category: galleryBrushCategory(b), favorite: false, preview: b.preview, strokePreview: b.strokePreview })),
   ]
-  return <BrushGallery selected={selected} selectedItems={selectedItems} disabled={!canEdit}
+  return <BrushGallery initialRole={initialRole} selected={selected} selectedItems={selectedItems} disabled={!canEdit}
     selectionError={selectionError} onClose={onClose} onRemove={reference => changeSelection(reference, false)}
     onAdd={reference => changeSelection(reference, true)} />
 }

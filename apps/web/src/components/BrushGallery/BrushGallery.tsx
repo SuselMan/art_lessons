@@ -1,6 +1,6 @@
 import { BrushStrokePreview } from '../BrushStrokePreview'
 import { useEffect, useRef, useState } from 'react'
-import { NATIVE_GALLERY_BRUSHES, type BrushGalleryItem, type BrushGalleryPage, type BrushGalleryTab } from '@grafetto/shared'
+import { NATIVE_GALLERY_BRUSHES, type BrushGalleryRole, type BrushGalleryItem, type BrushGalleryPage, type BrushGalleryTab } from '@grafetto/shared'
 import { Button, IconButton } from '../Button'
 import { Modal } from '../Modal'
 import { ApiError, api, apiResponse } from '../../lib/api/api'
@@ -24,11 +24,11 @@ const BRUSH_CREDITS: Record<string, { author: string; source: string; license: s
   'gdquest-v7.bundle': { author: 'GDQuest, GDQuest.com', source: 'https://github.com/GDQuest/krita-free-brushes', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' },
 }
 
-export interface BrushGalleryProps { selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean; selectionError?: string }
-export function BrushGallery({ selected, onAdd, onClose, onRemove, selectedItems = [], disabled, selectionError }: BrushGalleryProps) {
+export interface BrushGalleryProps { initialRole?: BrushGalleryRole | ''; selected: readonly string[]; selectedItems?: readonly BrushGalleryItem[]; onAdd: (reference: string) => Promise<void> | void; onClose: () => void; onRemove?: (reference: string) => Promise<void> | void; disabled?: boolean; selectionError?: string }
+export function BrushGallery({ initialRole = '', selected, onAdd, onClose, onRemove, selectedItems = [], disabled, selectionError }: BrushGalleryProps) {
   const t = useT()
   const [tab, setTab] = useState<BrushGalleryTab | 'room'>('library')
-  const [search, setSearch] = useState(''), [role, setRole] = useState(''), [category, setCategory] = useState('')
+  const [search, setSearch] = useState(''), [role, setRole] = useState<string>(initialRole), [category, setCategory] = useState('')
   const [favoriteOverrides, setFavoriteOverrides] = useState<Record<string, boolean>>({})
   const [offset, setOffset] = useState(0), [revision, setRevision] = useState(0)
   const [page, setPage] = useState<BrushGalleryPage | null>(null)

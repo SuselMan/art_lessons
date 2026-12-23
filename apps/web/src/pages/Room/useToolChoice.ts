@@ -6,7 +6,7 @@ import { digitalBrushFromPreset, digitalBrushPreset, type PencilEngineAPI } from
 import { currentBrushSelection, currentNativeBrushPreviews } from '../../lib/api/brushLibrary'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
 
-import { DEFAULT_BRUSH_SELECTION, hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
+import { type BrushGalleryRole, DEFAULT_BRUSH_SELECTION, hasExperimentCurrentPattern158Scope, makeDefaultBrushGradient, isToolEnabledInRoom, SHAPE_KINDS } from '@grafetto/shared'
 
 import { isFloatingPanelTool, TOOL_DISPLAY } from '../../components/FloatingToolPanel/tools'
 import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/slots'
@@ -54,8 +54,10 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   useRememberedTool(roomId)
   const t = useT()
   const infinite = useRoomStore(s => s.room?.infinite === true)
-  const [galleryOpen, setGalleryOpen] = useState(false)
-  const moreBrushes = useMemo<PickerOption[]>(() => infinite ? [] : [{ value: 'more-brushes', icon: 'add', label: t('gallery.more'), action: () => setGalleryOpen(true) }], [infinite, t])
+  const [galleryRole, setGalleryRole] = useState<BrushGalleryRole | '' | null>(null)
+  const moreBrushes = useCallback((role: BrushGalleryRole): PickerOption[] => infinite ? [] : [
+    { value: 'more-brushes', icon: 'add', label: t('gallery.more'), action: () => setGalleryRole(role) },
+  ], [infinite, t])
   // (#548) `undefined` for all tools, which is what every room says until
   // someone restricts it. Read straight off the room rather than mirrored into
   // a field of its own: it arrives inside `room_state` and is patched by
@@ -293,7 +295,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     const native = PRIMARY_DRAWING_TOOLS.filter(id => id !== 'digitalBrush' && toolOffered(id)).map(id => ({
       value: id, favoriteReference: `native:${id}`, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
     }))
-    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...orderedMaterials(native), ...moreBrushes]
+    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...orderedMaterials(native), ...moreBrushes('drawing')]
     return [...orderedMaterials([...native, ...brushes.drawing.map(b => {
       const favoriteReference = `brush:${b.descriptor.id}@${b.descriptor.version}` as const
       const photo = brushPhoto(favoriteReference)
@@ -301,12 +303,12 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
         value: 'digital:' + b.descriptor.id, label: b.name, favoriteReference,
         photo, thumbnail: photo ? undefined : b.preview, image: b.strokePreview,
       }
-    })]), ...moreBrushes]
+    })]), ...moreBrushes('drawing')]
   }, [toolOffered, t, moreBrushes, brushes, enabledTools, brushSelection])
   const roleOptions = (role: 'eraser' | 'smudge'): PickerOption[] => toolOffered(role) ? [
     ...(nativeOffered(role) ? [{ value: role, favoriteReference: `native:${role}`, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),
     ...((brushSelection || isToolEnabledInRoom(enabledTools, 'digitalBrush')) ? brushes[role] : []).map(b => ({ value: b.descriptor.id, label: b.name,
-      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview })), ...moreBrushes,
+      favoriteReference: `brush:${b.descriptor.id}@${b.descriptor.version}`, thumbnail: b.preview, image: b.strokePreview })), ...moreBrushes(role),
   ] : []
   const eraserGroupOptions = roleOptions('eraser')
   const smudgeGroupOptions = roleOptions('smudge')
@@ -376,7 +378,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
 
   return {
     brushSelectionPending,
-    galleryOpen, openGallery: () => setGalleryOpen(true), closeGallery: () => setGalleryOpen(false),
+    galleryRole, openGallery: () => setGalleryRole(''), closeGallery: () => setGalleryRole(null),
     toolOffered, selectTool, selectGroupMember, toggleTool,
     drawingGroupOptions, drawingGroupTool, drawingGroupValue, drawingGroupActive, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue, shapeKind, shapeKindOptions,
     panelGroups, floatingSlotTool,
