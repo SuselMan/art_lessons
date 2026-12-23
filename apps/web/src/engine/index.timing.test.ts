@@ -206,7 +206,7 @@ it.each(['context','visibility','destroy'] as const)('preserves published chunks
   expect(ended).toHaveBeenCalledWith(expect.any(String),true)
   expect(engine['_authorInput'].pending).toBe(false);expect(engine['_authorProducer']).toBeUndefined()
   expect(engine['_strokeLayerId']).toBeNull();expect(engine['_strokeId']).toBeNull()
-  expect(engine['_strokeChunkTail']).toBeUndefined();expect(engine['_strokeChunkBox']).toBeNull()
+  expect(engine['_strokeChunkTail']).toBeUndefined();expect(engine['_strokeDabs']).toEqual([])
   expect(engine['_liveDabQueue']).toEqual([])
   expect(engine.getOperations().filter((o):o is StrokeOperation=>o.type==='stroke').map(o=>({id:o.id,packed:o.dabsPacked}))).toEqual(published)
   await vi.advanceTimersByTimeAsync(30);expect(engine['_authorInput'].pending).toBe(false)

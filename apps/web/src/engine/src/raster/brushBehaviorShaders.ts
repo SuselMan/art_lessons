@@ -695,7 +695,7 @@ export function createBrushStampFragment(procedural = false, integerImages = fal
   replace('brushGaussianMask(vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y)-u_dabCenter,dualRotation*dualScale*gaussianFrame,u_gaussianGeometry.zw,u_dualProfile)',
     'brushProceduralMask(vec2(gl_FragCoord.x,u_resolution.y-gl_FragCoord.y)-u_dabCenter,mat2(cos(u_dualProceduralAngle),-sin(u_dualProceduralAngle),sin(u_dualProceduralAngle),cos(u_dualProceduralAngle)),u_dualProceduralGeometry,u_dualProcedural)')
   if (integerImages) {
-    replace('uniform vec4 u_tipBounds;', `${integerImageSamplingGLSL('r')}\nuniform vec4 u_tipBounds;`)
+    replace('uniform vec4 u_tipBounds;', `${integerImageSamplingGLSL('r', true)}\nuniform vec4 u_tipBounds;`)
     replace('if(max(abs(p.x),abs(p.y))>=1.0) return 0.0;', 'if(u_tipImageEnabled<0.5 && max(abs(p.x),abs(p.y))>=1.0) return 0.0;')
     replace('vec4 sampleValue=brushTipSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);',
       'vec4 sampleValue=u_tipImageEnabled>0.5 ? integerImageSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipImageEnabled,u_tipImageDomain,u_tipImageUVShift) : brushTipSample(tip,u_tipBounds.xy+(p*flip*0.5+0.5)*u_tipBounds.zw,u_tipPacking);')
