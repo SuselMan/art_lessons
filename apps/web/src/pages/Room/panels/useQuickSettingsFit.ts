@@ -21,15 +21,25 @@ export function useQuickSettingsFit(compact: boolean) {
         }
       })
       const available = bar.clientHeight
-      const count = items.filter(item => item.slider).length
-      const fixed = items.reduce((sum, item) => sum + item.fixed, 0)
-      const spaces = items.length + 1
-      const split = items.length > 1 && fixed + count * minTrack + spaces * minGap > available
-      const gap = split ? 14 : Math.min(14, Math.max(minGap, Math.floor((available - fixed - count * fullTrack) / spaces)))
-      const track = split || !count ? fullTrack : Math.min(fullTrack, Math.floor((available - fixed - spaces * gap) / count))
+      const natural = items.reduce((sum, item) => sum + item.fixed + (item.slider ? minTrack : 0), 0)
+      const split = items.length > 1 && natural + (items.length + 1) * minGap > available
+      // The dry button spans the final row below the two pairs of controls.
+      const dry = split && bar.hasAttribute('data-dry') ? items.pop() : undefined
+      const rows = split ? Math.ceil(items.length / 2) : items.length
+      let fixed = dry?.fixed ?? 0
+      let sliders = 0
+      for (let i = 0; i < rows; i++) {
+        const a = items[i]
+        const b = items[i + rows]
+        fixed += Math.max(a.fixed, b?.fixed ?? 0)
+        if (a.slider || b?.slider) sliders++
+      }
+      const spaces = rows + (dry ? 2 : 1)
+      const gap = Math.min(14, Math.max(minGap, Math.floor((available - fixed - sliders * fullTrack) / spaces)))
+      const track = sliders ? Math.min(fullTrack, Math.floor((available - fixed - spaces * gap) / sliders)) : fullTrack
       bar.style.setProperty('--quick-gap', gap + 'px')
       bar.style.setProperty('--quick-track', track + 'px')
-      bar.style.setProperty('--quick-rows', String(Math.ceil(items.length / 2)))
+      bar.style.setProperty('--quick-rows', String(Math.max(1, rows + (dry ? 1 : 0))))
       bar.toggleAttribute('data-split', split)
     }
     let frame = 0
