@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { OperationDraft } from '@grafetto/shared'
 import { edits, pixels, stamp } from '../server/src/rooms/conflict.testFixture'
@@ -42,8 +43,8 @@ for (const a of all) for (const b of all) {
     if (second.type === 'layer_delete') second.layerIds = ['group']
   }
   if (first.type === 'stroke' && b === dry) {
-    first.tool = 'watercolor'
-    first.preset = 'normal:100:0:PB29:round'
+    first.tool = 'digitalBrush'
+    first.preset = `${GLAZE_REF}:water-100:pigment-0`
   }
   for (const [mode, elapsed] of times) {
     const key = `[${mode} ${a.type} ${b.type}]`

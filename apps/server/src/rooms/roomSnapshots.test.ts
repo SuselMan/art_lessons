@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
@@ -120,9 +121,9 @@ describe('saveSnapshot', () => {
   it('retains aged Dry in the tail after both pigment pixels and layer structure are snapshotted', async () => {
     const roomId = makeRoom()
     const at = Date.now() - 1_000_000
-    const water = { ...stroke('old-water'), tool: 'watercolor' as const, preset: 'normal:100:0:PB29:round', timestamp: at }
+    const water = { ...stroke('old-water'), tool: 'digitalBrush' as const, preset: `${GLAZE_REF}:water-100:pigment-0`, timestamp: at }
     const marker: Operation = { id: 'old-dry', type: 'paper_dry', userId: 'owner-1', timestamp: at + 1000 }
-    const pigment = { ...stroke('later-pigment'), tool: 'watercolor' as const, preset: 'normal:75:40:PB29:round', timestamp: at + 2000 }
+    const pigment = { ...stroke('later-pigment'), tool: 'digitalBrush' as const, preset: `${GLAZE_REF}:water-75:pigment-40`, timestamp: at + 2000 }
     recordOperation(roomId, water)
     recordOperation(roomId, marker)
     recordOperation(roomId, pigment)

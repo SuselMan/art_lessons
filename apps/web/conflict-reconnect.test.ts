@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 // Exercise the queue and the admission gate together. Only the transport and
 // clock are simulated. No claim about compositing, dialogs or actual sockets.
 import { beforeAll, expect, it } from 'vitest'
@@ -40,8 +41,8 @@ async function reconnect(peer: Operation, local: Operation, elapsed: number) {
 
 const wet = stamp(paints[0], 'B')
 if (wet.type !== 'stroke') throw Error('Expected stroke')
-wet.tool = 'watercolor'
-wet.preset = 'normal:100:0:PB29:round'
+wet.tool = 'digitalBrush'
+wet.preset = `${GLAZE_REF}:water-100:pigment-0`
 const pairs = pixels.flatMap(first => paints.map(second => [stamp(first, 'A', 1), stamp(second, 'B')]))
 pairs.push([stamp({ type: 'paper_dry' }, 'A', 1), wet])
 for (const [peer, local] of pairs) {

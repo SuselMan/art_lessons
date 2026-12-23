@@ -164,15 +164,16 @@ const profiles={
 const tools={
  pencil:['Карандаш','paint'],eraser:['Ластик','erase'],smudge:['Растушёвка','mix'],
  liner:['Линер','paint'],marker:['Маркер','sample'],charcoal:['Уголь','paint'],
- brushPen:['Брашпен','paint'],watercolor:['Акварель','wet'],digitalBrush:['Цифровая кисть','preset']
+ brushPen:['Брашпен','paint'],digitalBrush:['Цифровая кисть','preset']
 }
+const brushChoices={...tools,glaze:['Акварель · Bristles-4 Glaze','wet']}
 const effects={
  paint:'добавляет цвет',erase:'стирает пиксели',mix:'смешивает исходные цвета',
  sample:'использует снимок слоя до мазка',wet:'зависит от влажности бумаги',
  preset:'зависит от настроек пресета'
 }
 function brushDecision(a,b,scope,long){
- const second=tools[b][1]
+ const second=brushChoices[b][1]
  if(scope===1)return [0,'У слоёв нет общих зависимостей. Синхронизировать молча даже после долгого обрыва.']
  if(scope===2||['mix','sample','wet'].includes(second)){
   const change=scope===2?'Изменился источник образца. ':'Изменился слой, на котором рисует второй художник. '
@@ -186,7 +187,7 @@ function brushDecision(a,b,scope,long){
  if(second==='preset')return long?[3,'Если пресет читает цвет холста, сохранить локальный вид и предложить копию комнаты. Обычную краску можно также перенести на отдельный слой, если вид сохранится.']
                                 :[1,'Молча воспроизвести мазки в порядке сервера. Если пресет читает цвет холста, цвет может измениться.']
  if(long)return [3,'Сохранить второй рисунок на отдельном слое, если вид сохранится, или предложить копию комнаты.']
- return [1,tools[a][1]==='erase'?'Сначала применить ластик. Новый мазок ложится поверх очищенного участка.':'Воспроизвести оба мазка в порядке сервера и обновить предварительную картинку.']
+ return [1,brushChoices[a][1]==='erase'?'Сначала применить ластик. Новый мазок ложится поверх очищенного участка.':'Воспроизвести оба мазка в порядке сервера и обновить предварительную картинку.']
 }
 const kind=x=>profiles[ops[x][0]].kind
 const has=(x,...values)=>values.includes(x)
@@ -360,7 +361,7 @@ function decide(a,b,long=false){
 }
 
 const $=id=>document.getElementById(id)
-const coverage=/* BEGIN RESULTS */{"modelHash":"26b1d8224e7dcebfc82c5ceb04e4a3140a79b1c5808456a00d02982abbbbb0b9","short":{"stroke/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
+const coverage=/* BEGIN RESULTS */{"modelHash":"75d1cc176abdfac6ea8b01be23917bc854c7711a8f79c150f088c4e5c99ce5c7","short":{"stroke/stroke":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
 "stroke/shape":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
 "stroke/image_import":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
 "stroke/area_paste":[[true,"Сервер · допуск второй команды"],[true,"Очередь и сервер · публикация через 60000 мс"]],
@@ -1928,7 +1929,7 @@ const coverage=/* BEGIN RESULTS */{"modelHash":"26b1d8224e7dcebfc82c5ceb04e4a314
 "folder_add/layer_duplicate":[[true,"Сервер и дерево · допуск, состав слоёв и папки после подключения"]],
 "layer_duplicate/folder_add":[[true,"Сервер и дерево · допуск, состав слоёв и папки после подключения"]]},"outside":[[true,"room_frozen must preserve rejected work across queue restart"],[true,"participant_frozen must preserve rejected work across queue restart"],[true,"room_closed must preserve rejected work across queue restart"]]}/* END RESULTS */
 $('counts').textContent=ops.length+' действий · '+ops.length**2+' пар'
-for(const id of ['toolA','toolB'])for(const [key,[name]] of Object.entries(tools))$(id).add(new Option(name,key))
+for(const id of ['toolA','toolB'])for(const [key,[name]] of Object.entries(brushChoices))$(id).add(new Option(name,key))
 $('toolB').value='eraser'
 function showBrush(){
  const clone=$('scope').selectedIndex===2
@@ -1936,7 +1937,7 @@ function showBrush(){
  $('toolB').disabled=$('reverseTools').disabled=clone
  const a=$('toolA').value,b=$('toolB').value
  const [mode,why]=brushDecision(a,b,$('scope').selectedIndex,$('net').selectedIndex)
- $('brushResult').innerHTML='<div class="muted">'+[a,b].map(t=>tools[t][0]+' '+effects[tools[t][1]]).join(' → ')+'</div><p><span class="badge m'+mode+'">'+modes[mode]+'</span> '+why+'</p>'
+ $('brushResult').innerHTML='<div class="muted">'+[a,b].map(t=>brushChoices[t][0]+' '+effects[brushChoices[t][1]]).join(' → ')+'</div><p><span class="badge m'+mode+'">'+modes[mode]+'</span> '+why+'</p>'
 }
 $('toolA').onchange=$('toolB').onchange=$('scope').onchange=showBrush
 $('reverseTools').onclick=()=>{

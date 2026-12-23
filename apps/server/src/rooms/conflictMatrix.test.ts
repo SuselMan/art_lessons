@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 // Admission probes, not rendering or transport tests. The expected decisions
 // come from the review page. A fixed mismatch must turn into a normal test.
 import { readFileSync } from 'node:fs'
@@ -87,8 +88,8 @@ for (const draft of pixels) {
 }
 const wet = stamp(paints[0], 'A', 1)
 if (wet.type !== 'stroke') throw Error('Expected stroke')
-wet.tool = 'watercolor'
-wet.preset = 'normal:100:0:PB29:round'
+wet.tool = 'digitalBrush'
+wet.preset = `${GLAZE_REF}:water-100:pigment-0`
 const dry = stamp({ type: 'paper_dry' }, 'B')
 it('wet stroke is admissible and matrix protects it from unseen drying', () => {
   expect(operationRejectReason(board([]), lesson, 'A', wet)).toBeNull()

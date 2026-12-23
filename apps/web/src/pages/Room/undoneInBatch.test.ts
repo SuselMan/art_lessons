@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 import { describe, expect, it } from 'vitest'
 
 import type { Operation } from '@grafetto/shared'
@@ -5,7 +6,7 @@ import type { Operation } from '@grafetto/shared'
 import { undoneInBatch } from './undoneInBatch'
 
 const stroke = (id: string, strokeId: string, userId = 'u'): Operation =>
-  ({ id, type: 'stroke', userId, timestamp: 0, layerId: 'L', tool: 'watercolor', preset: 'p', color: [0, 0, 0], dabs: [], strokeId }) as unknown as Operation
+  ({ id, type: 'stroke', userId, timestamp: 0, layerId: 'L', tool: 'digitalBrush', preset: GLAZE_REF, color: [0, 0, 0], dabs: [], strokeId }) as unknown as Operation
 const undo = (id: string, targetOpId: string): Operation => ({ id, type: 'operation_undo', userId: 'u', timestamp: 0, targetOpId }) as Operation
 const redo = (id: string, targetOpId: string): Operation => ({ id, type: 'operation_redo', userId: 'u', timestamp: 0, targetOpId }) as Operation
 

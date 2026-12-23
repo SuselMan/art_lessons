@@ -15,8 +15,8 @@ function alias(file, name) {
 }
 const html = fs.readFileSync(path.join(__dirname,'conflict-matrix.html'),'utf8')
 const model = html.split('<script>')[1].split('const $=')[0]
-const { ops, profiles, tools, effects, decide, brushDecision, modes, rules } = vm.runInNewContext(
-  model + '\n;({ops,profiles,tools,effects,decide,brushDecision,modes,rules})', {}, {timeout: 2000})
+const { ops, profiles, tools, brushChoices, effects, decide, brushDecision, modes, rules } = vm.runInNewContext(
+  model + '\n;({ops,profiles,tools,brushChoices,effects,decide,brushDecision,modes,rules})', {}, {timeout: 2000})
 const operationTypes = name => alias('operations',name).types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)
 const operations = operationTypes('ActiveOperation')
 match(operationTypes('Operation'), [...operations,'operation_revoke'], 'Только для чтения истории')
@@ -40,7 +40,7 @@ for (const [i,[id,...examples]] of ops.entries()) {
   assert(p.reads && p.changes && examples.length===3 && examples.every(Boolean),id)
   assert('paint fill edit create copy move gone property lock history dry note'.split(' ').includes(p.kind),id)
 }
-for (const [name,kind] of Object.values(tools)) assert(name && effects[kind],name)
+for (const [name,kind] of Object.values(brushChoices)) assert(name && effects[kind],name)
 for (const long of [false,true]) {
   for (const i of ops.keys()) for (const j of ops.keys()) {
     const d = decide(i,j,long)
@@ -48,12 +48,12 @@ for (const long of [false,true]) {
     assert.equal(d.mode===5,Boolean(d.question))
     assert.equal(d.question,"",ops[i][0]+" → "+ops[j][0]+": "+d.question)
   }
-  for (const a of instruments) for (const b of instruments) for (const scope of [0,1]) {
+  for (const a of Object.keys(brushChoices)) for (const b of Object.keys(brushChoices)) for (const scope of [0,1]) {
     const [mode,why] = brushDecision(a,b,scope,long)
     assert(modes[mode] && why)
     if (scope===1) assert.equal(mode,0)
   }
-  for (const first of instruments) for (const [second,scope] of [['digitalBrush',2],['smudge',0],['watercolor',0],['marker',0],['digitalBrush',0]]) {
+  for (const first of instruments) for (const [second,scope] of [['digitalBrush',2],['smudge',0],['glaze',0],['marker',0],['digitalBrush',0]]) {
     const [mode,why]=brushDecision(first,second,scope,long)
     assert.equal(mode,long?3:1)
     assert.match(why,long?/предложить копию комнаты/:/в порядке сервера/)

@@ -1,3 +1,4 @@
+import { GLAZE_REF } from '@grafetto/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type {
@@ -1565,9 +1566,9 @@ describe('isCoveredBySnapshot — paper_dry (#536 §17.48)', () => {
     const roomId = freshRoomId()
     createRoom(roomDraft(roomId), undefined, 'owner-1', 'Teacher', sock('owner-1'))
     const at = Date.now() - 10 * WATERCOLOR_WET_DRY_MS
-    const water = stroke({ id: 'historical-water', tool: 'watercolor', preset: 'normal:100:0:PB29:round', timestamp: at })
+    const water = stroke({ id: 'historical-water', tool: 'digitalBrush', preset: `${GLAZE_REF}:water-100:pigment-0`, timestamp: at })
     const marker = { ...dry(at + 1000), id: 'historical-dry' }
-    const pigment = stroke({ id: 'historical-pigment', tool: 'watercolor', preset: 'normal:75:40:PB29:round', timestamp: at + 2000 })
+    const pigment = stroke({ id: 'historical-pigment', tool: 'digitalBrush', preset: `${GLAZE_REF}:water-75:pigment-40`, timestamp: at + 2000 })
     recordOperation(roomId, water)
     recordOperation(roomId, marker)
     recordOperation(roomId, pigment)
