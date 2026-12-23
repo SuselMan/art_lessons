@@ -10,14 +10,10 @@
   padding: 0;
   background: transparent;
   cursor: pointer;
-  /* The standalone `scale` property, not a `transform: scale()`. The floating
-     panel centres its own copy of this glyph with `transform: translate(-50%,
-     -50%)`, and a transform here would replace that on hover and throw the dot
-     off the panel's centre. `scale` composes with it instead. */
   transition: scale var(--duration-fast), box-shadow var(--duration-fast);
 }
 
-.well:hover { scale: 1.06; }
+.well:hover { scale: var(--well-hover-scale, 1.06); }
 
 /* The part in hand gets a ring *outside* its own border rather than a thicker
    border: a border change would move the colour's edge, and the two parts of

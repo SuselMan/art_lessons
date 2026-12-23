@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  DEFAULT_MINIMAL_UI_TAP_MODE, clampSoundVolume, floatingPanelChoices, floatingPanelSelection,
+  DEFAULT_MINIMAL_UI_TAP_MODE, clampSoundVolume, DEFAULT_FLOATING_PANEL_MODE, FLOATING_PANEL_MODES,
   floatingPanelVisible, isFloatingPanelMode, isMinimalUiTapMode, minimalUiActive,
   minimalUiAvailable, minimalUiTapsRequired,
 } from './uiPreferences'
@@ -37,42 +37,16 @@ describe('minimal UI tap mode (#189)', () => {
   })
 })
 
-describe('floating panel visibility', () => {
-  it('never shows in never mode, whatever the chrome is doing', () => {
-    expect(floatingPanelVisible('never', 'tablet', true)).toBe(false)
-    expect(floatingPanelVisible('never', 'tablet', false)).toBe(false)
-    expect(floatingPanelVisible('never', 'desktop', false)).toBe(false)
+describe('floating panel', () => {
+  it('offers the same three options on every device and defaults to minimal', () => {
+    expect(FLOATING_PANEL_MODES).toEqual(['always', 'minimal', 'never'])
+    expect(DEFAULT_FLOATING_PANEL_MODE).toBe('minimal')
   })
 
-  it('always shows in always mode, alongside the full chrome', () => {
-    expect(floatingPanelVisible('always', 'tablet', false)).toBe(true)
-    expect(floatingPanelVisible('always', 'desktop', false)).toBe(true)
-  })
-
-  it('follows the hidden chrome in minimal mode', () => {
-    expect(floatingPanelVisible('minimal', 'tablet', true)).toBe(true)
-    expect(floatingPanelVisible('minimal', 'tablet', false)).toBe(false)
-  })
-
-  it('stays hidden in minimal mode on a desktop', () => {
-    // Not reachable through the UI there (the option isn't offered), but a
-    // value stored on a tablet can arrive here — and on a desktop "minimal"
-    // has no state where it would ever show.
-    expect(floatingPanelVisible('minimal', 'desktop', true)).toBe(false)
-    expect(floatingPanelVisible('minimal', 'desktop', false)).toBe(false)
-  })
-})
-
-describe('floating panel control', () => {
-  it('offers all three modes on a tablet and drops minimal on a desktop', () => {
-    expect(floatingPanelChoices('tablet')).toEqual(['always', 'minimal', 'never'])
-    expect(floatingPanelChoices('desktop')).toEqual(['always', 'never'])
-  })
-
-  it('shows a stored minimal as never where minimal UI does not exist', () => {
-    expect(floatingPanelSelection('minimal', 'desktop')).toBe('never')
-    expect(floatingPanelSelection('minimal', 'tablet')).toBe('minimal')
-    expect(floatingPanelSelection('always', 'desktop')).toBe('always')
+  it.each([true, false])('follows the chrome state for both keyboard and touch (hidden=%s)', hidden => {
+    expect(floatingPanelVisible('never', hidden)).toBe(false)
+    expect(floatingPanelVisible('always', hidden)).toBe(true)
+    expect(floatingPanelVisible('minimal', hidden)).toBe(hidden)
   })
 })
 

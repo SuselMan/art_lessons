@@ -59,11 +59,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  /* (#542) Placement only. The circle, its border, its size and its hover
-     belong to ColorWell now, which is why nothing here paints — the glyph has
-     to look the same at the panel's centre as it does in the tool rail.
-     ColorWell scales on hover through the standalone `scale` property rather
-     than through `transform` precisely so this centring survives it. */
+  --well-hover-scale: 1;
   transform: translate(-50%, -50%);
 }
 

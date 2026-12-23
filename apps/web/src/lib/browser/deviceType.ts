@@ -55,7 +55,7 @@ export function detectDeviceType(): DeviceType {
  *  a finger on glass, no keyboard, no hover. What differs is how much fits, so
  *  this is a second, orthogonal question rather than a third value of the
  *  first one. The practical difference is what happens to code that already
- *  says `deviceType === 'tablet'` — `minimalUiAvailable`, `floatingPanelVisible`
+ *  says `deviceType === 'tablet'` — `minimalUiAvailable`
  *  and the rest of uiPreferences.ts. A third value would have silently
  *  excluded a phone from every one of them, one quiet missing feature at a
  *  time; an orthogonal flag leaves a phone inheriting all of it.

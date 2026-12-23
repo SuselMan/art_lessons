@@ -284,7 +284,6 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // device it is judged for.
   const floatingPanelMode = useSettingsStore(s => s.floatingPanel)
   const handedness = useSettingsStore(s => s.handedness)
-  const deviceType = useSettingsStore(s => s.deviceType)
 
   // #94's "a resting hand mid-stroke corrupts settings" guard used to be a
   // `useState` here, on the theory that two flips per stroke are too cheap to
@@ -1826,7 +1825,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           // from the toolbar and leaves this up has removed nothing at all.
           // Found exactly that way: the toolbar was clean and the panel was
           // still handing out a pencil.
-          hidden={galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, deviceType, uiHidden)}
+          hidden={galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)}
           layout={floatingPanelLayout}
           onLayoutChange={setFloatingPanelLayout}
           undoHotkeyLabel={formatHotkeyLabel(hotkeys.undo)}

@@ -6,7 +6,7 @@ import { Switch } from '../Switch'
 import { Tooltip } from '../Tooltip'
 import { OptionGroup } from '../OptionGroup'
 import {
-  HANDEDNESS_OPTIONS, MINIMAL_UI_TAP_MODES, floatingPanelChoices, floatingPanelSelection, minimalUiAvailable,
+  HANDEDNESS_OPTIONS, MINIMAL_UI_TAP_MODES, FLOATING_PANEL_MODES, minimalUiAvailable,
   type FloatingPanelMode, type MinimalUiTapMode,
 } from '../../lib/browser/uiPreferences'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -73,8 +73,8 @@ export function GeneralTab() {
         </div>
         <div className={general.control}>
           <OptionGroup variant="segmented"
-            options={floatingPanelChoices(deviceType).map(mode => ({ id: mode, label: t(FLOATING_PANEL_LABELS[mode]) }))}
-            active={floatingPanelSelection(floatingPanel, deviceType)} onSelect={setFloatingPanel} ariaLabel={t('editorSettings.floatingPanel')} />
+            options={FLOATING_PANEL_MODES.map(mode => ({ id: mode, label: t(FLOATING_PANEL_LABELS[mode]) }))}
+            active={floatingPanel} onSelect={setFloatingPanel} ariaLabel={t('editorSettings.floatingPanel')} />
         </div>
       </div>
 
