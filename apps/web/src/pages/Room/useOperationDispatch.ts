@@ -201,6 +201,7 @@ export function useOperationDispatch({
   // peers' operations keep arriving. That's acceptable here because the peek
   // only decides whether to *ask*: undo()/redo() re-resolve their own target
   // when they actually run, so a confirmed undo still acts on current state.
+  const latestUndo = useRef<() => Promise<void>>(async () => {})
   const handleUndo = useCallback(async () => {
     if (historyBlockedRef.current) return
     const store = useRoomStore.getState()
@@ -221,7 +222,11 @@ export function useOperationDispatch({
       resetTransformSessionRef.current()
       return
     }
-    const target = engineRef.current?.historyTarget('undo')?.op
+    const engine = engineRef.current
+    if (engine?.deferStrokeUndo?.(() => {
+      if (engineRef.current === engine) void latestUndo.current()
+    })) return
+    const target = engine?.historyTarget('undo')?.op
     if (target && (target.type === 'layer_move' || target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
       target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'annotation_add')) {
       if (outbox.hasPendingHistory(target.id)) return
@@ -248,6 +253,8 @@ export function useOperationDispatch({
     if (undone) syncFromLog()
   }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, transformSessionRef, resetTransformSessionRef])
+
+  latestUndo.current = handleUndo
 
   const handleRedo = useCallback(async () => {
     if (historyBlockedRef.current) return

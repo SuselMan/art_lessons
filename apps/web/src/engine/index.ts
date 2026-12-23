@@ -890,6 +890,7 @@ export interface PencilEngineAPI {
   // — never mutates the log itself, same contract as OperationLog's own
   // undoTarget/redoTarget it wraps.
   subscribeHistory?(listener: () => void): () => void
+  deferStrokeUndo?(resume: () => void): boolean
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
@@ -4552,6 +4553,19 @@ export class PencilEngine implements PencilEngineAPI {
   subscribeHistory(listener: () => void) {
     this._historyListeners.add(listener)
     return () => { this._historyListeners.delete(listener) }
+  }
+
+  // Pointer-up may be queued behind several frames of timed brush work.
+  // Never send Undo between chunks, or let a cancelled stroke undo its predecessor.
+  deferStrokeUndo(resume: () => void): boolean {
+    const strokeId = this._strokeId
+    if (!strokeId || !this._strokeLayerId || this._authorProducer || !this._authorInput.pending) return false
+    const owner = this
+    this._authorInput.enqueue(function* () {
+      const target = owner.historyTarget('undo')?.op
+      if (!owner._strokeLayerId && target?.type === 'stroke' && target.strokeId === strokeId) resume()
+    })
+    return true
   }
 
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null {
