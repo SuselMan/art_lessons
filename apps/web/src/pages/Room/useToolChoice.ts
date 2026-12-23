@@ -20,7 +20,7 @@ import { notifyWarning, notifyError, pushNotice, updateNotice, dismissNotice } f
 import {
   isPrimaryDrawingTool, PRIMARY_DRAWING_TOOLS, type EditorTool, type PrimaryDrawingTool,
 } from '../../stores/slices/toolSlice'
-import { drawingGroupToolFor, toggledTool } from './tools/toolChoice'
+import { orderedMaterials, drawingGroupToolFor, toggledTool } from './tools/toolChoice'
 import { useRememberedTool } from './useRememberedTool'
 
 // Keep a press that began during preparation out of the engine, even if the
@@ -293,15 +293,15 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     const native = PRIMARY_DRAWING_TOOLS.filter(id => id !== 'digitalBrush' && toolOffered(id)).map(id => ({
       value: id, favoriteReference: `native:${id}`, label: t(TOOL_DISPLAY[id].labelKey), photo: TOOL_PHOTOS[id], image: currentNativeBrushPreviews()[id],
     }))
-    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...native, ...moreBrushes]
-    return [...native, ...brushes.drawing.map(b => {
+    if (!brushSelection && !isToolEnabledInRoom(enabledTools, 'digitalBrush')) return [...orderedMaterials(native), ...moreBrushes]
+    return [...orderedMaterials([...native, ...brushes.drawing.map(b => {
       const favoriteReference = `brush:${b.descriptor.id}@${b.descriptor.version}` as const
       const photo = brushPhoto(favoriteReference)
       return {
         value: 'digital:' + b.descriptor.id, label: b.name, favoriteReference,
         photo, thumbnail: photo ? undefined : b.preview, image: b.strokePreview,
       }
-    }), ...moreBrushes]
+    })]), ...moreBrushes]
   }, [toolOffered, t, moreBrushes, brushes, enabledTools, brushSelection])
   const roleOptions = (role: 'eraser' | 'smudge'): PickerOption[] => toolOffered(role) ? [
     ...(nativeOffered(role) ? [{ value: role, favoriteReference: `native:${role}`, label: t(TOOL_DISPLAY[role].labelKey), photo: TOOL_PHOTOS[role], image: currentNativeBrushPreviews()[role], photoTipScale: role === 'smudge' ? 1.15 : 1.7 }] : []),

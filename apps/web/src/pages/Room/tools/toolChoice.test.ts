@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { drawingGroupToolFor, fallbackToolFor, toggledTool } from './toolChoice'
+import { GLAZE_ID } from '@grafetto/shared'
+import { orderedMaterials, drawingGroupToolFor, fallbackToolFor, toggledTool } from './toolChoice'
 
 describe('fallbackToolFor', () => {
   it('is the pencil for an unrestricted room', () => {
@@ -35,4 +36,12 @@ describe('toggledTool', () => {
   it('goes to the fallback when the drawing tool has been switched off since', () => {
     expect(toggledTool('eraser', 'eraser', 'pencil', ['eraser', 'liner'])).toBe('liner')
   })
+})
+
+it('interleaves watercolor and native tools, preserving the rest and respecting exclusions', () => {
+  const water = `digital:${GLAZE_ID}`
+  const order = (values: string[]) => orderedMaterials(values.map(value => ({ value }))).map(o => o.value)
+  expect(order(['pencil', 'charcoal', 'liner', 'marker', 'brushPen', 'z', water, 'a']))
+    .toEqual(['pencil', 'liner', 'marker', 'brushPen', water, 'charcoal', 'z', 'a'])
+  expect(order(['charcoal', 'brushPen'])).toEqual(['brushPen', 'charcoal'])
 })

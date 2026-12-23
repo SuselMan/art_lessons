@@ -1,4 +1,4 @@
-import { isToolEnabledInRoom } from '@grafetto/shared'
+import { GLAZE_ID, isToolEnabledInRoom } from '@grafetto/shared'
 import type { ToggleableTool } from '@grafetto/shared'
 import { TOOLSET_MATERIAL_TOOLS } from '@grafetto/shared'
 
@@ -35,4 +35,15 @@ export function toggledTool(
 ): EditorTool {
   if (prev !== next) return next
   return isToolEnabledInRoom(enabledTools, drawingTool) ? drawingTool : fallbackToolFor(enabledTools)
+}
+
+// Watercolor is an imported preset. Merge it with the native materials
+// for display only, preserving library order for all other presets.
+const materialOrder = ['pencil', 'liner', 'marker', 'brushPen', `digital:${GLAZE_ID}`, 'charcoal']
+export function orderedMaterials<T extends { value: string }>(options: T[]): T[] {
+  const rank = (value: string) => {
+    const index = materialOrder.indexOf(value)
+    return index < 0 ? materialOrder.length : index
+  }
+  return [...options].sort((a, b) => rank(a.value) - rank(b.value))
 }
