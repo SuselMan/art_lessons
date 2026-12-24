@@ -442,7 +442,8 @@
   gap: var(--space-9);
 }
 .styleBar > button { min-width: 0; min-height: 40px; }
-.clipButton {
+.styleBar > .clipButton {
+  min-width: 40px;
   flex-shrink: 0;
   font-size: 12px;
   color: var(--color-text-dim);

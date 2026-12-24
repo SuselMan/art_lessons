@@ -31,6 +31,7 @@ for (const a of all) for (const b of all) {
   if (a === b) {
     if (second.type === 'layer_rename') second.name = 'Rain'
     if (second.type === 'layer_opacity') second.opacity = 0.7
+    if (second.type === 'layer_style' && 'clipped' in second) second.clipped = false
     if (second.type === 'layer_visibility') second.visible = true
     if (second.type === 'layer_background_color') second.color = '#111111'
     if (second.type === 'annotation_update') second.patch = { text: 'different' }

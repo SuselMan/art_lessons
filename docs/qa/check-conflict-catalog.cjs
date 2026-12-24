@@ -17,7 +17,8 @@ const html = fs.readFileSync(path.join(__dirname,'conflict-matrix.html'),'utf8')
 const model = html.split('<script>')[1].split('const $=')[0]
 const { ops, profiles, tools, brushChoices, effects, decide, brushDecision, modes, rules } = vm.runInNewContext(
   model + '\n;({ops,profiles,tools,brushChoices,effects,decide,brushDecision,modes,rules})', {}, {timeout: 2000})
-const operationTypes = name => alias('operations',name).types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)
+// Several payload variants can share a single wire operation (layer_style).
+const operationTypes = name => Array.from(new Set(alias('operations',name).types.map(t => checker.getTypeOfPropertyOfType(t,'type').value)))
 const operations = operationTypes('ActiveOperation')
 match(operationTypes('Operation'), [...operations,'operation_revoke'], 'Только для чтения истории')
 const instruments = alias('stroke','ToolType').types.map(t => t.value)
@@ -32,7 +33,7 @@ match(alias('brushSource','BrushSourceContext').getProperties().map(p=>p.name),
   ['version','pattern','background','dynaCanvas','normalRotation','projection','gradient','clone'],'Источники кисти')
 // Numeric special cases in decide are tied to the original slots. Never silently
 // route an appended operation through an existing numeric range.
-const slots = 'stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color layer_lock layer_owner_lock operation_undo operation_redo paper_dry annotation_add annotation_update annotation_delete'.split(' ')
+const slots = 'stroke shape image_import area_paste area_fill area_clear layer_clear area_transform layer_transform layer_filter layer_add folder_add layer_duplicate layer_move layer_merge layer_delete layer_rename layer_opacity layer_visibility layer_background_color layer_lock layer_owner_lock operation_undo operation_redo paper_dry annotation_add annotation_update annotation_delete layer_style'.split(' ')
 assert.deepEqual(Array.from(ops,o=>o[0]),slots,'Проверьте адресацию специальных правил decide')
 for (const [i,[id,...examples]] of ops.entries()) {
   const p = profiles[id]

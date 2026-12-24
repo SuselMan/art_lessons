@@ -31,10 +31,11 @@ const structures: OperationDraft[] = [copy, move, merge]
 const rename: OperationDraft = { type: 'layer_rename', layerId, name: 'Cloud' }
 const opacity: OperationDraft = { type: 'layer_opacity', layerId, opacity: 0.4 }
 const hide: OperationDraft = { type: 'layer_visibility', layerId, visible: false }
+const style: OperationDraft = { type: 'layer_style', layerId, clipped: true }
 const remove: OperationDraft = { type: 'layer_delete', layerIds: [layerId], visibleSeq }
 const ownerLock: OperationDraft = { type: 'layer_owner_lock', layerId, locked: true }
 const other: OperationDraft[] = [
-  ...pixels, rename, opacity, hide, ownerLock,
+  ...pixels, rename, opacity, hide, style, ownerLock,
   { type: 'layer_lock', layerId, locked: true },
   { type: 'layer_background_color', color: '#cccccc' },
   { type: 'paper_dry' }, { ...note, annotationId: 'new' },
@@ -69,9 +70,9 @@ const oneOf = (op: OperationDraft, ...choices: OperationDraft[]) => choices.incl
 function expected(a: OperationDraft, b: OperationDraft): RejectReason | null {
   if (a === ownerLock && (b === merge || b === move)) return 'layer_owner_locked'
   if (a === move && b === move) return 'stale_move'
-  if (a === merge && (structures.includes(b) || pixels.includes(b) || (b.type === 'layer_lock' || oneOf(b, rename, opacity, hide, ownerLock, remove)))) return 'target_gone'
+  if (a === merge && (structures.includes(b) || pixels.includes(b) || (b.type === 'layer_lock' || oneOf(b, rename, opacity, hide, style, ownerLock, remove)))) return 'target_gone'
   if (a === remove && b === merge) return 'target_gone'
-  if ((b === merge || b === copy) && (pixels.includes(a) || oneOf(a, opacity, hide, move))) return 'stale_source'
+  if ((b === merge || b === copy) && (pixels.includes(a) || oneOf(a, opacity, hide, style, move))) return 'stale_source'
   if (a === rename && b === merge) return 'stale_source'
   return null
 }
@@ -107,6 +108,7 @@ function checkTree(log: Operation[]) {
     if (op.type === 'annotation_delete') expect(replayAnnotations(log).items.n).toBeUndefined()
     if (tree.items[layerId]) {
       if (op.type === 'layer_opacity') expect(tree.items[layerId].opacity).toBe(op.opacity)
+      if (op.type === 'layer_style') expect(tree.items[layerId]).toMatchObject({ clipped: true })
       if (op.type === 'layer_visibility') expect(tree.items[layerId].visible).toBe(op.visible)
       if (op.type === 'layer_rename') expect(tree.items[layerId].name).toBe(op.name)
       if (op.type === 'layer_owner_lock') expect(tree.items[layerId].ownerLocked).toBe(true)

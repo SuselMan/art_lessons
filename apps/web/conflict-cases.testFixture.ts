@@ -38,6 +38,7 @@ export const locks: OperationDraft[] = [
 export const properties: OperationDraft[] = [
   { type: 'layer_rename', layerId, name: 'Cloud' },
   { type: 'layer_opacity', layerId, opacity: 0.4 },
+  { type: 'layer_style', layerId, clipped: true },
   { type: 'layer_visibility', layerId, visible: false },
 ]
 export function request(draft: OperationDraft, user: string, head: number, id: string) {
@@ -79,6 +80,7 @@ export function checkEffects(log: Operation[], expected: Operation[]) {
         break
       case 'layer_visibility': expect(layers.items[layerId].visible).toBe(op.visible); break
       case 'layer_opacity': expect(layers.items[layerId].opacity).toBe(op.opacity); break
+      case 'layer_style': if ('clipped' in op) expect(layers.items[layerId]).toMatchObject({ clipped: op.clipped }); break
       case 'layer_rename': expect(layers.items[layerId].name).toBe(op.name); break
       case 'layer_background_color': expect(layers.backgroundColor).toBe(op.color); break
       case 'layer_lock': expect(layers.items[layerId].locked).toBe(true); break

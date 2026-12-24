@@ -17,6 +17,7 @@ const copy: OperationDraft = { type: 'layer_duplicate', sourceId: layerId, layer
 const properties: OperationDraft[] = [
   { type: 'layer_rename', layerId, name: 'Cloud' },
   { type: 'layer_opacity', layerId, opacity: 0.5 },
+  { type: 'layer_style', layerId, clipped: true },
   { type: 'layer_visibility', layerId, visible: false },
   { type: 'layer_move', layerIds: [layerId], parentId: 'folder', index: 0, beforeId: null },
 ]
