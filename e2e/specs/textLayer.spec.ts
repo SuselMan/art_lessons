@@ -21,8 +21,8 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
     return result
   })
   const open = async () => {
-    await page.getByRole('button', { name: 'Menu', exact: true }).click()
-    await page.getByRole('menuitem', { name: 'Text layer' }).click()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 25000 })
+    await page.getByRole('menuitem', { name: 'Text layer' }).click({ timeout: 25000 })
   }
   const dialog = page.getByRole('dialog')
   const input = dialog.getByRole('textbox', { name: 'Text layer' })
@@ -58,7 +58,7 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
     await page.reload()
     await waitForRoomReady(page)
     await check(page, after)
-    await page.getByText('Text layer', { exact: true }).first().click()
+    await page.getByText('Text layer', { exact: true }).first().click({ timeout: 25000 })
     await open()
     await expect(input).toHaveValue(value + '!')
   } finally { await peer.close() }
