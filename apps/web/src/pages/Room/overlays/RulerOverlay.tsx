@@ -1,3 +1,5 @@
+import { perspectiveGuides } from '../../../engine/src/input/rulerSnap'
+import { useRoomStore } from '../../../stores/roomStore'
 import type { RulerPoint } from '../../../stores/slices/layerSlice'
 import styles from '../Room.module.css'
 
@@ -49,6 +51,7 @@ const ENDPOINT_RADIUS = 7
  *  transformed ancestor automatically tracks pan/zoom/rotation with no
  *  inverse-transform math here. */
 export function RulerOverlay({ a, b, zoom, angle, showDistance }: RulerOverlayProps) {
+  const perspective = useRoomStore(s => s.toolSettings.ruler.perspective)
   const distance = Math.hypot(b.x - a.x, b.y - a.y)
   const midX = (a.x + b.x) / 2
   const midY = (a.y + b.y) / 2
@@ -57,6 +60,8 @@ export function RulerOverlay({ a, b, zoom, angle, showDistance }: RulerOverlayPr
   return (
     <div className={styles.rulerLayer}>
       <svg className={styles.rulerSvg}>
+        {!!perspective && <g opacity=".35">{perspectiveGuides({ a, b }).map((line, i) =>
+          <line key={i} x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} className={styles.rulerLine} />)}</g>}
         <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={styles.rulerLine} />
         <circle cx={a.x} cy={a.y} r={ENDPOINT_RADIUS} className={styles.rulerEndpoint} />
         <circle cx={b.x} cy={b.y} r={ENDPOINT_RADIUS} className={styles.rulerEndpoint} />

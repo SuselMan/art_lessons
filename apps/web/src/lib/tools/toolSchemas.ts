@@ -1283,6 +1283,13 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
     // unusable as a plain measuring/reference line, which is half of what a
     // straight edge on a drawing is for — so it is a setting now, defaulting
     // to on because guiding strokes is still the primary use.
+    perspective: {
+      nameKey: 'tool.field.perspective',
+      valueType: { kind: 'boolean' },
+      uiControls: ['toggle'],
+      quickAccess: true,
+      default: false,
+    },
     snap: {
       nameKey: 'tool.field.rulerSnap',
       valueType: { kind: 'boolean' },

@@ -62,3 +62,14 @@ describe('snapToRuler', () => {
     expect(p.y).toBeCloseTo(60, 6)
   })
 })
+
+import { closestGuide, perspectiveGuides } from './rulerSnap'
+
+it('projects onto a fixed perspective ray and ignores degenerate horizons', () => {
+  const a = { x: 0, y: 0 }, b = { x: 1000, y: 0 }
+  expect(perspectiveGuides({ a, b: a })).toEqual([])
+  expect(perspectiveGuides({ a, b })).toHaveLength(36)
+  const ray = closestGuide({ x: 100, y: 57 }, { a, b })!
+  const p = snapToRuler(300, 240, ray, Infinity)
+  expect(p.y / p.x).toBeCloseTo(Math.tan(Math.PI / 6))
+})

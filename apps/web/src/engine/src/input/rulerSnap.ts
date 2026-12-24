@@ -24,6 +24,7 @@
 //     rather than the engine trying to guess intent from motion history.
 
 export interface RulerLine {
+  perspective?: boolean
   a: { x: number; y: number }
   b: { x: number; y: number }
 }
@@ -62,4 +63,26 @@ export function snapToRuler(
 
   const dist = Math.hypot(x - projX, y - projY)
   return dist <= tolerance ? { x: projX, y: projY } : { x, y }
+}
+
+/** The endpoints are vanishing points. Rotate both fans with their horizon. */
+export function perspectiveGuides({ a, b }: RulerLine): RulerLine[] {
+  if (Math.hypot(b.x - a.x, b.y - a.y) < 1) return []
+  const horizon = Math.atan2(b.y - a.y, b.x - a.x)
+  return [a, b].flatMap(origin => Array.from({ length: 18 }, (_, i) => {
+    const angle = horizon + i * Math.PI / 18
+    const dx = Math.cos(angle) * 65536, dy = Math.sin(angle) * 65536
+    return { a: { x: origin.x - dx, y: origin.y - dy }, b: { x: origin.x + dx, y: origin.y + dy } }
+  }))
+}
+
+/** Pick once on contact. Do not jump between rays at an intersection. */
+export function closestGuide(point: RulerLine['a'], ruler: RulerLine) {
+  let nearest: RulerLine | undefined, distance = RULER_SNAP_TOLERANCE_PX
+  for (const guide of perspectiveGuides(ruler)) {
+    const p = snapToRuler(point.x, point.y, guide, Infinity)
+    const d = Math.hypot(p.x - point.x, p.y - point.y)
+    if (d < distance) { nearest = guide; distance = d }
+  }
+  return nearest
 }

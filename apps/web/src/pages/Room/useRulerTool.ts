@@ -35,6 +35,7 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
   // (#405) The ruler's two settings, from the same TOOL_SCHEMAS store every
   // other tool's live in.
   const rulerLock = toolSettings.ruler.lock as boolean
+  const perspective = !!toolSettings.ruler.perspective
   const rulerSnap = toolSettings.ruler.snap as boolean
   // (#445) Visibility is the selection first, the setting second: the ruler is
   // on screen while it is in hand, and `lock` only decides whether it stays
@@ -80,8 +81,8 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
   // are how an invariant becomes a bug.
   useEffect(() => {
     const engine = engineRef.current
-    engine?.setRuler(rulerVisible && rulerSnap ? rulerLine : null)
-  }, [rulerLine, rulerVisible, rulerSnap, engineRef])
+    engine?.setRuler(rulerVisible && rulerSnap && rulerLine ? (perspective ? { ...rulerLine, perspective } : rulerLine) : null)
+  }, [rulerLine, rulerVisible, rulerSnap, perspective, engineRef])
 
   const rulerRectRef = useRef<DOMRect | null>(null)
 

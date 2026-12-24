@@ -847,6 +847,7 @@ export const ru: Dictionary = {
   'tool.field.keepProportions': 'Сохранять пропорции',
   'tool.field.lockRuler': 'Оставлять линейку на холсте',
   'tool.field.keepRulerVisibleHint': 'Линейка остаётся на холсте при смене инструмента.',
+  'tool.field.perspective': 'Две точки схода',
   'tool.field.rulerSnap': 'Прилипание штрихов к линейке',
   'tool.field.selectionMode': 'Режим выделения',
   'tool.selection.replace': 'Заменить',

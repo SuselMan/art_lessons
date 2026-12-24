@@ -979,6 +979,7 @@ export const en = {
   'tool.field.keepProportions': 'Keep proportions',
   'tool.field.lockRuler': 'Keep ruler visible',
   'tool.field.keepRulerVisibleHint': 'The ruler stays on the canvas when you switch tools.',
+  'tool.field.perspective': 'Two vanishing points',
   'tool.field.rulerSnap': 'Snap strokes to the ruler',
   'tool.field.showGrid': 'Show grid',
   'tool.field.gridCellWidth': 'Cell width',

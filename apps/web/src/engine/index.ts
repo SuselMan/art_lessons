@@ -172,7 +172,7 @@ import {
   applyMatrix, invertMatrix, toMat3, translationMatrix, composeMatrix, scaleMatrix,
   IDENTITY_MATRIX, type Matrix3,
 } from './src/raster/matrix'
-import { snapToRuler, type RulerLine } from './src/input/rulerSnap'
+import { closestGuide, snapToRuler, type RulerLine } from './src/input/rulerSnap'
 import { TiledLayerBuffer, LayerTilesNotReady, type TileRebuilder } from './src/buffers/TiledLayerBuffer'
 import { AssignmentLayerBuffers, type LayerBuffers } from './src/buffers/AssignmentLayerBuffers'
 import type { ILayerBuffer, PaintTarget } from './src/buffers/ILayerBuffer'
@@ -8070,6 +8070,7 @@ export class PencilEngine implements PencilEngineAPI {
   // a ghost point from already-buffered (already-snapped, if applicable)
   // real points, so there's no new raw (x, y) there to snap.
   private _snapPoint(x: number, y: number): { x: number; y: number } {
+    if (this._ruler?.perspective) return this._strokeGuide ? snapToRuler(x, y, this._strokeGuide, Infinity) : { x, y }
     return this._ruler ? snapToRuler(x, y, this._ruler) : { x, y }
   }
 
@@ -8217,7 +8218,9 @@ export class PencilEngine implements PencilEngineAPI {
       cameraAngle:this._authorCameraAngle,cameraMirror:this._camera.pose.mirror,nibAngle:this._nibAngleRadians,nibAnchor:this._nibAnchor,tiltResponse:this._tiltResponse,
       extraLayerIds:[...this._eraseThroughIds],dispatchNow:now}
   }
+  private _strokeGuide?: RulerLine
   private _onStart(e:PointerData):void {
+    this._strokeGuide = this._ruler?.perspective ? closestGuide(e, this._ruler) : undefined
     // Keep the just-painted gesture ordered until its durable history is installed.
     if (this._generatorTransfer264) return
     this._cancelGridAuthorStart()
