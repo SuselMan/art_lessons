@@ -279,7 +279,10 @@ export function CreateRoom() {
     setError(null)
     try {
       if (!authorId) throw Error('Missing local profile')
-      const id = await importBoardFile(file, authorId)
+      const id = await importBoardFile(file, authorId, () => confirmImport({
+        title: t('create.openProject'), message: t('create.onlineProject'), confirmLabel: t('create.openCopy'),
+      }))
+      if (!id) { setEntering(false); return }
       navigate('/room/' + id)
     } catch {
       setError(t('create.projectError'))

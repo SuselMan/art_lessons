@@ -476,7 +476,7 @@ export async function walkHistoryBackward(
 }
 
 /** Replay/undo can reach older presets absent from the join tail. */
-async function fetchBrushHistory(roomId: string, query: { beforeSeq: number; limit?: number; layerIds?: string }): Promise<Operation[]> {
+export async function fetchBrushHistory(roomId: string, query: { beforeSeq: number; limit?: number; layerIds?: string }): Promise<Operation[]> {
   const operations = await api('GET /api/rooms/:roomId/operations', { params: { roomId }, query })
   try {
     await prepareBrushPresets(operations.map(op => op.type === 'stroke' ? op.preset : undefined),operations.map(op=>op.type==='stroke'?op.brushSource:undefined))

@@ -108,7 +108,7 @@ export async function decodeBoard(doc: BoardFile) {
         if (item.maskFor !== undefined) targets.add(item.maskFor)
         if (item.text !== undefined && !validLayerText(item.text)) throw Error('Invalid text')
         ops.push({ type: 'layer_add', ...(item.text && { textOnly: true }), maskFor, layerId, parentId, name: item.name },
-          { type: 'image_import', ...(item.text && { text: item.text }), layerId, image, width, height, ...(doc.infinite && { x, y }) })
+          { type: 'image_import', ...(item.text && { text: item.text }), layerId, image, width, height, x: doc.infinite ? x : 0, y: doc.infinite ? y : 0 })
         if (item.blendMode) ops.push({ type: 'layer_style', layerId, blendMode: item.blendMode })
         if (item.alphaLocked) ops.push({ type: 'layer_style', layerId, alphaLocked: true })
         if (item.clipped) ops.push({ type: 'layer_style', layerId, clipped: true })

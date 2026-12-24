@@ -91,6 +91,8 @@ export function RoomHeader({
     if (roomContentReady) window.dispatchEvent(new Event('grafetto:editor'))
   }, [roomContentReady])
   const { alert: showAlert, confirm } = useConfirmDialog()
+  const boards = useRoomStore(s => s.boards)
+  const [savingProject, setSavingProject] = useState(false)
   const config = useRoomStore(s => s.room)
   const hotkeys = useSettingsStore(s => s.hotkeys)
   const annotationMode = useRoomStore(s => s.annotationMode)
@@ -224,16 +226,20 @@ export function RoomHeader({
     } finally { setRecording(false) }
   }
 
-  async function exportLayers(format: 'psd' | 'ora' | 'grafetto') {
+  async function exportLayers(format: 'psd' | 'ora' | 'grafetto', project = false) {
     if (format !== 'grafetto' && !await confirm({ title: t('room.layersFile') + ' · ' + format.toUpperCase(),
       message: t(format === 'ora' ? 'room.oraLimits' : 'room.psdLimits'), confirmLabel: t('room.export') })) return
     try {
+      if (project) setSavingProject(true)
       const { layerFile } = await import('../../../lib/layers/layerFile')
       const engine = engineRef.current
       if (!engine || !config) return
       const { boardFile } = await import('../../../lib/layers/boardFile')
       const state = useRoomStore.getState().layerState
-      const blob = format === 'grafetto' ? boardFile(engine, state, config) : await layerFile(engine, state, format)
+      const blob = project
+        ? await (await import('../../../lib/layers/projectFile')).projectFile(engine, state,
+          { ...config, id: useRoomStore.getState().boardId ?? config.id }, boards)
+        : format === 'grafetto' ? boardFile(engine, state, config) : await layerFile(engine, state, format)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -242,7 +248,7 @@ export function RoomHeader({
       setTimeout(() => URL.revokeObjectURL(url), 30_000)
     } catch {
       await showAlert({ message: t('room.layerExportError') })
-    }
+    } finally { if (project) setSavingProject(false) }
   }
 
 
@@ -536,6 +542,10 @@ export function RoomHeader({
             ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), disabled: !roomContentReady,
               onClick: () => setSheetOpen(true) }] : []),
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
+            ...(!config.infinite && boards.length > 1 && isOwner ? [{
+              label: t('room.saveProject'), icon: 'download' as const, disabled: !roomContentReady || savingProject || offline || !!pending,
+              onClick: () => { void exportLayers('grafetto', true) },
+            }] : []),
             { label: t('room.saveBoard'), icon: 'download', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
             ...(!config?.infinite ? [4, 12].map(fps => ({
               label: t('room.timelapse') + ' · ' + fps + ' fps', icon: 'download' as const,
