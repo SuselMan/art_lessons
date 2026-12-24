@@ -76,7 +76,7 @@ export function deleteRejection(board: StructuralBoard, request: Delete | Histor
       op = byId.get(event.targetOpId)
     }
     if (!op) return 'history_expired'
-    if (appearance && (op.type === 'layer_move' || op.type === 'layer_visibility' || op.type === 'layer_opacity') &&
+    if (appearance && (op.type === 'layer_move' || op.type === 'layer_visibility' || op.type === 'layer_style' || op.type === 'layer_opacity') &&
         operationLayerIds(op).some(id => appearance.has(id))) return 'dependent_work'
     if (event.userId !== userId) {
       for (const id of paintedLayerIds(op)) {

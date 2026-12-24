@@ -21,11 +21,12 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { LayerState, OperationDraft } from '@grafetto/shared'
-import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
+import { LAYER_BLEND_MODES, BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
 import { hexToRgb, rgbToHex } from '../../lib/browser/color'
 import { localAuthor } from '../../lib/browser/localAuthor'
 import { readPaperColors, rememberPaperColor } from '../../lib/browser/paperColors'
+import { OptionSelect } from '../OptionPicker'
 import { Button } from '../Button'
 import { Modal } from '../Modal'
 import { ColorPicker } from '../ColorPicker'
@@ -1012,6 +1013,20 @@ export const LayerPanel = memo(function LayerPanel({
       onPointerDownCapture={handlePanelPointerDownCapture}
       onClickCapture={handleSuppressedClick}
     >
+      {activeItem?.kind === 'layer' && activeId !== BACKGROUND_LAYER_ID && !selectedIds.length && (
+        <div className={styles.styleBar}>
+          <OptionSelect label={t('layers.blend')} value={activeItem.blendMode ?? 'normal'}
+            options={LAYER_BLEND_MODES.map(value => ({ value, label: t(`layers.blend.${value}`) }))}
+            onChange={value => {
+              const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
+              if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
+            }} />
+          <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.clipped}
+            onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
+            {t('layers.clip')}
+          </button>
+        </div>
+      )}
       {opacityItem && (
         <div className={styles.opacityBar}>
           <span className={styles.opacityBarLabel}>{t('layers.opacity')}</span>

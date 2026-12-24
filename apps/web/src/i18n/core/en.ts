@@ -1069,6 +1069,12 @@ export const en = {
   'sidePanel.openTab': 'Open {title}',
 
   // ── layers panel ───────────────────────────────────────────────────────
+  'layers.blend': 'Blend mode',
+  'layers.blend.normal': 'Normal',
+  'layers.blend.multiply': 'Multiply',
+  'layers.blend.screen': 'Screen',
+  'layers.blend.overlay': 'Overlay',
+  'layers.clip': 'Clip',
   'layers.opacity': 'α',
   'layers.addLayer': 'Add layer',
   'layers.addFolder': 'Add folder',

@@ -917,6 +917,12 @@ export const ru: Dictionary = {
   'sidePanel.openTab': 'Открыть: {title}',
 
   // ── панель слоёв ───────────────────────────────────────────────────────
+  'layers.blend': 'Режим наложения',
+  'layers.blend.normal': 'Обычный',
+  'layers.blend.multiply': 'Умножение',
+  'layers.blend.screen': 'Экран',
+  'layers.blend.overlay': 'Перекрытие',
+  'layers.clip': 'Обтравка',
   'layers.opacity': 'α',
   'layers.addLayer': 'Добавить слой',
   'layers.addFolder': 'Добавить папку',

@@ -3240,7 +3240,7 @@ export class PencilEngine implements PencilEngineAPI {
       contentBounds: id => this._bufferContentBounds(this._layers.get(id) ?? this._assignmentSceneLayers.get(id)),
       // Export the material target, never the transient wet presentation.
       // The screen continues its reveal while the offscreen export draws.
-      drawLayer: (frame, id, opacity, fbo, w, h) => this._drawCompositeItem(frame, id, opacity, fbo, w, h, false),
+      drawStack: (frame, layers, target) => this._compositor.drawStack(frame, layers, target, false),
       composePaper: (tex, fbo, w, h, origin) => this._renderPaperComposeInto(tex, fbo, w, h, origin),
       composeScreen: () => {
         this._composeToFBO()
@@ -11496,11 +11496,7 @@ export class PencilEngine implements PencilEngineAPI {
   /** Delegates layer composition to LayerCompositor. */
   private _invalidateSplitCache(): void { this._compositor.invalidateSplitCache() }
   /** Delegates layer composition to LayerCompositor. */
-  private _drawCompositeItem(
-    frame: CameraFrame, id: string, opacity: number, targetFbo: WebGLFramebuffer,
-    targetW: number, targetH: number,
-    includeWashReveal = true,
-  ): void { this._compositor.drawCompositeItem(frame, id, opacity, targetFbo, targetW, targetH, includeWashReveal) }
+
 
   /** (#138) See Camera.centeredOrigin. Kept by this name for the stroke
    *  lifecycle code, which is live on another branch. */

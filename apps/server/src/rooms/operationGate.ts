@@ -261,6 +261,7 @@ function requiredTargets(op: Operation, folder?: string): string[] {
     case 'layer_opacity': return operationLayerIds(op)
     case 'layer_lock':
     case 'layer_owner_lock':
+    case 'layer_style':
     case 'layer_rename': return [op.layerId]
     default: return paintedLayerIds(op)
   }

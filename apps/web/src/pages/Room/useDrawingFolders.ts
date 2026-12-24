@@ -24,6 +24,7 @@ function canReplay(operation: Operation, seen: ReadonlySet<string>): boolean {
     case 'layer_opacity':
     case 'layer_background_color':
     case 'layer_visibility':
+    case 'layer_style':
     case 'layer_rename':
     case 'layer_owner_lock':
     case 'layer_lock':

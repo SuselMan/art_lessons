@@ -1,7 +1,12 @@
 /** (#613) A room's layer structure — rasters, folders, the order arrays —
  *  and the ids every room starts with. */
 
+export const LAYER_BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay'] as const
+export type LayerBlendMode = typeof LAYER_BLEND_MODES[number]
+
 export interface RasterLayer {
+  blendMode?: LayerBlendMode
+  clipped?: boolean
   kind: 'layer'
   id: string
   name: string

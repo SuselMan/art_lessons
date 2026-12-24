@@ -130,6 +130,11 @@ export type LayerVisibilityOperation = OperationBase & {
   visible: boolean
 }
 
+export type LayerStyleOperation = OperationBase & {
+  type: 'layer_style'
+  layerId: string
+} & ({ blendMode: import('./layers.js').LayerBlendMode } | { clipped: boolean })
+
 export type LayerRenameOperation = OperationBase & {
   type: 'layer_rename'
   layerId: string
@@ -232,6 +237,8 @@ export type LayerDuplicateOperation = OperationBase & {
   layerId: string        // id of the new copy
   sourceId: string       // layer being copied; stays alive
   name: string
+  sourceBlendMode?: import('./layers.js').LayerBlendMode
+  sourceClipped?: boolean
   sourceOpacity: number  // 0–1, the source's own opacity at emission time
   sourceVisible: boolean
   parentId: string | null // where the copy lands

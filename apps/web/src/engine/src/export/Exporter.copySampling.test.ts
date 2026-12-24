@@ -15,7 +15,7 @@ it('bounds preview allocations while preserving the entire sheet and world scale
   const mock = new MockGL(), gl = mock as unknown as WebGLRenderingContext
   const frames: Array<{ scale: number; centerX: number; centerY: number }> = []
   const exporter = new Exporter({ gl, compositeOrder: () => [{ id: 'L', opacity: 1 }],
-    drawLayer: (frame: { scale: number; centerX: number; centerY: number }) => { frames.push(frame) },
+    drawStack: (frame: { scale: number; centerX: number; centerY: number }) => { frames.push(frame) },
   } as unknown as ExporterContext)
   const source = { x: -100, y: 200, width: 4096, height: 5792 }
   const composite = exporter.buildContentComposite(source, 640)!

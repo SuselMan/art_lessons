@@ -6,7 +6,7 @@ import type { LayerFilterOperation } from './layerFilters.js'
 import type {
   FolderAddOperation, ImageImportOperation, LayerAddOperation, LayerClearOperation, LayerDeleteOperation,
   LayerDuplicateOperation, LayerLockOperation, LayerMergeOperation, LayerMoveOperation, LayerOpacityOperation,
-  BackgroundColorOperation, LayerOwnerLockOperation, LayerRenameOperation, LayerTransformOperation, LayerVisibilityOperation,
+  BackgroundColorOperation, LayerOwnerLockOperation, LayerStyleOperation, LayerRenameOperation, LayerTransformOperation, LayerVisibilityOperation,
 } from './layerOperations.js'
 import type { OperationBase } from './operationBase.js'
 import type { ShapeOperation } from './shapes.js'
@@ -92,6 +92,7 @@ export type ActiveOperation =
   | LayerOpacityOperation
   | LayerVisibilityOperation
   | BackgroundColorOperation
+  | LayerStyleOperation
   | LayerRenameOperation
   | LayerOwnerLockOperation
   | LayerLockOperation

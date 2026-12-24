@@ -16,6 +16,7 @@
 // this allocates lives for one call, so there is no forget().
 
 import { AccumulationBuffer } from '../buffers/AccumulationBuffer'
+import type { CompositeItem } from '../raster/LayerCompositor'
 import { exactFrame, type CameraFrame } from '../raster/cameraFrame'
 import { previewDownscaleChain, previewTargetSize } from '../raster/previewChain'
 import { DISPLAY_TRANSPARENT_FRAG, DISPLAY_VERT, DOWNSAMPLE_FRAG } from '../raster/shaders'
@@ -50,7 +51,7 @@ export interface ExporterContext {
   contentBounds(id: string): ExportRect | null
   /** The engine's _drawCompositeItem: one layer's tiles (or its live
    *  preview) into `targetFbo` through `frame`. */
-  drawLayer(frame: CameraFrame, id: string, opacity: number, targetFbo: WebGLFramebuffer, w: number, h: number): void
+  drawStack(frame: CameraFrame, layers: readonly CompositeItem[], target: AccumulationBuffer): void
   /** PAPER_COMPOSE_FRAG from `sourceTex` into `targetFbo`, with the
    *  paper sampled from world `origin` — the same shader the screen pass
    *  uses, which is what keeps export and screen from drifting (#301). It
@@ -290,8 +291,11 @@ export class Exporter {
     buffer.clear()
 
     const frame = { ...exactFrame(bounds), centerX: width / 2, centerY: height / 2, scale }
-    for (const { id, opacity } of layers) {
-      this.ctx.drawLayer(frame, id, opacity, buffer.fbo, width, height)
+    try {
+      if (layers.length) this.ctx.drawStack(frame, layers, buffer)
+    } catch (error) {
+      buffer.destroy()
+      throw error
     }
 
     return { bounds, buffer }

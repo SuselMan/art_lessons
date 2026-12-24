@@ -1,5 +1,7 @@
 // Layer composition and split-cache invalidation. GPU buffers remain owned by
 // the engine and are read through the context after resize/context restore.
+import type { LayerBlendMode } from '@grafetto/shared'
+import { createLayerBlend } from './layerBlend'
 import type { createPuddlePresentation } from '../watercolor/puddle/PuddlePresentation'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer } from '../buffers/ILayerBuffer'
@@ -13,6 +15,8 @@ import { createProgram, getUniforms } from './utils'
 export interface CompositeItem {
   id: string
   opacity: number
+  blendMode?: LayerBlendMode
+  clipBase?: string
 }
 
 /** One presentation field and clock shared by the tiles of a stamped wash. */
@@ -85,7 +89,8 @@ export class LayerCompositor {
   private _splitCacheDirty = true
   constructor(ctx: LayerCompositorContext) { this.ctx = ctx }
   // Separate stages keep the engine's existing GL initialization order.
-  initProgram(): void { this._compositeProg = createProgram(this.ctx.gl, DISPLAY_VERT, LAYER_COMPOSITE_FRAG) }
+  private blend?: ReturnType<typeof createLayerBlend>
+  initProgram(): void { this.blend = undefined; this._compositeProg = createProgram(this.ctx.gl, DISPLAY_VERT, LAYER_COMPOSITE_FRAG) }
   initUniforms(): void { this._compositeUni = getUniforms(this.ctx.gl, this._compositeProg, ['u_layer', 'u_opacity']) }
   initAttributes(): void { this._compositePosLoc = this.ctx.gl.getAttribLocation(this._compositeProg, 'a_position') }
 
@@ -502,6 +507,15 @@ export class LayerCompositor {
     frame: CameraFrame, items: CompositeItem[],
     partialWorld: { minX: number; minY: number; maxX: number; maxY: number } | null = null,
   ): void {
+    if (items.some(item => item.blendMode || item.clipBase)) {
+      // A non-normal layer depends on everything below it. Reuse both split
+      // caches for scratch and invalidate them before switching back.
+      this.invalidateSplitCache()
+      const target = this.ctx.assembly()
+      target.clear()
+      this.drawStack(frame, items, target, true)
+      return
+    }
     const buildFbo = this.ctx.assembly().fbo
     const targetW  = this.ctx.assembly().width
     const targetH  = this.ctx.assembly().height
@@ -552,5 +566,16 @@ export class LayerCompositor {
       this.compositeTextures([{ texture: this.ctx.above().texture, opacity: 1 }], buildFbo, targetW, targetH)
     }
     if (scissored) this.ctx.gl.disable(this.ctx.gl.SCISSOR_TEST)
+  }
+
+  drawStack(frame: CameraFrame, items: readonly CompositeItem[], target: AccumulationBuffer, live: boolean): void {
+    const draw = (item: CompositeItem, into: AccumulationBuffer) =>
+      this.drawCompositeItem(frame, item.id, item.opacity, into.fbo, target.width, target.height, live)
+    if (!items.some(item => item.blendMode || item.clipBase)) {
+      for (const item of items) draw(item, target)
+      return
+    }
+    this.blend ??= createLayerBlend(this.ctx.gl)
+    this.blend(this.ctx.screenBuf(), items, target, draw, live ? [this.ctx.below(), this.ctx.above()] : undefined)
   }
 }

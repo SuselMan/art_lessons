@@ -433,3 +433,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.styleBar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: var(--space-10) var(--space-14) 0;
+  gap: var(--space-9);
+}
+.styleBar > button { min-width: 0; min-height: 40px; }
+.clipButton {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-dim);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-9);
+}
+.clipButton:hover { background: var(--color-surface-hover); }
+.clipButton[aria-pressed="true"] { color: var(--color-accent); background: var(--color-surface-hover); }
+.styleBar > button:focus-visible { outline: 2px solid var(--color-accent); }

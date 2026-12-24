@@ -42,6 +42,8 @@ export function buildDuplicateOps(
     return {
       ops: [{
         type: 'layer_duplicate', layerId: newId, sourceId, name,
+        ...(source.blendMode && { sourceBlendMode: source.blendMode }),
+        ...(source.clipped && { sourceClipped: true }),
         sourceOpacity: source.opacity, sourceVisible: source.visible,
         parentId, index,
       }],

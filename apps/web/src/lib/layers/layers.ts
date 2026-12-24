@@ -1,5 +1,5 @@
 import type { LayerFolder, LayerItem, LayerState, Operation, OperationDraft, RasterLayer, LayerMoveOperation } from '@grafetto/shared'
-import { assignmentLayerId, BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { LAYER_BLEND_MODES, assignmentLayerId, BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 export function isFolder(item: LayerItem): item is LayerFolder {
   return item.kind === 'folder'
@@ -326,25 +326,35 @@ export function collectDescendants(state: LayerState, id: string): string[] {
  *  level of folders; nesting just multiplies one more factor into the same
  *  chain and costs nothing extra. Real group compositing would mean a
  *  framebuffer per folder, and nothing here assumes it. */
-function orderedLayers(state: LayerState, includeHidden: boolean): { id: string; opacity: number }[] {
-  const result: { id: string; opacity: number }[] = []
+type OrderedLayer = Pick<RasterLayer, 'id' | 'opacity' | 'blendMode'> & { clipBase?: string }
+
+function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[] {
+  const result: OrderedLayer[] = []
   const seen = new Set<string>()
   const walk = (ids: string[], inherited: number): void => {
+    let base: string | undefined
     for (const id of [...ids].reverse()) {
       if (seen.has(id)) continue
       seen.add(id)
       const item = state.items[id]
-      if (!item || !(includeHidden || item.visible)) continue
+      if (!item) continue
+      const visible = includeHidden || item.visible
+      if (isFolder(item) || !item.clipped) base = visible && !isFolder(item) && id !== BACKGROUND_LAYER_ID ? id : undefined
+      if (!visible) continue
       const opacity = inherited * item.opacity
       if (isFolder(item)) walk(item.children, opacity)
-      else result.push({ id, opacity })
+      else if (!item.clipped || base) result.push({
+        id, opacity,
+        ...(item.blendMode && item.blendMode !== 'normal' && { blendMode: item.blendMode }),
+        ...(item.clipped && { clipBase: base }),
+      })
     }
   }
   walk(state.rootOrder, 1)
   return result
 }
 
-export function computeCompositeOrder(state: LayerState): { id: string; opacity: number }[] {
+export function computeCompositeOrder(state: LayerState): OrderedLayer[] {
   return orderedLayers(state, false)
 }
 
@@ -591,6 +601,14 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       if (!item) return state
       return { ...state, items: { ...state.items, [op.layerId]: { ...item, locked: op.locked } } }
     }
+    case 'layer_style': {
+      const item = state.items[op.layerId]
+      if (!item || isFolder(item) || item.id === BACKGROUND_LAYER_ID) return state
+      const patch = 'blendMode' in op
+        ? LAYER_BLEND_MODES.includes(op.blendMode) && { blendMode: op.blendMode }
+        : typeof op.clipped === 'boolean' && { clipped: op.clipped }
+      return patch ? patchItems(state, [item.id], layer => ({ ...layer, ...patch })) : state
+    }
     case 'layer_rename': {
       const item = state.items[op.layerId]
       if (!item) return state
@@ -619,6 +637,8 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       // whatever anyone copies out of it.
       const copy: RasterLayer = {
         kind: 'layer', id: op.layerId, name: op.name,
+        ...(op.sourceBlendMode && { blendMode: op.sourceBlendMode }),
+        ...(op.sourceClipped && { clipped: true }),
         opacity: op.sourceOpacity, visible: op.sourceVisible, locked: false,
       }
       return insertAt(state, { ...state.items, [op.layerId]: copy }, state.rootOrder,

@@ -1339,3 +1339,31 @@ it('places a moved group before the reviewed sibling after an independent insert
   expect(applyContentOp(state, move).rootOrder).toEqual(['new', 'a', 'b', 'x', 'y', BACKGROUND_LAYER_ID])
   expect(applyContentOp(state, { ...move, beforeId: null }).rootOrder).toEqual(order)
 })
+
+describe('raster layer styles', () => {
+  const initial = stateOf({ ink: layer('ink'), shadow: layer('shadow'), light: layer('light') }, ['light', 'shadow', 'ink'])
+  const changes: Operation[] = [
+    { ...baseOp, type: 'layer_style', layerId: 'shadow', blendMode: 'multiply' },
+    { ...baseOp, id: 'clip', type: 'layer_style', layerId: 'shadow', clipped: true },
+    { ...baseOp, id: 'clip2', type: 'layer_style', layerId: 'light', clipped: true },
+  ]
+  it('replays a clipping group and restores each property independently', () => {
+    const styled = replayLayerState(initial, changes)
+    expect(computeCompositeOrder(styled)).toEqual([
+      { id: 'ink', opacity: 1 },
+      { id: 'shadow', opacity: 1, blendMode: 'multiply', clipBase: 'ink' },
+      { id: 'light', opacity: 1, clipBase: 'ink' },
+    ])
+    const unclipped = applyContentOp(styled, { ...baseOp, type: 'layer_style', layerId: 'shadow', clipped: false })
+    expect(computeCompositeOrder(unclipped).slice(1)).toEqual([
+      { id: 'shadow', opacity: 1, blendMode: 'multiply' },
+      { id: 'light', opacity: 1, clipBase: 'shadow' },
+    ])
+    expect(computeCompositeOrder(initial)[1]).toEqual({ id: 'shadow', opacity: 1 })
+  })
+  it('never leaks clipped pixels through a missing or hidden base', () => {
+    const styled = replayLayerState(initial, changes)
+    expect(computeCompositeOrder(applyContentOp(styled, { ...baseOp, type: 'layer_visibility', layerIds: ['ink'], visible: false }))).toEqual([])
+    expect(computeCompositeOrder(applyContentOp(styled, { ...baseOp, type: 'layer_delete', layerIds: ['ink'] }))).toEqual([])
+  })
+})

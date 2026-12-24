@@ -149,11 +149,11 @@ function reviewedTargets(ids: Set<string>, mode: 'move' | 'source' | 'delete' | 
       continue
     }
     // A folder's opacity or position can change the composite of its descendants.
-    if (mode === 'source' && (op.type === 'layer_move' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
+    if (mode === 'source' && (op.type === 'layer_move' || op.type === 'layer_style' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
         operationLayerIds(op).some(id => (appearance ?? ids).has(id))) return false
     if ((mode === 'delete' || (mode === 'source' && appearance !== undefined)) &&
         op.type === 'layer_rename' && ids.has(op.layerId)) return false
-    if (mode === 'delete' && (op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
+    if (mode === 'delete' && (op.type === 'layer_style' || op.type === 'layer_opacity' || op.type === 'layer_visibility') &&
         operationLayerIds(op).some(touches)) return false
     if (mode === 'delete' && 'parentId' in op && op.parentId && ids.has(op.parentId)) return false
     if (mode === 'delete' && op.type === 'layer_move' && operationLayerIds(op).some(touches)) return false
