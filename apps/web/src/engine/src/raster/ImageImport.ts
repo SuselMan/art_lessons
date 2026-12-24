@@ -151,6 +151,7 @@ export class ImageImport {
   ): void {
     const { gl } = this.ctx
 
+    if (op.text) layerBuf.clear()
     const texture = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)

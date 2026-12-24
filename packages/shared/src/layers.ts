@@ -4,7 +4,24 @@
 export const LAYER_BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay'] as const
 export type LayerBlendMode = typeof LAYER_BLEND_MODES[number]
 
+export type LayerText = {
+  value: string
+  x: number
+  y: number
+  size: number
+  color: string
+}
+
+export function validLayerText(text: LayerText): boolean {
+  return !!text && typeof text.value === 'string' && text.value.length <= 2048 &&
+    Number.isInteger(text.size) && text.size >= 6 && text.size <= 1024 &&
+    [text.x, text.y].every(n => Number.isInteger(n) && Math.abs(n) <= 8192) &&
+    typeof text.color === 'string' && /^#[0-9a-f]{6}$/i.test(text.color)
+}
+
 export interface RasterLayer {
+  textOnly?: boolean
+  text?: LayerText
   blendMode?: LayerBlendMode
   maskFor?: string
   clipped?: boolean

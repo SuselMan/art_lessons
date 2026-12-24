@@ -1,5 +1,5 @@
 import { annotationRejection } from './annotationPolicy.js'
-import { GLAZE_ID, glazeMix, needsReview } from '@grafetto/shared'
+import { validLayerText, GLAZE_ID, glazeMix, needsReview } from '@grafetto/shared'
 import type { StructuralBoard } from './structuralLog.js'
 import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
@@ -83,6 +83,9 @@ export function operationRejectReason(
   const participant = lesson.participants.get(userId)
   const isOwner = participant?.role === 'owner'
 
+  if (op.type === 'image_import' && op.text !== undefined &&
+      (!validLayerText(op.text) || !record.structuralLog.some(({ op: add, state }) =>
+        state === 'done' && add.type === 'layer_add' && add.layerId === op.layerId && add.textOnly === true))) return 'invalid_operation'
   if (op.type === 'layer_background_color' && (typeof op.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(op.color))) return 'invalid_operation'
   if (op.type === 'layer_merge' && (!Array.isArray(op.sources) || op.sources.length < 2 ||
       op.sources.some(s => !s || typeof s.id !== 'string' || !Number.isFinite(s.opacity) || s.opacity < 0 || s.opacity > 1) ||

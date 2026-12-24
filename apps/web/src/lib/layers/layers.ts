@@ -141,7 +141,11 @@ const LOCK_EXEMPT_OP_TYPES: ReadonlySet<Operation['type']> = new Set<Operation['
  *  today's flags would quietly delete work every time the room reloaded. */
 export function isLockedAgainst(state: LayerState, op: OperationDraft, isOwner = false): boolean {
   if (LOCK_EXEMPT_OP_TYPES.has(op.type)) return false
-  return paintedLayerIds(op).some(id => isLayerLocked(state, id, isOwner))
+  return paintedLayerIds(op).some(id => {
+    const layer = state.items[id]
+    return isLayerLocked(state, id, isOwner) || (layer?.kind === 'layer' && !!layer.textOnly &&
+      !(op.type === 'image_import' && op.text) && !(op.type === 'layer_transform' && op.sheet))
+  })
 }
 
 /** Returns the folder id that holds the item, or null if the item is at root. */
@@ -565,6 +569,7 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
     case 'layer_add': {
       if (state.items[op.layerId]) return state
       const layer: RasterLayer = { kind: 'layer', id: op.layerId, name: op.name, opacity: 1, visible: true, locked: false,
+        ...(op.textOnly === true && { textOnly: true }),
         ...(typeof op.maskFor === 'string' && op.maskFor !== BACKGROUND_LAYER_ID && { maskFor: op.maskFor }) }
       // Through insertAt rather than a plain prepend so a placement lands in
       // the same container-and-clamp rules layer_move already answers to —
@@ -658,12 +663,24 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       return insertAt(state, { ...state.items, [op.layerId]: copy }, state.rootOrder,
         op.layerId, op.parentId, op.index)
     }
-    case 'layer_transform':
-      return op.sheet && [op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)
-        ? { ...state, sheet: { w: op.sheet.w, h: op.sheet.h } } : state
+    case 'layer_transform': {
+      if (!op.sheet || ![op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)) return state
+      const items = { ...state.items }
+      for (const { layerId, matrix } of op.transforms) {
+        const item = items[layerId]
+        if (item?.kind === 'layer' && item.text) items[layerId] = { ...item, text: {
+          ...item.text, x: item.text.x + matrix[4], y: item.text.y + matrix[5],
+        } }
+      }
+      return { ...state, items, sheet: { w: op.sheet.w, h: op.sheet.h } }
+    }
+    case 'image_import': {
+      const item = state.items[op.layerId]
+      if (!op.text || item?.kind !== 'layer' || !item.textOnly) return state
+      return { ...state, items: { ...state.items, [item.id]: { ...item, text: op.text } } }
+    }
     case 'stroke':
     case 'layer_clear':
-    case 'image_import':
     // (#446) Pixel-only, like the four above — a selection never creates,
     // deletes, renames or reorders anything.
     case 'area_transform':

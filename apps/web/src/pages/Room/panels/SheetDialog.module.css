@@ -38,3 +38,11 @@
   cursor: crosshair;
 }
 .body input[type="range"] { width: 100%; accent-color: var(--color-accent); }
+.text {
+  resize: vertical;
+  padding: var(--space-8);
+  color: inherit;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

@@ -16,6 +16,7 @@ import type { OperationBase } from './operationBase.js'
  *  replay unchanged. */
 export type LayerAddOperation = OperationBase & {
   type: 'layer_add'
+  textOnly?: boolean
   maskFor?: string
   layerId: string
   name: string
@@ -33,6 +34,7 @@ export type LayerAddOperation = OperationBase & {
  *  size, needed to fit-center it within the canvas without redecoding. */
 export type ImageImportOperation = OperationBase & {
   type: 'image_import'
+  text?: import('./layers.js').LayerText
   alphaLocked?: boolean
   layerId: string
   image: string

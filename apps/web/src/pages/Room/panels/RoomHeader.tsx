@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { OperationDraft } from '@grafetto/shared'
 import { LiquifyDialog } from './LiquifyDialog'
+import { TextDialog } from './TextDialog'
 import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
@@ -191,6 +192,7 @@ export function RoomHeader({
   }, [config, engineRef])
 
   const [warp, setWarp] = useState(false)
+  const [textOpen, setTextOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
@@ -528,7 +530,8 @@ export function RoomHeader({
               disabled: offline || !roomContentReady || reviewShare.busy,
               title: offline ? t('room.offlineAction') : undefined,
             },
-            ...(!config.infinite && dispatchOp ? [{ label: t('room.liquify'), disabled: !roomContentReady,
+            ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), disabled: !roomContentReady,
+              onClick: () => setTextOpen(true) }, { label: t('room.liquify'), disabled: !roomContentReady,
               onClick: () => setWarp(true) }] : []),
             ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), disabled: !roomContentReady,
               onClick: () => setSheetOpen(true) }] : []),
@@ -552,6 +555,8 @@ export function RoomHeader({
           ]}
         />
       </div>
+      {textOpen && engineRef.current && dispatchOp && <TextDialog owner={isOwner} engine={engineRef.current}
+        dispatch={dispatchOp} close={() => setTextOpen(false)} />}
       {warp && engineRef.current && dispatchOp && <LiquifyDialog owner={isOwner} engine={engineRef.current}
         dispatch={dispatchOp} close={() => setWarp(false)} />}
       {sheetOpen && engineRef.current && dispatchOp && <SheetDialog engine={engineRef.current}

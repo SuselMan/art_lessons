@@ -1,10 +1,11 @@
-import { BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, LAYER_BLEND_MODES, PAPER_TYPES,
+import { validLayerText, type LayerText, BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, LAYER_BLEND_MODES, PAPER_TYPES,
   type LayerState, type LayerBlendMode, type OperationDraft, type PaperType } from '@grafetto/shared'
 import { nanoid } from 'nanoid'
 import type { PencilEngineAPI } from '../../engine'
 import type { RoomInfo } from '../../stores/slices/roomSlice'
 
 interface Plane {
+  text?: LayerText
   ref?: number
   maskFor?: number
   name: string
@@ -46,7 +47,7 @@ export function boardFile(engine: PencilEngineAPI, state: LayerState, room: Room
       ctx.putImageData(planes.get(id)!, 0, 0)
       const image = canvas.toDataURL()
       if (image.length > 19 * 1024 * 1024 || image === 'data:,') throw Error('Layer too large')
-      return { ...common, image, ref: ids.indexOf(id), maskFor: item.maskFor ? ids.indexOf(item.maskFor) : undefined, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
+      return { ...common, image, text: item.text, ref: ids.indexOf(id), maskFor: item.maskFor ? ids.indexOf(item.maskFor) : undefined, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
     })
   }
   const doc: BoardFile = { format: 'grafetto-board-1', name: room.name, paper: room.paper,
@@ -105,8 +106,9 @@ export async function decodeBoard(doc: BoardFile) {
         if (decoded.naturalWidth !== width || decoded.naturalHeight !== height) throw Error('Image size mismatch')
         const maskFor = item.maskFor === undefined ? undefined : resolve(item.maskFor)
         if (item.maskFor !== undefined) targets.add(item.maskFor)
-        ops.push({ type: 'layer_add', maskFor, layerId, parentId, name: item.name },
-          { type: 'image_import', layerId, image, width, height, ...(doc.infinite && { x, y }) })
+        if (item.text !== undefined && !validLayerText(item.text)) throw Error('Invalid text')
+        ops.push({ type: 'layer_add', ...(item.text && { textOnly: true }), maskFor, layerId, parentId, name: item.name },
+          { type: 'image_import', ...(item.text && { text: item.text }), layerId, image, width, height, ...(doc.infinite && { x, y }) })
         if (item.blendMode) ops.push({ type: 'layer_style', layerId, blendMode: item.blendMode })
         if (item.alphaLocked) ops.push({ type: 'layer_style', layerId, alphaLocked: true })
         if (item.clipped) ops.push({ type: 'layer_style', layerId, clipped: true })
