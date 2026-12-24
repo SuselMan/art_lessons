@@ -3,7 +3,12 @@ import type { PointerData } from './PointerInput'
 /** One filter per pen stroke. Keep the hardware pressure, tilt and speed samples. */
 export class PenStabilizer {
   private raw: PointerData
-  constructor(private previous: PointerData, private readonly strength: number) {
+  private previous: PointerData
+  private readonly strength: number
+
+  constructor(previous: PointerData, strength: number) {
+    this.previous = previous
+    this.strength = strength
     this.raw = previous
   }
 
