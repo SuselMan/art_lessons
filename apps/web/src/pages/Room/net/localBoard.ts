@@ -33,7 +33,7 @@ export interface LocalBoard extends Board {
 let database: Promise<IDBDatabase> | undefined
 function open() {
   return database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('grafetto-local-boards', 1)
+    const req = indexedDB.open('grafetto-local-boards' + (import.meta.env.VITE_SCOPED_PREVIEW === '1' ? import.meta.env.BASE_URL : ''), 1)
     req.onupgradeneeded = () => {
       req.result.createObjectStore('boards', { keyPath: ['author', 'id'] })
       req.result.createObjectStore('operations')

@@ -54,6 +54,14 @@ declare const self: ServiceWorkerGlobalScope & {
 
 // Workbox otherwise aliases "/" to the cached app shell before our
 // navigation handler can fetch the public home page from the server.
+const base = new URL(self.registration.scope).pathname.slice(0, -1)
+function relativeUrl(url: URL) {
+  if (!base || !url.pathname.startsWith(base + '/')) return url
+  const local = new URL(url)
+  local.pathname = url.pathname.slice(base.length)
+  return local
+}
+
 precacheAndRoute(self.__WB_MANIFEST, { directoryIndex: '' })
 
 // `generateSW` did this by default; hand-written workers have to ask. Without
@@ -64,16 +72,16 @@ cleanupOutdatedCaches()
 // strategy as the editor, including expiration when texture hashes change.
 let paperStrategy: CacheFirst
 async function warmOfflinePaper(event: ExtendableEvent) {
-  const path = '/paper/manifest.json'
+  const path = base + '/paper/manifest.json'
   const response = await fetch(path)
   if (!response.ok) return
   const { assets } = await response.clone().json()
-  await (await caches.open(PAPER_MANIFEST_CACHE)).put(path, response)
+  await (await caches.open(PAPER_MANIFEST_CACHE + base)).put(path, response)
   // Flat also samples Fine. A failed download must not cancel the others.
   await Promise.allSettled(['fine', 'medium', 'coarse'].map(async kind => {
     const name = assets?.[kind]?.texture
     if (typeof name !== 'string' || !/^(fine|medium|coarse)\.[a-f0-9]+\.paper$/.test(name) || !name.startsWith(kind + '.')) return
-    const request = new Request('/paper/' + name)
+    const request = new Request(base + '/paper/' + name)
     await Promise.all(paperStrategy.handleAll({ event, request }))
   }))
 }
@@ -104,12 +112,12 @@ for (const route of runtimeRoutes) {
   }
   if (route.rangeRequests) plugins.push(new RangeRequestsPlugin())
 
-  const { cacheName } = route
+  const cacheName = route.cacheName + base
   const strategy = route.strategy === 'CacheFirst'
     ? new CacheFirst({ cacheName, plugins })
     : new NetworkFirst({ cacheName, plugins, networkTimeoutSeconds: route.networkTimeoutSeconds })
-  if (cacheName === PAPER_TEXTURES_CACHE && strategy instanceof CacheFirst) paperStrategy = strategy
-  registerRoute(({ url }) => route.match(url), strategy)
+  if (route.cacheName === PAPER_TEXTURES_CACHE && strategy instanceof CacheFirst) paperStrategy = strategy
+  registerRoute(({ url }) => route.match(relativeUrl(url)), strategy)
 }
 
 /** Workbox types the handler's `event` as an ExtendableEvent, which is all a
@@ -137,8 +145,8 @@ async function documentFromNetwork(request: Request, event: ExtendableEvent): Pr
 /** The precached shell — the *only* thing this worker ever answers a navigation
  *  with from a cache, and the entire reason index.html is still precached. */
 async function precachedShell(url: URL): Promise<Response | null> {
-  if (isNavigationFallbackDenied(url)) return null
-  return (await matchPrecache(APP_SHELL_FALLBACK)) ?? null
+  if (isNavigationFallbackDenied(relativeUrl(url))) return null
+  return (await matchPrecache(base + APP_SHELL_FALLBACK)) ?? null
 }
 
 async function handleNavigation({ request, url, event }: RouteHandlerCallbackOptions): Promise<Response> {

@@ -72,7 +72,7 @@ export interface ClipboardStorage {
   clear(): Promise<void>
 }
 
-const DB_NAME = 'pencil-clipboard'
+const DB_NAME = 'pencil-clipboard' + (import.meta.env.VITE_SCOPED_PREVIEW === '1' ? import.meta.env.BASE_URL : '')
 const STORE_NAME = 'clipboard'
 const DB_VERSION = 1
 

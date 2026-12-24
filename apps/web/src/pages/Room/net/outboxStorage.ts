@@ -49,7 +49,7 @@ function matches(actual: OutboxEntry | undefined, expected: OutboxEntry): boolea
     actual.recovery === expected.recovery
 }
 
-const DB_NAME = 'pencil-outbox'
+const DB_NAME = 'pencil-outbox' + (import.meta.env.VITE_SCOPED_PREVIEW === '1' ? import.meta.env.BASE_URL : '')
 const STORE_NAME = 'pending-operations'
 const ROOM_INDEX = 'roomId'
 // (#358) 1 → 2: adds the `roomId` index the room-scoped read above needs.

@@ -17,7 +17,7 @@ async function hash(raw: Uint8Array) {
 // authorized drawing and never advances a network watermark.
 async function access<T>(write: boolean, action: (store: IDBObjectStore) => IDBRequest<T>) {
   const db = await new Promise<IDBDatabase>((resolve,reject) => {
-    const open = indexedDB.open('grafetto-layer-checkpoints',1)
+    const open = indexedDB.open('grafetto-layer-checkpoints' + (import.meta.env.VITE_SCOPED_PREVIEW === '1' ? import.meta.env.BASE_URL : ''),1)
     open.onupgradeneeded = () => open.result.createObjectStore('layers',{keyPath:'key'}).createIndex('saved','saved')
     open.onerror = () => reject(open.error)
     open.onsuccess = () => resolve(open.result)
