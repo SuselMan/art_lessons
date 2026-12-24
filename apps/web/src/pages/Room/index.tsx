@@ -1555,6 +1555,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
       {/* ── Header ── (#493: RoomHeader) */}
       <RoomHeader
+        dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
         leaveRoom={leaveRoom} connected={connected} pending={outboxState.pending}

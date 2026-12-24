@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import type { OperationDraft } from '@grafetto/shared'
+import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
 import { openFeedback } from '../../../components/Feedback/openFeedback'
@@ -25,6 +27,7 @@ import styles from '../Room.module.css'
 type DragDown = ReturnType<typeof useDragToAdjust>['onPointerDown']
 
 export interface RoomHeaderProps {
+  dispatchOp?: (draft: OperationDraft) => unknown
   engineRef: RefObject<PencilEngineAPI | null>
   /** The lesson the name belongs to — the store's, or the URL's until it arrives. */
   lessonId: string | undefined
@@ -73,7 +76,7 @@ export interface RoomHeaderProps {
  *  export and session save, the share action, and the toggles that fold into
  *  the menu when the header is narrow. */
 export function RoomHeader({
-  engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
+  dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
   angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
   historyBlocked, undoAtLimit, handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
@@ -186,6 +189,7 @@ export function RoomHeader({
     URL.revokeObjectURL(url)
   }, [config, engineRef])
 
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
     const engine = engineRef.current
@@ -522,6 +526,8 @@ export function RoomHeader({
               disabled: offline || !roomContentReady || reviewShare.busy,
               title: offline ? t('room.offlineAction') : undefined,
             },
+            ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), disabled: !roomContentReady,
+              onClick: () => setSheetOpen(true) }] : []),
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             { label: t('room.saveBoard'), icon: 'download', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
             ...(!config?.infinite ? [4, 12].map(fps => ({
@@ -542,6 +548,8 @@ export function RoomHeader({
           ]}
         />
       </div>
+      {sheetOpen && engineRef.current && dispatchOp && <SheetDialog engine={engineRef.current}
+        dispatch={dispatchOp} close={() => setSheetOpen(false)} />}
     </header>
   )
 }

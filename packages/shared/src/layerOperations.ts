@@ -310,6 +310,7 @@ export function toWireMatrix(m: HomographyMatrixTuple): LayerTransformMatrix {
  *  never a legal target, same as other structural ops. */
 export type LayerTransformOperation = OperationBase & {
   type: 'layer_transform'
+  sheet?: { w: number; h: number }
   transforms: Array<{
     layerId: string
     matrix: LayerTransformMatrix

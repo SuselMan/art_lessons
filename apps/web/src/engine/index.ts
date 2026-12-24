@@ -650,7 +650,7 @@ export interface PencilEngineAPI {
   // to be settled before any of it ships as a constant.
   setSmudgeGrain(patch: Partial<SmudgeGrainConfig>): void
   getSmudgeGrain(): SmudgeGrainConfig
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible?: boolean, alphaLocks?: Set<string>): void
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible?: boolean, alphaLocks?: Set<string>, sheet?: { w: number; h: number }): void
   // (#557) Narrows what *this screen* composites to the given ids, without
   // changing what the picture is. `setCompositeOrder` stays the one truth
   // about the picture — the shared visibility every participant agrees on —
@@ -3688,7 +3688,8 @@ export class PencilEngine implements PencilEngineAPI {
     return { ...SMUDGE_GRAIN }
   }
 
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible = true, alphaLocks = new Set<string>()): void {
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible = true, alphaLocks = new Set<string>(), sheet?: { w: number; h: number }): void {
+    if (!this._infinite) this._paper.sheet = sheet
     this._alphaLocks = alphaLocks
     this._backgroundVisible = backgroundVisible
     this._paper.backgroundColor = backgroundColor
@@ -6867,7 +6868,7 @@ export class PencilEngine implements PencilEngineAPI {
    *  not depend on the size of the window looking at it. */
   private _tileSize(): { w: number; h: number } {
     if (this._infinite) return { w: TILE_SIZE, h: TILE_SIZE }
-    const { w, h } = this._pageSize()
+    const { w, h } = this._paper.initialSize()
     return { w: Math.min(TILE_SIZE, w), h: Math.min(TILE_SIZE, h) }
   }
 

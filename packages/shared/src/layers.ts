@@ -44,6 +44,7 @@ export interface LayerFolder {
 export type LayerItem = RasterLayer | LayerFolder
 
 export interface LayerState {
+  sheet?: { w: number; h: number }
   backgroundColor?: string
   items: Record<string, LayerItem>
   rootOrder: string[]    // top→bottom; index 0 = topmost layer

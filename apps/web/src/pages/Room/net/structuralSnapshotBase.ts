@@ -13,6 +13,7 @@ export function assertStructuralSnapshotBase(uploaded: LayerState, prefix: reado
   const renamed = new Set(done.filter(op => op.type === 'layer_rename').map(op => op.layerId))
   const implicit = new Set(IMPLICIT_LAYER_IDS)
   const shared = (state: LayerState) => ({
+    sheet: state.sheet,
     rootOrder: state.rootOrder,
     items: Object.keys(state.items).sort().map(id => {
       const item = state.items[id]

@@ -260,7 +260,13 @@ export class PaperState implements PaperRead {
   /** The sheet's size in world units. Falls back to the canvas for a caller
    *  that never passed one — which is exactly the pre-#470 geometry, since
    *  back then the canvas was the sheet. */
+  sheet?: Size
+
   pageSize(): Size {
+    return this.sheet ?? this.initialSize()
+  }
+
+  initialSize(): Size {
     return {
       w: this.pageWidth ?? this.canvas.width,
       h: this.pageHeight ?? this.canvas.height,

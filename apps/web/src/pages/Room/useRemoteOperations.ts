@@ -240,7 +240,7 @@ export function useRemoteOperations({
     engine.setActiveLayer(folded.activeId)
     engine.setCompositeOrder(computeCompositeOrder(folded),
       folded.backgroundColor ? hexToRgb(folded.backgroundColor) : undefined,
-      folded.items[BACKGROUND_LAYER_ID]?.visible ?? true)
+      folded.items[BACKGROUND_LAYER_ID]?.visible ?? true, undefined, folded.sheet)
     restoredLayerStateRef.current = head.replayStructure ? null : head.layerState
     return 'restored'
   }, [restoredLayerStateRef, engineRef])

@@ -658,10 +658,12 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       return insertAt(state, { ...state.items, [op.layerId]: copy }, state.rootOrder,
         op.layerId, op.parentId, op.index)
     }
+    case 'layer_transform':
+      return op.sheet && [op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)
+        ? { ...state, sheet: { w: op.sheet.w, h: op.sheet.h } } : state
     case 'stroke':
     case 'layer_clear':
     case 'image_import':
-    case 'layer_transform':
     // (#446) Pixel-only, like the four above — a selection never creates,
     // deletes, renames or reorders anything.
     case 'area_transform':

@@ -95,7 +95,7 @@ export function initEngineFromStore(engine: PencilEngineAPI, boardId: string): v
   engine.setActiveLayer(ls.activeId)
   engine.setCompositeOrder(computeCompositeOrder(ls),
     ls.backgroundColor ? hexToRgb(ls.backgroundColor) : undefined,
-    ls.items[BACKGROUND_LAYER_ID]?.visible ?? true)
+    ls.items[BACKGROUND_LAYER_ID]?.visible ?? true, undefined, ls.sheet)
 }
 
 /** (#536, §17.73) A room left by a full page load - another room's link, a

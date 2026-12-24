@@ -56,7 +56,7 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
     engine.setCompositeOrder(computeCompositeOrder(layerState),
       layerState.backgroundColor ? hexToRgb(layerState.backgroundColor) : undefined,
       layerState.items[BACKGROUND_LAYER_ID]?.visible ?? true,
-      new Set(Object.values(layerState.items).filter(item => item.kind === 'layer' && item.alphaLocked).map(item => item.id)))
+      new Set(Object.values(layerState.items).filter(item => item.kind === 'layer' && item.alphaLocked).map(item => item.id)), layerState.sheet)
     const soloKeep = soloKeepSet(layerState, soloIds)
     engine.setDisplayFilter(soloKeep)
     // A solo whose every target has been deleted (by a peer, say) is over —
