@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { BACKGROUND_LAYER_ID, type LayerFilter, type OperationDraft } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
 import { Modal } from '../../../components/Modal'
@@ -27,9 +27,11 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   const [strength, setStrength] = useState(60)
   const [drag, setDrag] = useState({ x: 0, y: 0, dx: 0, dy: 0 })
   const [failed, setFailed] = useState(false)
-  const filter: LayerFilter = { kind: 'liquify', ...drag, radius, selection: selection ?? undefined,
+  const filter = useMemo<Extract<LayerFilter, { kind: 'liquify' }>>(() => ({
+    kind: 'liquify', ...drag, radius, selection: selection ?? undefined,
     dx: Math.round(Math.max(-128, Math.min(128, drag.dx * strength / 100))),
-    dy: Math.round(Math.max(-128, Math.min(128, drag.dy * strength / 100))) }
+    dy: Math.round(Math.max(-128, Math.min(128, drag.dy * strength / 100))),
+  }), [drag, radius, selection, strength])
   useEffect(() => {
     if (locked || !canvas.current) return
     try {
@@ -54,7 +56,7 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
       target.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(out), width, height), 0, 0)
     }, 60)
     return () => clearTimeout(timer)
-  }, [filter])
+  }, [filter, locked, engine, id])
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const el = e.currentTarget
     if (e.type === 'pointerdown') el.setPointerCapture(e.pointerId)
