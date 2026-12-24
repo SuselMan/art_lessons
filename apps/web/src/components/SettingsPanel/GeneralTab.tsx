@@ -30,6 +30,8 @@ export function GeneralTab() {
   const handedness = useSettingsStore(s => s.handedness)
   const setHandedness = useSettingsStore(s => s.setHandedness)
   const deviceType = useSettingsStore(s => s.deviceType)
+  const historyTaps = useSettingsStore(s => s.historyTaps)
+  const setHistoryTaps = useSettingsStore(s => s.setHistoryTaps)
   const minimalUi = useSettingsStore(s => s.minimalUi)
   const setMinimalUi = useSettingsStore(s => s.setMinimalUi)
   const minimalUiTapMode = useSettingsStore(s => s.minimalUiTapMode)
@@ -48,6 +50,7 @@ export function GeneralTab() {
         </div>
       </div>
 
+      <Switch label={t('editorSettings.historyTaps')} checked={historyTaps} onChange={setHistoryTaps} />
       {minimalUiAvailable(deviceType) && (
         <>
           <Switch label={t('editorSettings.minimalUi')} checked={minimalUi} onChange={setMinimalUi} />

@@ -247,6 +247,8 @@ export interface SettingsStore {
   /** 0..1, multiplied into every sound source's output gain. */
   soundVolume: number
   setSoundVolume: (volume: number) => void
+  historyTaps: boolean
+  setHistoryTaps: (enabled: boolean) => void
   minimalUi: boolean
   setMinimalUi: (enabled: boolean) => void
   /** (#189) Whether one tap on the canvas toggles minimal UI or it takes two.
@@ -329,6 +331,11 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
     const clamped = clampSoundVolume(volume)
     localStorage.setItem(SOUND_VOLUME_STORAGE_KEY, String(clamped))
     set({ soundVolume: clamped })
+  },
+  historyTaps: readStoredBoolean('grafetto.historyTaps', false),
+  setHistoryTaps: enabled => {
+    localStorage.setItem('grafetto.historyTaps', String(enabled))
+    set({ historyTaps: enabled })
   },
   minimalUi: readStoredBoolean(MINIMAL_UI_STORAGE_KEY, true),
   setMinimalUi: enabled => {

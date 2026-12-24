@@ -49,6 +49,7 @@ import { useTransformGizmoGestures } from './useTransformGizmoGestures'
 import { createEngineNetworkCallbacks } from './engineNetwork'
 import type { CreatorNavState } from './net/joinFlow'
 import { toRoomConfig } from './net/roomConfig'
+import { useHistoryTap } from './gestures/useHistoryTap'
 import { useOperationDispatch, useProtectedUndo } from './useOperationDispatch'
 import { isBoardObserver } from './observerMode'
 import { useJoinGate } from './useJoinGate'
@@ -1196,6 +1197,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
   })
+
+  useHistoryTap(vpEl, toolActiveRef.current || editingBlocked || !roomContentReady || galleryOpenInClass, handleUndo, handleRedo)
 
   // (#263/#608) LayerPanel has no direct engine access — the callbacks it
   // needs from the engine and the editor come through this bridge instead.
