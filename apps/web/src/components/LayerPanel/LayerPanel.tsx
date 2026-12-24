@@ -1032,6 +1032,9 @@ export const LayerPanel = memo(function LayerPanel({
           </button>
         </div>
       )}
+      {activeItem?.kind === 'layer' && activeItem.alphaLocked && !selectedIds.length && (
+        <div className={styles.styleBar}>{t('layers.alphaHint')}</div>
+      )}
       {activeItem?.kind === 'layer' && activeItem.maskFor && (
         <div className={styles.styleBar}>{t('layers.maskHint')}</div>
       )}

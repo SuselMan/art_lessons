@@ -57,6 +57,7 @@ export function useFillTool({
     // `dispatchOp` will throw away would look like the tool hanging on a
     // locked layer rather than declining.
     if (paintTargetLockedRef.current) return
+    const selection = useRoomStore.getState().selection
     const layer = useRoomStore.getState().layerState.items[layerId]
     const alphaLocked = layer?.kind === 'layer' && layer.alphaLocked
 
@@ -80,6 +81,7 @@ export function useFillTool({
       // screen while it runs, rather than painting after it is over.
       await new Promise(resolve => requestAnimationFrame(resolve))
       const filled = await engine.computeAreaFill({
+        selection,
         layerId,
         seedX: seed.x,
         seedY: seed.y,
@@ -91,7 +93,7 @@ export function useFillTool({
       })
       // Null means the tap produced no region at all (an empty result, not a
       // failure) — nothing to record and nothing to say.
-      if (!filled) return
+      if (!filled || useRoomStore.getState().selection !== selection || paintTargetIdRef.current !== layerId) return
       dispatchOp({
         type: 'area_fill',
         ...(alphaLocked && { alphaLocked: true }),

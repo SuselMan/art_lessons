@@ -38,6 +38,8 @@ export interface FillSource {
 }
 
 export interface FillParams {
+  /** World rows top-down, opposite to the GL pixels. */
+  selection?: Uint8Array | null
   /** Seed in source-local pixels. */
   seedX: number
   seedY: number
@@ -362,6 +364,8 @@ export function computeFill(source: FillSource, params: FillParams): FillResult 
   if (width <= 0 || height <= 0) return empty
   if (seedX < 0 || seedY < 0 || seedX >= width || seedY >= height) return empty
 
+  const mask = params.selection
+  if (mask && !mask[(height - 1 - seedY) * width + seedX]) return empty
   const [bgR, bgG, bgB] = background
   const seedIdx = (seedY * width + seedX) * 4
   const seedA = (255 - pixels[seedIdx + 3]) / 255
@@ -438,7 +442,8 @@ export function computeFill(source: FillSource, params: FillParams): FillResult 
     for (let x = region.lo[y]; x <= region.hi[y]; x++) {
       const p = row + x
       if (filled[p] === 0) continue
-      const c = ex > 0 ? 255 : soft[p]
+      const amount = ex > 0 ? 255 : soft[p]
+      const c = mask ? Math.round(amount * mask[(height - 1 - y) * width + x] / 255) : amount
       if (c === 0) continue
       coverage[p] = c
       if (x < minX) minX = x

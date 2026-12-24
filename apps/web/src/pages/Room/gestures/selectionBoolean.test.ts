@@ -25,3 +25,15 @@ it('selects only contiguous matching colors, respecting alpha and tolerance', ()
   expect(mask(.1)[2]).toBe(255)
   expect(wand(image, rect, -1, 0, 0)).toBeNull()
 })
+
+it('clips expanded GL fills to both islands and excludes the hole and outside seeds', async () => {
+  const { computeFill } = await import('../../../engine/src/raster/floodFill')
+  const shape = combine(combine(box(0, 6), box(8, 10), 'add'), box(2, 4), 'subtract')!
+  const selection = rasterizeSelectionMask(shape, rect, 10, 10)
+  const fill = (seedY: number) => computeFill({
+    pixels: new Uint8Array(400), width: 10, height: 10, background: [255, 255, 255],
+  }, { selection, seedX: 0, seedY, gapClose: 0, expand: 2, tolerance: 0 })
+  expect(fill(0).bounds).toBeNull()
+  const { coverage } = fill(9)
+  expect([coverage[90], coverage[72], coverage[27], coverage[9]]).toEqual([255, 0, 0, 255])
+})

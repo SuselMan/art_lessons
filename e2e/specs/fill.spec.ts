@@ -102,3 +102,30 @@ test.describe('the fill', () => {
     expect(fill!.y).toBeGreaterThan(1500)
   })
 })
+
+test('fill respects disjoint selection and a hole on a blank sheet', async ({ page }) => {
+  test.setTimeout(150000)
+  await createRoom(page)
+  await waitForRoomReady(page)
+  await page.evaluate(async () => {
+    const path = '/src/pages/Room/gestures/selectionBoolean.ts'
+    const { combine } = await import(/* @vite-ignore */ path) as typeof import('../../apps/web/src/pages/Room/gestures/selectionBoolean')
+    const box = (a: number, b: number) => ({ points: [a, a, b, a, b, b, a, b] })
+    const both = combine(box(500, 800), box(900, 1000), 'add')
+    window.__roomStore!.getState().setSelection(combine(both, box(600, 700), 'subtract'))
+  })
+  await pickFill(page)
+  await tapCanvas(page, ...await worldToCanvas(page, 550, 550))
+  await waitForOperations(page, 'area_fill', 1)
+  const samples = await page.evaluate(async () => {
+    const op = window.__engine!.getOperations().find(o => o.type === 'area_fill')
+    if (!op || op.type !== 'area_fill') return []
+    const img = new Image()
+    img.src = op.image
+    await img.decode()
+    const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return [550, 650, 850, 950].map(v => ctx.getImageData(v - op.x, v - op.y, 1, 1).data[3])
+  })
+  expect(samples).toEqual([255, 0, 0, 255])
+})

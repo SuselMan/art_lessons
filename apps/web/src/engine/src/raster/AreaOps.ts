@@ -22,7 +22,7 @@ import type { BlitPasses, MaskTexture } from './blitPasses'
 import { computeFill, coverageToRgba, FILL_MAX_DIM } from './floodFill'
 import { tileBufferAt, type LayerPreviews, type PreviewTile } from './layerPreviews'
 import { applyMatrix, composeMatrix, invertMatrix, translationMatrix, type Matrix3 } from './matrix'
-import { buildSelectionMask } from './selectionMask'
+import { buildSelectionMask, rasterizeSelectionMask } from './selectionMask'
 
 /** (#446) A copied selection: the pixels, and where on the canvas they were.
  *  Shaped to drop straight into an `area_paste` operation — paste in place is
@@ -41,6 +41,7 @@ export interface AreaImage {
  *  `Dab.x/y` and `SelectionShape.points` already use; `color` is 0–1 per
  *  channel like every other tool colour. */
 export interface AreaFillRequest {
+  selection?: SelectionShape | null
   layerId: string
   seedX: number
   seedY: number
@@ -1133,6 +1134,7 @@ export class AreaOps {
     const seedCol = Math.floor(seedX) - rect.minX
     const seedRow = (h - 1) - (Math.floor(seedY) - rect.minY)
     const paper = this.ctx.paperColor()
+    const selection = request.selection && rasterizeSelectionMask(request.selection, rect, w, h)
     const result = computeFill(
       {
         pixels, width: w, height: h,
@@ -1140,7 +1142,7 @@ export class AreaOps {
           Math.round(paper[0] * 255), Math.round(paper[1] * 255), Math.round(paper[2] * 255),
         ],
       },
-      { seedX: seedCol, seedY: seedRow, tolerance, gapClose, expand },
+      { seedX: seedCol, seedY: seedRow, tolerance, gapClose, expand, selection },
     )
     if (!result.bounds) return null
 

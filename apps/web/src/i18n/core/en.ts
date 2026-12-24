@@ -1126,6 +1126,7 @@ export const en = {
   'layers.addMask': 'Add layer mask',
   'layers.maskHint': 'Black hides, white reveals',
   'layers.blend.overlay': 'Overlay',
+  'layers.alphaHint': 'Alpha lock allows pencil, liner, charcoal and fill. Turn it off to erase or use other brushes.',
   'layers.alphaLock': 'Alpha lock',
   'layers.clip': 'Clip',
   'layers.opacity': 'α',

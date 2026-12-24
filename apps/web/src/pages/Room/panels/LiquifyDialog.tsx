@@ -20,7 +20,7 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   const selection = useRoomStore(s => s.selection)
   const [id] = useState(state.activeId)
   const layer = state.items[id]
-  const locked = !layer || layer.kind !== 'layer' || layer.alphaLocked || id === BACKGROUND_LAYER_ID || isLayerLocked(state, id, owner)
+  const locked = !layer || layer.kind !== 'layer' || layer.textOnly || layer.alphaLocked || id === BACKGROUND_LAYER_ID || isLayerLocked(state, id, owner)
   const canvas = useRef<HTMLCanvasElement>(null)
   const source = useRef<Uint8Array | null>(null)
   const [radius, setRadius] = useState(160)

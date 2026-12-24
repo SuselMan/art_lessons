@@ -974,6 +974,7 @@ export const ru: Dictionary = {
   'layers.addMask': 'Добавить маску слоя',
   'layers.maskHint': 'Чёрный скрывает, белый проявляет',
   'layers.blend.overlay': 'Перекрытие',
+  'layers.alphaHint': 'При блокировке прозрачности доступны карандаш, лайнер, уголь и заливка. Для ластика и других кистей отключите блокировку.',
   'layers.alphaLock': 'Блокировка прозрачности',
   'layers.clip': 'Обтравка',
   'layers.opacity': 'α',
