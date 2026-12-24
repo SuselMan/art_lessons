@@ -27,3 +27,35 @@
   .photoRow .preview { --avatar-size: 72px; }
   .card { padding: var(--space-20); gap: var(--space-20); }
 }
+
+.cropBody { padding: var(--space-16); overflow-y: auto; }
+.frame {
+  position: relative;
+  width: min(100%, 46dvh);
+  margin: auto;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.frame canvas { display: block; width: 100%; touch-action: none; cursor: grab; }
+.frame canvas:active { cursor: grabbing; }
+.frame:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 100vmax var(--color-scrim), inset 0 0 0 1px white;
+  pointer-events: none;
+}
+.move { margin: var(--space-12) 0 0; color: var(--color-text-dim); text-align: center; font-size: 13px; }
+.zoom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5ch;
+  gap: var(--space-8);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  text-align: end;
+}
+.cropActions { display: flex; justify-content: flex-end; gap: var(--space-8); padding: 0 var(--space-16) var(--space-16); }

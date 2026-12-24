@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Me } from '@grafetto/shared'
@@ -11,26 +11,9 @@ import { TextInput } from '../../components/TextInput'
 import { useT } from '../../i18n'
 import { saveProfile } from '../../lib/api/api'
 import { isLoggedIn, ME_QUERY_KEY, useAuth } from '../../lib/api/authState'
+import { AvatarCrop } from './AvatarCrop'
 import styles from './Settings.module.css'
 import profile from './Profile.module.css'
-
-async function cropPhoto(file: File) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-    throw new Error('invalid image')
-  }
-  const image = await createImageBitmap(file)
-  try {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 256
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('canvas unavailable')
-    const side = Math.min(image.width, image.height)
-    context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256)
-    return canvas.toDataURL('image/webp', 0.92)
-  } finally {
-    image.close()
-  }
-}
 
 export function Profile() {
   const { me, loading } = useAuth()
@@ -52,17 +35,11 @@ function ProfileForm({ me }: { me: Me & { email: string } }) {
   const changedPhoto = photo !== (me.avatar ?? null)
   const dirty = changedPhoto || name.trim() !== (me.name ?? '') || bio.trim() !== (me.bio ?? '')
 
-  async function choose(file: File) {
-    setBusy(true)
-    setStatus(null)
-    try {
-      setPhoto(await cropPhoto(file))
-    } catch {
-      setStatus('invalid')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [source, setSource] = useState<File | null>(null)
+  const invalidPhoto = useCallback(() => {
+    setSource(null)
+    setStatus('invalid')
+  }, [])
 
   async function save() {
     if (!dirty || busy) return
@@ -96,7 +73,10 @@ function ProfileForm({ me }: { me: Me & { email: string } }) {
                 onChange={event => {
                   const file = event.target.files?.[0]
                   event.target.value = ''
-                  if (file) void choose(file)
+                  if (!file) return
+                  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return invalidPhoto()
+                  setStatus(null)
+                  setSource(file)
                 }} />
               <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
                 {t(photo ? 'profile.change' : 'profile.upload')}
@@ -125,6 +105,8 @@ function ProfileForm({ me }: { me: Me & { email: string } }) {
           {status && status !== 'saved' && <span role="alert" className={profile.error}>{t(`profile.${status}`)}</span>}
         </div>
       </form>
+      {source && <AvatarCrop file={source} onCancel={() => setSource(null)} onError={invalidPhoto}
+        onApply={result => { setPhoto(result); setSource(null) }} />}
     </div>
   )
 }
