@@ -1,6 +1,7 @@
 import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useAuth } from '../../lib/api/authState'
 import { localAuthor } from '../../lib/browser/localAuthor'
+import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import { importBoardFile, localBoards, saveDraft } from '../Room/net/localBoard'
 import type { CreatorNavState } from '../Room/net/joinFlow'
 import { LegalFooter } from '../../components/LegalFooter'
@@ -268,8 +269,12 @@ export function CreateRoom() {
     navigate(path, draft ? undefined : { state })
   }
 
+  const { confirm: confirmImport } = useConfirmDialog()
   const projectInput = useRef<HTMLInputElement>(null)
   async function openProject(file: File) {
+    if (file.name.toLowerCase().endsWith('.psd') && !await confirmImport({
+      title: t('create.openProject'), message: t('create.psdWarning'), confirmLabel: t('create.openCopy'),
+    })) return
     setEntering(true)
     setError(null)
     try {
@@ -608,7 +613,7 @@ export function CreateRoom() {
         <Button type="submit" className={styles.submit} disabled={entering}>
           {t(entering ? 'create.submitting' : 'create.submit')}
         </Button>
-        <input hidden ref={projectInput} type="file" accept=".grafetto" aria-label={t('create.openProject')}
+        <input hidden ref={projectInput} type="file" accept=".grafetto,.psd" aria-label={t('create.openProject')}
           onChange={event => {
             const file = event.target.files?.[0]
             event.target.value = ''

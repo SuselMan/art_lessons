@@ -138,7 +138,9 @@ const queue = createIndexedDbOutboxStorage(evictOldest)
 export async function importBoardFile(file: File, author: string) {
   if (file.size > 128 * 1024 * 1024 || author !== localAuthor()) throw Error('Cannot open board')
   const { decodeBoard } = await import('../../../lib/layers/boardFile')
-  const { room, ops } = await decodeBoard(JSON.parse(await file.text()))
+  const { room, ops } = await decodeBoard(file.name.toLowerCase().endsWith('.psd')
+    ? (await import('../../../lib/layers/psdFile')).psdBoard(await file.arrayBuffer(), file.name.slice(0, -4))
+    : JSON.parse(await file.text()))
   if (author !== localAuthor()) throw Error('Author changed')
   const start = Date.now() - ops.length
   const entries: OutboxEntry[] = ops.map((draft, index) => ({
