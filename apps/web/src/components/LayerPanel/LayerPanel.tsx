@@ -528,8 +528,8 @@ export const LayerPanel = memo(function LayerPanel({
   /** Mints a layer above the active row and selects it — shared by the two
    *  buttons that create one, the `+` and a reference import, so they can't
    *  drift into placing layers by different rules. */
-  const addLayerAbove = useCallback((newId: string, name: string) => {
-    onOp({ type: 'layer_add', layerId: newId, name, ...placeAbove() })
+  const addLayerAbove = useCallback((newId: string, name: string, maskFor?: string) => {
+    onOp({ ...(maskFor && { maskFor }), type: 'layer_add', layerId: newId, name, ...placeAbove() })
     onChange(p => ({ ...p, activeId: newId, selectedIds: [] }))
   }, [placeAbove, onChange, onOp])
 
@@ -1013,7 +1013,7 @@ export const LayerPanel = memo(function LayerPanel({
       onPointerDownCapture={handlePanelPointerDownCapture}
       onClickCapture={handleSuppressedClick}
     >
-      {activeItem?.kind === 'layer' && activeId !== BACKGROUND_LAYER_ID && !selectedIds.length && (
+      {activeItem?.kind === 'layer' && activeId !== BACKGROUND_LAYER_ID && !selectedIds.length && !activeItem.maskFor && (
         <div className={styles.styleBar}>
           <OptionSelect label={t('layers.blend')} value={activeItem.blendMode ?? 'normal'}
             options={LAYER_BLEND_MODES.map(value => ({ value, label: t(`layers.blend.${value}`) }))}
@@ -1031,6 +1031,9 @@ export const LayerPanel = memo(function LayerPanel({
             α
           </button>
         </div>
+      )}
+      {activeItem?.kind === 'layer' && activeItem.maskFor && (
+        <div className={styles.styleBar}>{t('layers.maskHint')}</div>
       )}
       {opacityItem && (
         <div className={styles.opacityBar}>
@@ -1131,6 +1134,12 @@ export const LayerPanel = memo(function LayerPanel({
           <>
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
               <Icon name="add" />
+            </TooltipButton>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn}
+              disabled={activeItem?.kind !== 'layer' || !!activeItem.maskFor || !!activeItem.clipped || activeId === BACKGROUND_LAYER_ID}
+              onClick={() => addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + activeItem.name, activeId)}
+              title={t('layers.addMask')} aria-label={t('layers.addMask')}>
+              <Icon name="circle" />
             </TooltipButton>
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={offline && selectedIds.length > 0} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />

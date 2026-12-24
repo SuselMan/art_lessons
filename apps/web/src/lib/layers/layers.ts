@@ -326,10 +326,11 @@ export function collectDescendants(state: LayerState, id: string): string[] {
  *  level of folders; nesting just multiplies one more factor into the same
  *  chain and costs nothing extra. Real group compositing would mean a
  *  framebuffer per folder, and nothing here assumes it. */
-type OrderedLayer = Pick<RasterLayer, 'id' | 'opacity' | 'blendMode'> & { clipBase?: string }
+type OrderedLayer = Pick<RasterLayer, 'id' | 'opacity' | 'blendMode'> & { clipBase?: string; mask?: boolean }
 
 function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[] {
   const result: OrderedLayer[] = []
+  const masks = new Map<string, OrderedLayer[]>()
   const seen = new Set<string>()
   const walk = (ids: string[], inherited: number): void => {
     let base: string | undefined
@@ -339,6 +340,14 @@ function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[
       const item = state.items[id]
       if (!item) continue
       const visible = includeHidden || item.visible
+      if (!isFolder(item) && item.maskFor) {
+        if (visible) {
+          const group = masks.get(item.maskFor) ?? []
+          group.push({ id, opacity: inherited * item.opacity, clipBase: item.maskFor, mask: true })
+          masks.set(item.maskFor, group)
+        }
+        continue
+      }
       if (isFolder(item) || !item.clipped) base = visible && !isFolder(item) && id !== BACKGROUND_LAYER_ID ? id : undefined
       if (!visible) continue
       const opacity = inherited * item.opacity
@@ -351,7 +360,8 @@ function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[
     }
   }
   walk(state.rootOrder, 1)
-  return result
+  if (!masks.size) return result
+  return result.flatMap(item => item.clipBase ? [item] : [item, ...(masks.get(item.id) ?? [])])
 }
 
 export function computeCompositeOrder(state: LayerState): OrderedLayer[] {
@@ -554,7 +564,8 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
   switch (op.type) {
     case 'layer_add': {
       if (state.items[op.layerId]) return state
-      const layer: RasterLayer = { kind: 'layer', id: op.layerId, name: op.name, opacity: 1, visible: true, locked: false }
+      const layer: RasterLayer = { kind: 'layer', id: op.layerId, name: op.name, opacity: 1, visible: true, locked: false,
+        ...(typeof op.maskFor === 'string' && op.maskFor !== BACKGROUND_LAYER_ID && { maskFor: op.maskFor }) }
       // Through insertAt rather than a plain prepend so a placement lands in
       // the same container-and-clamp rules layer_move already answers to —
       // including the one that matters most here, the background's reserved
@@ -722,8 +733,12 @@ export function overlayLocalFields(derived: LayerState, current: LayerState): La
  *  from every folder's children. */
 export function removeItems(
   state: LayerState,
-  ids: ReadonlySet<string>,
+  removed: ReadonlySet<string>,
 ): Pick<LayerState, 'items' | 'rootOrder'> {
+  const ids = new Set(removed)
+  for (const item of Object.values(state.items)) {
+    if (item.kind === 'layer' && item.maskFor && removed.has(item.maskFor)) ids.add(item.id)
+  }
   const items: LayerState['items'] = {}
   for (const [id, item] of Object.entries(state.items)) {
     if (ids.has(id)) continue

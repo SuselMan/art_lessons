@@ -5,6 +5,8 @@ import type { PencilEngineAPI } from '../../engine'
 import type { RoomInfo } from '../../stores/slices/roomSlice'
 
 interface Plane {
+  ref?: number
+  maskFor?: number
   name: string
   visible: boolean
   opacity: number
@@ -44,7 +46,7 @@ export function boardFile(engine: PencilEngineAPI, state: LayerState, room: Room
       ctx.putImageData(planes.get(id)!, 0, 0)
       const image = canvas.toDataURL()
       if (image.length > 19 * 1024 * 1024 || image === 'data:,') throw Error('Layer too large')
-      return { ...common, image, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
+      return { ...common, image, ref: ids.indexOf(id), maskFor: item.maskFor ? ids.indexOf(item.maskFor) : undefined, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
     })
   }
   const doc: BoardFile = { format: 'grafetto-board-1', name: room.name, paper: room.paper,
@@ -64,6 +66,15 @@ export async function decodeBoard(doc: BoardFile) {
       ![x, y].every(n => Number.isFinite(n) && Math.abs(n) < 1e8) ||
       [doc.paperColor, doc.backgroundColor].some(c => c !== undefined && (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)))) throw Error('Invalid board')
   const ops: OperationDraft[] = []
+  const refs = new Map<number, string>()
+  function resolve(ref: number) {
+    if (!Number.isInteger(ref) || ref < 0 || ref >= 512) throw Error('Invalid layer reference')
+    if (!refs.has(ref)) refs.set(ref, nanoid())
+    return refs.get(ref)!
+  }
+  const seen = new Set<number>()
+  const targets = new Set<number>()
+  const bases = new Set<number>()
   let count = 0, rasters = 0
   async function stack(items: Plane[], depth: number, parentId?: string) {
     if (depth > 32 || !Array.isArray(items)) throw Error('Invalid stack')
@@ -72,7 +83,12 @@ export async function decodeBoard(doc: BoardFile) {
           typeof item.visible !== 'boolean' || !Number.isFinite(item.opacity) || item.opacity < 0 || item.opacity > 1 ||
           item.blendMode !== undefined && !LAYER_BLEND_MODES.includes(item.blendMode) ||
           [item.alphaLocked, item.clipped].some(v => v !== undefined && typeof v !== 'boolean')) throw Error('Invalid layer')
-      const layerId = nanoid()
+      const layerId = item.ref === undefined ? nanoid() : resolve(item.ref)
+      if (item.ref !== undefined) {
+        if (seen.has(item.ref) || item.children) throw Error('Invalid layer reference')
+        seen.add(item.ref)
+        if (item.maskFor === undefined) bases.add(item.ref)
+      }
       if (item.children !== undefined) {
         ops.push({ type: 'folder_add', layerId, parentId, name: item.name })
         await stack(item.children, depth + 1, layerId)
@@ -87,7 +103,9 @@ export async function decodeBoard(doc: BoardFile) {
         decoded.src = image
         await decoded.decode()
         if (decoded.naturalWidth !== width || decoded.naturalHeight !== height) throw Error('Image size mismatch')
-        ops.push({ type: 'layer_add', layerId, parentId, name: item.name },
+        const maskFor = item.maskFor === undefined ? undefined : resolve(item.maskFor)
+        if (item.maskFor !== undefined) targets.add(item.maskFor)
+        ops.push({ type: 'layer_add', maskFor, layerId, parentId, name: item.name },
           { type: 'image_import', layerId, image, width, height, ...(doc.infinite && { x, y }) })
         if (item.blendMode) ops.push({ type: 'layer_style', layerId, blendMode: item.blendMode })
         if (item.alphaLocked) ops.push({ type: 'layer_style', layerId, alphaLocked: true })
@@ -98,6 +116,7 @@ export async function decodeBoard(doc: BoardFile) {
     }
   }
   await stack(doc.layers, 0)
+  for (const target of targets) if (!bases.has(target)) throw Error('Missing mask base')
   if (!rasters) throw Error('Empty board')
   ops.push({ type: 'layer_delete', layerIds: [INITIAL_LAYER_ID], visibleSeq: 0 })
   if (doc.backgroundColor) ops.push({ type: 'layer_background_color', color: doc.backgroundColor })

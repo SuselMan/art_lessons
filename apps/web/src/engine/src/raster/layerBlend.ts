@@ -14,6 +14,11 @@ const FRAGMENT = `
   uniform bool u_atop;
   void main() {
     vec4 s = texture2D(u_source, v_uv);
+    if (u_mode == 4) {
+      // Unpainted pixels preserve the layer. Black conceals, white restores.
+      gl_FragColor = vec4(0., 0., 0., clamp(s.a - dot(s.rgb, vec3(.2126,.7152,.0722)), 0., 1.));
+      return;
+    }
     vec4 d = texture2D(u_back, v_uv);
     vec3 a = s.rgb / max(s.a, 1.0/255.0);
     vec3 b = d.rgb / max(d.a, 1.0/255.0);
@@ -54,11 +59,11 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
         gl.activeTexture(gl.TEXTURE1)
         gl.bindTexture(gl.TEXTURE_2D, back.texture)
         gl.uniform1i(u.u_back, 1)
-        gl.uniform1i(u.u_mode, LAYER_BLEND_MODES.indexOf(item.blendMode ?? 'normal'))
+        gl.uniform1i(u.u_mode, item.mask ? 4 : LAYER_BLEND_MODES.indexOf(item.blendMode ?? 'normal'))
         gl.uniform1i(u.u_atop, Number(atop))
         gl.activeTexture(gl.TEXTURE0)
         gl.enable(gl.BLEND)
-        gl.blendFunc(atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        gl.blendFunc(item.mask ? gl.ZERO : atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.drawArrays(gl.TRIANGLES, 0, 6)
         gl.disable(gl.BLEND)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)

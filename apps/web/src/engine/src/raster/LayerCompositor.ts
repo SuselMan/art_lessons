@@ -17,6 +17,7 @@ export interface CompositeItem {
   opacity: number
   blendMode?: LayerBlendMode
   clipBase?: string
+  mask?: boolean
 }
 
 /** One presentation field and clock shared by the tiles of a stamped wash. */

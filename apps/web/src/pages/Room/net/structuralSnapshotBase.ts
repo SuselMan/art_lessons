@@ -21,6 +21,7 @@ export function assertStructuralSnapshotBase(uploaded: LayerState, prefix: reado
         name: !implicit.has(id) || renamed.has(id) ? item.name : undefined,
         blendMode: item.kind === 'layer' ? item.blendMode ?? 'normal' : undefined,
         alphaLocked: item.kind === 'layer' && !!item.alphaLocked,
+        maskFor: item.kind === 'layer' ? item.maskFor : undefined,
         clipped: item.kind === 'layer' && !!item.clipped,
         opacity: item.opacity, visible: item.visible,
         locked: !!item.locked, ownerLocked: !!item.ownerLocked,

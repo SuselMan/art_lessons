@@ -253,7 +253,7 @@ function requiredTargets(op: Operation, folder?: string): string[] {
   const parent = 'parentId' in op && op.parentId && (!folder || op.parentId !== assignmentLayerId(folder, ''))
     ? [op.parentId] : []
   switch (op.type) {
-    case 'layer_add':
+    case 'layer_add': return op.maskFor ? [op.maskFor, ...parent] : parent
     case 'folder_add': return parent
     case 'layer_duplicate': return [op.sourceId, ...parent]
     case 'layer_merge': return [...op.sources.map(s => s.id), ...parent]

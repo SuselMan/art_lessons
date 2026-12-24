@@ -16,6 +16,7 @@ import type { OperationBase } from './operationBase.js'
  *  replay unchanged. */
 export type LayerAddOperation = OperationBase & {
   type: 'layer_add'
+  maskFor?: string
   layerId: string
   name: string
   parentId?: string | null // folder id, or null/absent for root
