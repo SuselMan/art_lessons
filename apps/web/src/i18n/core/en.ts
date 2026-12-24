@@ -566,7 +566,7 @@ export const en = {
   'room.menu': 'Menu',
   // Same exit as the wordmark, spelled out — the logo is only recognisable as
   // a way out once you've tried it.
-  'room.leave': 'Leave project',
+  'room.leave': 'Back to projects',
   'room.confirmUndo': 'Undo will remove a layer that has content from other participants. Continue?',
   'room.confirmRedo': 'Redo will remove a layer that has content from other participants. Continue?',
   'room.structuralHistoryExpired': 'There is not enough history to undo or redo safely. The layers were preserved.',

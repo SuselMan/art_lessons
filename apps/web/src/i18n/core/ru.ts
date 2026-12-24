@@ -489,7 +489,7 @@ export const ru: Dictionary = {
   'room.saveSession': 'Сохранить',
   'room.saveSessionTitle': 'Сохранить сессию в JSON',
   'room.menu': 'Меню',
-  'room.leave': 'Выйти из проекта',
+  'room.leave': 'К проектам',
   'room.confirmUndo': 'Отмена удалит слой, на котором есть работа других участников. Продолжить?',
   'room.confirmRedo': 'Возврат удалит слой, на котором есть работа других участников. Продолжить?',
   'room.structuralHistoryExpired': 'Недостаточно истории для безопасной отмены или повтора. Слои сохранены.',
