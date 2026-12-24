@@ -968,6 +968,13 @@ export const en = {
   'tool.field.gridCellHeight': 'Cell height',
   'tool.field.gridColor': 'Grid color',
   'tool.field.gridAutoSize': 'Auto',
+  'tool.field.selectionMode': 'Selection mode',
+  'tool.selection.replace': 'Replace',
+  'tool.selection.add': 'Add',
+  'tool.selection.subtract': 'Subtract',
+  'tool.selection.wand': 'Magic wand',
+  'tool.selection.visible': 'Sample visible layers',
+  'tool.selection.tooLarge': 'Unable to select this region. Try a smaller area or a different tolerance.',
   'tool.field.selectionShape': 'Shape',
   // Fill (#453). "Bleed under line" rather than "expand": what the number does
   // is push paint under the ink so no pale seam is left, and naming the effect

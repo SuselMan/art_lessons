@@ -1148,7 +1148,28 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
     },
   },
   selection: {
+    combine: {
+      nameKey: 'tool.field.selectionMode',
+      valueType: { kind: 'enumOptions', options: ['replace', 'add', 'subtract'] },
+      optionLabelKeys: { replace: 'tool.selection.replace', add: 'tool.selection.add', subtract: 'tool.selection.subtract' },
+      optionIcons: { replace: 'highlight_alt', add: 'add', subtract: 'horizontal_rule' },
+      uiControls: ['select'], quickAccess: true, default: 'replace',
+    },
+    wand: {
+      nameKey: 'tool.selection.wand', valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: true, default: false,
+    },
+    sampleVisible: {
+      nameKey: 'tool.selection.visible', valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: true, default: false, visibleWhen: v => !!v.wand,
+    },
+    tolerance: {
+      nameKey: 'tool.field.tolerance',
+      valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
+      uiControls: ['slider', 'input'], quickAccess: true, default: 0.05, visibleWhen: v => !!v.wand,
+    },
     shape: {
+      visibleWhen: v => !v.wand,
       nameKey: 'tool.field.selectionShape',
       valueType: { kind: 'enumOptions', options: SELECTION_SHAPES },
       optionLabelKeys: {

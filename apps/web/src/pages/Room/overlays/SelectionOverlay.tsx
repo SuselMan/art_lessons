@@ -1,5 +1,6 @@
 import type { SelectionShape } from '@grafetto/shared'
 
+import { outlines } from '../gestures/selectionBoolean'
 import { mapSelectionPoints } from '../gestures/selectionGesture'
 import styles from '../Room.module.css'
 
@@ -65,7 +66,7 @@ export function SelectionOverlay({
   // the outline then simply stays where it was for that frame, which is what
   // the canvas underneath does too (the engine refuses the same matrix).
   const shown = selection && matrix ? mapSelectionPoints(selection.points, matrix) : selection?.points
-  const committed = shown ? toPolygonPoints(shown) : null
+  const committed = shown ? outlines(shown).map(toPolygonPoints) : null
   const inProgress = pending && pending.length >= 4 ? toPolygonPoints(pending) : null
   const lastX = pending && pending.length >= 2 ? pending[pending.length - 2] : null
   const lastY = pending && pending.length >= 2 ? pending[pending.length - 1] : null
@@ -74,15 +75,15 @@ export function SelectionOverlay({
 
   return (
     <svg className={styles.selectionSvg}>
-      {committed && (
-        <>
-          <polygon points={committed} className={styles.selectionOutlineBack} strokeWidth={2 * scale} />
+      {committed?.map((loop, index) => (
+        <g key={index}>
+          <polygon points={loop} className={styles.selectionOutlineBack} strokeWidth={2 * scale} />
           <polygon
-            points={committed} className={styles.selectionOutlineFront}
+            points={loop} className={styles.selectionOutlineFront}
             strokeWidth={1.5 * scale} strokeDasharray={`${6 * scale} ${4 * scale}`}
           />
-        </>
-      )}
+        </g>
+      ))}
       {inProgress && (pendingClosed ? (
         <polygon
           points={inProgress} className={styles.selectionPending}

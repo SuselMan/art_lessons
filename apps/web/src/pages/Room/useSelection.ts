@@ -7,6 +7,9 @@ import { isLayerLocked } from '../../lib/layers/layers'
 import { readClipboard, writeClipboard } from '../../stores/clipboardStore'
 import { useRoomStore } from '../../stores/roomStore'
 import { clientToRoomPoint, viewCentreWorld } from './viewport/cameraMath'
+import { combine, wand } from './gestures/selectionBoolean'
+import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
+import { useT } from '../../i18n'
 import { ClickTracker } from './gestures/clickTracker'
 import { pastePlacement } from './editing/pastePlacement'
 import {
@@ -83,6 +86,8 @@ export function useSelection({
     return true
   }, [commitTransformSessionRef, pendingTransformCommitRef, transformSelectionAvailable])
 
+  const { alert: showAlert } = useConfirmDialog()
+  const t = useT()
   const setSelection = useRoomStore(s => s.setSelection)
   const setPendingSelection = useRoomStore(s => s.setPendingSelection)
   const setTool = useRoomStore(s => s.setTool)
@@ -110,7 +115,8 @@ export function useSelection({
     // A shape with no inside clears the selection rather than leaving an
     // invisible sliver behind — see selectionFromPoints on why a tap and a
     // twitch must both land here.
-    setSelection(selectionFromPoints(points))
+    const state = useRoomStore.getState()
+    setSelection(combine(state.selection, selectionFromPoints(points), state.toolSettings.selection.combine))
   }, [setPendingSelection, setSelection])
 
   const handleSelectionDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -127,6 +133,26 @@ export function useSelection({
     const vpNow = useRoomStore.getState().viewport
     const toPoint = (clientX: number, clientY: number) => clientToRoomPoint(clientX, clientY, rect, vpNow, config)
     const start = toPoint(e.clientX, e.clientY)
+    const state = useRoomStore.getState()
+    const settings = state.toolSettings.selection
+    if (settings.wand) {
+      const layer = paintTargetIdRef.current
+      const engine = engineRef.current
+      if (!engine || (!layer && !settings.sampleVisible)) return
+      setPendingSelection(null)
+      setSelectionCursor(null)
+      try {
+        const ids = settings.sampleVisible ? Object.keys(state.layerState.items).filter(id =>
+          id !== BACKGROUND_LAYER_ID && state.layerState.items[id].kind === 'layer') : [layer!]
+        const data = engine.readPlanes(ids)
+        const image = settings.sampleVisible ? data.merged : data.planes.get(layer!)!
+        const selected = wand(image, data.rect, start.x, start.y, Number(settings.tolerance))
+        setSelection(combine(state.selection, selected, settings.combine))
+      } catch {
+        void showAlert({ message: t('tool.selection.tooLarge') })
+      }
+      return
+    }
 
     // The point-by-point lasso is the one gesture that is not a drag: each
     // press places a vertex, and the selection closes when a press lands back
@@ -213,7 +239,7 @@ export function useSelection({
     overlay.addEventListener('pointermove', onMove)
     overlay.addEventListener('pointerup', onUp)
     overlay.addEventListener('pointercancel', onCancel)
-  }, [vpRef, config, handActive, selectionShapeKind, setPendingSelection, finishSelection])
+  }, [vpRef, config, handActive, selectionShapeKind, setPendingSelection, finishSelection, paintTargetIdRef, engineRef, setSelection, showAlert, t])
 
   // The other way to end a point-by-point lasso, and the one people reach for
   // first: a double-click anywhere, rather than having to hit the first vertex
@@ -225,7 +251,8 @@ export function useSelection({
     if (!open) return
     setPendingSelection(null)
     setSelectionCursor(null)
-    setSelection(closeAfterDoubleClick(open))
+    const state = useRoomStore.getState()
+    setSelection(combine(state.selection, closeAfterDoubleClick(open), state.toolSettings.selection.combine))
   }, [setPendingSelection, setSelection])
 
   // Rubber band for the open point-by-point lasso — the only gesture with
