@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { PrecisionSlider } from '../PrecisionSlider'
+import slider from './SoundTab.module.css'
 import { CalibrationWizard } from '../PressureCalibration/CalibrationWizard'
 import { PressureCurveEditor } from '../PressureCalibration/PressureCurveEditor'
 import { ResetDefaultsFooter } from '../Button'
@@ -36,6 +38,8 @@ interface StylusTabProps {
  *  account-wide settings screen is a different page with no canvas on it. */
 export function StylusTab({ onWideChange }: StylusTabProps) {
   const t = useT()
+  const strength = useSettingsStore(s => s.penStabilization)
+  const setStrength = useSettingsStore(s => s.setPenStabilization)
   const calibration = useSettingsStore(s => s.pressureCalibration)
   const setCalibration = useSettingsStore(s => s.setPressureCalibration)
   const [calibrating, setCalibrating] = useState(false)
@@ -89,6 +93,14 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
 
   return (
     <div className={styles.panel}>
+      <div className={slider.volume}>
+        <span className={slider.label}>{t('editorSettings.stabilization')}</span>
+        <div className={slider.volumeControl}>
+          <PrecisionSlider orientation="horizontal" value={strength} min={0} max={100} step={1}
+            onChange={setStrength} formatValue={v => v + '%'} title={t('editorSettings.stabilization')} />
+          <span className={slider.value}>{strength}%</span>
+        </div>
+      </div>
       <div className={styles.calibration}>
         <div className={styles.summary}>
           <h3 className={styles.title}>{t('pressure.rangeSection')}</h3>
@@ -110,7 +122,7 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
         <PressureCurveEditor points={calibration.points} onChange={setPoints} />
         <p className={styles.hint} title={t('pressure.curveEditHint')}>{t('pressure.curveEditShort')}</p>
       </div>
-      <ResetDefaultsFooter onClick={() => setCalibration(IDENTITY_PRESSURE_CALIBRATION)}>{t('common.resetDefaults')}</ResetDefaultsFooter>
+      <ResetDefaultsFooter onClick={() => { setStrength(0); setCalibration(IDENTITY_PRESSURE_CALIBRATION) }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
     </div>
   )
 }

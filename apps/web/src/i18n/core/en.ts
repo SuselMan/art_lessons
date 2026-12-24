@@ -542,6 +542,7 @@ export const en = {
   'room.psdLimits': 'Exports the current board without paper or background. Brush effects are baked into each layer.',
   'room.oraLimits': 'Exports the current board without paper or background. Brush effects are baked into each layer. Clipping and alpha lock are omitted.',
   'room.layerExportError': 'Could not save layers. Wait for painting to finish. Large boards or many layers may exceed the memory limit.',
+  'editorSettings.stabilization': 'Pen stabilization',
   'editorSettings.historyTaps': 'Two fingers to undo, three to redo',
   'room.saveBoard': 'Save board · .grafetto',
   'create.openProject': 'Open .grafetto or PSD',

@@ -1071,6 +1071,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
       // uncalibrated until the person touched it again. Read off the store, not
       // through a dependency: a calibration in this list would rebuild the WebGL
       // context every time the curve is dragged.
+      engine.setPenStabilization(useSettingsStore.getState().penStabilization)
       engine.setPressureMap(pressureMapOf(useSettingsStore.getState().pressureCalibration))
 
       // (#493) What happens around this person's own strokes, and the layer

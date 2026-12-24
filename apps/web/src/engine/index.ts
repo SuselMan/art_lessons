@@ -941,6 +941,7 @@ export interface PencilEngineAPI {
    *  lib/input/pressureCalibration.ts). Takes the calibration already compiled
    *  to a raw → corrected function — the model and its compiler are the app's,
    *  not the engine's (#650). Pass null to run the uncorrected path. */
+  setPenStabilization(strength: number): void
   setPressureMap(map: PressureMap | null): void
   /** Ruler tool (#89): sets (or clears, with null) the straight-edge guide
    *  that live pointer input snaps to before it ever reaches DabSystem —
@@ -4899,6 +4900,10 @@ export class PencilEngine implements PencilEngineAPI {
    *  the engine keeps no copy, because there is nothing downstream that should
    *  ever be able to ask what the calibration was: by then the number is
    *  already corrected. */
+  setPenStabilization(strength: number): void {
+    this._pointer.stabilization = strength
+  }
+
   setPressureMap(map: PressureMap | null): void {
     this._pointer.setPressureMap(map)
   }

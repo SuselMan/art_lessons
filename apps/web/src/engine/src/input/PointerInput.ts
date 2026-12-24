@@ -1,3 +1,4 @@
+import { PenStabilizer } from './PenStabilizer'
 import { KritaSpeedSmoother } from './KritaSpeedSmoother'
 
 /** (#650) An on-device diagnostic line — lib/observability/diagLog's shape.
@@ -146,6 +147,8 @@ type CursorObserver = (point: CursorObservation) => void
 export class PointerInput {
   private canvas: HTMLCanvasElement
   private _handlers: Partial<Record<PointerEventName, PointerHandler>>
+  stabilization = 0
+  private _stabilizer?: PenStabilizer
   private _predictHandler?: PredictHandler
   private _cursorObserver?: CursorObserver
   private _active: boolean
@@ -472,7 +475,10 @@ export class PointerInput {
     this._viewSpeed=-1
     this._kritaSpeed.start(e.clientX, e.clientY, e.timeStamp)
     this._lastClientX=e.clientX;this._lastClientY=e.clientY
-    this._emit('start', {...this._extract(e),dispatchTime})
+    const start = this._extract(e)
+    this._stabilizer = e.pointerType === 'pen' && this.stabilization > 0
+      ? new PenStabilizer(start, this.stabilization) : undefined
+    this._emit('start', { ...start, dispatchTime })
   }
 
   private _handleMove(e: PointerEvent): void {
@@ -516,7 +522,8 @@ export class PointerInput {
       if (ev.pointerId !== this._activePointerId) continue
       this._observeCursor(ev)
       if (ev.buttons === 0 && ev.pressure === 0) continue
-      this._emit('move', {...this._extract(ev),dispatchTime})
+      const sample = this._extract(ev)
+      this._emit('move', { ...(this._stabilizer?.move(sample) ?? sample), dispatchTime })
     }
     // A big time gap since the last real sample, or an implausibly large
     // jump in canvas-pixel coordinates, could independently produce a
@@ -541,7 +548,7 @@ export class PointerInput {
     // Prediction is opt-in and additive: only touched at all when a caller
     // registered onPredict() (see PencilEngineOptions.predictPointer), so
     // there is no cost here otherwise.
-    if (this._predictHandler) {
+    if (this._predictHandler && !this._stabilizer) {
       const predicted = e.getPredictedEvents?.() ?? []
       if (predicted.length) {
         const kritaSpeed = this._kritaSpeed.fork()
@@ -586,6 +593,9 @@ export class PointerInput {
       // report — whatever ink landed is the single touch-down dab.
       moves: this._moveCount, durationMs: Math.round(performance.now() - this._downAt),
     })
+    const endpoint = this._stabilizer?.endpoint()
+    this._stabilizer = undefined
+    if (endpoint && e.type !== 'pointercancel') this._emit('move', { ...endpoint, dispatchTime })
     this._active = false
     this._activePointerId = null
     this._activePointerType = null

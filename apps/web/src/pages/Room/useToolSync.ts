@@ -211,6 +211,10 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   // stylus and driver in front of this person, so it lives in settingsStore
   // (per browser) and applies to every tool at once. Re-pushed on change so the
   // settings panel's curve can be dragged and felt without leaving the room.
+  const stabilization = useSettingsStore(s => s.penStabilization)
+  useEffect(() => {
+    engineRef.current?.setPenStabilization(stabilization)
+  }, [stabilization, engineRef])
   const pressureCalibration = useSettingsStore(s => s.pressureCalibration)
   useEffect(() => {
     const engine = engineRef.current

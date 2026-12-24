@@ -247,6 +247,8 @@ export interface SettingsStore {
   /** 0..1, multiplied into every sound source's output gain. */
   soundVolume: number
   setSoundVolume: (volume: number) => void
+  penStabilization: number
+  setPenStabilization: (strength: number) => void
   historyTaps: boolean
   setHistoryTaps: (enabled: boolean) => void
   minimalUi: boolean
@@ -331,6 +333,12 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
     const clamped = clampSoundVolume(volume)
     localStorage.setItem(SOUND_VOLUME_STORAGE_KEY, String(clamped))
     set({ soundVolume: clamped })
+  },
+  penStabilization: typeof window === 'undefined' ? 0
+    : Math.max(0, Math.min(100, Number(localStorage.getItem('grafetto.penStabilization')) || 0)),
+  setPenStabilization: strength => {
+    localStorage.setItem('grafetto.penStabilization', String(strength))
+    set({ penStabilization: strength })
   },
   historyTaps: readStoredBoolean('grafetto.historyTaps', false),
   setHistoryTaps: enabled => {

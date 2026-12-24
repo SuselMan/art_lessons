@@ -83,6 +83,7 @@ export function GeneralTab() {
 
       <ResetDefaultsFooter onClick={() => {
         const settings = useSettingsStore.getState()
+        settings.setHistoryTaps(false)
         settings.setMinimalUi(true); settings.setMinimalUiTapMode('double')
         settings.setFloatingPanel('minimal'); settings.setHandedness('right')
       }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
