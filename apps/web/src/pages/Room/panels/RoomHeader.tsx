@@ -85,7 +85,7 @@ export function RoomHeader({
   useEffect(() => {
     if (roomContentReady) window.dispatchEvent(new Event('grafetto:editor'))
   }, [roomContentReady])
-  const { alert: showAlert } = useConfirmDialog()
+  const { alert: showAlert, confirm } = useConfirmDialog()
   const config = useRoomStore(s => s.room)
   const hotkeys = useSettingsStore(s => s.hotkeys)
   const annotationMode = useRoomStore(s => s.annotationMode)
@@ -186,27 +186,25 @@ export function RoomHeader({
     URL.revokeObjectURL(url)
   }, [config, engineRef])
 
-  // (#329) The transparent-PNG variant (#15) is gone along with its header
-  // button: a second export button for a rarely-wanted variant, sitting
-  // permanently in the panel #320 is trying to empty. `exportPNG` still takes
-  // the flag, so it can come back as an option inside a real export dialog if
-  // it's ever actually missed.
+  async function exportLayers(format: 'psd' | 'ora') {
+    if (!await confirm({ title: t('room.layersFile') + ' · ' + format.toUpperCase(),
+      message: t(format === 'ora' ? 'room.oraLimits' : 'room.psdLimits'), confirmLabel: t('room.export') })) return
+    try {
+      const { layerFile } = await import('../../../lib/layers/layerFile')
+      const engine = engineRef.current
+      if (!engine) return
+      const blob = await layerFile(engine, useRoomStore.getState().layerState, format)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = (config?.name ?? 'drawing') + '.' + format
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    } catch {
+      await showAlert({ message: t('room.layerExportError') })
+    }
+  }
 
-  /* #920: hidden until the editor has a way to open the downloaded log.
-  // #15: serializes the operation log as-is (same shape appendOperation/
-  // getOperations already deal in) so the exact same JSON could later be
-  // replayed back through appendOperation('remote') to restore the session.
-  const handleSaveSession = useCallback(() => {
-    const engine = engineRef.current
-    const ops = engine?.getOperations(); if (!ops) return
-    const blob = new Blob([JSON.stringify(ops, null, 2)], { type: 'application/json' })
-    const url  = URL.createObjectURL(blob)
-    const a    = document.createElement('a')
-    a.href = url; a.download = `${config?.name ?? 'drawing'}-session.json`; a.click()
-    URL.revokeObjectURL(url)
-  }, [config, engineRef])
-
-  */
 
   if (!config) return null
 
@@ -493,7 +491,10 @@ export function RoomHeader({
               title: offline ? t('room.offlineAction') : undefined,
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
-            // { label: t('room.saveSession'), icon: 'save', onClick: handleSaveSession, title: t('room.saveSessionTitle') },
+            ...(['psd', 'ora'] as const).map(format => ({
+              label: t('room.layersFile') + ' · ' + format.toUpperCase(), icon: 'download' as const,
+              disabled: !roomContentReady, onClick: () => { void exportLayers(format) },
+            })),
             // Keep the live canvas and voice session open while reading.
             { label: t('nav.help'), disabled: offline, icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
             { label: t('feedback.title'), disabled: offline, icon: 'info', onClick: () => openFeedback(connected) },

@@ -1149,6 +1149,7 @@ export interface PencilEngineAPI {
   // = 1 pixel) instead of whatever the camera happens to be looking at right
   // now. A bounded room exports its whole sheet (#470) — see
   // Exporter.exportPNG (src/export/Exporter.ts) for the full reasoning.
+  readPlanes(ids: string[]): ReturnType<Exporter['readPlanes']>
   exportPNG(transparent?: boolean): Promise<Blob | null>
   exportReviewImage(): Promise<import('./src/export/Exporter').ReviewExport | null>
   /** (#536) Dev-only single-term view of the watercolor composite. */
@@ -5612,6 +5613,13 @@ export class PencilEngine implements PencilEngineAPI {
    *  real paper grain. In practice this is a no-op wait almost always — the
    *  3 baked assets are small and prefetched from construction — but a
    *  slow/offline first load makes the gap real. */
+  readPlanes(ids: string[]) {
+    if (this._strokeLayerId || this._wcJoinedDeferred || this._wcJoinedDeferredError !== null ||
+        this._wcJoinedRecoveryLayers.size || this._wcAsyncFinish && this._wcAsyncError !== null) throw Error('Painting pending')
+    this._completeSettle()
+    return this._exporter.readPlanes(ids)
+  }
+
   async exportPNG(transparent = false): Promise<Blob | null> {
     await this._paper.ready()
     if (this._wcJoinedDeferred || this._wcJoinedDeferredError !== null || this._wcJoinedRecoveryLayers.size || this._wcJoinedTouchLease && this._strokeLayerId) return null

@@ -120,6 +120,34 @@ export class Exporter {
     this.gl.deleteProgram(this.downsampleProg)
   }
 
+  /** Read all planes in one frame, before yielding to incoming edits. */
+  readPlanes(ids: string[]) {
+    const order = ids.map(id => ({ id, opacity: 1 }))
+    const rect = this.ctx.infinite ? (this.allContentBounds(order) ?? this.viewRect()) : this.sheetRect()
+    const { width, height } = rect
+    if (width > MAX_EXPORT_DIMENSION_PX || height > MAX_EXPORT_DIMENSION_PX ||
+        width * height * (ids.length + 1) > 64 * 1024 * 1024) throw Error('Layer export too large')
+    const out = new AccumulationBuffer(this.gl, width, height)
+    const read = (layers: ReturnType<typeof this.ctx.compositeOrder>) => {
+      const result = this.buildContentComposite(rect, undefined, layers)
+      if (!result) throw Error('Missing layer composite')
+      try {
+        this.renderTransparentInto(result.buffer.texture, out.fbo, width, height)
+        const bytes = out.readPixels()
+        const image = new ImageData(width, height)
+        const stride = width * 4
+        for (let y = 0; y < height; y++) {
+          image.data.set(bytes.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride)
+        }
+        return image
+      } finally { result.buffer.destroy() }
+    }
+    try {
+      return { rect, merged: read(this.ctx.compositeOrder()),
+        planes: new Map(order.map(item => [item.id, read([item])])) }
+    } finally { out.destroy() }
+  }
+
   /** PencilEngineAPI.exportPNG, after the paper has loaded.
    *
    *  (#470) Both kinds of room render offscreen. A bounded room used to

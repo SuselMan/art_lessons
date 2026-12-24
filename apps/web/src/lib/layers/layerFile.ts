@@ -1,0 +1,70 @@
+import { BACKGROUND_LAYER_ID, type LayerState } from '@grafetto/shared'
+import type { Layer } from 'ag-psd'
+import type { PencilEngineAPI } from '../../engine'
+
+type Planes = ReturnType<PencilEngineAPI['readPlanes']>
+
+export function psdDocument(state: LayerState, { merged, planes }: Planes) {
+  function stack(ids: string[]): Layer[] {
+    return ids.filter(id => id !== BACKGROUND_LAYER_ID).reverse().map(id => {
+      const item = state.items[id]
+      const common = { name: item.name, opacity: item.opacity, hidden: !item.visible }
+      if (item.kind === 'folder') return { ...common, blendMode: 'pass through', children: stack(item.children) }
+      const imageData = planes.get(id)
+      if (!imageData) throw Error('Missing layer')
+      return { ...common, imageData, blendMode: item.blendMode ?? 'normal',
+        clipping: !!item.clipped, transparencyProtected: !!item.alphaLocked }
+    })
+  }
+  return { width: merged.width, height: merged.height, imageData: merged, children: stack(state.rootOrder) }
+}
+
+async function png(image: ImageData) {
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  canvas.getContext('2d')!.putImageData(image, 0, 0)
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve))
+  if (!blob) throw Error('PNG encoding failed')
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+export async function layerFile(engine: PencilEngineAPI, state: LayerState, format: 'psd' | 'ora') {
+  const ids = Object.values(state.items).filter(i => i.kind === 'layer' && i.id !== BACKGROUND_LAYER_ID).map(i => i.id)
+  const data = engine.readPlanes(ids)
+  const doc = psdDocument(state, data)
+  if (format === 'psd') {
+    const { writePsd } = await import('ag-psd')
+    return new Blob([writePsd(doc, { trimImageData: true })], { type: 'image/vnd.adobe.photoshop' })
+  }
+  const { strToU8, zipSync } = await import('fflate')
+  const files: Record<string, Uint8Array> = { mimetype: strToU8('image/openraster') }
+  const xml = document.implementation.createDocument(null, 'image')
+  const root = xml.documentElement
+  root.setAttribute('w', String(doc.width))
+  root.setAttribute('h', String(doc.height))
+  root.setAttribute('version', '0.0.3')
+  let number = 0
+  async function stack(parent: Element, layers: Layer[]) {
+    for (const layer of [...layers].reverse()) {
+      const node = xml.createElement(layer.children ? 'stack' : 'layer')
+      parent.appendChild(node)
+      node.setAttribute('name', layer.name ?? '')
+      node.setAttribute('visibility', layer.hidden ? 'hidden' : 'visible')
+      node.setAttribute('opacity', String(layer.opacity))
+      if (layer.children) {
+        node.setAttribute('isolation', 'auto')
+        await stack(node, layer.children)
+      } else {
+        const path = 'data/layer' + number++ + '.png'
+        node.setAttribute('src', path)
+        node.setAttribute('composite-op', 'svg:' + (layer.blendMode === 'normal' ? 'src-over' : layer.blendMode))
+        files[path] = await png(layer.imageData as ImageData)
+      }
+    }
+  }
+  await stack(root.appendChild(xml.createElement('stack')), doc.children)
+  files['stack.xml'] = strToU8(new XMLSerializer().serializeToString(xml))
+  files['mergedimage.png'] = await png(data.merged)
+  return new Blob([new Uint8Array(zipSync(files, { level: 0 }))], { type: 'image/openraster' })
+}
