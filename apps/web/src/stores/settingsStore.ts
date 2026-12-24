@@ -250,6 +250,8 @@ export interface SettingsStore {
   setSoundVolume: (volume: number) => void
   symmetry: Symmetry
   setSymmetry: (value: Symmetry) => void
+  holdShapes: boolean
+  setHoldShapes: (enabled: boolean) => void
   penStabilization: number
   setPenStabilization: (strength: number) => void
   historyTaps: boolean
@@ -339,6 +341,11 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
   },
   symmetry: { axis: 'off', percent: 50 },
   setSymmetry: symmetry => set({ symmetry }),
+  holdShapes: typeof window !== 'undefined' && localStorage.getItem('grafetto.holdShapes') === '1',
+  setHoldShapes: holdShapes => {
+    localStorage.setItem('grafetto.holdShapes', holdShapes ? '1' : '0')
+    set({ holdShapes })
+  },
   penStabilization: typeof window === 'undefined' ? 0
     : Math.max(0, Math.min(100, Number(localStorage.getItem('grafetto.penStabilization')) || 0)),
   setPenStabilization: strength => {

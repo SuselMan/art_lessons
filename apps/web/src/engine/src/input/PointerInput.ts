@@ -1,3 +1,4 @@
+import { HoldShape } from './holdShape'
 import { PenStabilizer } from './PenStabilizer'
 import { KritaSpeedSmoother } from './KritaSpeedSmoother'
 
@@ -147,6 +148,8 @@ type CursorObserver = (point: CursorObservation) => void
 export class PointerInput {
   private canvas: HTMLCanvasElement
   private _handlers: Partial<Record<PointerEventName, PointerHandler>>
+  holdShapes = false
+  private _held?: HoldShape
   stabilization = 0
   private _stabilizer?: PenStabilizer
   private _predictHandler?: PredictHandler
@@ -478,7 +481,10 @@ export class PointerInput {
     const start = this._extract(e)
     this._stabilizer = e.pointerType === 'pen' && this.stabilization > 0
       ? new PenStabilizer(start, this.stabilization) : undefined
-    this._emit('start', { ...start, dispatchTime })
+    if (this.holdShapes && e.pointerType === 'pen') {
+      this._held = new HoldShape()
+      this._held.push({ ...start, dispatchTime }, e)
+    } else this._emit('start', { ...start, dispatchTime })
   }
 
   private _handleMove(e: PointerEvent): void {
@@ -523,7 +529,15 @@ export class PointerInput {
       this._observeCursor(ev)
       if (ev.buttons === 0 && ev.pressure === 0) continue
       const sample = this._extract(ev)
-      this._emit('move', { ...(this._stabilizer?.move(sample) ?? sample), dispatchTime })
+      const input = { ...(this._stabilizer?.move(sample) ?? sample), dispatchTime }
+      if (this._held) {
+        this._held.push(input, ev)
+        if (this._held.full) {
+          const samples = this._held.finish(true)
+          this._held = undefined
+          samples.forEach((point,i) => this._emit(i ? 'move' : 'start', point))
+        }
+      } else this._emit('move', input)
     }
     // A big time gap since the last real sample, or an implausibly large
     // jump in canvas-pixel coordinates, could independently produce a
@@ -548,7 +562,7 @@ export class PointerInput {
     // Prediction is opt-in and additive: only touched at all when a caller
     // registered onPredict() (see PencilEngineOptions.predictPointer), so
     // there is no cost here otherwise.
-    if (this._predictHandler && !this._stabilizer) {
+    if (this._predictHandler && !this._held && !this._stabilizer) {
       const predicted = e.getPredictedEvents?.() ?? []
       if (predicted.length) {
         const kritaSpeed = this._kritaSpeed.fork()
@@ -595,7 +609,11 @@ export class PointerInput {
     })
     const endpoint = this._stabilizer?.endpoint()
     this._stabilizer = undefined
-    if (endpoint && e.type !== 'pointercancel') this._emit('move', { ...endpoint, dispatchTime })
+    if (this._held) {
+      const samples = this._held.finish(e.type === 'pointercancel')
+      this._held = undefined
+      samples.forEach((point,i) => this._emit(i ? 'move' : 'start', point))
+    } else if (endpoint && e.type !== 'pointercancel') this._emit('move', { ...endpoint, dispatchTime })
     this._active = false
     this._activePointerId = null
     this._activePointerType = null
@@ -603,6 +621,7 @@ export class PointerInput {
   }
 
   destroy(): void {
+    this._held?.destroy()
     const c = this.canvas
     c.removeEventListener('pointerdown',   this._down)
     c.removeEventListener('touchstart', this._canvasTouchStart)

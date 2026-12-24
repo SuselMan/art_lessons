@@ -1,3 +1,4 @@
+import { Switch } from '../Switch'
 import { useEffect, useRef, useState } from 'react'
 
 import { PrecisionSlider } from '../PrecisionSlider'
@@ -40,6 +41,8 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
   const t = useT()
   const symmetry = useSettingsStore(s => s.symmetry)
   const setSymmetry = useSettingsStore(s => s.setSymmetry)
+  const holdShapes = useSettingsStore(s => s.holdShapes)
+  const setHoldShapes = useSettingsStore(s => s.setHoldShapes)
   const strength = useSettingsStore(s => s.penStabilization)
   const setStrength = useSettingsStore(s => s.setPenStabilization)
   const calibration = useSettingsStore(s => s.pressureCalibration)
@@ -95,6 +98,7 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
 
   return (
     <div className={styles.panel}>
+      <Switch label={t('pen.holdShapes')} checked={holdShapes} onChange={setHoldShapes} />
       <div className={slider.volume}>
         <span className={slider.label}>{t('pen.symmetry')}</span>
         <OptionGroup variant="segmented" ariaLabel={t('pen.symmetry')} active={symmetry.axis}

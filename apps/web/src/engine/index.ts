@@ -943,7 +943,7 @@ export interface PencilEngineAPI {
    *  to a raw → corrected function — the model and its compiler are the app's,
    *  not the engine's (#650). Pass null to run the uncorrected path. */
   setSymmetry(value: Symmetry): void
-  setPenStabilization(strength: number): void
+  setPenStabilization(strength: number, holdShapes?: boolean): void
   setPressureMap(map: PressureMap | null): void
   /** Ruler tool (#89): sets (or clears, with null) the straight-edge guide
    *  that live pointer input snaps to before it ever reaches DabSystem —
@@ -4909,7 +4909,8 @@ export class PencilEngine implements PencilEngineAPI {
     this._symmetry = value
   }
 
-  setPenStabilization(strength: number): void {
+  setPenStabilization(strength: number, holdShapes?: boolean): void {
+    this._pointer.holdShapes = !!holdShapes
     this._pointer.stabilization = strength
   }
 

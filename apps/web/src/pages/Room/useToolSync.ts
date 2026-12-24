@@ -214,11 +214,12 @@ export function useToolSync({ engineRef, engineEpoch, canvasRef,activeColor }: T
   const symmetry = useSettingsStore(s => s.symmetry)
   useEffect(() => {
     engineRef.current?.setSymmetry(symmetry)
-  }, [symmetry, engineRef])
+  }, [symmetry, engineEpoch, engineRef])
+  const holdShapes = useSettingsStore(s => s.holdShapes)
   const stabilization = useSettingsStore(s => s.penStabilization)
   useEffect(() => {
-    engineRef.current?.setPenStabilization(stabilization)
-  }, [stabilization, engineRef])
+    engineRef.current?.setPenStabilization(stabilization, holdShapes && drawingTool === 'pencil')
+  }, [stabilization, holdShapes, drawingTool, engineEpoch, engineRef])
   const pressureCalibration = useSettingsStore(s => s.pressureCalibration)
   useEffect(() => {
     const engine = engineRef.current
