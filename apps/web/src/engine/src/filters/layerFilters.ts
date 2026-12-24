@@ -1,3 +1,4 @@
+import { rasterizeSelectionMask } from '../raster/selectionMask'
 /**
  * Layer filters (#574, ADR 014): the pixel math, and nothing else.
  *
@@ -65,6 +66,10 @@ function normalizeShift(s: ColorBalanceShift | undefined): ColorBalanceShift {
 export function normalizeLayerFilter(f: LayerFilter): LayerFilter {
   const L = LAYER_FILTER_LIMITS
   switch (f.kind) {
+    case 'liquify':
+      return { kind: f.kind, x: clampInt(f.x, -10000000, 10000000), y: clampInt(f.y, -10000000, 10000000),
+        dx: clampInt(f.dx, -128, 128), dy: clampInt(f.dy, -128, 128), radius: clampInt(f.radius, 4, 512),
+        selection: f.selection }
     case 'gaussian_blur':
       return { kind: 'gaussian_blur', radius: clampInt(f.radius, L.blurRadius.min, L.blurRadius.max) }
     case 'motion_blur':
@@ -102,6 +107,7 @@ const isZeroShift = (s: ColorBalanceShift): boolean => !s.cyanRed && !s.magentaG
  *  uses it to keep Apply from writing a no-op into the permanent log. */
 export function isIdentityFilter(f: LayerFilter): boolean {
   switch (f.kind) {
+    case 'liquify': return !f.dx && !f.dy
     case 'gaussian_blur':
     case 'motion_blur':
       return false
@@ -136,6 +142,7 @@ export function gaussianBoxes(sigma: number): [number, number, number] {
  *  have its layer split into tiles. */
 export function layerFilterReach(f: LayerFilter): number {
   switch (f.kind) {
+    case 'liquify': return Math.max(Math.abs(f.dx), Math.abs(f.dy)) + 1
     case 'gaussian_blur':
       return gaussianBoxes(f.radius).reduce((sum, w) => sum + (w - 1) / 2, 0)
     case 'motion_blur':
@@ -557,7 +564,7 @@ function colorBalance(px: Uint8Array, f: Extract<LayerFilter, { kind: 'color_bal
  *  can send a kind that did not exist when this one shipped; the engine
  *  skips such an operation rather than guessing what it meant. */
 export function isKnownLayerFilter(filter: { kind?: unknown } | null | undefined): filter is LayerFilter {
-  return typeof filter?.kind === 'string' && (LAYER_FILTER_KINDS as readonly string[]).includes(filter.kind)
+  return filter?.kind === 'liquify' || typeof filter?.kind === 'string' && (LAYER_FILTER_KINDS as readonly string[]).includes(filter.kind)
 }
 
 /** Where a buffer sits: the world coordinates of its top-left pixel, and
@@ -575,6 +582,7 @@ export function applyLayerFilter(
 ): Uint8Array {
   const f = normalizeLayerFilter(filter)
   switch (f.kind) {
+    case 'liquify': return liquify(px, w, h, f, placement)
     case 'gaussian_blur': return gaussianBlur(px, w, h, f.radius)
     case 'motion_blur':
       return motionBlur(px, w, h, f.angle, f.distance, placement.originX, placement.originY, placement.rowsUp)
@@ -582,4 +590,37 @@ export function applyLayerFilter(
     case 'curves': return curves(px, f)
     case 'color_balance': return colorBalance(px, f)
   }
+}
+
+// Inverse displacement in world coordinates. Interpolate premultiplied samples
+// so invisible RGB cannot tint a soft edge. Outside the disc bytes stay exact.
+function liquify(px: Uint8Array, w: number, h: number, f: Extract<LayerFilter, { kind: 'liquify' }>,
+  { originX, originY, rowsUp }: FilterPlacement) {
+  const out = px.slice()
+  const cx = f.x - originX, cy = f.y - originY, r = f.radius
+  if (cx + r < 0 || cy + r < 0 || cx - r >= w || cy - r >= h) return out
+  const mask = f.selection && rasterizeSelectionMask(f.selection, {
+    minX: originX, minY: originY, maxX: originX + w, maxY: originY + h,
+  }, w, h)
+  const offset = (x: number, y: number) => ((rowsUp ? h - 1 - y : y) * w + x) * 4
+  for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(h, cy + r); y++) {
+    for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(w, cx + r); x++) {
+      const t = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / (r * r)
+      if (t <= 0 || mask && !mask[y * w + x]) continue
+      const sx = x - f.dx * t * t, sy = y - f.dy * t * t
+      const ix = Math.floor(sx), iy = Math.floor(sy)
+      const u = sx - ix, v = sy - iy, dest = offset(x, y)
+      for (let c = 0; c < 4; c++) {
+        const sample = (a: number, b: number) => {
+          if (a < 0 || b < 0 || a >= w || b >= h) return 0
+          return mask && !mask[b * w + a] ? px[dest + c] : px[offset(a, b) + c]
+        }
+        const value = (1-v) * ((1-u)*sample(ix,iy) + u*sample(ix+1,iy)) +
+          v * ((1-u)*sample(ix,iy+1) + u*sample(ix+1,iy+1))
+        const weight = mask ? mask[y * w + x] / 255 : 1
+        out[dest + c] = Math.round(px[dest + c] * (1 - weight) + value * weight)
+      }
+    }
+  }
+  return out
 }

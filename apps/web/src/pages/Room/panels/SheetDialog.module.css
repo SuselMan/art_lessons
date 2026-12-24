@@ -29,3 +29,12 @@
   border-radius: var(--radius-sm);
 }
 .actions { display: flex; justify-content: flex-end; gap: var(--space-8); }
+.brush {
+  max-width: 100%;
+  max-height: 48vh;
+  justify-self: center;
+  background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.body input[type="range"] { width: 100%; accent-color: var(--color-accent); }

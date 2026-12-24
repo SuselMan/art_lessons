@@ -51,6 +51,7 @@ export type ColorBalanceShift = {
 }
 
 export type LayerFilter =
+  | { kind: 'liquify'; x: number; y: number; dx: number; dy: number; radius: number; selection?: import('./areaOperations.js').SelectionShape }
   | { kind: 'gaussian_blur'; radius: number }
   /** `angle` in whole degrees, 0 = horizontal, growing clockwise on screen
    *  (layer y points down). The smear is centred, so 0 and 180 are the same. */
