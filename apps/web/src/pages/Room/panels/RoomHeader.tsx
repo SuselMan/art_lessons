@@ -186,6 +186,36 @@ export function RoomHeader({
     URL.revokeObjectURL(url)
   }, [config, engineRef])
 
+  const [recording, setRecording] = useState(false)
+  async function recordDrawing(fps: number) {
+    const engine = engineRef.current
+    if (!engine || !config || recording) return
+    const ops = engine.getOperations()
+    if (!ops.length) return showAlert({ message: t('room.noHistory') })
+    const times = [ops[0], ops[ops.length - 1]].map(op => new Date(op.timestamp).toLocaleString())
+    if (!await confirm({ title: t('room.timelapse') + ' · ' + fps + ' fps',
+      message: t('room.timelineWarning') + ' ' + times.join(' – '), confirmLabel: t('room.export') })) return
+    if (engineRef.current !== engine) return
+    setRecording(true)
+    try {
+      const final = await engine.exportPNG()
+      if (!final || engineRef.current !== engine) throw Error('Drawing unavailable')
+      const { computeCompositeOrder } = await import('../../../lib/layers/layers')
+      const visible = new Set(computeCompositeOrder(useRoomStore.getState().layerState).map(l => l.id))
+      const { timelapse } = await import('../../../lib/layers/timelapse')
+      const blob = await timelapse(ops, config, visible, final, fps)
+      if (!blob.size) throw Error('No frames')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'drawing.webm'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+    } catch {
+      await showAlert({ message: t('room.videoError') })
+    } finally { setRecording(false) }
+  }
+
   async function exportLayers(format: 'psd' | 'ora' | 'grafetto') {
     if (format !== 'grafetto' && !await confirm({ title: t('room.layersFile') + ' · ' + format.toUpperCase(),
       message: t(format === 'ora' ? 'room.oraLimits' : 'room.psdLimits'), confirmLabel: t('room.export') })) return
@@ -494,6 +524,10 @@ export function RoomHeader({
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
             { label: t('room.saveBoard'), icon: 'download', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
+            ...(!config?.infinite ? [4, 12].map(fps => ({
+              label: t('room.timelapse') + ' · ' + fps + ' fps', icon: 'download' as const,
+              disabled: !roomContentReady || recording, onClick: () => { void recordDrawing(fps) },
+            })) : []),
             ...(['psd', 'ora'] as const).map(format => ({
               label: t('room.layersFile') + ' · ' + format.toUpperCase(), icon: 'download' as const,
               disabled: !roomContentReady, onClick: () => { void exportLayers(format) },
