@@ -54,6 +54,8 @@ export type ApiOk = { ok: true }
 export type ApiBinary = { readonly __binary: unique symbol }
 
 export interface Me {
+  bio?: string | null
+  avatar?: string | null
   userId: string
   email: string | null
   name: string | null
@@ -150,6 +152,8 @@ export interface ApiRoutes {
 
   // ── identity (authRoutes.ts, sessions.ts) ──────────────────────────────
   'GET /api/me': { response: Me }
+  'PATCH /api/me': { body: { name: string; bio: string; avatar?: string | null }; response: Me }
+  'GET /api/users/:id/avatar': { params: { id: string }; response: { avatar: string | null } }
   'GET /api/auth/session': { response: { signedIn: boolean } }
   'POST /api/auth/code/request': { body: { email: string; locale?: string }; response: RequestedLoginCode }
   'POST /api/auth/code/verify': { body: { email: string; code: string }; response: Me }

@@ -4,6 +4,7 @@ import { isLoggedIn, useAuth } from '../../lib/api/authState'
 import { logout } from '../../lib/api/api'
 import { useLocale, useT } from '../../i18n'
 import { Icon } from '../Icon'
+import { Avatar } from '../Avatar'
 import { Menu } from '../Menu'
 import styles from './AccountNav.module.css'
 
@@ -60,12 +61,13 @@ export function AccountNav() {
         triggerLabel={displayName}
         trigger={
           <>
-            <Icon name="account_circle" />
+            <Avatar userId={me.userId} name={displayName} src={me.avatar ?? null} />
             <span className={styles.identityName}>{displayName}</span>
             <Icon name="expand_more" />
           </>
         }
         actions={[
+          { label: t('nav.profile'), disabled: !online, onClick: () => navigate('/profile') },
           { label: t('nav.settings'), onClick: () => navigate('/settings') },
           { label: t('nav.logOut'), disabled: !online, onClick: () => { void handleLogout() } },
         ]}

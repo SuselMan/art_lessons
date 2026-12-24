@@ -488,3 +488,41 @@ describe('rate limits on /api/auth/* (#237)', () => {
     }
   })
 })
+
+describe('profile editing', () => {
+  async function patch(payload: object, email: string | null = 'mira@example.com') {
+    const app = await buildApp()
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'mira', email, name: 'Mira' })
+    mockPrisma.user.update.mockResolvedValue({ id: 'mira', email, name: 'May', bio: 'Art', avatar: null })
+    return app.inject({
+      method: 'PATCH', url: '/api/me', payload,
+      cookies: { [IDENTITY_COOKIE]: signIdentityToken('mira') },
+    })
+  }
+
+  it('only edits a signed-in account', async () => {
+    expect((await patch({ name: 'May', bio: '' }, null)).statusCode).toBe(403)
+    expect(mockPrisma.user.update).not.toHaveBeenCalled()
+  })
+
+  it('trims fields and changes only room names matching the previous default', async () => {
+    expect((await patch({ name: ' May ', bio: ' Art ', userId: 'other' })).statusCode).toBe(200)
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'mira' },
+      data: {
+        name: 'May', bio: 'Art', avatar: undefined,
+        participatedRooms: { updateMany: { where: { name: 'Mira' }, data: { name: 'May' } } },
+      },
+    }))
+  })
+
+  it.each([
+    { name: 'a'.repeat(65), bio: '' },
+    { name: 'May', bio: 'b'.repeat(501) },
+    { name: 'May', bio: '', avatar: 'https://example.com/image.jpg' },
+    { name: 'May', bio: '', avatar: 'data:image/png;base64,AAAA' },
+  ])('rejects invalid text and image inputs before writing', async payload => {
+    expect((await patch(payload)).statusCode).toBe(400)
+    expect(mockPrisma.user.update).not.toHaveBeenCalled()
+  })
+})

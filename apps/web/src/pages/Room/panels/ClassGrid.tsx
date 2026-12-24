@@ -148,7 +148,7 @@ export function ClassGrid({
                   onBlur={stopPrefetch}
                   onClick={() => onOpen(board.id)}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(board.id) } }}
-                  aria-label={board.name}
+                  aria-label={participant?.name ?? board.name}
                 >
                   <div className={styles.picture}>
                     {thumbnail ? (
@@ -171,7 +171,7 @@ export function ClassGrid({
                     <Avatar name={participant?.name ?? board.name} userId={board.ownerId} />
                     <div className={styles.identity}>
                       <div className={styles.meta}>
-                        <span className={styles.name} title={board.name}>{board.name}</span>
+                        <span className={styles.name} title={participant?.name ?? board.name}>{participant?.name ?? board.name}</span>
                         <span className={clsx(styles.location, locationId === assignment.id && present && styles.locationHere)} title={location}>
                           {location}
                         </span>

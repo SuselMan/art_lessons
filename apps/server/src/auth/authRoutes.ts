@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 
+import sharp from 'sharp'
+
 import { apiRoute } from '../http/apiRoute.js'
 import { asString } from '../http/input.js'
 import { prisma } from '../db/prisma.js'
@@ -62,14 +64,80 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     return { signedIn: user != null && user.email !== null }
   })
 
+  // Decode and re-encode even images already cropped by our own client.
+  // Never serve arbitrary uploads, external URLs or embedded metadata.
+  apiRoute(app, 'PATCH /api/me', {
+    bodyLimit: 512 * 1024, config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
+    const { name, bio, avatar } = request.body ?? {}
+    if (typeof name !== 'string' || name.length > 64 || /[\r\n]/.test(name) || name.includes('\0')
+      || typeof bio !== 'string' || bio.length > 500 || bio.includes('\0')) {
+      return reply.code(400).send({ error: 'invalid_profile' })
+    }
+    const where = { id: request.userId }
+    const account = await prisma.user.findUnique({ where, select: { email: true, name: true } })
+    if (!account?.email) return reply.code(403).send({ error: 'login_required' })
+
+    let photo: string | null | undefined
+    if (avatar === null) photo = null
+    else if (avatar !== undefined) {
+      const match = typeof avatar === 'string' && /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(avatar)
+      if (!match) return reply.code(400).send({ error: 'invalid_avatar' })
+      try {
+        const image = sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 1024 * 1024 })
+        const { format } = await image.metadata()
+        if (!['jpeg', 'png', 'webp'].includes(format)) return reply.code(400).send({ error: 'invalid_avatar' })
+        const bytes = await image.rotate().resize(192, 192).webp({ quality: 85 }).toBuffer()
+        photo = 'data:image/webp;base64,' + bytes.toString('base64')
+      } catch {
+        return reply.code(400).send({ error: 'invalid_avatar' })
+      }
+    }
+    // Carry a changed default into existing rooms, preserving room-specific aliases.
+    const previous = account.name || account.email.split('@')[0]
+    const next = name.trim() || account.email.split('@')[0]
+    const user = await prisma.user.update({
+      where,
+      data: {
+        name: name.trim() || null, bio: bio.trim() || null, avatar: photo,
+        ...(previous !== next && {
+          participatedRooms: { updateMany: { where: { name: previous }, data: { name: next } } },
+        }),
+      },
+      select: { id: true, email: true, name: true, bio: true, avatar: true },
+    })
+    return { userId: user.id, email: user.email, name: user.name, bio: user.bio, avatar: user.avatar }
+  })
+
+  apiRoute(app, 'GET /api/users/:id/avatar', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const viewer = request.userId
+    const id = request.params.id
+    const user = await prisma.user.findUnique({
+      where: {
+        id,
+        ...(id !== viewer && {
+          OR: [
+            { participatedRooms: { some: { room: { OR: [
+              { ownerId: viewer }, { participants: { some: { userId: viewer } } },
+            ] } } } },
+            { ownedRooms: { some: { participants: { some: { userId: viewer } } } } },
+          ],
+        }),
+      },
+      select: { avatar: true },
+    })
+    return { avatar: user?.avatar ?? null }
+  })
+
   // Unthrottled on purpose: a plain read, and every page load makes exactly
   // one of them (main.tsx) — a limit here would fire on people, not attackers.
   apiRoute(app, 'GET /api/me', async (request) => {
     const user = await prisma.user.findUnique({
       where: { id: request.userId },
-      select: { id: true, email: true, name: true },
+      select: { id: true, email: true, name: true, bio: true, avatar: true },
     })
-    return { userId: request.userId, email: user?.email ?? null, name: user?.name ?? null }
+    return { userId: request.userId, email: user?.email ?? null, name: user?.name ?? null, bio: user?.bio ?? null, avatar: user?.avatar ?? null }
   })
 
   apiRoute(app, 'POST /api/auth/code/request', {

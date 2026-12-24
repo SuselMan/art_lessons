@@ -318,6 +318,8 @@ links:
       - { dir: '→', name: 'POST /api/feedback', type: 'FeedbackInput → id' }
       - { dir: '→', name: 'POST /api/growth', type: 'ok' }
       - { dir: '→', name: 'GET /api/me', type: 'Me' }
+      - { dir: '→', name: 'PATCH /api/me', type: 'Me', note: 'изменить свой профиль' }
+      - { dir: '→', name: 'GET /api/users/:id/avatar', type: 'avatar', note: 'фото участника общей комнаты' }
       - { dir: '→', name: 'GET /api/brush-gallery', type: 'BrushGalleryPage', note: 'поиск и страницы публичной/личной библиотеки' }
       - { dir: '→', name: 'POST /api/brush-gallery/resolve', type: 'BrushLibrary', note: 'только выбранные доступные описания' }
       - { dir: '→', name: 'PATCH /api/brush-gallery/favorites', type: 'ok', note: 'личное избранное' }

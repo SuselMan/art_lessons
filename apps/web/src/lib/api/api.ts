@@ -128,6 +128,14 @@ export async function api<K extends ApiRouteKey>(key: K, ...[args]: ArgList<K>):
   return parsed as ApiResult<K>
 }
 
+export function saveProfile(body: RouteBody<'PATCH /api/me'>) {
+  return api('PATCH /api/me', { body })
+}
+
+export function fetchAvatar(id: string) {
+  return api('GET /api/users/:id/avatar', { params: { id } })
+}
+
 /** Warms up the identity cookie (#41) on first load — mints a guest User
  *  server-side if this browser has never visited before. Must resolve
  *  before the Room page opens its Socket.IO connection: a socket handshake
