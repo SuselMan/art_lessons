@@ -326,9 +326,23 @@ test('two offline layers survive restart and an interrupted reconnect without du
   await expect.poll(() => pending(restored)).toHaveLength(4)
   const ids = (await pending(restored) as { op: { id: string } }[]).map(e => e.op.id).sort()
   const after = await ink(restored)
+  // Send the frame to the actual server, then lose the acknowledgement.
+  // Merely polling the queue can let every operation finish before going offline.
+  await restored.evaluate(() => {
+    const original = WebSocket.prototype.send
+    WebSocket.prototype.send = function (data) {
+      original.call(this, data)
+      if (typeof data !== 'string' || !data.includes('["operation",')) return
+      WebSocket.prototype.send = original
+      this.addEventListener('message', e => e.stopImmediatePropagation(), true)
+      this.close()
+      document.documentElement.dataset.interruptedUpload = 'yes'
+    }
+  })
   await context.setOffline(false)
-  await expect.poll(() => pending(restored), { timeout: 50000 }).not.toHaveLength(4)
+  await restored.waitForFunction(() => document.documentElement.dataset.interruptedUpload === 'yes', null, { timeout: 50000 })
   await context.setOffline(true)
+  expect((await pending(restored)).length).toBeGreaterThan(0)
   await context.setOffline(false)
   await expect.poll(() => pending(restored), { timeout: 50000 }).toHaveLength(0)
   const response = await context.request.get('/api/rooms/' + id + '/operations?beforeSeq=10&limit=10')
