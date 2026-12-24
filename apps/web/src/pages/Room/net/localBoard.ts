@@ -135,6 +135,26 @@ export function cacheOperations(id: string, author: string, ops: Operation[]) {
 }
 
 const queue = createIndexedDbOutboxStorage(evictOldest)
+export async function importBoardFile(file: File, author: string) {
+  if (file.size > 128 * 1024 * 1024 || author !== localAuthor()) throw Error('Cannot open board')
+  const { decodeBoard } = await import('../../../lib/layers/boardFile')
+  const { room, ops } = await decodeBoard(JSON.parse(await file.text()))
+  if (author !== localAuthor()) throw Error('Author changed')
+  const start = Date.now() - ops.length
+  const entries: OutboxEntry[] = ops.map((draft, index) => ({
+    roomId: room.id, attempts: 0, nextRetryAt: 0,
+    op: { ...draft, id: crypto.randomUUID(), userId: author, timestamp: start + index },
+  }))
+  await queue.putMany(entries)
+  try {
+    await saveDraft({ room, accessMode: 'invite_only' }, author)
+  } catch (error) {
+    await queue.replace(entries, [])
+    throw error
+  }
+  return room.id
+}
+
 const baseSeq = (b: Board) => b.snapshotReady ? b.snapshotSeq ?? 0 : 0
 const suffix = (b: Board) => IDBKeyRange.bound([b.author, b.id, baseSeq(b) + 1], [b.author, b.id, Number.MAX_SAFE_INTEGER])
 

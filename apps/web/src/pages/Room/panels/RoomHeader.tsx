@@ -186,14 +186,16 @@ export function RoomHeader({
     URL.revokeObjectURL(url)
   }, [config, engineRef])
 
-  async function exportLayers(format: 'psd' | 'ora') {
-    if (!await confirm({ title: t('room.layersFile') + ' · ' + format.toUpperCase(),
+  async function exportLayers(format: 'psd' | 'ora' | 'grafetto') {
+    if (format !== 'grafetto' && !await confirm({ title: t('room.layersFile') + ' · ' + format.toUpperCase(),
       message: t(format === 'ora' ? 'room.oraLimits' : 'room.psdLimits'), confirmLabel: t('room.export') })) return
     try {
       const { layerFile } = await import('../../../lib/layers/layerFile')
       const engine = engineRef.current
-      if (!engine) return
-      const blob = await layerFile(engine, useRoomStore.getState().layerState, format)
+      if (!engine || !config) return
+      const { boardFile } = await import('../../../lib/layers/boardFile')
+      const state = useRoomStore.getState().layerState
+      const blob = format === 'grafetto' ? boardFile(engine, state, config) : await layerFile(engine, state, format)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -491,6 +493,7 @@ export function RoomHeader({
               title: offline ? t('room.offlineAction') : undefined,
             },
             { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
+            { label: t('room.saveBoard'), icon: 'download', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
             ...(['psd', 'ora'] as const).map(format => ({
               label: t('room.layersFile') + ' · ' + format.toUpperCase(), icon: 'download' as const,
               disabled: !roomContentReady, onClick: () => { void exportLayers(format) },

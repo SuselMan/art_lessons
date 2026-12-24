@@ -1,7 +1,7 @@
 import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useAuth } from '../../lib/api/authState'
 import { localAuthor } from '../../lib/browser/localAuthor'
-import { localBoards, saveDraft } from '../Room/net/localBoard'
+import { importBoardFile, localBoards, saveDraft } from '../Room/net/localBoard'
 import type { CreatorNavState } from '../Room/net/joinFlow'
 import { LegalFooter } from '../../components/LegalFooter'
 import { Button } from '../../components/Button'
@@ -266,6 +266,20 @@ export function CreateRoom() {
     rememberPaperColor(authorId, paperColor ? resolvedPaperColorHex : null)
     // A stale history entry must never recreate a draft as a different user.
     navigate(path, draft ? undefined : { state })
+  }
+
+  const projectInput = useRef<HTMLInputElement>(null)
+  async function openProject(file: File) {
+    setEntering(true)
+    setError(null)
+    try {
+      if (!authorId) throw Error('Missing local profile')
+      const id = await importBoardFile(file, authorId)
+      navigate('/room/' + id)
+    } catch {
+      setError(t('create.projectError'))
+      setEntering(false)
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -593,6 +607,15 @@ export function CreateRoom() {
 
         <Button type="submit" className={styles.submit} disabled={entering}>
           {t(entering ? 'create.submitting' : 'create.submit')}
+        </Button>
+        <input hidden ref={projectInput} type="file" accept=".grafetto" aria-label={t('create.openProject')}
+          onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void openProject(file)
+          }} />
+        <Button type="button" variant="secondary" disabled={entering} onClick={() => projectInput.current?.click()}>
+          {t('create.openProject')}
         </Button>
       </form>
       <LegalFooter />
