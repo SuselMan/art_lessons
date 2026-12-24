@@ -59,10 +59,10 @@ export function AvatarCrop({ file, onApply, onCancel, onError }: Props) {
     try { draw(preview.current, image, crop) } catch { onError() }
   }, [image, crop, onError])
 
-  function adjust(from: Point, to: Point, ratio = 1) {
+  function adjust(from: Point, to: Point, zoomChange: { ratio: number } | { value: number } = { ratio: 1 }) {
     if (!image) return
     setCrop(old => {
-      const zoom = clamp(old.zoom * ratio, 100, maxZoom)
+      const zoom = clamp('value' in zoomChange ? zoomChange.value : old.zoom * zoomChange.ratio, 100, maxZoom)
       const unit = Math.min(image.width, image.height) * 100
       const side = unit / zoom
       // Keep the source pixel under the gesture midpoint, stopping at the image edges.
@@ -106,7 +106,7 @@ export function AvatarCrop({ file, onApply, onCancel, onError }: Props) {
                 const before = gesture(points)
                 points.set(e.pointerId, point(e))
                 const after = gesture(points)
-                adjust(before, after, before.span && after.span ? after.span / before.span : 1)
+                adjust(before, after, { ratio: before.span && after.span ? after.span / before.span : 1 })
               }}
               onLostPointerCapture={e => { pointers.current.delete(e.pointerId) }}
               onKeyDown={e => {
@@ -119,9 +119,9 @@ export function AvatarCrop({ file, onApply, onCancel, onError }: Props) {
           </div>
           <p className={styles.move}>{t('profile.move')}</p>
           <div className={styles.zoom}>
-            <PrecisionSlider orientation="horizontal" title={t('profile.zoom')} min={100} max={maxZoom}
+            <PrecisionSlider direct orientation="horizontal" title={t('profile.zoom')} min={100} max={maxZoom}
               value={Math.round(crop.zoom)} formatValue={v => v + '%'}
-              onChange={zoom => adjust(center, center, zoom / crop.zoom)} />
+              onChange={value => adjust(center, center, { value })} />
             <span>{Math.round(crop.zoom)}%</span>
           </div>
         </>}

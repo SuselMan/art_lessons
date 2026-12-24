@@ -10,6 +10,8 @@ interface PrecisionSliderProps {
   min: number
   max: number
   step?: number
+  /** Absolute click or drag on the rail, for controls outside the drawing tools. */
+  direct?: boolean
   /** 'vertical' (default): drag up increases — matches the toolbar's narrow
    *  quick-access column. 'horizontal': drag right increases — matches the
    *  wider "Tool settings" panel rows. */
@@ -32,7 +34,7 @@ interface PrecisionSliderProps {
 }
 
 export function PrecisionSlider({
-  value, min, max, step = 1, orientation = 'vertical', scale = linearScale,
+  value, min, max, step = 1, direct = false, orientation = 'vertical', scale = linearScale,
   trackSize, onChange, formatValue, title, className,
 }: PrecisionSliderProps) {
   // `position` is the unrounded normalized (0..1) running total the drag
@@ -51,7 +53,28 @@ export function PrecisionSlider({
     setBubble({ x: clientX, y: clientY, text: formatValue ? formatValue(v) : String(v) })
   }, [formatValue])
 
-  // No tap-to-position jump (deliberately removed — see #105 follow-up, and
+  const railRef = useRef<HTMLDivElement>(null)
+  const directPointer = useRef<number | null>(null)
+  function seek(e: React.PointerEvent<HTMLDivElement>) {
+    if (directPointer.current !== e.pointerId) return
+    const rail = railRef.current?.getBoundingClientRect()
+    if (!rail) return
+    const position = orientation === 'horizontal'
+      ? (e.clientX - rail.left) / rail.width
+      : (rail.bottom - e.clientY) / rail.height
+    if (Number.isFinite(position)) {
+      onChange(roundToStep(scale.fromPosition(clamp(position, 0, 1), min, max), step, min, max))
+    }
+  }
+
+  function startSeek(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || directPointer.current !== null) return
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { return }
+    directPointer.current = e.pointerId
+    seek(e)
+  }
+
+  // Drawing tools: no tap-to-position jump (deliberately removed — see #105 follow-up, and
   // reaffirmed as a hard constraint on #390's new mechanic): a bare touch-down
   // with no real movement must never change the value, so a stray palm/hand
   // brush against the toolbar while drawing (reported on real hardware —
@@ -147,10 +170,14 @@ export function PrecisionSlider({
       aria-label={title}
       aria-valuetext={formatValue ? formatValue(value) : undefined}
       title={title}
-      onPointerDown={onPointerDown}
+      onPointerDown={direct ? startSeek : onPointerDown}
+      onPointerMove={direct ? seek : undefined}
+      onLostPointerCapture={direct ? e => {
+        if (directPointer.current === e.pointerId) directPointer.current = null
+      } : undefined}
       onKeyDown={onKeyDown}
     >
-      <div className={styles.rail}>
+      <div ref={railRef} className={styles.rail}>
         <div
           className={styles.fill}
           style={orientation === 'vertical'
