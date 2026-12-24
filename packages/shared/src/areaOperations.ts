@@ -173,6 +173,7 @@ export type FillSourceMode = (typeof FILL_SOURCES)[number]
  *  so a layer snapshot can stand in for it (`COVERABLE_OP_TYPES`). */
 export type AreaFillOperation = OperationBase & {
   type: 'area_fill'
+  alphaLocked?: boolean
   layerId: string
   image: string
   x: number

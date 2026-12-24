@@ -922,6 +922,7 @@ export const ru: Dictionary = {
   'layers.blend.multiply': 'Умножение',
   'layers.blend.screen': 'Экран',
   'layers.blend.overlay': 'Перекрытие',
+  'layers.alphaLock': 'Блокировка прозрачности',
   'layers.clip': 'Обтравка',
   'layers.opacity': 'α',
   'layers.addLayer': 'Добавить слой',

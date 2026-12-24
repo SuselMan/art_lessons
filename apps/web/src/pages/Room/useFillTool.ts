@@ -57,6 +57,8 @@ export function useFillTool({
     // `dispatchOp` will throw away would look like the tool hanging on a
     // locked layer rather than declining.
     if (paintTargetLockedRef.current) return
+    const layer = useRoomStore.getState().layerState.items[layerId]
+    const alphaLocked = layer?.kind === 'layer' && layer.alphaLocked
 
     const rect = el.getBoundingClientRect()
     // Layer space, not screen space — #143's rule for everything that reaches
@@ -92,6 +94,7 @@ export function useFillTool({
       if (!filled) return
       dispatchOp({
         type: 'area_fill',
+        ...(alphaLocked && { alphaLocked: true }),
         layerId,
         image: filled.image,
         x: filled.x,

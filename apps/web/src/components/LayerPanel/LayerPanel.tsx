@@ -1025,6 +1025,11 @@ export const LayerPanel = memo(function LayerPanel({
             onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
             {t('layers.clip')}
           </button>
+          <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
+            aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}
+            onClick={() => onOp({ type: 'layer_style', layerId: activeId, alphaLocked: !activeItem.alphaLocked })}>
+            α
+          </button>
         </div>
       )}
       {opacityItem && (

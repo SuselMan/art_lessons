@@ -7,6 +7,7 @@ export type LayerBlendMode = typeof LAYER_BLEND_MODES[number]
 export interface RasterLayer {
   blendMode?: LayerBlendMode
   clipped?: boolean
+  alphaLocked?: boolean
   kind: 'layer'
   id: string
   name: string

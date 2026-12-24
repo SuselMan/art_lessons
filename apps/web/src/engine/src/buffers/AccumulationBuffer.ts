@@ -269,13 +269,15 @@ export class AccumulationBuffer {
     this._mipSampling = wanted
   }
 
-  beginDraw(): void {
+  beginDraw(alphaLocked = false): void {
     this._invalidateMips()
     const { gl, width, height } = this
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._fbo)
     gl.viewport(0, 0, width, height)
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    // Source atop keeps destination coverage, including antialiased edges.
+    if (alphaLocked) gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   }
 
   beginErase(): void {

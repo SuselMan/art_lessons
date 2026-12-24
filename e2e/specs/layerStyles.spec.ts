@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { activeLayerId, createRoom, joinRoom, waitForRoomReady } from '../support/room'
+import { activeLayerId, createRoom, drawStroke, joinRoom, waitForRoomReady } from '../support/room'
 
 test('layer appearance survives undo, peer join and reload', async ({ page, browser }) => {
   test.setTimeout(180_000)
@@ -33,4 +33,41 @@ test('layer appearance survives undo, peer join and reload', async ({ page, brow
     await waitForRoomReady(page)
     await expect.poll(() => appearance(page)).toEqual(['screen', true])
   } finally { await peer.close() }
+})
+
+test('alpha lock preserves the PNG silhouette through replay', async ({ page }) => {
+  test.setTimeout(240_000)
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const coverage = () => page.evaluate(async () => {
+    const blob = await window.__engine!.exportPNG(true)
+    const image = await createImageBitmap(blob!)
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data
+    image.close()
+    let alpha = 0, partial = 0
+    for (let i = 3; i < pixels.length; i += 4) {
+      alpha += pixels[i]
+      if (pixels[i] && pixels[i] < 255) partial++
+    }
+    return { alpha, partial }
+  })
+  await drawStroke(page, [[350, 300], [580, 300]])
+  const before = await coverage()
+  expect(before.partial).toBeGreaterThan(0)
+  const lock = page.getByRole('button', { name: 'Alpha lock', exact: true })
+  await lock.click()
+  await expect(lock).toHaveAttribute('aria-pressed', 'true')
+  await drawStroke(page, [[450, 180], [450, 430]])
+  await expect.poll(() => page.evaluate(() => window.__engine!.getOperations()
+    .some(op => op.type === 'stroke' && op.alphaLocked))).toBe(true)
+  expect(await coverage()).toEqual(before)
+  await lock.click()
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect(lock).toHaveAttribute('aria-pressed', 'false')
+  expect(await coverage()).toEqual(before)
+  await drawStroke(page, [[450, 180], [450, 430]])
+  expect((await coverage()).alpha).toBeGreaterThan(before.alpha)
 })

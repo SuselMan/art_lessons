@@ -202,7 +202,7 @@ export class StampPainter {
    *  is painted at a fixed origin. */
   paint(
     target: ILayerBuffer | AccumulationBuffer, dabs: Dab[], tool: ToolType, presetName: string,
-    color: [number, number, number],
+    color: [number, number, number], alphaLocked = false,
   ): void {
     const erasing = tool === 'eraser'
     // DAB_FRAG's own u_inkMode (see its doc comment there for the full value
@@ -261,7 +261,7 @@ export class StampPainter {
       if (!tileDabs.length) continue
 
       if (erasing) buffer.beginErase()
-      else buffer.beginDraw()
+      else buffer.beginDraw(alphaLocked)
 
       // #123: batch every dab in this call into one instanced draw call when
       // the extension is available (effectively always, in practice) — see

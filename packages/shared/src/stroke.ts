@@ -63,6 +63,7 @@ export type Dab = {
 
 export type StrokeOperation = OperationBase & {
   type: 'stroke'
+  alphaLocked?: boolean
   /** Experimental: server must reject until generator replay is integrated. */
   generatorInput264?: GeneratorInputOperations264
   /** Explicit two-source context, shared by all chunks/layers of one gesture. */

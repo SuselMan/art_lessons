@@ -1074,6 +1074,7 @@ export const en = {
   'layers.blend.multiply': 'Multiply',
   'layers.blend.screen': 'Screen',
   'layers.blend.overlay': 'Overlay',
+  'layers.alphaLock': 'Alpha lock',
   'layers.clip': 'Clip',
   'layers.opacity': 'α',
   'layers.addLayer': 'Add layer',

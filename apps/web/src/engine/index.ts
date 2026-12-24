@@ -649,7 +649,7 @@ export interface PencilEngineAPI {
   // to be settled before any of it ships as a constant.
   setSmudgeGrain(patch: Partial<SmudgeGrainConfig>): void
   getSmudgeGrain(): SmudgeGrainConfig
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible?: boolean): void
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible?: boolean, alphaLocks?: Set<string>): void
   // (#557) Narrows what *this screen* composites to the given ids, without
   // changing what the picture is. `setCompositeOrder` stays the one truth
   // about the picture — the shared visibility every participant agrees on —
@@ -2358,6 +2358,8 @@ export class PencilEngine implements PencilEngineAPI {
   private _checkpoints: CheckpointStore
 
   // In-flight stroke, recorded as one StrokeOperation on pointer up
+  private _alphaLocks = new Set<string>()
+  private _strokeAlphaLocked = false
   private _strokeLayerId: string | null
   /** (#520) The *other* layers this gesture is painting into, besides
    *  `_strokeLayerId` — always empty except under an eraser with "through
@@ -3680,7 +3682,8 @@ export class PencilEngine implements PencilEngineAPI {
     return { ...SMUDGE_GRAIN }
   }
 
-  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible = true): void {
+  setCompositeOrder(items: CompositeItem[], backgroundColor?: [number, number, number], backgroundVisible = true, alphaLocks = new Set<string>()): void {
+    this._alphaLocks = alphaLocks
     this._backgroundVisible = backgroundVisible
     this._paper.backgroundColor = backgroundColor
     this._compositeOrder = items
@@ -8353,6 +8356,8 @@ export class PencilEngine implements PencilEngineAPI {
       })
       return
     }
+    this._strokeAlphaLocked = this._alphaLocks?.has(layerId) ?? false
+    if (this._strokeAlphaLocked && !['pencil', 'liner', 'charcoal'].includes(snapshot.opts.tool)) return
     const sourcePolicy=snapshot.opts.tool==='digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType).behavior?.strokeInput : undefined
     const sourceZoom=snapshot.sourceZoom
     if(sourcePolicy && sourceZoom===undefined)throw Error('Unsupported source input viewport')
@@ -8377,7 +8382,7 @@ export class PencilEngine implements PencilEngineAPI {
     // duplicate id. Ids with no buffer are dropped too: `_paintDabs` needs one,
     // and a layer that does not exist here cannot be erased anyway.
     this._strokeExtraLayerIds = this._strokeTool === 'eraser'
-      ? snapshot.extraLayerIds.filter(id => id !== layerId && this._layers.has(id))
+      ? snapshot.extraLayerIds.filter(id => id !== layerId && this._layers.has(id) && !this._alphaLocks?.has(id))
       : []
     // Fresh per stroke (never carried over, unlike smudge's reservoir) —
     // see RibbonStrokeScratch's own doc comment. Harmless to always create,
@@ -8837,7 +8842,7 @@ export class PencilEngine implements PencilEngineAPI {
       for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
         const op: Operation = {
           id: nanoid(10), type: 'stroke', userId: this._userId,
-          layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
+          ...(this._strokeAlphaLocked && { alphaLocked: true }), layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
           dabsPacked, timestamp: Date.now(), strokeEnd: true,
           ...(strokeEndSample ? {strokeEndSamplePacked:packStrokeEndSample(strokeEndSample)} : {}),
           ...(this._strokeId ? { strokeId: this._strokeId } : {}),
@@ -9234,7 +9239,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (!this._generatorInput264) for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
       const op: Operation = {
         id: nanoid(10), type: 'stroke', userId: this._userId,
-        layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
+        ...(this._strokeAlphaLocked && { alphaLocked: true }), layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
         dabsPacked, timestamp: Date.now(),
         ...(this._strokeId ? { strokeId: this._strokeId } : {}),
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),
@@ -9511,7 +9516,9 @@ export class PencilEngine implements PencilEngineAPI {
     }
     if (isRibbonTool(tool)) return this._paintRibbonDabs(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, strokeEnd, strokeEndSample, execution,undefined,generatorSecondaryInput264,wetOperation)
     // Everything else is a stamp tool — pencil, eraser, liner, charcoal.
-    this._stamps.paint(target, dabs, tool, presetName, color)
+    const alphaLocked = wetOperation ? !!wetOperation.alphaLocked
+      : !strokeId && userId === this._userId && this._strokeAlphaLocked && this._layers.get(this._strokeLayerId ?? '') === target
+    this._stamps.paint(target, dabs, tool, presetName, color, alphaLocked)
     return undefined
   }
 

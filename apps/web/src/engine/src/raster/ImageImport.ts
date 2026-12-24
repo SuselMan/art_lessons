@@ -206,7 +206,7 @@ export class ImageImport {
     const worldRect: WorldRect = { minX: drawX, minY: drawY, maxX: drawX + drawW, maxY: drawY + drawH }
     const passes = this.ctx.passes()
     for (const { buffer, originX, originY } of layerBuf.resolveForPaint(worldRect)) {
-      buffer.beginDraw()
+      buffer.beginDraw(op.alphaLocked)
       passes.image(texture, buffer.width, buffer.height, drawX - originX, drawY - originY, drawW, drawH)
       buffer.endDraw()
     }

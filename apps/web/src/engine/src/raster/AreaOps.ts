@@ -140,6 +140,7 @@ export interface AreaOpsContext {
 export function asImportRecord(op: AreaPasteOperation | AreaFillOperation): ImageImportOperation {
   return {
     id: op.id, userId: op.userId, timestamp: op.timestamp, seq: op.seq,
+    ...(op.type === 'area_fill' && op.alphaLocked && { alphaLocked: true }),
     type: 'image_import', layerId: op.layerId, image: op.image,
     x: op.x, y: op.y, width: op.width, height: op.height,
   }

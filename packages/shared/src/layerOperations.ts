@@ -32,6 +32,7 @@ export type LayerAddOperation = OperationBase & {
  *  size, needed to fit-center it within the canvas without redecoding. */
 export type ImageImportOperation = OperationBase & {
   type: 'image_import'
+  alphaLocked?: boolean
   layerId: string
   image: string
   width: number
@@ -133,7 +134,7 @@ export type LayerVisibilityOperation = OperationBase & {
 export type LayerStyleOperation = OperationBase & {
   type: 'layer_style'
   layerId: string
-} & ({ blendMode: import('./layers.js').LayerBlendMode } | { clipped: boolean })
+} & ({ blendMode: import('./layers.js').LayerBlendMode } | { clipped: boolean } | { alphaLocked: boolean })
 
 export type LayerRenameOperation = OperationBase & {
   type: 'layer_rename'
@@ -239,6 +240,7 @@ export type LayerDuplicateOperation = OperationBase & {
   name: string
   sourceBlendMode?: import('./layers.js').LayerBlendMode
   sourceClipped?: boolean
+  sourceAlphaLocked?: boolean
   sourceOpacity: number  // 0–1, the source's own opacity at emission time
   sourceVisible: boolean
   parentId: string | null // where the copy lands

@@ -606,7 +606,9 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       if (!item || isFolder(item) || item.id === BACKGROUND_LAYER_ID) return state
       const patch = 'blendMode' in op
         ? LAYER_BLEND_MODES.includes(op.blendMode) && { blendMode: op.blendMode }
-        : typeof op.clipped === 'boolean' && { clipped: op.clipped }
+        : 'alphaLocked' in op
+          ? typeof op.alphaLocked === 'boolean' && { alphaLocked: op.alphaLocked }
+          : typeof op.clipped === 'boolean' && { clipped: op.clipped }
       return patch ? patchItems(state, [item.id], layer => ({ ...layer, ...patch })) : state
     }
     case 'layer_rename': {
@@ -638,6 +640,7 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       const copy: RasterLayer = {
         kind: 'layer', id: op.layerId, name: op.name,
         ...(op.sourceBlendMode && { blendMode: op.sourceBlendMode }),
+        ...(op.sourceAlphaLocked && { alphaLocked: true }),
         ...(op.sourceClipped && { clipped: true }),
         opacity: op.sourceOpacity, visible: op.sourceVisible, locked: false,
       }
