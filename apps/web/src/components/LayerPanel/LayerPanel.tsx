@@ -74,6 +74,7 @@ export interface LayerPanelProps {
   onSoloChange: (ids: string[]) => void
   /** (#574) Opens the filter dialog on a layer. The dialog lives in the Room,
    *  not here: its preview draws on the canvas, which this panel never owns. */
+  onLayerAction?: (action: 'text' | 'newText' | 'liquify') => void
   onOpenFilters?: (layerId: string) => void
   /** Layer id → the colours of the peers drawing into it right now. Each such
    *  row gets an outline in those colours; a collapsed folder takes on the
@@ -123,7 +124,7 @@ class LayerTouchSensor extends TouchSensor {
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  initialBackgroundColor, layerState, onChange, onOp, isOwner, offline = false, captureReview, hasLayerContent, soloIds, onSoloChange, onOpenFilters,
+  initialBackgroundColor, layerState, onChange, onOp, isOwner, offline = false, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -1015,6 +1016,14 @@ export const LayerPanel = memo(function LayerPanel({
               const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
               if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
             }} />
+          {onLayerAction && <div className={styles.paintActions}>
+            <button type="button" className={styles.clipButton} onClick={() => onLayerAction('newText')}>
+              + {t('room.shortText')}
+            </button>
+            {activeItem.textOnly
+              ? <button type="button" className={styles.clipButton} onClick={() => onLayerAction('text')}>{t('room.editText')}</button>
+              : <button type="button" className={styles.clipButton} onClick={() => onLayerAction('liquify')}>{t('room.liquify')}</button>}
+          </div>}
           <div className={styles.layerActions}>
             <button type="button" className={styles.clipButton} disabled={!!activeItem.clipped}
               onClick={() => addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + activeItem.name, activeId)}

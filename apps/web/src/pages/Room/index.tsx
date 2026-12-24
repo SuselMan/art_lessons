@@ -107,6 +107,8 @@ import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
 import { useNarrowHeader } from '../../lib/input/useNarrowHeader'
+import { TextDialog } from './panels/TextDialog'
+import { LiquifyDialog } from './panels/LiquifyDialog'
 import { RoomSidePanel, type SidePanelId } from './panels/RoomSidePanel'
 import { useJoinQueue } from './net/joinQueue'
 import { JoinGate } from './status/JoinGate'
@@ -243,6 +245,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // restore turned out to be needed — backwards from "preloader first, then
   // ready to draw." A joiner already started blocked the same way, via the
   // mount-engine effect's own replay / handleRoomState's reconnect branch.
+  const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | 'liquify' | null>(null)
+  useEffect(() => { setLayerDialog(null) }, [boardId])
   const [roomContentReady, setRoomContentReady] = useState(false)
   // (#429) Mirrored for the socket effect's live-stroke handler, which is
   // wired once per connection and must see the current value rather than
@@ -331,6 +335,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // paint nothing (eyedropper, ruler, transform, grid). Exactly one at a time:
   // there is no second "mode" axis over it any more.
   const tool = useRoomStore(s => s.tool)
+  const symmetry = useSettingsStore(s => s.symmetry)
   const setTool = useRoomStore(s => s.setTool)
   // (#405) The drawing tool the engine, the brush cursor and the sound are
   // configured from — `tool` itself while a drawing tool is selected, the last
@@ -1554,7 +1559,13 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     >
 
       {/* ── Header ── (#493: RoomHeader) */}
+      {roomContentReady && !config.infinite && engineRef.current && layerDialog && (
+        layerDialog === 'liquify'
+          ? <LiquifyDialog owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)} />
+          : <TextDialog create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)} />
+      )}
       <RoomHeader
+        openLayerDialog={setLayerDialog}
         dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
@@ -1698,6 +1709,11 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
               className={styles.worldOverlayWrap}
               style={{ transform: canvasTransform }}
             >
+              {!config.infinite && symmetry.axis !== 'off' && ['pencil', 'liner', 'charcoal', 'eraser'].includes(tool) && (
+                <div aria-hidden="true" className={styles.symmetryGuide} style={symmetry.axis === 'vertical'
+                  ? { left: config.width * symmetry.percent / 100, height: config.height, borderLeftWidth: 1 / vp.zoom }
+                  : { top: config.height * symmetry.percent / 100, width: config.width, borderTopWidth: 1 / vp.zoom }} />
+              )}
               {!config.infinite && canvasOverlays}
             </div>
           </div>
@@ -1773,6 +1789,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
         {/* ── Side panel (layers, color, …) ── */}
         <RoomSidePanel
+          onLayerAction={roomContentReady && !config.infinite ? setLayerDialog : undefined}
           connected={connected} panelRef={sidePanelRef} uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}

@@ -465,3 +465,4 @@
   line-height: 1.4;
   color: var(--color-text-dim);
 }
+.paintActions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }

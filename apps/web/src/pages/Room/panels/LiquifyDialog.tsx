@@ -27,6 +27,8 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   const [radius, setRadius] = useState(160)
   const [strength, setStrength] = useState(60)
   const [drag, setDrag] = useState({ x: 0, y: 0, dx: 0, dy: 0 })
+  const [empty, setEmpty] = useState(false)
+  const [cursor, setCursor] = useState<{ x: number; y: number; width: number }>()
   const [failed, setFailed] = useState(false)
   const filter = useMemo<Extract<LayerFilter, { kind: 'liquify' }>>(() => ({
     kind: 'liquify', ...drag, radius, selection: selection ?? undefined,
@@ -40,6 +42,12 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
       canvas.current.width = image.width
       canvas.current.height = image.height
       const bytes = new Uint8Array(image.data.buffer)
+      let painted = false
+      for (let i = 3; i < bytes.length; i += 4) {
+        if (bytes[i]) { painted = true; break }
+      }
+      setEmpty(!painted)
+      if (!painted) { source.current = null; return }
       for (let i = 0; i < bytes.length; i++) if (i % 4 !== 3) bytes[i] = Math.round(bytes[i] * bytes[i | 3] / 255)
       source.current = bytes
     } catch { setFailed(true) }
@@ -61,33 +69,47 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const el = e.currentTarget
     if (e.type === 'pointerdown') el.setPointerCapture(e.pointerId)
-    if (!el.hasPointerCapture(e.pointerId)) return
     const rect = el.getBoundingClientRect()
     const x = Math.round((e.clientX - rect.left) * el.width / rect.width)
     const y = Math.round((e.clientY - rect.top) * el.height / rect.height)
+    setCursor({ x: x / el.width, y: y / el.height, width: el.width })
+    if (!el.hasPointerCapture(e.pointerId)) return
     setDrag(e.type === 'pointerdown' ? { x, y, dx: 0, dy: 0 } : { ...drag, dx: x - drag.x, dy: y - drag.y })
   }
   return <Modal title={t('room.liquify')} size="lg" onClose={close}>
     <div className={styles.body}>
       {locked || failed ? t('room.liquifyBlocked') : <>
-        {t('room.liquifyHint')}
-        <canvas className={styles.brush} ref={canvas} onPointerDown={move} onPointerMove={move} onPointerUp={move} />
-        <div className={styles.fields}>
-          <div className={styles.group}>
-            <span>{t('room.warpRadius')} · {radius} px</span>
-            <PrecisionSlider orientation="horizontal" min={4} max={512} value={radius}
-              title={t('room.warpRadius')} onChange={setRadius} formatValue={v => v + ' px'} />
+        <div className={styles.workspace}>
+          <div className={styles.stage}>
+            <div className={styles.frame} hidden={empty}>
+              <canvas className={styles.brush} ref={canvas} onPointerDown={move} onPointerMove={move} onPointerUp={move}
+                onPointerLeave={() => setCursor(undefined)} />
+              {cursor && <span className={styles.ring} style={{ left: cursor.x * 100 + '%', top: cursor.y * 100 + '%',
+                width: radius * 200 / cursor.width + '%' }} />}
+            </div>
+            {empty && <p className={styles.hint}>{t('room.emptyWarp')}</p>}
           </div>
-          <div className={styles.group}>
-            <span>{t('room.warpStrength')} · {strength}%</span>
-            <PrecisionSlider orientation="horizontal" min={1} max={100} value={strength}
-              title={t('room.warpStrength')} onChange={setStrength} formatValue={v => v + '%'} />
+          <div className={styles.controls}>
+            <strong>{layer.name}</strong>
+            <p className={styles.hint}>{t('room.liquifyHint')}</p>
+            <div className={styles.group}>
+              <span>{t('room.warpRadius')} · {radius} px</span>
+              <PrecisionSlider orientation="horizontal" min={4} max={512} value={radius}
+                title={t('room.warpRadius')} onChange={setRadius} formatValue={v => v + ' px'} />
+            </div>
+            <div className={styles.group}>
+              <span>{t('room.warpStrength')} · {strength}%</span>
+              <PrecisionSlider orientation="horizontal" min={1} max={100} value={strength}
+                title={t('room.warpStrength')} onChange={setStrength} formatValue={v => v + '%'} />
+            </div>
+            <Button variant="secondary" aria-disabled={!filter.dx && !filter.dy}
+              onClick={() => (filter.dx || filter.dy) && setDrag({ x: 0, y: 0, dx: 0, dy: 0 })}>{t('filter.reset')}</Button>
           </div>
         </div>
       </>}
       <div className={styles.actions}>
         <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
-        <Button variant="primary" disabled={locked || failed || (!filter.dx && !filter.dy)}
+        <Button variant="primary" disabled={locked || failed || empty || (!filter.dx && !filter.dy)}
           onClick={() => { if (dispatch({ type: 'layer_filter', layerId: id, filter })) close() }}>{t('room.applySheet')}</Button>
       </div>
     </div>

@@ -133,6 +133,7 @@ export function useViewport(
   }, [])
   const canvasWrapRef = useRef<HTMLDivElement>(null)
   const vpState      = useRef<Viewport>(vp)
+  const lastFit = useRef<Viewport | null>(null)
   const canvasRef    = useRef<CanvasSize | null>(canvas)
   const touchPtrs = useRef(new Map<number, { x: number; y: number }>())
   const dragRef = useRef<PointerDrag | null>(null)
@@ -206,6 +207,36 @@ export function useViewport(
     }
   }, [transformFor, infinite])
 
+  // Opening the page and fitting it explicitly use the same visible area.
+  // Never recenter a drawing just because a panel was toggled.
+  const fitBounds = useCallback((el: HTMLDivElement, observing: boolean) => {
+    const width = el.clientWidth
+    let left = 0
+    let right = width
+    let top = 0
+    if (!infinite && !observing) {
+      // The editor panels float over the viewport. Fit between them, with
+      // camera coordinates still relative to the full drawing surface.
+      const bounds = el.getBoundingClientRect()
+      const rail = toolRailRef?.current
+      const panel = sidePanelRef?.current
+      if (rail || panel) top = parseFloat(getComputedStyle(el).getPropertyValue('--header-h')) || 0
+      const docks = rail ? [rail, ...Array.from(rail.children)] : []
+      if (panel) docks.push(panel)
+      for (const element of docks) {
+        const dock = element.getBoundingClientRect()
+        if (!dock.width) continue
+        if (dock.left - bounds.left < bounds.right - dock.right) {
+          left = Math.max(left, dock.right - bounds.left)
+        } else {
+          right = Math.min(right, dock.left - bounds.left)
+        }
+      }
+      if (right <= left) { left = 0; right = width }
+    }
+    return { left, right, top }
+  }, [infinite, sidePanelRef, toolRailRef])
+
   // Initial fit when canvas config loads. Infinite canvas (#133 Phase 1)
   // has no fixed extent to fit — "reset to origin" instead: camera centered
   // on world (0,0) at the same 100% as fitCanvas below.
@@ -214,9 +245,11 @@ export function useViewport(
     if (!canvas || !el) return
     const observing = isBoardObserver()
     const fit = () => {
-      const { clientWidth: width, clientHeight: height } = el
-      const zoom = infinite ? deviceNativeZoom() : fitZoom(width, height, canvas, 0, observing ? 1 : undefined)
-      const v = { cx: width / 2, cy: height / 2, zoom, angle: 0 }
+      const height = el.clientHeight
+      const { left, right, top } = fitBounds(el, observing)
+      const zoom = infinite ? deviceNativeZoom() : fitZoom(right - left, height - top, canvas, 0, observing ? 1 : undefined)
+      const v = { cx: (left + right) / 2, cy: (height + top) / 2, zoom, angle: 0 }
+      lastFit.current = v
       vpState.current = v
       useRoomStore.getState().setViewport(v)
     }
@@ -229,7 +262,7 @@ export function useViewport(
     const observer = new ResizeObserver(fit)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [canvas, infinite, vpEl])
+  }, [canvas, infinite, vpEl, fitBounds])
 
   // Wheel zoom toward cursor
   useEffect(() => {
@@ -512,35 +545,31 @@ export function useViewport(
     const height = el.clientHeight
     if (!width || !height) return
 
-    let left = 0
-    let right = width
-    if (!infinite) {
-      // The editor panels float over the viewport. Fit between them, with
-      // camera coordinates still relative to the full drawing surface.
-      const bounds = el.getBoundingClientRect()
-      const rail = toolRailRef?.current
-      const panel = sidePanelRef?.current
-      const docks = rail ? [rail, ...Array.from(rail.children)] : []
-      if (panel) docks.push(panel)
-      for (const element of docks) {
-        const dock = element.getBoundingClientRect()
-        if (!dock.width) continue
-        if (dock.left - bounds.left < bounds.right - dock.right) {
-          left = Math.max(left, dock.right - bounds.left)
-        } else {
-          right = Math.min(right, dock.left - bounds.left)
-        }
-      }
-      if (right <= left) return
-    }
+    const { left, right, top } = fitBounds(el, false)
     const v = {
-      cx: (left + right) / 2, cy: height / 2, angle,
-      zoom: infinite ? deviceNativeZoom() : fitZoom(right - left, height, c, angle),
+      cx: (left + right) / 2, cy: (height + top) / 2, angle,
+      zoom: infinite ? deviceNativeZoom() : fitZoom(right - left, height - top, c, angle),
       mirror: vpState.current.mirror,
     }
+    lastFit.current = v
     vpState.current = v
     useRoomStore.getState().setViewport(v)
-  }, [infinite, sidePanelRef, toolRailRef])
+  }, [infinite, fitBounds])
+
+  // Keep the entire page visible after rotation, but leave a hand-positioned
+  // camera alone. Gestures and manual zoom replace the viewport object.
+  useEffect(() => {
+    if (!vpEl || infinite || isBoardObserver()) return
+    let width = vpEl.clientWidth, height = vpEl.clientHeight
+    const resize = new ResizeObserver(() => {
+      if (width === vpEl.clientWidth && height === vpEl.clientHeight) return
+      width = vpEl.clientWidth
+      height = vpEl.clientHeight
+      if (vpState.current === lastFit.current) fitCanvas()
+    })
+    resize.observe(vpEl)
+    return () => resize.disconnect()
+  }, [vpEl, infinite, fitCanvas])
 
   // Room also calls `setVp` directly for one-off, non-gesture updates (zoom%
   // reset click, angle +/-15° buttons, 'r' key, useDragToAdjust on the zoom

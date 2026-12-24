@@ -116,6 +116,9 @@ function LayerRowImpl({
   const soloPress = useLongPress({ onLongPress: () => onSolo?.(item.id) })
 
   const isFolderItem = isFolder(item)
+  const label = item.kind === 'layer' && item.textOnly && item.name === t('room.textLayer')
+    ? item.text?.value.trim().split('\n')[0] || item.name
+    : item.name
   const isBackground = item.id === BACKGROUND_LAYER_ID
   // (#488) The shared lock's own flag — this row's padlock toggles that one,
   // and the amber badge below answers for the owner lock separately. Reading
@@ -323,10 +326,10 @@ function LayerRowImpl({
       ) : (
         <span
           className={styles.name}
-          title={item.name}
+          title={label}
           onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}
         >
-          {item.name}
+          {label}
         </span>
       )}
 

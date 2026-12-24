@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { OperationDraft } from '@grafetto/shared'
-import { LiquifyDialog } from './LiquifyDialog'
-import { TextDialog } from './TextDialog'
+import { DrawingAids } from '../../../components/SettingsPanel/StylusTab'
 import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
@@ -32,6 +31,7 @@ import styles from '../Room.module.css'
 type DragDown = ReturnType<typeof useDragToAdjust>['onPointerDown']
 
 export interface RoomHeaderProps {
+  openLayerDialog: (action: 'text' | 'liquify') => void
   dispatchOp?: (draft: OperationDraft) => unknown
   engineRef: RefObject<PencilEngineAPI | null>
   /** The lesson the name belongs to — the store's, or the URL's until it arrives. */
@@ -81,7 +81,7 @@ export interface RoomHeaderProps {
  *  export and session save, the share action, and the toggles that fold into
  *  the menu when the header is narrow. */
 export function RoomHeader({
-  dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
+  openLayerDialog, dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
   angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
   historyBlocked, undoAtLimit, handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
@@ -197,8 +197,11 @@ export function RoomHeader({
   }, [config, engineRef])
 
   const [exportOpen, setExportOpen] = useState(false)
-  const [warp, setWarp] = useState(false)
-  const [textOpen, setTextOpen] = useState(false)
+  const [aidsOpen, setAidsOpen] = useState(false)
+  const symmetry = useSettingsStore(s => s.symmetry)
+  const strength = useSettingsStore(s => s.penStabilization)
+  const hold = useSettingsStore(s => s.holdShapes)
+  const mirrored = symmetry.axis !== 'off'
   const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
@@ -349,6 +352,13 @@ export function RoomHeader({
           The rule this panel is held to from here on (#320): a control earns
           a place here by being needed *while drawing*. */}
       <div className={styles.headerRight}>
+        {!compact && !config.infinite && <button type="button" aria-haspopup="dialog"
+          className={clsx(styles.rotationLockBtn, styles.aids, (mirrored || strength || hold) && styles.rotationLockBtnOn)}
+          aria-label={mirrored ? t('pen.mirror') + ' · ' + t(`pen.${symmetry.axis}` as const) : t('pen.aids')}
+          title={t('pen.aids')} onClick={() => setAidsOpen(true)}>
+          <Icon name="stylus" />
+          <span>{mirrored ? t('pen.mirror') + ' · ' + t(`pen.${symmetry.axis}` as const) : t('pen.aids')}</span>
+        </button>}
         {/* Rotation: drag up/down to turn the canvas by fine degrees, click
             to snap to the next quarter turn. (#106) If the angle is already
             exactly one of 0/90/180/270, a click advances to the next one,
@@ -541,8 +551,8 @@ export function RoomHeader({
               title: offline ? t('room.offlineAction') : undefined,
             },
             ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), icon: 'text_fields' as const, separatorBefore: true, disabled: !roomContentReady,
-              onClick: () => setTextOpen(true) }, { label: t('room.liquify'), icon: 'distort' as const, disabled: !roomContentReady,
-              onClick: () => setWarp(true) }] : []),
+              onClick: () => openLayerDialog('text') }, { label: t('room.liquify'), icon: 'distort' as const, disabled: !roomContentReady,
+              onClick: () => openLayerDialog('liquify') }] : []),
             ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), icon: 'transform' as const, disabled: !roomContentReady,
               onClick: () => setSheetOpen(true) }] : []),
             { label: t('room.export'), icon: 'download', separatorBefore: true, onClick: () => setExportOpen(true) },
@@ -584,10 +594,9 @@ export function RoomHeader({
           </div>}
         </div>
       </Modal>}
-      {textOpen && engineRef.current && dispatchOp && <TextDialog owner={isOwner} engine={engineRef.current}
-        dispatch={dispatchOp} close={() => setTextOpen(false)} />}
-      {warp && engineRef.current && dispatchOp && <LiquifyDialog owner={isOwner} engine={engineRef.current}
-        dispatch={dispatchOp} close={() => setWarp(false)} />}
+      {aidsOpen && <Modal title={t('pen.aids')} size="md" onClose={() => setAidsOpen(false)}>
+        <div className={dialog.body}><DrawingAids /></div>
+      </Modal>}
       {sheetOpen && engineRef.current && dispatchOp && <SheetDialog engine={engineRef.current}
         dispatch={dispatchOp} close={() => setSheetOpen(false)} />}
     </header>

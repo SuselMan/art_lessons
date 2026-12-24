@@ -40,6 +40,7 @@ export interface RoomSidePanelProps {
   dispatchOp: (draft: OperationDraft) => void
   layerPanelBridge: ReturnType<typeof useLayerPanelBridge>
   /** (#574) Opens the filter dialog on a layer. */
+  onLayerAction?: (action: 'text' | 'newText' | 'liquify') => void
   onOpenFilters: (layerId: string) => void
   colorContent: ColorFlyoutContent
   joinQueue: JoinQueue
@@ -67,7 +68,7 @@ export interface RoomSidePanelProps {
  *  What the store owns — the layer state and solo, the roster, the lesson's
  *  boards and assignments — is read here; what Room derives comes in. */
 export function RoomSidePanel({
-  connected, panelRef, voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onOpenFilters, colorContent, joinQueue,
+  connected, panelRef, voice, uiHidden, active, onSelect, isOwner, dispatchOp, layerPanelBridge, onLayerAction, onOpenFilters, colorContent, joinQueue,
   classView, previews, compact, boardActions, pendingBoardId, toggleRoomFrozen, toggleParticipantFrozen, onExpandColor, onShapeFrameChange,
 }: RoomSidePanelProps) {
   const t = useT()
@@ -236,6 +237,7 @@ export function RoomSidePanel({
                 isOwner={isOwner} {...layerPanelBridge}
                 soloIds={soloIds} onSoloChange={setSoloIds}
                 drawerColors={layerDrawerColors}
+                onLayerAction={onLayerAction}
                 onOpenFilters={onOpenFilters}
               />
             ),
