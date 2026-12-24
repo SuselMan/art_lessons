@@ -38,6 +38,8 @@ interface StylusTabProps {
  *  account-wide settings screen is a different page with no canvas on it. */
 export function StylusTab({ onWideChange }: StylusTabProps) {
   const t = useT()
+  const symmetry = useSettingsStore(s => s.symmetry)
+  const setSymmetry = useSettingsStore(s => s.setSymmetry)
   const strength = useSettingsStore(s => s.penStabilization)
   const setStrength = useSettingsStore(s => s.setPenStabilization)
   const calibration = useSettingsStore(s => s.pressureCalibration)
@@ -94,6 +96,17 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
   return (
     <div className={styles.panel}>
       <div className={slider.volume}>
+        <span className={slider.label}>{t('pen.symmetry')}</span>
+        <OptionGroup variant="segmented" ariaLabel={t('pen.symmetry')} active={symmetry.axis}
+          options={(['off', 'vertical', 'horizontal'] as const).map(id => ({ id, label: t(`pen.${id}` as const) }))}
+          onSelect={axis => setSymmetry({ ...symmetry, axis })} />
+        {symmetry.axis !== 'off' && <div className={slider.volumeControl}>
+          <PrecisionSlider orientation="horizontal" value={symmetry.percent} min={0} max={100} step={1}
+            onChange={percent => setSymmetry({ ...symmetry, percent })} formatValue={v => v + '%'} title={t('pen.axis')} />
+          <span className={slider.value}>{symmetry.percent}%</span>
+        </div>}
+      </div>
+      <div className={slider.volume}>
         <span className={slider.label}>{t('editorSettings.stabilization')}</span>
         <div className={slider.volumeControl}>
           <PrecisionSlider orientation="horizontal" value={strength} min={0} max={100} step={1}
@@ -122,7 +135,7 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
         <PressureCurveEditor points={calibration.points} onChange={setPoints} />
         <p className={styles.hint} title={t('pressure.curveEditHint')}>{t('pressure.curveEditShort')}</p>
       </div>
-      <ResetDefaultsFooter onClick={() => { setStrength(0); setCalibration(IDENTITY_PRESSURE_CALIBRATION) }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
+      <ResetDefaultsFooter onClick={() => { setSymmetry({ axis: 'off', percent: 50 }); setStrength(0); setCalibration(IDENTITY_PRESSURE_CALIBRATION) }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
     </div>
   )
 }

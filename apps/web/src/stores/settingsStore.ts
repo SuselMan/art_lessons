@@ -1,3 +1,4 @@
+import type { Symmetry } from '../engine/src/dabs/symmetry'
 import { create } from 'zustand'
 
 import { isPaperType, type PaperType } from '@grafetto/shared'
@@ -247,6 +248,8 @@ export interface SettingsStore {
   /** 0..1, multiplied into every sound source's output gain. */
   soundVolume: number
   setSoundVolume: (volume: number) => void
+  symmetry: Symmetry
+  setSymmetry: (value: Symmetry) => void
   penStabilization: number
   setPenStabilization: (strength: number) => void
   historyTaps: boolean
@@ -334,6 +337,8 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
     localStorage.setItem(SOUND_VOLUME_STORAGE_KEY, String(clamped))
     set({ soundVolume: clamped })
   },
+  symmetry: { axis: 'off', percent: 50 },
+  setSymmetry: symmetry => set({ symmetry }),
   penStabilization: typeof window === 'undefined' ? 0
     : Math.max(0, Math.min(100, Number(localStorage.getItem('grafetto.penStabilization')) || 0)),
   setPenStabilization: strength => {

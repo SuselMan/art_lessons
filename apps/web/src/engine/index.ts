@@ -1,3 +1,4 @@
+import { mirrorDabs, type Mirror, type Symmetry } from './src/dabs/symmetry'
 import { createPuddlePipeline, createPuddlePresentation } from './src/watercolor/puddle/PuddlePresentation'
 import { morphProgress } from './src/watercolor/puddle/morphClock'
 import { pigmentAbsorption } from './src/watercolor/pigmentOptics'
@@ -941,6 +942,7 @@ export interface PencilEngineAPI {
    *  lib/input/pressureCalibration.ts). Takes the calibration already compiled
    *  to a raw → corrected function — the model and its compiler are the app's,
    *  not the engine's (#650). Pass null to run the uncorrected path. */
+  setSymmetry(value: Symmetry): void
   setPenStabilization(strength: number): void
   setPressureMap(map: PressureMap | null): void
   /** Ruler tool (#89): sets (or clears, with null) the straight-edge guide
@@ -2361,6 +2363,8 @@ export class PencilEngine implements PencilEngineAPI {
 
   // In-flight stroke, recorded as one StrokeOperation on pointer up
   private _alphaLocks = new Set<string>()
+  private _symmetry?: Symmetry
+  private _strokeMirror?: Mirror
   private _strokeAlphaLocked = false
   private _strokeLayerId: string | null
   /** (#520) The *other* layers this gesture is painting into, besides
@@ -4900,6 +4904,10 @@ export class PencilEngine implements PencilEngineAPI {
    *  the engine keeps no copy, because there is nothing downstream that should
    *  ever be able to ask what the calibration was: by then the number is
    *  already corrected. */
+  setSymmetry(value: Symmetry): void {
+    this._symmetry = value
+  }
+
   setPenStabilization(strength: number): void {
     this._pointer.stabilization = strength
   }
@@ -8369,6 +8377,13 @@ export class PencilEngine implements PencilEngineAPI {
       })
       return
     }
+    this._strokeMirror = undefined
+    if (!this._infinite && this._symmetry && this._symmetry.axis !== 'off' &&
+        ['pencil', 'liner', 'charcoal', 'eraser'].includes(snapshot.opts.tool)) {
+      const vertical = this._symmetry.axis === 'vertical'
+      const { w, h } = this._pageSize()
+      this._strokeMirror = { vertical, position: (vertical ? w : h) * this._symmetry.percent / 100 }
+    }
     this._strokeAlphaLocked = this._alphaLocks?.has(layerId) ?? false
     if (this._strokeAlphaLocked && !['pencil', 'liner', 'charcoal'].includes(snapshot.opts.tool)) return
     const sourcePolicy=snapshot.opts.tool==='digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType).behavior?.strokeInput : undefined
@@ -8685,7 +8700,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._bakeDabOpacity(dabs, speed, this._strokeTool, this._strokePreset, this._authorSnapshot?.opts.opacity??this._opts.opacity)
       // #138: translated into _tipBuf's own local space (see
       // _cameraCenteredOrigin/_translateDabs) — a no-op for bounded rooms.
-      this._paintDabs(this._tipBuf, this._translateDabs(dabs, this._tipBufOrigin), this._strokeTool, this._strokePreset, this._strokeColor, this._userId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
+      this._paintDabs(this._tipBuf, this._translateDabs(mirrorDabs(dabs, this._strokeMirror), this._tipBufOrigin), this._strokeTool, this._strokePreset, this._strokeColor, this._userId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
       )
     }
   }
@@ -8720,7 +8735,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._bakeDabOpacity(dabs, samples[samples.length - 1].speed, this._strokeTool, this._strokePreset, this._authorSnapshot?.opts.opacity??this._opts.opacity)
       // #138: translated into _previewBuf's own local space (see
       // _cameraCenteredOrigin/_translateDabs) — a no-op for bounded rooms.
-      this._paintDabs(this._previewBuf, this._translateDabs(dabs, this._previewBufOrigin), this._strokeTool, this._strokePreset, this._strokeColor, this._userId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
+      this._paintDabs(this._previewBuf, this._translateDabs(mirrorDabs(dabs, this._strokeMirror), this._previewBufOrigin), this._strokeTool, this._strokePreset, this._strokeColor, this._userId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
       )
     }
     this._scheduleDisplay()
@@ -9033,6 +9048,7 @@ export class PencilEngine implements PencilEngineAPI {
     // the real previous dab regardless of where the last batch happened to
     // end, so a smudge stroke smears continuously across _onMove's own
     // internal batching instead of restarting at each call.
+    dabs = mirrorDabs(dabs, this._strokeMirror)
     this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, undefined, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource),childInput264
     )
     this._paintExtraLayers(dabs)
@@ -9150,20 +9166,21 @@ export class PencilEngine implements PencilEngineAPI {
     const preset = this._resolvePreset(this._strokeTool, this._strokePreset)
     dab.opacity = preset.opacity * this._opts.opacity * linerTiltFlow(fp.tiltMag) * dwellFlow(elapsed, cfg)
 
-    this._paintDabs(buf, [dab], this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
+    const resting = mirrorDabs([dab], this._strokeMirror)
+    this._paintDabs(buf, resting, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource)
     )
     // (#520) A no-op today — only the liner dwells, and only the eraser goes
     // through layers — but a dwell dab is a real dab of this gesture (see the
     // live-channel note just below, which is the same argument), so it goes
     // wherever the gesture's other dabs go rather than being the one that
     // silently doesn't.
-    this._paintExtraLayers([dab])
-    this._strokeDabs.push(dab)
+    this._paintExtraLayers(resting)
+    this._strokeDabs.push(...resting)
     // (#429) A dwell dab is a real dab of this gesture — it goes into the
     // operation, so it has to go down the live channel too, or a peer's
     // pre-painted prefix would drift out of step with the operation's own
     // dab count and the claim would skip the wrong ones.
-    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(dab); this._emitLiveDabsIfDue() }
+    if (!this._generatorInput264 && this._onLiveStrokeDabs) { this._liveDabQueue.push(...resting); this._emitLiveDabsIfDue() }
     if (this._strokeLayerId !== this._activeId) this._invalidateSplitCache()
     if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT) this._flushStrokeChunk()
     this._scheduleDisplay()
