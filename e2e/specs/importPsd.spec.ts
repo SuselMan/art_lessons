@@ -1,0 +1,50 @@
+import { test, expect, type Page } from '@playwright/test'
+import { drawStroke, operations, waitForOperations, waitForRoomReady } from '../support/room'
+
+// Synthetic red, green and blue planes exported from Krita 5.2.2 as RGB8.
+test('import a Krita group and edit its layers independently', async ({ page }) => {
+  test.setTimeout(300000)
+  await page.goto('/create')
+  const input = page.locator('input[accept*=".psd"]')
+  const accept = () => page.getByRole('button', { name: 'Open copy', exact: true }).click({ timeout: 20000 })
+  await input.setInputFiles('e2e/fixtures/krita-layer-stack.psd')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 20000 })
+  await expect(page).toHaveURL(/\/create/)
+  await input.setInputFiles({ name: 'broken.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: Buffer.from('broken') })
+  await accept()
+  await expect(page.getByText(/Could not open a copy/)).toBeVisible()
+  await input.setInputFiles('e2e/fixtures/krita-layer-stack.psd')
+  await accept()
+  await page.waitForURL(/\/room\//, { timeout: 40000 })
+  await waitForRoomReady(page)
+  await expect.poll(async () => (await operations(page)).filter(o => o.type === 'image_import').length).toBe(3)
+  const planes = (p: Page) => p.evaluate(() => {
+    const { items } = window.__roomStore!.getState().layerState
+    const layers = ['Base', 'Тени', 'Light & <sky>'].map(name => Object.values(items).find(i => i.name === name)!)
+    const { planes, rect } = window.__engine!.readPlanes(layers.map(l => l.id))
+    return { width: rect.width, height: rect.height, visible: layers.map(l => l.visible), opacity: layers[1].opacity,
+      hashes: layers.map(l => planes.get(l.id)!.data.reduce((sum, n) => (Math.imul(sum, 31) + n) | 0, 0)) }
+  })
+  const before = await planes(page)
+  expect(before).toMatchObject({ width: 160, height: 120, visible: [true, true, false] })
+  expect(before.opacity).toBeCloseTo(.5, 2)
+  await page.getByText('Base', { exact: true }).first().click({ timeout: 15000 })
+  await drawStroke(page, [[570, 360], [680, 390]])
+  await waitForOperations(page, 'stroke', 1)
+  const first = await planes(page)
+  expect(first.hashes[0]).not.toBe(before.hashes[0])
+  expect(first.hashes.slice(1)).toEqual(before.hashes.slice(1))
+  await page.getByText('Тени', { exact: true }).first().click({ timeout: 15000 })
+  await drawStroke(page, [[570, 420], [680, 450]])
+  await waitForOperations(page, 'stroke', 2)
+  const second = await planes(page)
+  expect(second.hashes[1]).not.toBe(first.hashes[1])
+  expect(second.hashes[0]).toBe(first.hashes[0])
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => planes(page)).toEqual(first)
+  await page.keyboard.press('Control+Shift+z')
+  await expect.poll(() => planes(page)).toEqual(second)
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect.poll(() => planes(page)).toEqual(second)
+})
