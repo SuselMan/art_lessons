@@ -129,7 +129,7 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   it('keeps ruler toggles and grid visibility and color within quick access', () => {
     const quickFields = (toolId: 'ruler' | 'grid') =>
       Object.entries(TOOL_SCHEMAS[toolId]).filter(([, field]) => field.quickAccess).map(([name]) => name)
-    expect(quickFields('ruler')).toEqual(['lock', 'snap'])
+    expect(quickFields('ruler')).toEqual(['lock', 'perspective', 'snap'])
     expect(quickFields('grid')).toEqual(['show', 'color'])
   })
 
@@ -145,7 +145,7 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   // lighting up, until #406 gives the tool a gesture of its own.)
   it('defaults the ruler to unlocked and snapping, and the grid to hidden', () => {
     const defaults = defaultToolSettings()
-    expect(defaults.ruler).toEqual({ lock: false, snap: true })
+    expect(defaults.ruler).toEqual({ lock: false, perspective: false, snap: true })
     expect(defaults.grid).toEqual({ show: false, cellWidth: 0, cellHeight: 0, color: [105 / 255, 112 / 255, 127 / 255] })
   })
 
