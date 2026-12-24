@@ -35,7 +35,7 @@ async function cropPhoto(file: File) {
 export function Profile() {
   const { me, loading } = useAuth()
   if (loading) return <Spinner />
-  if (!isLoggedIn(me)) return <Navigate to="/login" replace />
+  if (!isLoggedIn(me)) return <Navigate to="/login?next=/profile" replace />
   return <ProfileForm key={me.userId} me={me} />
 }
 
@@ -71,7 +71,7 @@ function ProfileForm({ me }: { me: Me & { email: string } }) {
     try {
       const updated = await saveProfile({ name, bio, ...(changedPhoto && { avatar: photo }) })
       client.setQueryData(ME_QUERY_KEY, updated)
-      client.setQueryData(['avatar', updated.userId], { avatar: updated.avatar })
+      client.setQueryData(['participantProfile', updated.userId], { avatar: updated.avatar, bio: updated.bio })
       setPhoto(updated.avatar ?? null)
       setName(updated.name ?? '')
       setBio(updated.bio ?? '')
@@ -116,7 +116,7 @@ function ProfileForm({ me }: { me: Me & { email: string } }) {
           <textarea id="bio" className={profile.bio} rows={4} maxLength={500} disabled={busy}
             value={bio} onChange={event => { setBio(event.target.value); setStatus(null) }} />
           <div className={profile.caption}>
-            <span>{t('profile.private')}</span><span>{bio.length}/500</span>
+            <span>{t('profile.bioVisibility')}</span><span>{bio.length}/500</span>
           </div>
         </div>
         <div className={profile.actions}>

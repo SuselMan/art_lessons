@@ -1,9 +1,11 @@
 import type { BoardPreview } from '../useBoardPreviews'
 import { apiPath } from '../../../lib/api/api'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import clsx from 'clsx'
 import type { AssignmentSummary, BoardSummary, Participant, RoomJoinRequest } from '@grafetto/shared'
 import { useT } from '../../../i18n'
+import { Modal } from '../../../components/Modal'
+import { useParticipantProfile } from '../../../lib/api/useParticipantProfile'
 import { Avatar } from '../../../components/Avatar'
 import { Icon } from '../../../components/Icon'
 import { Menu } from '../../../components/Menu'
@@ -135,6 +137,10 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
 }: ParticipantsPanelProps) {
   const t = useT()
 
+  const [profileId, setProfileId] = useState<string | null>(null)
+  const person = participants.find(p => p.userId === profileId)
+  const profile = useParticipantProfile(person?.userId)
+
   // (#380) Owner-only twice over: the queue only ever arrives non-empty for
   // the owner (the endpoint that fills it is 403 for everyone else), and this
   // re-states it so a future caller passing the prop unconditionally can't
@@ -146,6 +152,16 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
   // part that matters.
   return (
     <>
+      {person && (
+        <Modal size="sm" title={t('nav.profile')} onClose={() => setProfileId(null)}>
+          <div className={styles.profile}>
+            <Avatar className={styles.photo} name={person.name} userId={person.userId} src={profile.data?.avatar ?? null} />
+            <strong>{person.name}</strong>
+            <p>{profile.isPending ? t('common.loading') : profile.isError ? t('profile.loadFailed')
+              : profile.data?.bio || t('profile.empty')}</p>
+          </div>
+        </Modal>
+      )}
       {queue.length > 0 && (
         <JoinQueueSection
           requests={queue}
@@ -195,29 +211,32 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
 
             return (
               <li key={p.userId} className={clsx(styles.row, speaking && styles.speaking)}>
-                {work ? (
-                  <span className={styles.workPreview} aria-hidden="true">
-                    {thumbnail ? <img src={thumbnail} alt="" draggable={false} /> : <Icon name="draw" />}
-                  </span>
-                ) : (
-                  <Avatar name={p.name} userId={p.userId} className={frozen ? styles.dotFrozen : undefined}>
-                    {frozen ? <Icon name="ac_unit" /> : undefined}
-                  </Avatar>
-                )}
+                <button type="button" className={styles.profileTrigger} aria-haspopup="dialog"
+                  aria-label={t('profile.view', { name: p.name })} onClick={() => setProfileId(p.userId)}>
+                  {work ? (
+                    <span className={styles.workPreview} aria-hidden="true">
+                      {thumbnail ? <img src={thumbnail} alt="" draggable={false} /> : <Icon name="draw" />}
+                    </span>
+                  ) : (
+                    <Avatar name={p.name} userId={p.userId} className={frozen ? styles.dotFrozen : undefined}>
+                      {frozen ? <Icon name="ac_unit" /> : undefined}
+                    </Avatar>
+                  )}
 
-                <span className={styles.identity}>
-                  <span className={styles.name} title={p.name}>
-                    {p.name}
-                    {isSelf && <span className={styles.selfTag}>{t('room.participants.you')}</span>}
+                  <span className={styles.identity}>
+                    <span className={styles.name} title={p.name}>
+                      {p.name}
+                      {isSelf && <span className={styles.selfTag}>{t('room.participants.you')}</span>}
+                    </span>
+                    {/* Joined rather than concatenated with a translated separator —
+                        same reasoning as the old ParticipantsBar tooltip: a suffix
+                        that carries its own punctuation is the kind of thing that
+                        gets lost in translation. */}
+                    <span className={clsx(styles.status, frozen && styles.statusFrozen)} title={tags.join(' · ')}>
+                      {tags.join(' · ')}
+                    </span>
                   </span>
-                  {/* Joined rather than concatenated with a translated separator —
-                      same reasoning as the old ParticipantsBar tooltip: a suffix
-                      that carries its own punctuation is the kind of thing that
-                      gets lost in translation. */}
-                  <span className={clsx(styles.status, frozen && styles.statusFrozen)} title={tags.join(' · ')}>
-                    {tags.join(' · ')}
-                  </span>
-                </span>
+                </button>
 
                 {voiceMembers?.has(p.userId) && (
                   <span className={styles.voiceStatus}>{t(speaking ? 'voice.speaking' : 'voice.connected')}</span>

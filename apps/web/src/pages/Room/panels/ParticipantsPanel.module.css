@@ -291,3 +291,36 @@ button.hand:hover { color: var(--color-warning); }
   height: 100%;
   object-fit: cover;
 }
+
+.profileTrigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target-sm);
+  text-align: start;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.profileTrigger:focus-visible { outline: 2px solid var(--color-accent); }
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-20);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--color-text-bright);
+}
+.profile .photo { --avatar-size: 80px; font-size: 32px; }
+.profile p {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.5;
+}

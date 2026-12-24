@@ -31,13 +31,20 @@ test('profile photo and display name reach a room, with initials after removal',
   await page.setViewportSize({ width: 1400, height: 900 })
   const guest = await browser.newPage({ viewport: { width: 1400, height: 900 } })
   try {
-    const url = `/api/users/${userId}/avatar`
-    expect(await (await guest.request.get(url)).json()).toEqual({ avatar: null })
+    const url = `/api/users/${userId}/profile`
+    expect(await (await guest.request.get(url)).json()).toEqual({ avatar: null, bio: null })
     const room = await createRoom(page)
     await waitForRoomReady(page)
     await joinRoom(guest, room)
     await guest.getByRole('button', { name: /^Open Class/ }).click()
     await expect(guest.locator('li').filter({ hasText: 'Mira' }).locator('img')).toBeVisible()
+    const trigger = guest.getByRole('button', { name: 'View profile of Mira' })
+    await trigger.click()
+    const card = guest.getByRole('dialog', { name: 'Profile' })
+    await expect(card).toContainText('Watercolor')
+    await expect(card.locator('img')).toBeVisible()
+    await guest.keyboard.press('Escape')
+    await expect(card).toBeHidden()
     await page.goto('/profile')
     await page.getByRole('button', { name: 'Remove' }).click()
     await page.locator('button[type=submit]').click()
@@ -45,7 +52,7 @@ test('profile photo and display name reach a room, with initials after removal',
     await page.reload()
     await expect(page.locator('form').getByText('M', { exact: true })).toBeVisible()
     await expect(page.locator('form img')).toHaveCount(0)
-    expect(await (await guest.request.get(url)).json()).toEqual({ avatar: null })
+    expect(await (await guest.request.get(url)).json()).toEqual({ avatar: null, bio: 'Watercolor' })
   } finally {
     await guest.close()
   }

@@ -132,8 +132,8 @@ export function saveProfile(body: RouteBody<'PATCH /api/me'>) {
   return api('PATCH /api/me', { body })
 }
 
-export function fetchAvatar(id: string) {
-  return api('GET /api/users/:id/avatar', { params: { id } })
+export function fetchParticipantProfile(id: string) {
+  return api('GET /api/users/:id/profile', { params: { id } })
 }
 
 /** Warms up the identity cookie (#41) on first load — mints a guest User

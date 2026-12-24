@@ -109,7 +109,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     return { userId: user.id, email: user.email, name: user.name, bio: user.bio, avatar: user.avatar }
   })
 
-  apiRoute(app, 'GET /api/users/:id/avatar', async (request, reply) => {
+  apiRoute(app, 'GET /api/users/:id/profile', async (request, reply) => {
     reply.header('Cache-Control', 'private, no-store')
     const viewer = request.userId
     const id = request.params.id
@@ -125,9 +125,9 @@ export function registerAuthRoutes(app: FastifyInstance): void {
           ],
         }),
       },
-      select: { avatar: true },
+      select: { avatar: true, bio: true },
     })
-    return { avatar: user?.avatar ?? null }
+    return { avatar: user?.avatar ?? null, bio: user?.bio ?? null }
   })
 
   // Unthrottled on purpose: a plain read, and every page load makes exactly

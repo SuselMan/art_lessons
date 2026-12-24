@@ -1,8 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 
-import { fetchAvatar } from '../../lib/api/api'
+import { useParticipantProfile } from '../../lib/api/useParticipantProfile'
 import styles from './Avatar.module.css'
 
 const hues = ['#d87982', '#d99963', '#c4a452', '#82ad76', '#62aaa9', '#779ed9', '#a288d9', '#c37fac']
@@ -23,13 +22,7 @@ function avatarHue(identity: string) {
 }
 
 export function Avatar({ src, name, userId, size = 'sm', className, children }: AvatarProps) {
-  const { data } = useQuery({
-    queryKey: ['avatar', userId],
-    queryFn: () => fetchAvatar(userId!),
-    enabled: src === undefined && !!userId && !children,
-    staleTime: 30_000,
-    retry: false,
-  })
+  const { data } = useParticipantProfile(src === undefined && !children ? userId : null)
   const photo = src === undefined ? data?.avatar : src
   const displayName = name?.trim() ?? ''
   const initial = Array.from(displayName)[0]?.toUpperCase() ?? '?'
