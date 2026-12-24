@@ -1,5 +1,6 @@
 .body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--space-16);
   gap: var(--space-16);
   overflow: auto;
@@ -37,12 +38,17 @@
   touch-action: none;
   cursor: crosshair;
 }
-.body input[type="range"] { width: 100%; accent-color: var(--color-accent); }
 .text {
   resize: vertical;
+  font: inherit;
+  line-height: 1.4;
   padding: var(--space-8);
   color: inherit;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
+.group { display: grid; gap: var(--space-8); }
+.fields label { display: grid; gap: var(--space-4); font-size: 12px; }
+.hint { color: var(--color-text-dim); line-height: 1.45; font-size: 12px; margin: 0; }
+.body :is(input, textarea):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }

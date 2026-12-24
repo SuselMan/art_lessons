@@ -534,11 +534,13 @@ export const LayerPanel = memo(function LayerPanel({
   }, [placeAbove, onChange, onOp])
 
   const handleAddLayer = useCallback(() => {
-    const count = Object.values(layerState.items).filter(i => i.kind === 'layer').length
+    const names = new Set(Object.values(layerState.items).map(item => item.name))
+    let n = 1
+    while (names.has(t('layers.defaultLayerName', { n }))) n++
     // Names created here are shared content, not local chrome: they ride the
     // operation log to every participant, so a layer created by a Russian UI
     // reads as "Слой 3" for everyone, exactly like a room name does.
-    addLayerAbove(newLayerId(), t('layers.defaultLayerName', { n: count + 1 }))
+    addLayerAbove(newLayerId(), t('layers.defaultLayerName', { n }))
   }, [addLayerAbove, layerState.items, t])
 
   // Unlike a new layer, a new folder deliberately does not become the active
@@ -996,14 +998,6 @@ export const LayerPanel = memo(function LayerPanel({
     && activeId !== BACKGROUND_LAYER_ID
   const canMerge        = canMergeSelected || canMergeDown
   const canDelete       = activeId !== BACKGROUND_LAYER_ID || selectedIds.some(id => id !== BACKGROUND_LAYER_ID)
-  // (#488) The plain lock's own flag, not isLayerLocked: this button toggles
-  // the shared lock, so it has to show that lock's state. isLayerLocked answers
-  // a different question — "may I paint here" — which the owner lock also
-  // decides, and a button that lit up because of the *other* lock would not
-  // open when pressed.
-  const isActiveLocked  = activeId === BACKGROUND_LAYER_ID || !!activeItem?.locked
-  const isActiveOwnerLocked = !!activeItem?.ownerLocked
-
   // ── render ────────────────────────────────────────────────────────────────────
 
   return (
@@ -1021,22 +1015,32 @@ export const LayerPanel = memo(function LayerPanel({
               const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
               if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
             }} />
-          <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.clipped}
-            onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
-            {t('layers.clip')}
-          </button>
-          <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
-            aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}
-            onClick={() => onOp({ type: 'layer_style', layerId: activeId, alphaLocked: !activeItem.alphaLocked })}>
-            α
-          </button>
+          <div className={styles.layerActions}>
+            <button type="button" className={styles.clipButton} disabled={!!activeItem.clipped}
+              onClick={() => addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + activeItem.name, activeId)}
+              title={t('layers.addMask')} aria-label={t('layers.addMask')}>
+              + {t('layers.mask')}
+            </button>
+            <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.clipped}
+              onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
+              {t('layers.clip')}
+            </button>
+            <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
+              aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}
+              onClick={() => onOp({ type: 'layer_style', layerId: activeId, alphaLocked: !activeItem.alphaLocked })}>
+              {t('layers.lockAlphaShort')}
+            </button>
+          </div>
         </div>
       )}
       {activeItem?.kind === 'layer' && activeItem.alphaLocked && !selectedIds.length && (
-        <div className={styles.styleBar}>{t('layers.alphaHint')}</div>
+        <div className={styles.layerHint}>{t('layers.alphaHint')}</div>
       )}
       {activeItem?.kind === 'layer' && activeItem.maskFor && (
-        <div className={styles.styleBar}>{t('layers.maskHint')}</div>
+        <div className={styles.layerHint}>
+          <strong>{items[activeItem.maskFor]?.name}</strong>
+          <div>{t('layers.maskHint')}</div>
+        </div>
       )}
       {opacityItem && (
         <div className={styles.opacityBar}>
@@ -1138,12 +1142,6 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
               <Icon name="add" />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn}
-              disabled={activeItem?.kind !== 'layer' || !!activeItem.maskFor || !!activeItem.clipped || activeId === BACKGROUND_LAYER_ID}
-              onClick={() => addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + activeItem.name, activeId)}
-              title={t('layers.addMask')} aria-label={t('layers.addMask')}>
-              <Icon name="circle" />
-            </TooltipButton>
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={offline && selectedIds.length > 0} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
             </TooltipButton>
@@ -1158,24 +1156,6 @@ export const LayerPanel = memo(function LayerPanel({
               onChange={handleImportImageChange}
             />
             <span className={styles.toolbarSpacer} />
-            <TooltipButton tooltipPlacement="left"
-              className={clsx(styles.toolbarBtn, isActiveLocked && styles.toolbarBtnLocked)}
-              onClick={() => handleToggleLock(activeId)}
-              disabled={activeId === BACKGROUND_LAYER_ID}
-              title={t(isActiveLocked ? 'layers.unlockLayer' : 'layers.lockLayer')}
-              aria-label={t(isActiveLocked ? 'layers.unlockLayer' : 'layers.lockLayer')}>
-              <Icon name={isActiveLocked ? 'lock' : 'lock_open'} />
-            </TooltipButton>
-            {isOwner && (
-              <TooltipButton tooltipPlacement="left"
-                className={clsx(styles.toolbarBtn, isActiveOwnerLocked && styles.toolbarBtnOwnerLocked)}
-                onClick={() => handleToggleOwnerLock(activeId)}
-                disabled={activeId === BACKGROUND_LAYER_ID}
-                title={t(isActiveOwnerLocked ? 'layers.ownerUnlock' : 'layers.ownerLock')}
-                aria-label={t(isActiveOwnerLocked ? 'layers.ownerUnlockShort' : 'layers.ownerLockShort')}>
-                <Icon name="lock_person" />
-              </TooltipButton>
-            )}
             {/* (#557) Solo, as a switch: lit while on, and then one press ends
                 it wherever it was started from. Here rather than in a banner
                 above the list because a banner would appear under a finger

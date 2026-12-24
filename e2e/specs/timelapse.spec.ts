@@ -9,7 +9,8 @@ test('time-lapse is a playable silent video of the sheet', async ({ page }) => {
   await drawStroke(page, [[600, 400], [800, 400]])
   await drawStroke(page, [[600, 480], [800, 480]])
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Time-lapse · 4 fps' }).click({ timeout: 15000 })
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '4 fps' }).click({ timeout: 15000 })
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 90000 }),
     page.getByRole('dialog').getByRole('button', { name: 'Export' }).click({ timeout: 15000 }),

@@ -6,6 +6,9 @@ import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
 import { openFeedback } from '../../../components/Feedback/openFeedback'
+import { Modal } from '../../../components/Modal'
+import { Button } from '../../../components/Button'
+import dialog from './SheetDialog.module.css'
 import { Icon } from '../../../components/Icon'
 import { Logo } from '../../../components/Logo'
 import { Menu, type MenuAction } from '../../../components/Menu'
@@ -193,6 +196,7 @@ export function RoomHeader({
     URL.revokeObjectURL(url)
   }, [config, engineRef])
 
+  const [exportOpen, setExportOpen] = useState(false)
   const [warp, setWarp] = useState(false)
   const [textOpen, setTextOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -536,27 +540,19 @@ export function RoomHeader({
               disabled: offline || !roomContentReady || reviewShare.busy,
               title: offline ? t('room.offlineAction') : undefined,
             },
-            ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), disabled: !roomContentReady,
-              onClick: () => setTextOpen(true) }, { label: t('room.liquify'), disabled: !roomContentReady,
+            ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), icon: 'text_fields' as const, separatorBefore: true, disabled: !roomContentReady,
+              onClick: () => setTextOpen(true) }, { label: t('room.liquify'), icon: 'distort' as const, disabled: !roomContentReady,
               onClick: () => setWarp(true) }] : []),
-            ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), disabled: !roomContentReady,
+            ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), icon: 'transform' as const, disabled: !roomContentReady,
               onClick: () => setSheetOpen(true) }] : []),
-            { label: t('room.export'), icon: 'download', onClick: handleExport, title: t('room.exportTitle') },
+            { label: t('room.export'), icon: 'download', separatorBefore: true, onClick: () => setExportOpen(true) },
             ...(!config.infinite && boards.length > 1 && isOwner ? [{
-              label: t('room.saveProject'), icon: 'download' as const, disabled: !roomContentReady || savingProject || offline || !!pending,
+              label: t('room.saveProject'), icon: 'save' as const, disabled: !roomContentReady || savingProject || offline || !!pending,
               onClick: () => { void exportLayers('grafetto', true) },
             }] : []),
-            { label: t('room.saveBoard'), icon: 'download', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
-            ...(!config?.infinite ? [4, 12].map(fps => ({
-              label: t('room.timelapse') + ' · ' + fps + ' fps', icon: 'download' as const,
-              disabled: !roomContentReady || recording, onClick: () => { void recordDrawing(fps) },
-            })) : []),
-            ...(['psd', 'ora'] as const).map(format => ({
-              label: t('room.layersFile') + ' · ' + format.toUpperCase(), icon: 'download' as const,
-              disabled: !roomContentReady, onClick: () => { void exportLayers(format) },
-            })),
+            { label: t('room.saveBoard'), icon: 'save', disabled: !roomContentReady, onClick: () => { void exportLayers('grafetto') } },
             // Keep the live canvas and voice session open while reading.
-            { label: t('nav.help'), disabled: offline, icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
+            { label: t('nav.help'), separatorBefore: true, disabled: offline, icon: 'auto_stories', onClick: () => window.open(locale === 'ru' ? '/ru/help/' : '/help/', '_blank', 'noopener') },
             { label: t('feedback.title'), disabled: offline, icon: 'info', onClick: () => openFeedback(connected) },
             { label: t('room.settings'), icon: 'settings', onClick: openSettings },
             // The same exit as the wordmark, confirmation dialog included —
@@ -565,6 +561,29 @@ export function RoomHeader({
           ]}
         />
       </div>
+      {exportOpen && <Modal title={t('room.export')} size="sm" onClose={() => setExportOpen(false)}>
+        <div className={dialog.body}>
+          <Button disabled={!roomContentReady} onClick={() => { setExportOpen(false); void handleExport() }}>
+            <Icon name="download" />{t('room.exportTitle')}
+          </Button>
+          <div className={dialog.group}>
+            <strong>{t('room.layersFile')}</strong>
+            <div className={dialog.fields}>
+              {(['psd', 'ora'] as const).map(format =>
+                <Button key={format} variant="secondary" disabled={!roomContentReady}
+                  onClick={() => { setExportOpen(false); void exportLayers(format) }}>{format.toUpperCase()}</Button>)}
+            </div>
+          </div>
+          {!config.infinite && <div className={dialog.group}>
+            <strong>{t('room.timelapse')} · WebM</strong>
+            <div className={dialog.fields}>
+              {[4, 12].map(fps =>
+                <Button key={fps} variant="secondary" disabled={!roomContentReady || recording}
+                  onClick={() => { setExportOpen(false); void recordDrawing(fps) }}>{fps} fps</Button>)}
+            </div>
+          </div>}
+        </div>
+      </Modal>}
       {textOpen && engineRef.current && dispatchOp && <TextDialog owner={isOwner} engine={engineRef.current}
         dispatch={dispatchOp} close={() => setTextOpen(false)} />}
       {warp && engineRef.current && dispatchOp && <LiquifyDialog owner={isOwner} engine={engineRef.current}

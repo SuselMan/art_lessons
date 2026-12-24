@@ -567,7 +567,18 @@ export function CreateRoom() {
       <AppHeader />
 
       <form className={styles.card} onSubmit={handleSubmit} noValidate>
-        <h1 className={styles.heading}>{t('create.heading')}</h1>
+        <div className={styles.projectHeader}>
+          <h1 className={styles.heading}>{t('create.heading')}</h1>
+          <input hidden ref={projectInput} type="file" accept=".grafetto,.psd" aria-label={t('create.openProject')}
+            onChange={event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void openProject(file)
+            }} />
+          <Button type="button" variant="secondary" disabled={entering} onClick={() => projectInput.current?.click()}>
+            {t('create.openProject')}
+          </Button>
+        </div>
         {offline && <Notice variant="neutral" role="status" message={t('create.offline')} />}
         {saved.length > 0 && <details className={styles.savedRooms}>
           <summary>{t('create.savedRooms')} ({saved.length})</summary>
@@ -615,15 +626,6 @@ export function CreateRoom() {
 
         <Button type="submit" className={styles.submit} disabled={entering}>
           {t(entering ? 'create.submitting' : 'create.submit')}
-        </Button>
-        <input hidden ref={projectInput} type="file" accept=".grafetto,.psd" aria-label={t('create.openProject')}
-          onChange={event => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void openProject(file)
-          }} />
-        <Button type="button" variant="secondary" disabled={entering} onClick={() => projectInput.current?.click()}>
-          {t('create.openProject')}
         </Button>
       </form>
       <LegalFooter />

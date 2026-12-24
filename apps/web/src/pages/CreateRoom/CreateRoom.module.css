@@ -513,3 +513,11 @@
 }
 
 .summaryRow:disabled { opacity: 0.5; cursor: default; }
+
+.projectHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}

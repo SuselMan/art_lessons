@@ -54,7 +54,7 @@ export function SheetDialog({ engine, dispatch, close }: {
           <input type="number" min={index < 2 ? -4096 : 100} max="4096" value={values[index]}
             onChange={event => setValues(values.map((v, i) => i === index ? event.target.value : v))} />
         </label>)}</div>
-      {locked ? t('room.sheetLocked') : t('room.sheetHint')}
+      <p className={styles.hint}>{locked ? t('room.sheetLocked') : t('room.sheetHint')}</p>
       <div className={styles.actions}>
         <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
         <Button variant="primary" onClick={apply} disabled={!valid || locked || !preview || !layers.length ||

@@ -304,7 +304,9 @@ function LayerRowImpl({
           <Icon name={collapsed ? 'folder' : 'folder_open'} />
         </TooltipButton>
       ) : (
-        <span className={styles.typeIcon}><Icon name="brush" /></span>
+        <span className={styles.typeIcon} title={item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : undefined}>
+          <Icon name={item.textOnly ? 'text_fields' : item.maskFor ? 'circle' : 'brush'} />
+        </span>
       )}
 
       {editing ? (
@@ -321,6 +323,7 @@ function LayerRowImpl({
       ) : (
         <span
           className={styles.name}
+          title={item.name}
           onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}
         >
           {item.name}

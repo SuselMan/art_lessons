@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { BACKGROUND_LAYER_ID, type LayerFilter, type OperationDraft } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
+import { PrecisionSlider } from '../../../components/PrecisionSlider'
 import { Modal } from '../../../components/Modal'
 import type { PencilEngineAPI } from '../../../engine'
 import { applyLayerFilter } from '../../../engine/src/filters/layerFilters'
@@ -71,12 +72,18 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
       {locked || failed ? t('room.liquifyBlocked') : <>
         {t('room.liquifyHint')}
         <canvas className={styles.brush} ref={canvas} onPointerDown={move} onPointerMove={move} onPointerUp={move} />
-        <label>{t('room.warpRadius')} · {radius} px
-          <input type="range" min="4" max="512" value={radius} onChange={e => setRadius(+e.target.value)} />
-        </label>
-        <label>{t('room.warpStrength')} · {strength}%
-          <input type="range" min="1" max="100" value={strength} onChange={e => setStrength(+e.target.value)} />
-        </label>
+        <div className={styles.fields}>
+          <div className={styles.group}>
+            <span>{t('room.warpRadius')} · {radius} px</span>
+            <PrecisionSlider orientation="horizontal" min={4} max={512} value={radius}
+              title={t('room.warpRadius')} onChange={setRadius} formatValue={v => v + ' px'} />
+          </div>
+          <div className={styles.group}>
+            <span>{t('room.warpStrength')} · {strength}%</span>
+            <PrecisionSlider orientation="horizontal" min={1} max={100} value={strength}
+              title={t('room.warpStrength')} onChange={setStrength} formatValue={v => v + '%'} />
+          </div>
+        </div>
       </>}
       <div className={styles.actions}>
         <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
