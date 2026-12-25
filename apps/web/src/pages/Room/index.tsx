@@ -107,8 +107,8 @@ import { useCursor, type ViewportCursor } from './overlays/cursorController'
 import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
 import { useNarrowHeader } from '../../lib/input/useNarrowHeader'
-import { TextDialog } from './panels/TextDialog'
-import { LiquifyDialog } from './panels/LiquifyDialog'
+import { TextTool } from './panels/TextTool'
+import { LiquifyTool } from './panels/LiquifyTool'
 import { RoomSidePanel, type SidePanelId } from './panels/RoomSidePanel'
 import { useJoinQueue } from './net/joinQueue'
 import { JoinGate } from './status/JoinGate'
@@ -768,7 +768,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // while a second finger landing behind it pans normally. Nothing about the
   // gesture had to be invented, and nothing about it changes anywhere the
   // finger does not draw.
-  toolActiveRef.current = eyedropperActive || annotateWithFinger
+  toolActiveRef.current = !!layerDialog || eyedropperActive || annotateWithFinger
 
   // (#362) Declared before useViewport because it feeds it: the pinch/rotate
   // edges the toast lives by are only observable from inside that hook's own
@@ -791,7 +791,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // whatever else is selected. Everything downstream wants the union, which is
   // what `isHandActive` names.
   const handHeld = useRoomStore(s => s.handHeld)
-  const handActive = isHandActive({ tool, handHeld })
+  const handActive = layerDialog ? handHeld : isHandActive({ tool, handHeld })
   // (#405) Read inside a native pointerdown listener that must not be torn
   // down and rebuilt every time Space goes up and down — see the click-past-
   // the-gizmo effect below.
@@ -825,7 +825,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // screen to put down (see clearSelectionOnTap). With none, a tap means
   // nothing to that tool, so the chrome toggle keeps it — unlike the gizmo,
   // which is either up or the tool is not in hand at all.
-  const canvasTapClaimed = transformActive || (selectionActive && selection !== null)
+  const canvasTapClaimed = !!layerDialog || transformActive || (selectionActive && selection !== null)
   // (#99, #189, #321, #509) Minimal UI: the tap that hides the chrome, and the
   // annotation gestures' side of it — see useMinimalUi.
   const { uiHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
@@ -1158,7 +1158,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#493) Active layer, composite order, and the one gate that decides
   // whether a stroke may start at all — see useLayerStateSync.
   const brushPreparing = brushSelectionPending || !brushResourcesReady
-  useLayerStateSync(engineRef, isOwner, !brushPreparing)
+  const [editingTextId, setEditingTextId] = useState<string>()
+  useLayerStateSync(engineRef, isOwner, !brushPreparing, editingTextId)
+  useEffect(() => { if (editingBlocked) setLayerDialog(null) }, [editingBlocked])
 
   // (#520) Which layers the eraser goes through, when it is set to go through
   // them at all. Pushed from here rather than decided in the engine because the
@@ -1476,6 +1478,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#493) The routing, and the precedence it encodes, is editorHotkeys.ts.
   const mirrorView = (axis: 1 | 2) => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis }))
   useEditorHotkeys({
+    layerEditing: !!layerDialog,
     tool, drawingTool, hotkeys,
     isTransformOpen: () => transformSessionRef.current !== null,
     transformAvailable: transformActive || transformTargetIds.length > 0,
@@ -1531,7 +1534,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const canvasOverlays = (
     <CanvasOverlays reviewImage={reviewImage}
       config={config} vp={vp} vpRef={vpRef} socket={socketRef.current}
-      dabPreview={cursor.dabPreview && !brushPreparing}
+      dabPreview={cursor.dabPreview && !layerDialog && !brushPreparing}
       brush={{
         tool: renderTool, presetName: cursorPresetName, brushResourcesReady, baseSize: sizePx, nibAngleRadians: nibCanvasAngleRadians, nibAnchor,
         tiltResponse,
@@ -1552,18 +1555,13 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   return (
     <div
       ref={editorRef}
-      className={clsx(styles.editor, handedness === 'left' && styles.leftHanded,
+      className={clsx(styles.editor, layerDialog && styles.layerEditing, handedness === 'left' && styles.leftHanded,
         galleryOpenInClass && styles.galleryEditor, activePanel !== null && styles.sidePanelOpen)}
       // #102: suppress the native context menu during pen and touch gestures.
       onContextMenu={e => e.preventDefault()}
     >
 
       {/* ── Header ── (#493: RoomHeader) */}
-      {roomContentReady && !config.infinite && engineRef.current && layerDialog && (
-        layerDialog === 'liquify'
-          ? <LiquifyDialog owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)} />
-          : <TextDialog create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)} />
-      )}
       <RoomHeader
         openLayerDialog={setLayerDialog}
         dispatchOp={dispatchOp}
@@ -1623,6 +1621,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         )}>
         {/* (#493) The rail itself — see ToolRail. */}
         <ToolRail
+          onText={roomContentReady && !config.infinite && !editingBlocked ? () => setLayerDialog('newText') : undefined}
           uiHidden={uiHidden} annotationRail={annotationRail} compact={compact}
           toolOffered={toolOffered} selectTool={selectTool}
           railWellRef={railWellRef} well={well} wellLabel={wellLabel}
@@ -1688,7 +1687,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
               onPointerDownCapture={brushPreparing ? blockStrokeStart : undefined}
               style={{
                 width: '100%', height: '100%',
-                pointerEvents: (roomContentReady && !editingBlocked && !handActive && !shapeActive) ? undefined : 'none',
+                pointerEvents: (roomContentReady && !editingBlocked && !layerDialog && !handActive && !shapeActive) ? undefined : 'none',
               }}
             />
             {/* (#470) The transform moved here, off the canvas.
@@ -1740,7 +1739,15 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           )}
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
-          <CanvasCatchers
+          {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
+            layerDialog === 'liquify'
+              ? <LiquifyTool owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)}
+                  editor={editorRef.current} vp={vp} hand={handHeld} />
+              : <TextTool create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
+                  editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
+                  hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />
+          )}
+          {!layerDialog && <CanvasCatchers
             eyedropper={eyedropper}
             fill={{ busy: fillBusy, onTap: e => { void handleFillTap(e) } }}
             ruler={{ onDown: handleRulerDown, onHover: handleRulerHover, onEnter: handleRulerEnter }}
@@ -1753,7 +1760,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
               onTextTap: handleAnnotationTextTap, onHover: handleAnnotationHover, onPenDown: handleAnnotationPenDown,
               onEraseDown: handleAnnotationEraseDown,
             }}
-          />
+          />}
         </div>
 
         {/* (#343, #364) The derived notices and the connection banner —

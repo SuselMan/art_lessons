@@ -9,11 +9,15 @@ export type LayerText = {
   x: number
   y: number
   size: number
+  width?: number
+  font?: string
   color: string
 }
 
 export function validLayerText(text: LayerText): boolean {
   return !!text && typeof text.value === 'string' && text.value.length <= 2048 &&
+    (text.width === undefined || (Number.isInteger(text.width) && text.width > 0 && text.width <= 8192)) &&
+    (text.font === undefined || (typeof text.font === 'string' && text.font.length <= 256 && !/[\x00-\x1f]/.test(text.font))) &&
     Number.isInteger(text.size) && text.size >= 6 && text.size <= 1024 &&
     [text.x, text.y].every(n => Number.isInteger(n) && Math.abs(n) <= 8192) &&
     typeof text.color === 'string' && /^#[0-9a-f]{6}$/i.test(text.color)

@@ -620,6 +620,14 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
     case 'layer_style': {
       const item = state.items[op.layerId]
       if (!item || isFolder(item) || item.id === BACKGROUND_LAYER_ID) return state
+      // The author raster already lives in the layer. History restores the editable metadata.
+      if ('rasterize' in op) {
+        if (op.rasterize !== true || !item.textOnly || !item.text) return state
+        const raster = { ...item, name: typeof op.name === 'string' && op.name.trim().slice(0, 100) || item.name }
+        delete raster.textOnly
+        delete raster.text
+        return { ...state, items: { ...state.items, [item.id]: raster } }
+      }
       const patch = 'blendMode' in op
         ? LAYER_BLEND_MODES.includes(op.blendMode) && { blendMode: op.blendMode }
         : 'alphaLocked' in op

@@ -30,62 +30,6 @@
   border-radius: var(--radius-sm);
 }
 .actions { display: flex; justify-content: flex-end; gap: var(--space-8); }
-.brush {
-  max-width: 100%;
-  max-height: 48vh;
-  justify-self: center;
-  background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px;
-  touch-action: none;
-  cursor: crosshair;
-}
-.text {
-  resize: vertical;
-  font: inherit;
-  line-height: 1.4;
-  padding: var(--space-8);
-  color: inherit;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-.group { display: grid; gap: var(--space-8); }
 .fields label { display: grid; gap: var(--space-4); font-size: 12px; }
 .hint { color: var(--color-text-dim); line-height: 1.45; font-size: 12px; margin: 0; }
-.body :is(input, textarea):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 252px);
-  align-items: center;
-  gap: var(--space-16);
-}
-.stage {
-  display: grid;
-  place-items: center;
-  min-height: min(42vh, 300px);
-  padding: var(--space-12);
-  background: var(--color-bg);
-  border-radius: var(--radius-sm);
-}
-.stage .brush {
-  display: block;
-  max-height: min(60vh, 540px);
-  background-size: 12px 12px;
-  box-shadow: 0 0 0 1px var(--color-border);
-}
-.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); overflow-wrap: anywhere; }
-.frame { position: relative; max-width: 100%; min-width: 0; overflow: hidden; }
-.ring {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid white;
-  box-shadow: 0 0 0 1px #0009;
-  pointer-events: none;
-}
-@media (max-width: 640px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
-  .stage { min-height: 0; padding: var(--space-8); }
-  .stage .brush { max-height: 30dvh; }
-  .controls { gap: var(--space-8); }
-}
+.body input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }

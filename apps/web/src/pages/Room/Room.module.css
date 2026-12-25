@@ -1650,3 +1650,8 @@
   border: 0 dashed var(--color-accent);
   opacity: .58;
 }
+
+.layerEditing .layerPanelWrap,
+.layerEditing .toolRail,
+.layerEditing .toolbar,
+.layerEditing .quickSettingsBar { visibility: hidden; }

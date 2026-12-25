@@ -144,6 +144,18 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.7)
+      '@fontsource/caveat':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/pt-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/pt-serif':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/roboto-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@grafetto/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1044,6 +1056,18 @@ packages:
 
   '@fastify/rate-limit@11.1.0':
     resolution: {integrity: sha512-BeJ9tizLvmTXGD7deYU5G04OtHhwk5uHxbpEPVp09gKvUBIXmau/4Bshxhu9ci54MvVWfGjCEx4RzvsTntojwA==}
+
+  '@fontsource/caveat@5.3.1':
+    resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
+
+  '@fontsource/pt-sans@5.3.1':
+    resolution: {integrity: sha512-lP/x+zYRxN6xv1JmADS/XAJfRSPGnDa21MtUsE6/+x7PsHjZC1kk/4xL9xnvP93GG0bJffYoU5INJ+t4148AoA==}
+
+  '@fontsource/pt-serif@5.3.1':
+    resolution: {integrity: sha512-WHWFBg0mjGgXO/bhlkWl00CEhB+fCnbp7Jf9mWNiOW82uywFhhTtAkUH7S3lIyMPW+SUdvSp1BtFP3gsrZevpQ==}
+
+  '@fontsource/roboto-mono@5.3.1':
+    resolution: {integrity: sha512-yjxz2b7hK2UgC+cL2GTslEH5lQwSiG9kjryGvUek1lySCq/3Z04k4CqDeho0CAEo/v9zGDXK7HFZ/F3tt47HsA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -5500,6 +5524,14 @@ snapshots:
       '@lukeed/ms': 2.0.2
       fastify-plugin: 6.0.0
       toad-cache: 3.7.1
+
+  '@fontsource/caveat@5.3.1': {}
+
+  '@fontsource/pt-sans@5.3.1': {}
+
+  '@fontsource/pt-serif@5.3.1': {}
+
+  '@fontsource/roboto-mono@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

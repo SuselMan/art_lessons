@@ -43,7 +43,7 @@ import { buildDuplicateOps } from './duplicate'
 import { rollUpDrawerColors } from './drawerColors'
 import {
   isFolder, parentOf, getVisibleOrder, collectDescendants, computeMergeOrder,
-  placementAbove, normalizeMoveSet, isLockedByAncestor, soloKeepSet,
+  placementAbove, normalizeMoveSet, isLayerLocked, isLockedByAncestor, soloKeepSet,
 } from '../../lib/layers/layers'
 import { readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
@@ -1017,12 +1017,13 @@ export const LayerPanel = memo(function LayerPanel({
               if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
             }} />
           {onLayerAction && <div className={styles.paintActions}>
-            <button type="button" className={styles.clipButton} onClick={() => onLayerAction('newText')}>
-              + {t('room.shortText')}
-            </button>
-            {activeItem.textOnly
-              ? <button type="button" className={styles.clipButton} onClick={() => onLayerAction('text')}>{t('room.editText')}</button>
-              : <button type="button" className={styles.clipButton} onClick={() => onLayerAction('liquify')}>{t('room.liquify')}</button>}
+            {activeItem.textOnly ? <>
+              <button type="button" className={styles.clipButton} disabled={isLayerLocked(layerState, activeId, isOwner)}
+                onClick={() => onLayerAction('text')}>{t('room.editText')}</button>
+              <button type="button" className={styles.clipButton} disabled={!activeItem.text || isLayerLocked(layerState, activeId, isOwner)}
+                onClick={() => onOp({ type: 'layer_style', layerId: activeId, rasterize: true,
+                  name: activeItem.name === t('room.textLayer') ? activeItem.text?.value.trim().split('\n')[0] : undefined })}>{t('room.rasterize')}</button>
+            </> : <button type="button" className={styles.clipButton} onClick={() => onLayerAction('liquify')}>{t('room.liquify')}</button>}
           </div>}
           <div className={styles.layerActions}>
             <button type="button" className={styles.clipButton} disabled={!!activeItem.clipped}
@@ -1034,11 +1035,11 @@ export const LayerPanel = memo(function LayerPanel({
               onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
               {t('layers.clip')}
             </button>
-            <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
+            {!activeItem.textOnly && <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
               aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}
               onClick={() => onOp({ type: 'layer_style', layerId: activeId, alphaLocked: !activeItem.alphaLocked })}>
               {t('layers.lockAlphaShort')}
-            </button>
+            </button>}
           </div>
         </div>
       )}

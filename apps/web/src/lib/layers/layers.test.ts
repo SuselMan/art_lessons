@@ -1367,3 +1367,14 @@ describe('raster layer styles', () => {
     expect(computeCompositeOrder(applyContentOp(styled, { ...baseOp, type: 'layer_delete', layerIds: ['ink'] }))).toEqual([])
   })
 })
+
+it('rasterizes in place without mutating the editable history entry', () => {
+  const text = { value: 'Привет', color: '#303030', size: 40, x: 21, y: 55, font: 'google:Roboto' }
+  const editable = stateOf({ t: layer('t', { textOnly: true, text, opacity: .7 }) }, ['t'])
+  const operation = { ...baseOp, type: 'layer_style', layerId: 't', rasterize: true } as const
+  const raster = applyContentOp(editable, operation)
+  expect(raster.items.t).toEqual(layer('t', { opacity: .7 }))
+  expect(raster.activeId).toBe('t')
+  expect(editable.items.t).toMatchObject({ textOnly: true, text })
+  expect(applyContentOp(raster, operation)).toBe(raster)
+})

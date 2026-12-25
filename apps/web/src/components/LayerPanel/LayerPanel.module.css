@@ -440,7 +440,7 @@
   padding: var(--space-4) var(--space-14) 0;
   gap: var(--space-4);
 }
-.layerActions { display: grid; grid-template-columns: auto auto auto; gap: var(--space-4); }
+.layerActions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-4); }
 .clipButton {
   min-height: var(--touch-target-sm);
   font-size: 12px;
@@ -466,3 +466,5 @@
   color: var(--color-text-dim);
 }
 .paintActions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+.paintActions > :only-child { grid-column: 1 / -1; }

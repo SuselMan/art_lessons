@@ -32,7 +32,7 @@ import { isDrawingTool } from '../../stores/slices/toolSlice'
  *  `setLocked` only gates `PencilEngine._onStart`; it never touches layerState,
  *  so none of this shows the layer as locked in the panel. It is purely "do not
  *  start a stroke right now". */
-export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, isOwner: boolean, brushResourcesReady = true): void {
+export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, isOwner: boolean, brushResourcesReady = true, editingTextId?: string): void {
   const layerState = useRoomStore(s => s.layerState)
   const tool = useRoomStore(s => s.tool)
   const soloIds = useRoomStore(s => s.soloIds)
@@ -60,7 +60,9 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
       layerState.items[BACKGROUND_LAYER_ID]?.visible ?? true,
       new Set(Object.values(layerState.items).filter(item => item.kind === 'layer' && item.alphaLocked).map(item => item.id)), layerState.sheet)
     const soloKeep = soloKeepSet(layerState, soloIds)
-    engine.setDisplayFilter(soloKeep)
+    const visible = editingTextId ? new Set(soloKeep ?? Object.keys(layerState.items)) : soloKeep
+    if (editingTextId) visible?.delete(editingTextId)
+    engine.setDisplayFilter(visible)
     // A solo whose every target has been deleted (by a peer, say) is over —
     // `soloKeepSet` already shows everything again; this just stops the
     // panel's switch from staying lit for a solo of nothing.
@@ -72,5 +74,5 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
     // different matter: the engine is created by a later effect than this one
     // first runs, so depending on it would re-run this on the engine's
     // arrival, and it is read at call time precisely so that never matters.
-  }, [brushResourcesReady, engineRef, layerState, tool, isOwner, soloIds, setSoloIds])
+  }, [editingTextId, brushResourcesReady, engineRef, layerState, tool, isOwner, soloIds, setSoloIds])
 }

@@ -16,6 +16,7 @@ type SetToolSetting = ReturnType<typeof useRoomStore.getState>['setToolSetting']
  *  What the store owns outright (the open shape, the lasso, the selection,
  *  the clipboard) is read from it at the keypress instead. */
 export interface EditorKeyContext {
+  layerEditing?: boolean
   tool: EditorTool
   /** The drawing tool the non-drawing ones hand back to — see toolSlice. */
   drawingTool: DrawingTool
@@ -300,6 +301,7 @@ export function useEditorHotkeys(ctx: EditorKeyContext): void {
       // Keep ordinary focus navigation on controls; the canvas owns bare Tab.
       if (e.code === 'Tab' && e.target instanceof HTMLElement
         && e.target.closest('button, a[href], select, [role=button], [role=tab], [role=switch]')) return
+      if (ctxRef.current.layerEditing && !e.ctrlKey && !e.metaKey && e.code !== 'Space') return
       handleEditorKey(e, ctxRef.current)
     }
     window.addEventListener('keydown', onKey)

@@ -137,7 +137,7 @@ export type LayerVisibilityOperation = OperationBase & {
 export type LayerStyleOperation = OperationBase & {
   type: 'layer_style'
   layerId: string
-} & ({ blendMode: import('./layers.js').LayerBlendMode } | { clipped: boolean } | { alphaLocked: boolean })
+} & ({ blendMode: import('./layers.js').LayerBlendMode } | { clipped: boolean } | { alphaLocked: boolean } | { rasterize: true; name?: string })
 
 export type LayerRenameOperation = OperationBase & {
   type: 'layer_rename'

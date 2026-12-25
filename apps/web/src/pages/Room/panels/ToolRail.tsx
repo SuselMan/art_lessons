@@ -28,6 +28,7 @@ export interface ToolRailProps {
   compact: boolean
   /** Whether the room's toolset offers a tool (#548). */
   toolOffered: (tool: EditorTool) => boolean
+  onText?: () => void
   selectTool: (tool: EditorTool) => void
   /** The pinned colour well (#542) and the surface it opens. */
   railWellRef: RefObject<HTMLButtonElement | null>
@@ -65,7 +66,7 @@ export interface ToolRailProps {
  *  and the annotations it counts are read from the stores; the two groups
  *  come in, because the floating panel is built from the same values. */
 export function ToolRail({
-  uiHidden, annotationRail, compact, toolOffered, selectTool,
+  uiHidden, annotationRail, compact, toolOffered, selectTool, onText,
   railWellRef, well, wellLabel, colorExpanded, openRailColorSurface,
   drawingGroupTool, drawingGroupOptions, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue, selectGroupMember, drawingGroupActive, gradeHotkeyLabels,
   shapeKind, shapeKindOptions, hasTransformTargets, clearAllAnnotations,
@@ -237,6 +238,10 @@ export function ToolRail({
           addresses a region and stamps pixels into it, which is what the
           two tools beside it do. It is not a brush and does not emit a
           stroke (see NON_DRAWING_TOOLS). */}
+      {onText && <TooltipButton tooltipPlacement="right" className={styles.toolIconBtn}
+        title={t('room.shortText')} aria-label={t('room.shortText')} onClick={onText}>
+        <Icon name="text_fields" />
+      </TooltipButton>}
       {toolOffered('fill') && (
         <TooltipButton tooltipPlacement="right"
           className={clsx(styles.toolIconBtn, fillActive && styles.toolIconBtnActive)}

@@ -74,7 +74,10 @@ function normalizeParameters(f: LayerFilter): LayerFilter {
     case 'liquify':
       return { kind: f.kind, x: clampInt(f.x, -10000000, 10000000), y: clampInt(f.y, -10000000, 10000000),
         dx: clampInt(f.dx, -128, 128), dy: clampInt(f.dy, -128, 128), radius: clampInt(f.radius, 4, 512),
-        selection: f.selection }
+        selection: f.selection,
+        ...(Array.isArray(f.path) && f.path.length >= 2 && f.path.length <= 128 && f.path.length % 2 === 0 &&
+          f.path.every(Number.isFinite) && { path: f.path.map(n => clampInt(n, -10000000, 10000000)),
+            strength: clampInt(f.strength ?? 100, 1, 100) }) }
     case 'gaussian_blur':
       return { kind: 'gaussian_blur', radius: clampInt(f.radius, L.blurRadius.min, L.blurRadius.max) }
     case 'motion_blur':
@@ -112,7 +115,7 @@ const isZeroShift = (s: ColorBalanceShift): boolean => !s.cyanRed && !s.magentaG
  *  uses it to keep Apply from writing a no-op into the permanent log. */
 export function isIdentityFilter(f: LayerFilter): boolean {
   switch (f.kind) {
-    case 'liquify': return !f.dx && !f.dy
+    case 'liquify': return !f.path?.length && !f.dx && !f.dy
     case 'gaussian_blur':
     case 'motion_blur':
       return false
@@ -147,7 +150,15 @@ export function gaussianBoxes(sigma: number): [number, number, number] {
  *  have its layer split into tiles. */
 export function layerFilterReach(f: LayerFilter): number {
   switch (f.kind) {
-    case 'liquify': return Math.max(Math.abs(f.dx), Math.abs(f.dy)) + 1
+    case 'liquify': {
+      if (!f.path) return Math.max(Math.abs(f.dx), Math.abs(f.dy)) + 1
+      let length = 0, x = f.x, y = f.y
+      for (let i = 0; i < f.path.length; i += 2) {
+        length += Math.max(Math.abs(f.path[i] - x), Math.abs(f.path[i + 1] - y))
+        x = f.path[i]; y = f.path[i + 1]
+      }
+      return Math.min(256, Math.ceil(length * (f.strength ?? 100) / 100)) + 1
+    }
     case 'gaussian_blur':
       return gaussianBoxes(f.radius).reduce((sum, w) => sum + (w - 1) / 2, 0)
     case 'motion_blur':
@@ -610,22 +621,66 @@ function filterPixels(px: Uint8Array, w: number, h: number, f: LayerFilter, plac
   }
 }
 
-// Inverse displacement in world coordinates. Interpolate premultiplied samples
-// so invisible RGB cannot tint a soft edge. Outside the disc bytes stay exact.
-function liquify(px: Uint8Array, w: number, h: number, f: Extract<LayerFilter, { kind: 'liquify' }>,
+type Warp = Extract<LayerFilter, { kind: 'liquify' }>
+
+export function warpBounds(f: Warp) {
+  let left = f.x, right = f.x, top = f.y, bottom = f.y
+  if (f.path) for (let i = 0; i < f.path.length; i += 2) {
+    left = Math.min(left, f.path[i]); right = Math.max(right, f.path[i])
+    top = Math.min(top, f.path[i + 1]); bottom = Math.max(bottom, f.path[i + 1])
+  }
+  return { minX: left - f.radius, maxX: right + f.radius, minY: top - f.radius, maxY: bottom + f.radius }
+}
+
+// Invert the brush motion from its endpoint back to the original paint.
+// Sample the raster only once to keep long strokes sharp. Legacy operations
+// retain their original stationary disc and exact interpolation.
+function liquify(px: Uint8Array, w: number, h: number, f: Warp,
   { originX, originY, rowsUp }: FilterPlacement) {
   const out = px.slice()
-  const cx = f.x - originX, cy = f.y - originY, r = f.radius
-  if (cx + r < 0 || cy + r < 0 || cx - r >= w || cy - r >= h) return out
+  const bounds = warpBounds(f)
+  const r = f.radius
+  const steps = []
+  let ax = f.x, ay = f.y
+  const force = (f.strength ?? 100) / 100
+  if (f.path) for (let i = 0; i < f.path.length; i += 2) {
+    const bx = f.path[i], by = f.path[i + 1]
+    const dx = bx - ax, dy = by - ay
+    // Reserve at least one sample for each remaining segment, including the tip.
+    const available = 96 - steps.length - (f.path.length - i - 2) / 2
+    const n = Math.min(available, 8, Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * .35))))
+    for (let k = 1; k <= n; k++) {
+      steps.push({ x: ax + dx * k / n, y: ay + dy * k / n, dx: dx * force / n, dy: dy * force / n })
+    }
+    ax = bx; ay = by
+  }
   const mask = f.selection && rasterizeSelectionMask(f.selection, {
     minX: originX, minY: originY, maxX: originX + w, maxY: originY + h,
   }, w, h)
   const offset = (x: number, y: number) => ((rowsUp ? h - 1 - y : y) * w + x) * 4
-  for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(h, cy + r); y++) {
-    for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(w, cx + r); x++) {
-      const t = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / (r * r)
-      if (t <= 0 || mask && !mask[y * w + x]) continue
-      const sx = x - f.dx * t * t, sy = y - f.dy * t * t
+  for (let y = Math.max(0, bounds.minY - originY); y < Math.min(h, bounds.maxY - originY); y++) {
+    for (let x = Math.max(0, bounds.minX - originX); x < Math.min(w, bounds.maxX - originX); x++) {
+      if (mask && !mask[y * w + x]) continue
+      let sx = x, sy = y
+      if (steps.length) {
+        let u = originX + x, v = originY + y
+        for (let k = steps.length - 1; k >= 0; k--) {
+          const step = steps[k]
+          const a = u - step.x, b = v - step.y
+          if (a <= -r || a >= r || b <= -r || b >= r) continue
+          const t = 1 - (a * a + b * b) / (r * r)
+          if (t <= 0) continue
+          u -= step.dx * t * t
+          v -= step.dy * t * t
+        }
+        sx = x + Math.max(-256, Math.min(256, u - (originX + x)))
+        sy = y + Math.max(-256, Math.min(256, v - (originY + y)))
+        if (sx === x && sy === y) continue
+      } else {
+        const t = 1 - ((x - (f.x - originX)) ** 2 + (y - (f.y - originY)) ** 2) / (r * r)
+        if (t <= 0) continue
+        sx -= f.dx * t * t; sy -= f.dy * t * t
+      }
       const ix = Math.floor(sx), iy = Math.floor(sy)
       const u = sx - ix, v = sy - iy, dest = offset(x, y)
       for (let c = 0; c < 4; c++) {

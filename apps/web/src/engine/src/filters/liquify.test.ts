@@ -31,3 +31,31 @@ it('retains the exact alpha plane while moving colours across a soft edge', () =
     expect(out.slice(12)).toEqual(new Uint8Array(4))
   }
 })
+
+it('carries a grid intersection around a corner and leaves distant pixels intact', () => {
+  for (const rowsUp of [true, false]) {
+    const src = new Uint8Array(64 * 64 * 4)
+    const at = (x: number, y: number) => 4 * (x + (rowsUp ? 63 - y : y) * 64)
+    for (let x = 0; x < 64; x++) for (let y = 0; y < 64; y++) {
+      if (!(x % 8) || !(y % 8)) src.set([0, 100, 0, 255], at(x, y))
+    }
+    src.set([255, 0, 0, 255], at(16, 16))
+    const result = applyLayerFilter(src, 64, 64, {
+      kind: 'liquify', radius: 12, x: 16, y: 16, dx: 16, dy: 16,
+      path: [32, 16, 32, 32], strength: 100,
+    }, { originX: 0, originY: 0, rowsUp })
+    expect(result[at(32, 32)]).toBe(255)
+    expect(result[at(16, 16)]).toBe(0)
+    expect(result.slice(at(48, 16), at(48, 16) + 4)).toEqual(src.slice(at(48, 16), at(48, 16) + 4))
+  }
+})
+
+it('keeps the tip of a long, densely sampled stroke after the interpolation budget fills', () => {
+  const src = new Uint8Array(256 * 4)
+  src[3] = 255
+  const result = applyLayerFilter(src, 256, 1, {
+    kind: 'liquify', radius: 4, x: 0, y: 0, dx: 128, dy: 0,
+    path: Array.from({ length: 64 }, (_, i) => [(i + 1) * 3, 0]).flat(), strength: 100,
+  }, { originX: 0, originY: 0, rowsUp: false })
+  expect(result[192 * 4 + 3]).toBe(255)
+})
