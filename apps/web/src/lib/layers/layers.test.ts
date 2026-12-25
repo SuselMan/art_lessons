@@ -1361,6 +1361,19 @@ describe('raster layer styles', () => {
     ])
     expect(computeCompositeOrder(initial)[1]).toEqual({ id: 'shadow', opacity: 1 })
   })
+  it('keeps a mask on a clipped text layer between the base and the next clip', () => {
+    const state = stateOf({
+      ink: layer('ink'), shadow: { ...layer('shadow'), textOnly: true },
+      mask: { ...layer('mask'), maskFor: 'shadow' }, light: layer('light'),
+    }, ['light', 'mask', 'shadow', 'ink'])
+    expect(computeCompositeOrder(replayLayerState(state, changes))).toEqual([
+      { id: 'ink', opacity: 1 },
+      { id: 'shadow', opacity: 1, blendMode: 'multiply', clipBase: 'ink' },
+      { id: 'mask', opacity: 1, clipBase: 'shadow', mask: true },
+      { id: 'light', opacity: 1, clipBase: 'ink' },
+    ])
+  })
+
   it('never leaks clipped pixels through a missing or hidden base', () => {
     const styled = replayLayerState(initial, changes)
     expect(computeCompositeOrder(applyContentOp(styled, { ...baseOp, type: 'layer_visibility', layerIds: ['ink'], visible: false }))).toEqual([])

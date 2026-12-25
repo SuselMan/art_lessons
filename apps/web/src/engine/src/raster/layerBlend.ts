@@ -47,7 +47,7 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
       let group: AccumulationBuffer | undefined
       function blend(item: CompositeItem, src: AccumulationBuffer, dest: AccumulationBuffer, atop: boolean) {
         gl.activeTexture(gl.TEXTURE0)
-        dest.copyTo(back)
+        if (!item.mask) dest.copyTo(back)
         gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fbo)
         gl.viewport(0, 0, target.width, target.height)
         gl.useProgram(program)
@@ -79,6 +79,14 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
             const clip = items[++i]
             source.clear()
             draw(clip, source)
+            // Mask the clipped paint before compositing it. Cutting the
+            // group itself would punch a hole through the base as well.
+            while (items[i + 1]?.mask && items[i + 1].clipBase === clip.id) {
+              const mask = items[++i]
+              back.clear()
+              draw(mask, back)
+              blend(mask, back, source, false)
+            }
             blend(clip, source, group, true)
           }
           blend(base, group, target, false)

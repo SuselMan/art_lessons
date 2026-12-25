@@ -365,7 +365,7 @@ function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[
   }
   walk(state.rootOrder, 1)
   if (!masks.size) return result
-  return result.flatMap(item => item.clipBase ? [item] : [item, ...(masks.get(item.id) ?? [])])
+  return result.flatMap(item => [item, ...(masks.get(item.id) ?? [])])
 }
 
 export function computeCompositeOrder(state: LayerState): OrderedLayer[] {

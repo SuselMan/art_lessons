@@ -7,7 +7,7 @@ import type { LayerItem } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
 import { Icon } from '../Icon'
-import { Menu } from '../Menu'
+import { Menu, type MenuAction } from '../Menu'
 import { isFolder } from '../../lib/layers/layers'
 import { useLongPress } from '../../lib/input/useLongPress'
 import styles from './LayerPanel.module.css'
@@ -47,6 +47,9 @@ export interface LayerRowProps {
   // about pixels a folder does not have, while duplicating one copies its shape
   // and everything inside it.
   onDuplicate?: (id: string) => void
+  canClip: boolean
+  canvasTools: boolean
+  onAppearance: (id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => void
   onClear?: (id: string) => void
   /** (#574) Opens the filter dialog on this layer. */
   onFilters?: (id: string) => void
@@ -107,7 +110,7 @@ function LayerRowImpl({
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
-  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete,
+  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, canClip, canvasTools,
   onPointerDown, onPointerUp, onPointerMove,
   selectionMode = false, onToggleSelected, drawerColors,
 }: LayerRowProps) {
@@ -134,6 +137,23 @@ function LayerRowImpl({
     : lockInherited ? t('layers.lockedByFolder')
     : t(isLocked ? 'layers.unlock' : 'layers.lock')
   const isOwnerLocked = !!item.ownerLocked
+  const appearance: MenuAction[] = []
+  const blocked = showsLocked || (isOwnerLocked && !isOwner)
+  if (item.kind === 'layer' && !item.maskFor && !isBackground) {
+    if (canvasTools && item.textOnly) {
+      appearance.push({ label: t('room.editText'), icon: 'text_fields', disabled: blocked, onClick: () => onAppearance(item.id, 'text') })
+      appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked || !item.text, onClick: () => onAppearance(item.id, 'rasterize') })
+    } else if (canvasTools) {
+      appearance.push({ label: t('room.liquify'), icon: 'distort', disabled: blocked, onClick: () => onAppearance(item.id, 'liquify') })
+    }
+    appearance.push({ label: t('layers.addMask'), icon: 'circle', disabled: blocked || offline, separatorBefore: true,
+      title: t('layers.maskHint'), onClick: () => onAppearance(item.id, 'mask') })
+    appearance.push({ label: t('layers.clip'), icon: 'keyboard_arrow_down', checked: !!item.clipped,
+      disabled: blocked || (!canClip && !item.clipped), title: t(canClip || item.clipped ? 'layers.clipHint' : 'layers.clipNeedsBase'),
+      onClick: () => onAppearance(item.id, 'clip') })
+    if (!item.textOnly) appearance.push({ label: t('layers.alphaLock'), icon: 'gradient', checked: !!item.alphaLocked,
+      title: t('layers.alphaHint'), disabled: blocked, onClick: () => onAppearance(item.id, 'alpha') })
+  }
   const collapsed = isFolderItem && !!item.collapsed
 
   const {
@@ -324,22 +344,20 @@ function LayerRowImpl({
           onClick={e => e.stopPropagation()}
         />
       ) : (
-        <span
-          className={styles.name}
-          title={label}
-          onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}
-        >
-          {label}
-        </span>
-      )}
-
-      {/* Read-only readout. Clicking it used to open a per-row slider popup —
-          a second control for something the panel's own opacity bar already
-          does; the click now falls through to the row, activating the layer so
-          that one shared slider targets it. */}
-      {!selectionMode && (
-        <span className={styles.opacityDisplay} title={t('layers.opacity')}>
-          {Math.round(item.opacity * 100)}%
+        <span className={styles.identity}>
+          <span className={styles.name} title={label}
+            onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
+            {label}
+          </span>
+          {!selectionMode && <span className={styles.details}>
+            {item.kind === 'layer' && item.clipped && <span className={styles.mode} role="img"
+              aria-label={t('layers.clip')} title={t('layers.clip')}>↳</span>}
+            {item.kind === 'layer' && item.alphaLocked && <span className={styles.mode} role="img"
+              aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}>α</span>}
+            {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
+            {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
+              <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}
+          </span>}
         </span>
       )}
 
@@ -364,14 +382,15 @@ function LayerRowImpl({
           triggerLabel={t('layers.more')}
           trigger={<Icon name="more_vert" />}
           actions={[
+            ...appearance,
             // (#434) The same three toggles the row's own icons carry, as a
             // second route to them. Deliberately not a replacement: the icons
             // show *state* at a glance across the whole list, which a menu
             // cannot do, and the menu says in words what an icon only implies —
             // "lock" and "lock for others" are two padlocks apart in the row.
-            // They lead the list because they are the ones reached most often.
             {
               label: t(item.visible ? 'layers.hide' : 'layers.show'),
+              separatorBefore: appearance.length > 0,
               icon: item.visible ? 'visibility_off' : 'visibility',
               onClick: () => onToggleVisible(item.id),
             },
@@ -410,13 +429,13 @@ function LayerRowImpl({
             // (#574) Filters rewrite pixels, so they are off where painting
             // is: a folder has none, and a locked layer refuses them — shown
             // as disabled here rather than silently dropped at dispatch.
-            ...(onFilters ? [{
+            ...(onFilters && !(item.kind === 'layer' && item.textOnly) ? [{
               label: t('layers.filters'),
               icon: 'tune' as const,
               onClick: () => onFilters(item.id),
               disabled: isFolderItem || showsLocked || (isOwnerLocked && !isOwner),
             }] : []),
-            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem },
+            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem || !!item.textOnly },
             { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), disabled: offline, danger: true },
           ]}
         />

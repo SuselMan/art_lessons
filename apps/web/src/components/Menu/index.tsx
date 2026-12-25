@@ -84,6 +84,11 @@ export function Menu({ trigger, triggerClassName, triggerLabel, actions, align =
         aria-label={triggerLabel}
         aria-haspopup="menu"
         aria-expanded={open}
+        onKeyDown={e => {
+          if (!open || e.shiftKey || (e.key !== 'Tab' && e.key !== 'ArrowDown')) return
+          const first = popupRef.current?.querySelector('button')
+          if (first) { e.preventDefault(); e.stopPropagation(); first.focus() }
+        }}
         onClick={e => { e.preventDefault(); e.stopPropagation(); setOpen(o => !o) }}
       >
         {trigger}
@@ -93,6 +98,15 @@ export function Menu({ trigger, triggerClassName, triggerLabel, actions, align =
           ref={popupRef}
           className={styles.menu}
           role="menu"
+          onKeyDown={e => {
+            if (e.key === 'Escape') triggerRef.current?.querySelector('button')?.focus()
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+            e.preventDefault()
+            e.stopPropagation()
+            const buttons = Array.from(e.currentTarget.querySelectorAll('button'))
+            const index = buttons.findIndex(button => button === e.target)
+            buttons[(index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
+          }}
           onClick={e => e.stopPropagation()}
           style={style}
         >

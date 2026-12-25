@@ -515,8 +515,8 @@ export const LayerPanel = memo(function LayerPanel({
    *  climb to the active row's root ancestor. That exception is gone, and one
    *  rule now answers for all three buttons.
    */
-  const placeAbove = useCallback((): { parentId: string | null; index: number } => {
-    const placement = placementAbove(layerState, activeId)
+  const placeAbove = useCallback((target = activeId): { parentId: string | null; index: number } => {
+    const placement = placementAbove(layerState, target)
     onChange(p => {
       const parent = placement.parentId === null ? undefined : p.items[placement.parentId]
       return parent && isFolder(parent) && parent.collapsed
@@ -530,9 +530,49 @@ export const LayerPanel = memo(function LayerPanel({
    *  buttons that create one, the `+` and a reference import, so they can't
    *  drift into placing layers by different rules. */
   const addLayerAbove = useCallback((newId: string, name: string, maskFor?: string) => {
-    onOp({ ...(maskFor && { maskFor }), type: 'layer_add', layerId: newId, name, ...placeAbove() })
+    onOp({ ...(maskFor && { maskFor }), type: 'layer_add', layerId: newId, name, ...placeAbove(maskFor) })
     onChange(p => ({ ...p, activeId: newId, selectedIds: [] }))
   }, [placeAbove, onChange, onOp])
+
+  const clipTargets = useMemo(() => {
+    const ids = new Set<string>()
+    function scan(order: string[]) {
+      let base = false
+      for (const id of [...order].reverse()) {
+        const row = items[id]
+        if (!row || row.kind === 'folder' || id === BACKGROUND_LAYER_ID) { base = false; continue }
+        if (row.maskFor) continue
+        if (base) ids.add(id)
+        if (!row.clipped) base = true
+      }
+    }
+    scan(layerState.rootOrder)
+    for (const row of Object.values(items)) if (isFolder(row)) scan(row.children)
+    return ids
+  }, [items, layerState.rootOrder])
+
+  const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => {
+    const row = layerState.items[id]
+    if (row?.kind !== 'layer' || row.maskFor || isLayerLocked(layerState, id, isOwner)) return
+    switch (action) {
+      case 'mask':
+        addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + row.name, id)
+        return
+      case 'clip':
+        if (row.clipped || clipTargets.has(id)) onOp({ type: 'layer_style', layerId: id, clipped: !row.clipped })
+        return
+      case 'alpha':
+        if (!row.textOnly) onOp({ type: 'layer_style', layerId: id, alphaLocked: !row.alphaLocked })
+        return
+      case 'rasterize':
+        onOp({ type: 'layer_style', layerId: id, rasterize: true,
+          name: row.name === t('room.textLayer') ? row.text?.value.trim().split('\n')[0] : undefined })
+        return
+      default:
+        onChange(p => ({ ...p, activeId: id, selectedIds: [] }))
+        onLayerAction?.(action)
+    }
+  }, [layerState, isOwner, addLayerAbove, t, clipTargets, onOp, onChange, onLayerAction])
 
   const handleAddLayer = useCallback(() => {
     const names = new Set(Object.values(layerState.items).map(item => item.name))
@@ -1016,35 +1056,7 @@ export const LayerPanel = memo(function LayerPanel({
               const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
               if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
             }} />
-          {onLayerAction && <div className={styles.paintActions}>
-            {activeItem.textOnly ? <>
-              <button type="button" className={styles.clipButton} disabled={isLayerLocked(layerState, activeId, isOwner)}
-                onClick={() => onLayerAction('text')}>{t('room.editText')}</button>
-              <button type="button" className={styles.clipButton} disabled={!activeItem.text || isLayerLocked(layerState, activeId, isOwner)}
-                onClick={() => onOp({ type: 'layer_style', layerId: activeId, rasterize: true,
-                  name: activeItem.name === t('room.textLayer') ? activeItem.text?.value.trim().split('\n')[0] : undefined })}>{t('room.rasterize')}</button>
-            </> : <button type="button" className={styles.clipButton} onClick={() => onLayerAction('liquify')}>{t('room.liquify')}</button>}
-          </div>}
-          <div className={styles.layerActions}>
-            <button type="button" className={styles.clipButton} disabled={!!activeItem.clipped}
-              onClick={() => addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + activeItem.name, activeId)}
-              title={t('layers.addMask')} aria-label={t('layers.addMask')}>
-              + {t('layers.mask')}
-            </button>
-            <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.clipped}
-              onClick={() => onOp({ type: 'layer_style', layerId: activeId, clipped: !activeItem.clipped })}>
-              {t('layers.clip')}
-            </button>
-            {!activeItem.textOnly && <button type="button" className={styles.clipButton} aria-pressed={!!activeItem.alphaLocked}
-              aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}
-              onClick={() => onOp({ type: 'layer_style', layerId: activeId, alphaLocked: !activeItem.alphaLocked })}>
-              {t('layers.lockAlphaShort')}
-            </button>}
-          </div>
         </div>
-      )}
-      {activeItem?.kind === 'layer' && activeItem.alphaLocked && !selectedIds.length && (
-        <div className={styles.layerHint}>{t('layers.alphaHint')}</div>
       )}
       {activeItem?.kind === 'layer' && activeItem.maskFor && (
         <div className={styles.layerHint}>
@@ -1251,6 +1263,9 @@ export const LayerPanel = memo(function LayerPanel({
                   onDuplicate={handleDuplicate}
                   onClear={handleClear}
                   onFilters={onOpenFilters}
+                  onAppearance={handleAppearance}
+                  canClip={clipTargets.has(entry.id)}
+                  canvasTools={!!onLayerAction}
                   onDelete={handleMenuDelete}
                   onPointerDown={handlePointerDown}
                   onPointerUp={handlePointerUp}
