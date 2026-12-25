@@ -135,13 +135,14 @@ export class BlitPasses {
   transform(
     source: AccumulationBuffer, matrixInv: Matrix3,
     dstW: number, dstH: number, targetFbo: WebGLFramebuffer | null,
-    blend: 'over' | 'add' = 'over',
+    blend: 'over' | 'add' | 'atop' = 'over',
   ): void {
     const { gl } = this
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo)
     gl.viewport(0, 0, dstW, dstH)
     gl.enable(gl.BLEND)
     if (blend === 'add') gl.blendFunc(gl.ONE, gl.ONE)
+    else if (blend === 'atop') gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.useProgram(this.transformProg)
     const tu = this.transformUni

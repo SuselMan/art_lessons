@@ -46,12 +46,13 @@ test('alpha lock preserves the PNG silhouette through replay', async ({ page }) 
     ctx.drawImage(image, 0, 0)
     const pixels = ctx.getImageData(0, 0, image.width, image.height).data
     image.close()
-    let alpha = 0, partial = 0
+    let alpha = 0, partial = 0, hash = 0
     for (let i = 3; i < pixels.length; i += 4) {
       alpha += pixels[i]
+      hash = (Math.imul(hash, 31) + pixels[i]) | 0
       if (pixels[i] && pixels[i] < 255) partial++
     }
-    return { alpha, partial }
+    return { alpha, partial, hash }
   })
   await drawStroke(page, [[350, 300], [580, 300]])
   const before = await coverage()
@@ -64,6 +65,25 @@ test('alpha lock preserves the PNG silhouette through replay', async ({ page }) 
   await expect.poll(() => page.evaluate(() => window.__engine!.getOperations()
     .some(op => op.type === 'stroke' && op.alphaLocked))).toBe(true)
   expect(await coverage()).toEqual(before)
+  for (const [tool, preset] of [
+    ['marker', 'chisel:30'], ['brushPen', 'normal'], ['digitalBrush', 'brush:soft-round@1'],
+    ['smudge', 'normal'], ['charcoal', 'vine'], ['liner', 'normal'], ['eraser', 'normal'],
+  ] as const) {
+    await page.evaluate(([tool, preset]) => {
+      const engine = window.__engine!
+      engine.setTool(tool)
+      engine.setPencil(preset)
+      engine.setColor([0.2, 0.6, 0.8])
+    }, [tool, preset] as const)
+    await drawStroke(page, [[460, 180], [460, 430]])
+    if (tool !== 'eraser') {
+      await expect.poll(() => page.evaluate(() => {
+        const last = window.__engine!.getOperations().filter(op => op.type === 'stroke').at(-1)
+        return last?.alphaLocked && last.tool
+      })).toBe(tool)
+    }
+    expect(await coverage(), tool).toEqual(before)
+  }
   await lock.click()
   await page.reload()
   await waitForRoomReady(page)

@@ -64,6 +64,11 @@ function normalizeShift(s: ColorBalanceShift | undefined): ColorBalanceShift {
  *  LAYER_FILTER_LIMITS and rounded to integers. The author normalises before
  *  sending too, so this only ever changes something for a malformed peer. */
 export function normalizeLayerFilter(f: LayerFilter): LayerFilter {
+  const filter = normalizeParameters(f)
+  return f.alphaLocked === true ? { ...filter, alphaLocked: true } : filter
+}
+
+function normalizeParameters(f: LayerFilter): LayerFilter {
   const L = LAYER_FILTER_LIMITS
   switch (f.kind) {
     case 'liquify':
@@ -581,6 +586,19 @@ export function applyLayerFilter(
   px: Uint8Array, w: number, h: number, filter: LayerFilter, placement: FilterPlacement,
 ): Uint8Array {
   const f = normalizeLayerFilter(filter)
+  const out = filterPixels(px, w, h, f, placement)
+  if (f.alphaLocked) {
+    for (let i = 0; i < out.length; i += 4) {
+      const alpha = px[i + 3], next = out[i + 3]
+      if (next === alpha) continue
+      for (let c = i; c < i + 3; c++) out[c] = next ? Math.min(alpha, Math.round(out[c] * alpha / next)) : px[c]
+      out[i + 3] = alpha
+    }
+  }
+  return out
+}
+
+function filterPixels(px: Uint8Array, w: number, h: number, f: LayerFilter, placement: FilterPlacement) {
   switch (f.kind) {
     case 'liquify': return liquify(px, w, h, f, placement)
     case 'gaussian_blur': return gaussianBlur(px, w, h, f.radius)

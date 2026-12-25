@@ -113,8 +113,10 @@ export function useShapeTool({
     // A shape with neither stroke nor fill provably paints nothing, and the
     // log is permanent — see ShapeOperation.
     if (!paint.stroke && !paint.fill) return
+    const layer = useRoomStore.getState().layerState.items[layerId]
     dispatchOp({
       type: 'shape',
+      ...(layer?.kind === 'layer' && layer.alphaLocked && { alphaLocked: true }),
       layerId,
       geometry: shapeGeometryFrom(shapeKindOf(settings), settings.shape),
       frame: open,

@@ -17,3 +17,17 @@ it('pushes premultiplied paint locally without crossing the selection, with eith
     for (let i = 0; i < result.length; i += 4) expect(result[i]).toBeLessThanOrEqual(result[i + 3])
   }
 })
+
+it('retains the exact alpha plane while moving colours across a soft edge', () => {
+  const src = new Uint8Array([0,0,0,0, 40,0,0,80, 0,120,0,160, 0,0,0,0])
+  for (const filter of [
+    { kind: 'liquify', radius: 12, x: 2, y: 0, dx: 1, dy: 0 },
+    { kind: 'gaussian_blur', radius: 1 },
+    { kind: 'motion_blur', distance: 4, angle: 0 },
+  ] as const) {
+    const out = applyLayerFilter(src, 4, 1, { ...filter, alphaLocked: true }, { originX: 0, originY: 0, rowsUp: false })
+    expect(out.filter((_, i) => i % 4 === 3)).toEqual(new Uint8Array([0,80,160,0]))
+    expect(out[8],filter.kind).toBeGreaterThan(0)
+    expect(out.slice(12)).toEqual(new Uint8Array(4))
+  }
+})

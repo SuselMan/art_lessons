@@ -39,7 +39,7 @@ export interface ImageImportContext {
    *  tile — AreaOps.drawImageThroughMatrix. */
   drawThroughMatrix(
     target: AccumulationBuffer, originX: number, originY: number,
-    img: HTMLImageElement, rect: { x: number; y: number; width: number; height: number }, matrix: Matrix3,
+    img: HTMLImageElement, rect: { x: number; y: number; width: number; height: number }, matrix: Matrix3, alphaLocked?: boolean,
   ): void
   /** The sheet's size — see the engine's _pageSize. */
   pageSize(): { w: number; h: number }
@@ -195,7 +195,7 @@ export class ImageImport {
       if (Number.isFinite(minX + minY + maxX + maxY) && maxX > minX && maxY > minY) {
         const moved: WorldRect = { minX, minY, maxX, maxY }
         for (const { buffer, originX, originY } of layerBuf.resolveForPaint(moved)) {
-          this.ctx.drawThroughMatrix(buffer, originX, originY, img, rect, matrix)
+          this.ctx.drawThroughMatrix(buffer, originX, originY, img, rect, matrix, op.alphaLocked)
         }
         layerBuf.markContentPainted(moved)
       }

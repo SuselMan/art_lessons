@@ -328,6 +328,8 @@ export function useSelection({
     const current = useRoomStore.getState().selection
     const layerId = paintTargetIdRef.current
     if (!current || !layerId || paintTargetLockedRef.current) return
+    const layer = useRoomStore.getState().layerState.items[layerId]
+    if (layer?.kind === 'layer' && layer.alphaLocked) return
     return dispatchOp({ type: 'area_clear', layerId, selection: current })
   }, [dispatchOp, paintTargetIdRef, paintTargetLockedRef])
 
@@ -339,6 +341,8 @@ export function useSelection({
     if (paintTargetLockedRef.current) return
     const selection = useRoomStore.getState().selection
     const layerId = paintTargetIdRef.current
+    const layer = layerId && useRoomStore.getState().layerState.items[layerId]
+    if (layer && layer.kind === 'layer' && layer.alphaLocked) return
     // Erases only if the pixels were genuinely captured: a cut that emptied
     // the region and then failed to fill the clipboard would destroy work with
     // nothing left to paste back.

@@ -50,7 +50,7 @@ export type ColorBalanceShift = {
   yellowBlue: number
 }
 
-export type LayerFilter =
+export type LayerFilter = { alphaLocked?: boolean } & (
   | { kind: 'liquify'; x: number; y: number; dx: number; dy: number; radius: number; selection?: import('./areaOperations.js').SelectionShape }
   | { kind: 'gaussian_blur'; radius: number }
   /** `angle` in whole degrees, 0 = horizontal, growing clockwise on screen
@@ -66,6 +66,8 @@ export type LayerFilter =
       highlights: ColorBalanceShift
       preserveLuminosity: boolean
     }
+
+)
 
 /** A pure single-layer pixel operation, so a layer snapshot can stand in for
  *  it (`COVERABLE_OP_TYPES`) and undo is a replay of the layer without it. */

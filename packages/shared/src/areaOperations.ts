@@ -115,6 +115,7 @@ export type AreaClearOperation = OperationBase & {
  *  the matrix acts. */
 export type AreaPasteOperation = OperationBase & {
   type: 'area_paste'
+  alphaLocked?: boolean
   layerId: string
   image: string
   x: number

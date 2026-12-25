@@ -134,7 +134,7 @@ export class StampPainter {
       // "marker and brush pen") — only ever set by their own draws, which
       // always use this non-instanced program; not added to instUni below
       // since nothing ever draws a ribbon stroke through it.
-      'u_original', 'u_strokeCoverage', 'u_inkLoad',
+      'u_original', 'u_alphaLocked', 'u_strokeCoverage', 'u_inkLoad',
       // #330 stage 2/3 — the ribbon nib's own geometry: edge ramp width in canvas
       // px, which outline the nib is, its corner radius, and how much the ink
       // eases off at the rim. #454: plus how strongly paper grain acts on a

@@ -117,6 +117,7 @@ export type CursorMoveData = {
  *  belongs — the sender coalesces dabs into one packet per interval instead of
  *  emitting per frame. */
 export type StrokeLiveData = {
+  alphaLocked?: boolean
   /** WIP: transient input range for generator replay; ordinary dabs remain unchanged. */
   generatorLive264?: GeneratorLiveInput264
   /** Same recorded context as the authoritative operation, repeated per packet. */

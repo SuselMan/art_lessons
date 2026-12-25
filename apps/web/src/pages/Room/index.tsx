@@ -1777,9 +1777,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
             <FilterPanel
               key={layerId}
               layerName={item.name}
-              onPreview={filter => engineRef.current?.previewLayerFilter(layerId, filter)}
+              onPreview={filter => engineRef.current?.previewLayerFilter(layerId, filter && item.alphaLocked ? { ...filter, alphaLocked: true } : filter)}
               onApply={filter => {
-                dispatchOp({ type: 'layer_filter', layerId, filter })
+                dispatchOp({ type: 'layer_filter', layerId, filter: item.alphaLocked ? { ...filter, alphaLocked: true } : filter })
                 setFilterLayerId(null)
               }}
               onClose={() => setFilterLayerId(null)}

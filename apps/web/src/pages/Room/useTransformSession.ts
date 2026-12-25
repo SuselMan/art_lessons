@@ -265,9 +265,11 @@ export function useTransformSession({
     // transform that sends the outline through the vanishing line drops it
     // (transformSelection returns null): the pixels still moved, there is
     // simply no region left to grab them by.
+    const destination = useRoomStore.getState().layerState.items[session.targetIds[0]]
     const dispatched = session.paste && session.targetIds.length === 1
       ? dispatchOp({
         type: 'area_paste',
+        ...(destination?.kind === 'layer' && destination.alphaLocked && { alphaLocked: true }),
         layerId: session.targetIds[0],
         image: session.paste.image,
         x: session.paste.x, y: session.paste.y,

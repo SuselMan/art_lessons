@@ -21,7 +21,7 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   const selection = useRoomStore(s => s.selection)
   const [id] = useState(state.activeId)
   const layer = state.items[id]
-  const locked = !layer || layer.kind !== 'layer' || layer.textOnly || layer.alphaLocked || id === BACKGROUND_LAYER_ID || isLayerLocked(state, id, owner)
+  const locked = !layer || layer.kind !== 'layer' || layer.textOnly || id === BACKGROUND_LAYER_ID || isLayerLocked(state, id, owner)
   const canvas = useRef<HTMLCanvasElement>(null)
   const source = useRef<Uint8Array | null>(null)
   const [radius, setRadius] = useState(160)
@@ -30,11 +30,12 @@ export function LiquifyDialog({ engine, dispatch, close, owner }: {
   const [empty, setEmpty] = useState(false)
   const [cursor, setCursor] = useState<{ x: number; y: number; width: number }>()
   const [failed, setFailed] = useState(false)
+  const alphaLocked = layer?.kind === 'layer' && layer.alphaLocked
   const filter = useMemo<Extract<LayerFilter, { kind: 'liquify' }>>(() => ({
-    kind: 'liquify', ...drag, radius, selection: selection ?? undefined,
+    kind: 'liquify', ...(alphaLocked && { alphaLocked: true }), ...drag, radius, selection: selection ?? undefined,
     dx: Math.round(Math.max(-128, Math.min(128, drag.dx * strength / 100))),
     dy: Math.round(Math.max(-128, Math.min(128, drag.dy * strength / 100))),
-  }), [drag, radius, selection, strength])
+  }), [alphaLocked, drag, radius, selection, strength])
   useEffect(() => {
     if (locked || !canvas.current) return
     try {

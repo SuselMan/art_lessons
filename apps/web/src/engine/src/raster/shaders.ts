@@ -1317,7 +1317,8 @@ ${WC_NOISE_GLSL}
     return hash(p * 0.5) * 0.12 - 0.06;
   }
 
-  void main() {
+  uniform bool u_alphaLocked;
+  void paintDab() {
     // #330: v_localUV is ALREADY the dab's own normalized space — both vertex
     // shaders stretch the quad by u_aspectRatio along local X *before* this,
     // while v_localUV stays a_position*2, i.e. -1..1 across the stretched quad
@@ -2787,6 +2788,16 @@ ${WC_NOISE_GLSL}
     // different colors composite correctly over each other and over earlier
     // strokes instead of one uniform tint being reapplied to everything.
     gl_FragColor = vec4(u_color * deposit, deposit);
+  }
+  void main() {
+    paintDab();
+    if (u_alphaLocked) {
+      vec4 base = texture2D(u_original, gl_FragCoord.xy / u_resolution);
+      vec4 result = gl_FragColor;
+      gl_FragColor = result.a > 0.0
+        ? vec4(clamp(result.rgb / result.a, 0.0, 1.0) * base.a, base.a)
+        : base;
+    }
   }
 `;
 

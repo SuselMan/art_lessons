@@ -75,6 +75,7 @@ export function createPeerEventHandlers({
       try {
         engineRef.current?.appendPeerLiveDabs(data.userId, {
           strokeId: data.strokeId, layerId: data.layerId, tool: data.tool,
+          ...(data.alphaLocked === true && { alphaLocked: true }),
           preset: data.preset, color: data.color, packetSeq: data.packetSeq,
           dabs: unpackDabs(data.dabsPacked),
           ...(data.generatorLive264 ? { generatorLive264: data.generatorLive264 } : {}),

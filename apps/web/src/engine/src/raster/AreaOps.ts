@@ -141,7 +141,7 @@ export interface AreaOpsContext {
 export function asImportRecord(op: AreaPasteOperation | AreaFillOperation): ImageImportOperation {
   return {
     id: op.id, userId: op.userId, timestamp: op.timestamp, seq: op.seq,
-    ...(op.type === 'area_fill' && op.alphaLocked && { alphaLocked: true }),
+    ...(op.alphaLocked && { alphaLocked: true }),
     type: 'image_import', layerId: op.layerId, image: op.image,
     x: op.x, y: op.y, width: op.width, height: op.height,
   }
@@ -794,7 +794,7 @@ export class AreaOps {
   drawImageThroughMatrix(
     target: AccumulationBuffer, originX: number, originY: number,
     img: HTMLImageElement, rect: { x: number; y: number; width: number; height: number },
-    matrix: Matrix3,
+    matrix: Matrix3, alphaLocked = false,
   ): void {
     const { gl } = this
     const w = Math.max(1, Math.round(rect.width))
@@ -827,7 +827,7 @@ export class AreaOps {
     // beginDraw invalidates its old mip chain; binding the FBO in transform
     // alone leaves zoomed-out display sampling the pixels before this paste.
     target.beginDraw()
-    this.ctx.passes().transform(scratch, mc, target.width, target.height, target.fbo)
+    this.ctx.passes().transform(scratch, mc, target.width, target.height, target.fbo, alphaLocked ? 'atop' : 'over')
     target.endDraw()
     this.releaseScratch(scratch)
   }
@@ -836,7 +836,7 @@ export class AreaOps {
   previewAreaPaste(
     layerId: string, image: string,
     rect: { x: number; y: number; width: number; height: number },
-    wireMatrix: LayerTransformMatrix,
+    wireMatrix: LayerTransformMatrix, alphaLocked = false,
   ): void {
     const layerBuf = this.ctx.layer(layerId)
     const img = this.ctx.image(image)
@@ -885,7 +885,7 @@ export class AreaOps {
       const existing = tileBufferAt(layerBuf, tileRect)
       if (existing) existing.copyTo(scratch)
       else scratch.clear()
-      this.drawImageThroughMatrix(scratch, tileRect.minX, tileRect.minY, img, rect, matrix)
+      this.drawImageThroughMatrix(scratch, tileRect.minX, tileRect.minY, img, rect, matrix, alphaLocked)
       tiles.push(old ?? { originX: tileRect.minX, originY: tileRect.minY, buffer: scratch })
     }
     for (const [key, t] of oldByOrigin) {

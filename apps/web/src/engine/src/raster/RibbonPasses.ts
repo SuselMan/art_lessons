@@ -492,7 +492,9 @@ export class RibbonPasses {
     gl.uniform1f(u.u_opacity, dab.opacity)
     // (§17.62) The whole quad, corners included - see u_rectComposite.
     gl.uniform1f(u.u_rectComposite, 1)
+    gl.uniform1i(u.u_alphaLocked, profile.alphaLocked ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
+    gl.uniform1i(u.u_alphaLocked, 0)
     gl.uniform1f(u.u_rectComposite, 0)
     gl.uniform1i(u.u_inkColor, 0)
 

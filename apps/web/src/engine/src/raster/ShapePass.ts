@@ -103,10 +103,10 @@ export class ShapePass {
    *  `BlitPasses.areaMask` established. */
   private run(
     target: AccumulationBuffer, originX: number, originY: number, params: ShapeDrawParams,
-    stroke: ShapeStroke | null, fill: ShapeFill | null,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false,
   ): void {
     const { gl } = this
-    target.beginDraw()
+    target.beginDraw(alphaLocked)
     gl.useProgram(this.prog)
     const u = this.uni
     gl.uniform2f(u.u_dstSize, target.width, target.height)
@@ -151,7 +151,7 @@ export class ShapePass {
     if (!(rect.maxX > rect.minX) || !(rect.maxY > rect.minY)) return
     const params = shapeDrawParams(op.geometry, op.frame, op.stroke)
     for (const { buffer, originX, originY } of layerBuf.resolveForPaint(rect)) {
-      this.run(buffer, originX, originY, params, op.stroke, op.fill)
+      this.run(buffer, originX, originY, params, op.stroke, op.fill, op.alphaLocked)
     }
     // (#155 Tier 2) Same as ImageImport's blit: the content bounds have to
     // grow to include what was just painted, or a later transform or export
@@ -172,7 +172,7 @@ export class ShapePass {
    *  be lying about the one thing it exists to show. */
   preview(
     layerId: string, geometry: ShapeGeometry, frame: ShapeFrame,
-    stroke: ShapeStroke | null, fill: ShapeFill | null,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false,
   ): void {
     const { previews } = this.ctx
     const layerBuf = this.ctx.layer(layerId)
@@ -204,7 +204,7 @@ export class ShapePass {
       const existing = tileBufferAt(layerBuf, tileRect)
       if (existing) existing.copyTo(scratch)
       else scratch.clear()
-      this.run(scratch, tileRect.minX, tileRect.minY, params, stroke, fill)
+      this.run(scratch, tileRect.minX, tileRect.minY, params, stroke, fill, alphaLocked)
       tiles.push(old ?? { originX: tileRect.minX, originY: tileRect.minY, buffer: scratch })
     }
     for (const [key, t] of oldByOrigin) {

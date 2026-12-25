@@ -31,6 +31,7 @@ import type { NibShape } from './markerRibbon'
 // two tools now differ by this record and nothing else.
 
 export interface RibbonProfile {
+  alphaLocked?: boolean
   stampMaterialVersion?: StampedWatercolorVersion
   puddleTuning?: Partial<PuddleParameters>
   /** Dev-only SegmentDelivery: read standing liquid after its water phase. */

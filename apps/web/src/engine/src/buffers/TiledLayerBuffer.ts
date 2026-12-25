@@ -193,6 +193,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
   // key to bump it to the most-recently-used (last) position, so the first
   // key in Map iteration order is always the least-recently-used one.
   private tiles = new Map<string, AccumulationBuffer>()
+  beforeTileWrite?: (tile: AccumulationBuffer) => void
   private materialPlaneUnits=0
 
   private createFineTile():AccumulationBuffer {
@@ -627,6 +628,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
 
   private touch(key: string, tile: AccumulationBuffer): void {
     this.tiles.delete(key)
+    tile.tileOwner = this
     this.tiles.set(key, tile)
   }
 
@@ -722,6 +724,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
         this.contentRects.set(key, null)
       }
       this.evicted.delete(key)
+      tile.tileOwner = this
       this.tiles.set(key, tile)
     }
     session.destroy()
@@ -749,6 +752,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
     // correct here.
     const tile = this.createFineTile()
     tile.clear()
+    tile.tileOwner = this
     this.tiles.set(key, tile)
     // A genuinely brand-new tile (never seen this key before) starts with
     // no tracked content — a recovered one already got its real content set
