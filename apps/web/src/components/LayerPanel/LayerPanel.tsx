@@ -44,7 +44,7 @@ import {
   isFolder, parentOf, getVisibleOrder, collectDescendants, computeMergeOrder,
   placementAbove, normalizeMoveSet, isLockedByAncestor, soloKeepSet,
 } from '../../lib/layers/layers'
-import { readImageFile } from '../../lib/browser/image'
+import { isImageReadError, readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
 
 export interface LayerPanelProps {
@@ -572,6 +572,7 @@ export const LayerPanel = memo(function LayerPanel({
   // else racing to paint it. layer_add's name reuses the filename since
   // "Reference" for every import would be indistinguishable in the list.
   const importInputRef = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
 
   const handleImportImageClick = useCallback(() => {
@@ -583,6 +584,7 @@ export const LayerPanel = memo(function LayerPanel({
     const file = input.files?.[0]
     if (!file) return
 
+    setImporting(true)
     setImportError(null)
     try {
       const { dataUrl, width, height } = await readImageFile(file)
@@ -591,6 +593,7 @@ export const LayerPanel = memo(function LayerPanel({
       // still has to decode is not in the layer yet — the frame would fall
       // back to the whole sheet.
       await preloadImage?.(dataUrl)
+      if (importInputRef.current !== input) return
       const newId = newLayerId()
       addLayerAbove(newId, file.name.replace(/\.[^./]+$/, '') || t('layers.referenceName'))
       onOp({ type: 'image_import', layerId: newId, image: dataUrl, width, height })
@@ -601,13 +604,16 @@ export const LayerPanel = memo(function LayerPanel({
       // closed) leaves an empty layer, and a gizmo on it would frame nothing.
       if (hasLayerContent(newId)) onImageImported?.()
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : t('layers.importFailed'))
+      setImportError(isImageReadError(err)
+        ? t('layers.imageUnavailable')
+        : err instanceof Error ? err.message : t('layers.importFailed'))
     } finally {
       // Reset only once the read has actually finished (success or failure)
       // rather than immediately on change — resetting the input's value
       // doesn't invalidate the already-grabbed File reference by spec, but
       // there's no upside to doing it before the read is done, either.
       input.value = ''
+      setImporting(false)
     }
   }, [addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
 
@@ -1115,7 +1121,7 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={offline && selectedIds.length > 0} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={importing} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
               <Icon name="add_photo_alternate" />
             </TooltipButton>
             <input

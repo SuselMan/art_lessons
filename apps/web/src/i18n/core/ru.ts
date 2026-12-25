@@ -962,6 +962,7 @@ export const ru: Dictionary = {
   'layers.deselectRow': 'Снять отметку',
   'layers.dragHandle': 'Перетащить',
   'layers.confirmDelete': 'Удалить выбранные слои? Всё нарисованное на них — включая работу других участников — будет потеряно.',
+  'layers.imageUnavailable': 'Не удалось прочитать изображение. Выбери его ещё раз или сначала сохрани на устройство.',
   'layers.importFailed': 'Не удалось импортировать изображение',
   'layers.hide': 'Скрыть',
   'layers.show': 'Показать',

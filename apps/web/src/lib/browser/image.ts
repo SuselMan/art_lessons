@@ -4,13 +4,29 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
-    // reader.error's own message is usually more specific than nothing (e.g.
-    // "NotReadableError" for a cloud-only photo not yet downloaded to the
-    // device — a real iOS/iCloud Photos gotcha) — surface it instead of a
-    // generic string so a report of this actually points somewhere.
-    reader.onerror = () => reject(new Error(`failed to read file: ${reader.error?.message || reader.error?.name || 'unknown error'}`))
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'))
     reader.readAsDataURL(file)
   })
+}
+
+// A mobile file provider may still be preparing the selected photo. Retry
+// only the read, before any layer or operation is created.
+const READ_RETRY_DELAYS_MS = [200, 600, 1200]
+
+export function isImageReadError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotReadableError'
+}
+
+async function readSelectedImage(file: File): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readAsDataUrl(file)
+    } catch (error) {
+      const delay = READ_RETRY_DELAYS_MS[attempt]
+      if (!isImageReadError(error) || delay === undefined) throw error
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
 }
 
 function loadImageSize(dataUrl: string): Promise<{ width: number; height: number }> {
@@ -30,7 +46,7 @@ export async function readImageFile(file: File): Promise<{ dataUrl: string; widt
   if (file.size > MAX_IMAGE_BYTES) {
     throw new Error(`Image is too large (max ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB)`)
   }
-  const dataUrl = await readAsDataUrl(file)
+  const dataUrl = await readSelectedImage(file)
   const { width, height } = await loadImageSize(dataUrl)
   return { dataUrl, width, height }
 }

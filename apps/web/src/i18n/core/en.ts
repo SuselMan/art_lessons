@@ -1116,6 +1116,7 @@ export const en = {
   'layers.deselectRow': 'Deselect this layer',
   'layers.dragHandle': 'Drag to reorder',
   'layers.confirmDelete': 'Delete the selected layer(s)? Any painted content on them — including content from other participants — will be lost.',
+  'layers.imageUnavailable': 'Could not read the image. Select it again or save it to your device first.',
   'layers.importFailed': 'Could not import image',
   'layers.hide': 'Hide',
   'layers.show': 'Show',
