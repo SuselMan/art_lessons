@@ -242,18 +242,6 @@
 /* Background row: no drag cursor */
 .rowBackground { cursor: default; }
 
-.grip {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  color: var(--color-text-faint);
-  flex-shrink: 0;
-  cursor: grab;
-  touch-action: none;
-}
-.rowMain:hover .grip { color: var(--color-text-dim); }
-.grip :global(.material-symbols-outlined) { font-size: 15px; }
-
 .rowIconSpacer { width: 24px; flex-shrink: 0; }
 
 /* Inline icon buttons on rows (visibility, lock) */
@@ -315,38 +303,38 @@
   cursor: default;
 }
 
-/* Folder collapse/expand button: chevron + folder icon side by side */
+/* Keep the folder toggle separate from the thumbnail drag target. */
 .folderToggleBtn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  height: 34px;
+  margin-left: -5px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--color-text-dim);
-  padding: var(--space-1) var(--space-2);
-  transition: color var(--duration-fast), background var(--duration-fast);
 }
 .folderToggleBtn:hover { color: var(--color-text); background: var(--color-surface-hover); }
-.folderToggleBtn :global(.material-symbols-outlined) { font-size: 14px; }
+.folderToggleBtn :global(.material-symbols-outlined) { font-size: 18px; }
+.folderSlot :global(.material-symbols-outlined) { font-size: 23px; }
 
 .typeIcon { display: flex; color: var(--color-text-dim); }
 .typeIcon :global(.material-symbols-outlined) { font-size: 15px; }
 .previewSlot {
   position: relative;
-  flex: 0 0 47px;
+  flex: 0 0 56px;
   display: flex;
   justify-content: flex-end;
   padding-right: var(--space-4);
 }
+.folderSlot { flex-basis: 36px; }
 .preview {
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
   overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: #e5e3df;
+  border-radius: 0;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-paper-ink) 22%, transparent);
 }
 .previewSlot[data-layer-drag-grip] { touch-action: none; }
@@ -354,21 +342,17 @@
 .preview img:not([src]) { opacity: 0; }
 .text {
   font: 600 23px/1 Georgia, serif;
-  color: var(--color-text);
-  background: var(--color-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }
 .mask {
   width: 26px;
   height: 26px;
   margin-right: 3px;
-  background: white;
 }
 .mask img { width: 26px; height: 26px; filter: grayscale(1); }
 .mask::before {
   content: '';
   position: absolute;
-  left: 4px;
+  left: 11px;
   top: 50%;
   height: 27px;
   width: 6px;
@@ -377,18 +361,19 @@
   border-top-left-radius: var(--radius-sm);
 }
 .checker {
-  background: repeating-conic-gradient(#aaa 0 25%, #f8f8f8 0 50%) 0 0 / 10px 10px;
+  background-image: repeating-conic-gradient(color-mix(in srgb, currentColor 32%, transparent) 0 25%, transparent 0 50%);
+  background-size: 10px 10px;
 }
 /* Preserve a checker border even for a fully opaque square fill. */
 .checker img { width: 24px; height: 24px; }
 .clip {
   position: absolute;
-  left: -3px;
+  left: 4px;
   top: 6px;
   font-size: 13px;
   color: var(--color-text);
 }
-.rowMain:focus-visible, .rowIconBtn:focus-visible {
+.rowMain:focus-visible, .rowIconBtn:focus-visible, .folderToggleBtn:focus-visible {
   outline: 2px solid var(--color-accent-border);
   outline-offset: -2px;
 }

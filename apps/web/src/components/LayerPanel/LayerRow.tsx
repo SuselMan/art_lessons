@@ -8,6 +8,7 @@ import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
 import { Icon } from '../Icon'
 import { Menu, type MenuAction } from '../Menu'
+import { hexToRgb } from '../../lib/browser/color'
 import { isFolder } from '../../lib/layers/layers'
 import { useLongPress } from '../../lib/input/useLongPress'
 import styles from './LayerPanel.module.css'
@@ -217,6 +218,8 @@ function LayerRowImpl({
       title: t('layers.alphaHint'), disabled: blocked, onClick: () => onAppearance(item.id, 'alpha') })
   }
   const collapsed = isFolderItem && !!item.collapsed
+  const [r, g, b] = hexToRgb(backgroundColor)
+  const ink = 0.299 * r + 0.587 * g + 0.114 * b > 0.55 ? '#202024' : '#fff'
 
   const {
     attributes,
@@ -290,29 +293,29 @@ function LayerRowImpl({
         )
       )}
 
-      {isFolderItem && <span className={styles.grip} data-layer-drag-grip title={t('layers.dragHandle')}>
-        <Icon name="drag_indicator" />
-      </span>}
-      {isFolderItem ? (
+      {isFolderItem && (
         <TooltipButton tooltipPlacement="left" holdTooltip={false}
           className={styles.folderToggleBtn}
+          onPointerDown={e => e.stopPropagation()}
           onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
           title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
           aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
+          aria-expanded={!collapsed}
         >
           <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
-          <Icon name={collapsed ? 'folder' : 'folder_open'} />
         </TooltipButton>
-      ) : (
-        <span className={styles.previewSlot} data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
-          {item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
-          <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, item.textOnly && styles.text)}
-            style={isBackground ? { backgroundColor } : undefined}
-            title={item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : isBackground ? label : t('layers.dragHandle')}>
-            {item.textOnly ? 'A' : !isBackground && <LayerPreview id={item.id} preview={layerPreview} />}
-          </span>
-        </span>
       )}
+      <span className={clsx(styles.previewSlot, isFolderItem && styles.folderSlot)}
+        data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
+        {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
+        <span className={clsx(styles.preview, !isFolderItem && item.alphaLocked && styles.checker,
+          !isFolderItem && item.maskFor && styles.mask, !isFolderItem && item.textOnly && styles.text)}
+          style={{ backgroundColor, color: ink }}
+          title={isFolderItem ? t('layers.dragHandle') : item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : isBackground ? label : t('layers.dragHandle')}>
+          {isFolderItem ? <Icon name={collapsed ? 'folder' : 'folder_open'} />
+            : item.textOnly ? 'A' : !isBackground && <LayerPreview id={item.id} preview={layerPreview} />}
+        </span>
+      </span>
 
       {editing ? (
         <input
