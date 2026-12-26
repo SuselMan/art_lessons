@@ -382,6 +382,12 @@ export const LayerPanel = memo(function LayerPanel({
       const prevActive = p.activeId
       const sel = p.selectedIds
 
+      const item = p.items[id]
+      if (prevActive === id && !sel.length && item?.kind === 'folder'
+        && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        return patchItem(id, { collapsed: !item.collapsed })(p)
+      }
+
       if (e.shiftKey && prevActive && prevActive !== id && prevActive !== BACKGROUND_LAYER_ID) {
         const all = getVisibleOrder(p)
         const i1 = all.indexOf(prevActive)

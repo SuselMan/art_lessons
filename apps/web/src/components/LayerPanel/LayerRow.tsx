@@ -312,7 +312,7 @@ function LayerRowImpl({
       ) : (
         <span className={styles.identity}>
           <span className={styles.name} title={label}
-            onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
+            onDoubleClick={isFolderItem ? undefined : e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
             {label}
           </span>
           <span className={styles.details}>
