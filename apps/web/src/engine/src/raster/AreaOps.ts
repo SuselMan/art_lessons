@@ -42,6 +42,7 @@ export interface AreaImage {
  *  `Dab.x/y` and `SelectionShape.points` already use; `color` is 0–1 per
  *  channel like every other tool colour. */
 export interface AreaFillRequest {
+  mirror?: { vertical: boolean; position: number }
   selection?: SelectionShape | null
   layerId: string
   seedX: number
@@ -1152,15 +1153,35 @@ export class AreaOps {
     const seedRow = (h - 1) - (Math.floor(seedY) - rect.minY)
     const paper = this.ctx.paperColor()
     const selection = request.selection && rasterizeSelectionMask(request.selection, rect, w, h)
-    const result = computeFill(
+    const region = (col: number, row: number) => computeFill(
       {
         pixels, width: w, height: h,
         background: [
           Math.round(paper[0] * 255), Math.round(paper[1] * 255), Math.round(paper[2] * 255),
         ],
       },
-      { seedX: seedCol, seedY: seedRow, tolerance, gapClose, expand, selection },
+      { seedX: col, seedY: row, tolerance, gapClose, expand, selection },
     )
+    const result = region(seedCol, seedRow)
+    const mirror = request.mirror
+    if (mirror) {
+      // Reflect the pixel centre, so a tap on an integer edge stays on the sheet.
+      const col = mirror.vertical ? Math.floor(2 * mirror.position - Math.floor(seedX) - .5) - rect.minX : seedCol
+      const row = mirror.vertical ? seedRow : h - 1 - (Math.floor(2 * mirror.position - Math.floor(seedY) - .5) - rect.minY)
+      if ((col !== seedCol || row !== seedRow) && col >= 0 && col < w && row >= 0 && row < h) {
+        const other = region(col, row)
+        const b = other.bounds
+        if (b) {
+          const a = result.bounds
+          result.bounds = a ? { minX: Math.min(a.minX,b.minX), minY: Math.min(a.minY,b.minY),
+            maxX: Math.max(a.maxX,b.maxX), maxY: Math.max(a.maxY,b.maxY) } : b
+          for (let y = b.minY; y < b.maxY; y++) for (let x = b.minX; x < b.maxX; x++) {
+            const i = y * w + x
+            result.coverage[i] = Math.max(result.coverage[i], other.coverage[i])
+          }
+        }
+      }
+    }
     if (!result.bounds) return null
 
     const rgb: [number, number, number] = [

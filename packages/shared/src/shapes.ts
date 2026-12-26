@@ -187,6 +187,7 @@ export type ShapeFill = {
  *  operation that provably paints nothing, and the log is permanent. */
 export type ShapeOperation = OperationBase & {
   type: 'shape'
+  mirror?: { vertical: boolean; position: number }
   alphaLocked?: boolean
   layerId: string
   geometry: ShapeGeometry

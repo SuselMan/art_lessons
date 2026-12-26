@@ -625,7 +625,6 @@ export const ru: Dictionary = {
   'layers.blend.pixelCombineNormal': 'Объединение нормалей',
   'layers.blend.pixelTangentNormalMap': 'Касательная карта нормалей',
   'layers.lockAlphaShort': 'Фикс. α',
-  'pen.symmetry': 'Работает с карандашом, лайнером, углём и ластиком.',
   'pen.off': 'Выкл.',
   'pen.vertical': 'Вертикаль',
   'pen.horizontal': 'Горизонталь',

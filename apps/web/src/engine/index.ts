@@ -1,5 +1,5 @@
 import { AlphaLockPass } from './src/buffers/AlphaLockPass'
-import { mirrorDabs, type Mirror, type Symmetry } from './src/dabs/symmetry'
+import { mirrorDabs, pageMirror, reflectDab, type Mirror, type Symmetry } from './src/dabs/symmetry'
 import { createPuddlePipeline, createPuddlePresentation } from './src/watercolor/puddle/PuddlePresentation'
 import { morphProgress } from './src/watercolor/puddle/morphClock'
 import { pigmentAbsorption } from './src/watercolor/pigmentOptics'
@@ -1050,7 +1050,7 @@ export interface PencilEngineAPI {
   // covers, and reuses the scratch buffer of every tile it covered last frame.
   previewShape(
     layerId: string, geometry: ShapeGeometry, frame: ShapeFrame,
-    stroke: ShapeStroke | null, fill: ShapeFill | null,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, mirror?: Mirror,
   ): void
   // (#574) A filter's live preview: `layerId`'s content run through `filter`
   // into floating scratch tiles, without writing a pixel into the layer. Same
@@ -1221,6 +1221,7 @@ function blobToDataUrl(blob: Blob): Promise<string | null> {
  *  everywhere else, and keeping the unpacking at the socket seam means a test
  *  can drive this without going through the codec. */
 export interface PeerLivePacket {
+  mirror?: Mirror
   alphaLocked?: boolean
   generatorLive264?: GeneratorLiveInput264
   brushRandom?: BrushRandomSeeds
@@ -2368,6 +2369,7 @@ export class PencilEngine implements PencilEngineAPI {
   private _alphaLocks = new Set<string>()
   private _symmetry?: Symmetry
   private _strokeMirror?: Mirror
+  private _pathMirror?: Mirror
   private _strokeAlphaLocked = false
   private _alphaPass?: AlphaLockPass
 
@@ -2512,6 +2514,7 @@ export class PencilEngine implements PencilEngineAPI {
     capture?.append(input)
     if (capture?.hasReadyBatch() && this._strokeId && this._strokeLayerId) {
       const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }),
         tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
@@ -2524,6 +2527,7 @@ export class PencilEngine implements PencilEngineAPI {
       const packetSeq=this._livePacketSeq++
       for(const layerId of [this._strokeLayerId,...this._strokeExtraLayerIds]) {
         this._onLiveStrokeDabs({strokeId:this._strokeId,layerId,tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,
+          ...(this._pathMirror && { mirror: this._pathMirror }),
           ...(this._strokeAlphaLocked && { alphaLocked: true }),
           packetSeq,dabs:[],generatorLive264:{start,batch:{version:1,operations:[{...input}],...(sampler?{sampler}: {})}},
           ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})})
@@ -3012,6 +3016,7 @@ export class PencilEngine implements PencilEngineAPI {
   }
   /** Only accepted logical dabs may enter the live stream or durable operation. */
   private _acceptGridAuthorDabs(dabs:readonly Dab[]):void{
+    this._paintReflectedInput(dabs)
     this._strokeDabs.push(...dabs)
     if(!this._generatorInput264&&this._onLiveStrokeDabs&&dabs.length){this._liveDabQueue.push(...dabs);this._emitLiveDabsIfDue()}
     if(this._gridAuthor&&!this._gridAuthor.firstPublished&&dabs.some(isGridRenderableDab137)){this._gridAuthor.firstPublished=true;this._flushStrokeChunk()}
@@ -4104,7 +4109,7 @@ export class PencilEngine implements PencilEngineAPI {
             const previousGridDirect=this._gridDirectOperation
             this._gridDirectOperation=op
             try {
-              if (dabs.length || readStrokeEndSample(op)) this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spread, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)
+              if (dabs.length || readStrokeEndSample(op) || (op.mirror && op.strokeEnd)) this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spread, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)
             } finally { this._gridDirectOperation = previousGridDirect }
             // A committed final op can contain only dabs already claimed by the live stream.
             if (op.strokeEnd && op.strokeId) {
@@ -5193,7 +5198,7 @@ export class PencilEngine implements PencilEngineAPI {
     }
     // Generator input has its own ordered sampler; commit it directly instead
     // of sending empty dabs through the peer preview queue.
-    if (op.alphaLocked || op.generatorInput264) { this._onPreviewApplied?.(op); return }
+    if (op.mirror || op.alphaLocked || op.generatorInput264) { this._onPreviewApplied?.(op); return }
     if (this.isSnapshotHistoryRepairPending(op.layerId)) { this._onPreviewApplied?.(op); return }
     if (this._contextLost || this.gl.isContextLost()) {
       // This callback commits the confirmed operation, not just its preview.
@@ -5337,6 +5342,7 @@ export class PencilEngine implements PencilEngineAPI {
       const operation: StrokeOperation = {
         id: packet.strokeId, type: 'stroke', userId: peerId, timestamp: 0,
         layerId: packet.layerId, tool: packet.tool, preset: packet.preset, color: packet.color,
+        ...(packet.mirror && { mirror: packet.mirror }),
         ...(packet.alphaLocked && { alphaLocked: true }),
         strokeId: packet.strokeId, generatorInput264: incoming.batch,
         ...(last?.kind === 'end' ? { strokeEnd: true } : {}),
@@ -5391,6 +5397,10 @@ export class PencilEngine implements PencilEngineAPI {
       if(!paint&&!isSoak)throw Error('Grid137 live mixer missing')
       const result=this._withAlphaLock(buf, !!packet.alphaLocked, () => isSoak?this._paintSoak139(buf,dabs,peerId,packet.strokeId,packet.preset,packet.color,brushExecutionContext(packet.brushRandom,packet.brushSource))
         :this._paintGrid137(buf,dabs,peerId,packet.strokeId,paint!,brushExecutionContext(packet.brushRandom,packet.brushSource)))
+      if (packet.mirror && result.acceptedDabs) {
+        this._paintReflection(buf, { ...packet, type: 'stroke', id: packet.strokeId, userId: peerId, timestamp: 0 },
+          dabs.slice(0, result.acceptedDabs), undefined, false)
+      }
       live.paintedTotal=Math.max(live.paintedTotal,live.liveOffset-dabs.length+result.acceptedDabs)
       if(result.kind==='notReady'){live.gridBlocked=result;live.desynced=true;this._unsettledLayers.add(packet.layerId)}
       this._snapshots.markDirty(packet.layerId);this._displayIfNotSuspended();return
@@ -5404,7 +5414,7 @@ export class PencilEngine implements PencilEngineAPI {
     // path: both tools recover it from their own gesture state, and passing a
     // second, independently-tracked copy is how the two get to disagree.
     this._paintDabs(buf, dabs, packet.tool, packet.preset, packet.color, peerId, undefined, undefined, packet.strokeId, packet.washId, wet, mottleSeedFromStrokeId(packet.strokeId), undefined, undefined, undefined, brushExecutionContext(packet.brushRandom,packet.brushSource),
-      undefined, packet.alphaLocked ? { ...packet, type: 'stroke', id: packet.strokeId, userId: peerId, timestamp: 0 } : undefined,
+      undefined, packet.alphaLocked || packet.mirror ? { ...packet, type: 'stroke', id: packet.strokeId, userId: peerId, timestamp: 0 } : undefined,
     )
     // (#536) A peer's water reaches this client's paper as they lay it, not
     // when their operation lands — the point of the live stream is that the
@@ -6228,7 +6238,7 @@ export class PencilEngine implements PencilEngineAPI {
    *  by gesture (the replay cache is what carries it from slice to slice, as
    *  it carries a gesture across its chunk operations). */
   private _replaysInSlices(op: PixelOperation): op is StrokeOperation {
-    if (op.type !== 'stroke' || op.alphaLocked || !(op.washId ?? op.strokeId)) return false
+    if (op.type !== 'stroke' || op.mirror || op.alphaLocked || !(op.washId ?? op.strokeId)) return false
     if (op.tool !== 'digitalBrush' || op.generatorInput264 || this._isCanonicalBeginOperation(op)) return false
     const brush = digitalBrushFromPreset(op.preset)
     // This native bitmap path carries spacing and accumulation on the
@@ -8139,6 +8149,7 @@ export class PencilEngine implements PencilEngineAPI {
     if(!lost&&!this._generatorInput264&&this._gridAuthor?.committed&&this._strokeId&&this._strokeLayerId&&(!this._gridAuthor.capability||!canonicalBeginIsStamp(this._gridAuthor.capability)||this._gridAuthor.strokeId===this._strokeId)){
       this._flushStrokeChunk()
       const op:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }),
         tool:this._strokeTool,preset:this._strokePreset,color:this._strokeColor,dabs:[],timestamp:Date.now(),
         strokeId:this._strokeId,strokeEnd:true,...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource)}
@@ -8153,6 +8164,7 @@ export class PencilEngine implements PencilEngineAPI {
     const id=this._strokeId,layers=this._strokeLayerId?[this._strokeLayerId,...this._strokeExtraLayerIds]:[]
     if(id && this._strokeLayerId && this._generatorInput264?.finishCancelled()) {
       const operation:StrokeOperation={id:nanoid(10),type:'stroke',userId:this._userId,layerId:this._strokeLayerId,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }),
         tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:id,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
@@ -8430,13 +8442,13 @@ export class PencilEngine implements PencilEngineAPI {
       })
       return
     }
-    this._strokeMirror = undefined
-    if (!this._infinite && this._symmetry && this._symmetry.axis !== 'off' &&
-        ['pencil', 'liner', 'charcoal', 'eraser'].includes(snapshot.opts.tool)) {
-      const vertical = this._symmetry.axis === 'vertical'
-      const { w, h } = this._pageSize()
-      this._strokeMirror = { vertical, position: (vertical ? w : h) * this._symmetry.percent / 100 }
-    }
+    // Independent stamps can be baked into the original packet. Continuous
+    // tools must never connect a sample to the opposite side of the sheet.
+    const page = this._pageSize()
+    const mirror = this._infinite ? undefined : pageMirror(this._symmetry, page.w, page.h)
+    const stamps = ['pencil', 'liner', 'charcoal', 'eraser'].includes(snapshot.opts.tool)
+    this._strokeMirror = stamps ? mirror : undefined
+    this._pathMirror = stamps ? undefined : mirror
     this._strokeAlphaLocked = this._alphaLocks?.has(layerId) ?? false
     const sourcePolicy=snapshot.opts.tool==='digitalBrush' ? digitalBrushFromPreset(snapshot.opts.pencilType).behavior?.strokeInput : undefined
     const sourceZoom=snapshot.sourceZoom
@@ -8844,6 +8856,7 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _completeAuthorEnd(e:PointerData,layerId:string,dabs:Dab[],strokeEndSample:StrokeOperation['strokeEndSample'],t0:number):void {
+    this._paintReflectedInput([], undefined, true, strokeEndSample)
     const completedGrid=this._gridAuthor
     let stampedSettle: RibbonStrokeScratch | undefined
     // Async canonical chunks may still be queued after local pen-up; their
@@ -8910,6 +8923,7 @@ export class PencilEngine implements PencilEngineAPI {
     const generatorCapture = this._generatorInput264
     if (generatorCapture && this._strokeId) {
       const operation: StrokeOperation = {id:nanoid(10),type:'stroke',userId:this._userId,layerId,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }),
         tool:this._strokeTool,preset:this._strokePreset,color:[...this._strokeColor],timestamp:Date.now(),strokeId:this._strokeId,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),...(this._washId?{washId:this._washId}:{})}
@@ -8925,6 +8939,7 @@ export class PencilEngine implements PencilEngineAPI {
       for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
         const op: Operation = {
           id: nanoid(10), type: 'stroke', userId: this._userId,
+          ...(this._pathMirror && { mirror: this._pathMirror }),
           ...(this._strokeAlphaLocked && { alphaLocked: true }), layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
           dabsPacked, timestamp: Date.now(), strokeEnd: true,
           ...(strokeEndSample ? {strokeEndSamplePacked:packStrokeEndSample(strokeEndSample)} : {}),
@@ -9106,6 +9121,7 @@ export class PencilEngine implements PencilEngineAPI {
     dabs = mirrorDabs(dabs, this._strokeMirror)
     this._paintDabs(buf, dabs, this._strokeTool, this._strokePreset, this._strokeColor, this._userId, this._strokeDabs.at(-1) ?? this._strokeChunkTail, this._ribbonStrokeScratch ?? undefined, undefined, undefined, undefined, mottleSeedFromStrokeId(this._strokeId ?? undefined), undefined, undefined, undefined, brushExecutionContext(this._strokeBrushRandom,this._strokeBrushSource),childInput264
     )
+    this._paintReflectedInput(dabs, childInput264)
     this._paintExtraLayers(dabs)
     this._strokeDabs.push(...dabs)
     // (#429) Same dab objects, queued for the live channel — see
@@ -9124,6 +9140,41 @@ export class PencilEngine implements PencilEngineAPI {
     // accumulate dabs indefinitely — see STROKE_DAB_CHUNK_LIMIT's own
     // comment on why that's a real problem, not just a memory nicety.
     if (this._strokeDabs.length >= STROKE_DAB_CHUNK_LIMIT) this._flushStrokeChunk()
+  }
+
+  // The second path uses its own replay cursor, pigment reservoir and ribbon
+  // scratch. The operation retains only one set of samples and random seeds.
+  private _paintReflectedInput(dabs: readonly Dab[], child?: readonly Dab[], end = false, sample?: StrokeOperation['strokeEndSample']): void {
+    if (!this._pathMirror || !this._strokeId || !this._strokeLayerId || this._wcAsyncLocalStroke) return
+    const target = this._layers.get(this._strokeLayerId)
+    if (!target) return
+    const op: StrokeOperation = {
+      type: 'stroke', id: this._strokeId, strokeId: this._strokeId, layerId: this._strokeLayerId,
+      userId: this._userId, timestamp: 0, tool: this._strokeTool, preset: this._strokePreset,
+      color: this._strokeColor, mirror: this._pathMirror, alphaLocked: this._strokeAlphaLocked,
+      washId: this._washId ?? undefined, brushRandom: this._strokeBrushRandom, brushSource: this._strokeBrushSource,
+    }
+    this._paintReflection(target, op, dabs, child, end, sample)
+  }
+
+  private _paintReflection(target: ILayerBuffer | AccumulationBuffer, op: StrokeOperation,
+    dabs: readonly Dab[], child: readonly Dab[] | undefined, end: boolean, sample?: StrokeOperation['strokeEndSample']): void {
+    const mirror = op.mirror
+    if (!mirror || !Number.isFinite(mirror.position) || typeof mirror.vertical !== 'boolean') return
+    // Quantize before reflecting, as a remote client starts with float32 samples.
+    const path = (points: readonly Dab[]) => points.map(codecDab).filter(d =>
+      Math.abs((mirror.vertical ? d.x : d.y) - mirror.position) >= .25).map(d => reflectDab(d, mirror))
+    const reflected = path(dabs)
+    const secondary = child && path(child)
+    if (!reflected.length && !secondary?.length && !end) return
+    const id = (op.strokeId ?? op.id) + ':mirror'
+    const user = op.userId + ':mirror'
+    const wash = op.washId && op.washId + ':mirror'
+    const other = { ...op, mirror: undefined, userId: user, strokeId: id, washId: wash }
+    this._paintDabs(target, reflected, op.tool, op.preset, op.color, user, undefined, undefined,
+      id, wash, op.wet, mottleSeedFromStrokeId(op.strokeId), false, end,
+      sample && reflectDab(sample, mirror), brushExecutionContext(op.brushRandom, op.brushSource), secondary, other, true)
+    if (end && (op.tool === 'smudge' || op.tool === 'digitalBrush')) this._smudge.finishGesture(user, id)
   }
 
   /** (#520) Lays this batch of already-baked dabs into every *other* layer the
@@ -9291,6 +9342,7 @@ export class PencilEngine implements PencilEngineAPI {
       this._onLiveStrokeDabs({
         strokeId: this._strokeId, layerId,
         tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }),
         packetSeq, dabs,
         ...brushRandomMetadata(this._strokeBrushRandom,this._strokeBrushSource),
@@ -9325,6 +9377,7 @@ export class PencilEngine implements PencilEngineAPI {
     if (!this._generatorInput264) for (const targetId of [layerId, ...this._strokeExtraLayerIds]) {
       const op: Operation = {
         id: nanoid(10), type: 'stroke', userId: this._userId,
+        ...(this._pathMirror && { mirror: this._pathMirror }),
         ...(this._strokeAlphaLocked && { alphaLocked: true }), layerId: targetId, tool: this._strokeTool, preset: this._strokePreset, color: this._strokeColor,
         dabsPacked, timestamp: Date.now(),
         ...(this._strokeId ? { strokeId: this._strokeId } : {}),
@@ -9418,9 +9471,9 @@ export class PencilEngine implements PencilEngineAPI {
   /** See PencilEngineAPI's doc comment. */
   previewShape(
     layerId: string, geometry: ShapeGeometry, frame: ShapeFrame,
-    stroke: ShapeStroke | null, fill: ShapeFill | null,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, mirror?: Mirror,
   ): void {
-    this._shapes.preview(layerId, geometry, frame, stroke, fill, this._alphaLocks?.has(layerId))
+    this._shapes.preview(layerId, geometry, frame, stroke, fill, this._alphaLocks?.has(layerId), mirror)
   }
 
   /** See PencilEngineAPI's doc comment. */
@@ -9528,6 +9581,7 @@ export class PencilEngine implements PencilEngineAPI {
     execution?:BrushExecutionContext,
     generatorSecondaryInput264?:readonly Dab[],
     wetOperation?: StrokeOperation,
+    reflectedPath = false,
   ): ReadonlyMap<Dab, number> | undefined {
     const alphaLocked = wetOperation ? !!wetOperation.alphaLocked
       : !strokeId && userId === this._userId && this._strokeAlphaLocked && this._layers.get(this._strokeLayerId ?? '') === target
@@ -9553,7 +9607,16 @@ export class PencilEngine implements PencilEngineAPI {
         }
       }
       if(tool==='digitalBrush'&&this._isGrid137Brush(digitalBrushFromPreset(presetName))&&!dabs.some(isGridRenderableDab137)){if(strokeEnd&&strokeId)this._smudge.finishGesture(userId,strokeId);return undefined}
-      if (!dabs.length && !strokeEndSample && !generatorSecondaryInput264?.length) {if(strokeEnd&&strokeId&&tool==='digitalBrush'&&this._isGrid137Brush(digitalBrushFromPreset(presetName)))this._smudge.finishGesture(userId,strokeId);return undefined}
+      if (!dabs.length && !strokeEndSample && !generatorSecondaryInput264?.length) {
+        if (strokeEnd && strokeId && isRibbonTool(tool) && reflectedPath) {
+          const open = this._replayRibbonChunks.get(washId ?? strokeId)
+          if (open?.target === target) {
+            this._brush.finish(open.scratch)
+            this._finishStampWatercolor(open.scratch, false, spreadSettle, washId, wetOperation)
+          }
+        }
+        return undefined
+      }
       if(tool==='digitalBrush')this._smudge.prepareRecordedTexture191(digitalBrushFromPreset(presetName),execution)
       if(!(tool==='digitalBrush' && digitalBrushFromPreset(presetName).mixer?.paintThickness))target.dryColorSmudge?.()
       // V2 dynamics hash recorded float32 inputs, including distance/speed across batches.
@@ -9609,7 +9672,9 @@ export class PencilEngine implements PencilEngineAPI {
       this._stamps.paint(target, dabs, tool, presetName, color, alphaLocked)
       return undefined
     }
-    return this._withAlphaLock(target, alphaLocked && (tool === 'digitalBrush' || tool === 'smudge'), paint)
+    const result = this._withAlphaLock(target, alphaLocked && (tool === 'digitalBrush' || tool === 'smudge'), paint)
+    if (wetOperation?.mirror) this._paintReflection(target, wetOperation, dabs, generatorSecondaryInput264, strokeEnd, strokeEndSample)
+    return result
   }
 
   // ─── Marker (#250, ADR 004 §3; compositing redesigned in a follow-up —
@@ -12015,7 +12080,8 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** See PencilEngineAPI's doc comment. */
   computeAreaFill(request: AreaFillRequest): Promise<AreaFillRaster | null> {
-    return this._area.computeAreaFill(request)
+    const { w, h } = this._pageSize()
+    return this._area.computeAreaFill({ ...request, mirror: this._infinite ? undefined : pageMirror(this._symmetry, w, h) })
   }
 
   /** Rebuilds `_compositeFBO` from every live layer plus whatever preview

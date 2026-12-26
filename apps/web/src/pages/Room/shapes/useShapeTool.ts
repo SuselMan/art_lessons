@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useMemo, useCallback, useEffect, useRef, type RefObject } from 'react'
 
 import type { OperationDraft, ShapeFrame } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../../engine'
@@ -8,6 +8,8 @@ import {
   frameFromDrag, frameFromHandleDrag, isDrawableFrame, shapeGeometryFrom, shapePaintFrom,
   type ShapeHandle,
 } from './shapeTool'
+import { pageMirror } from '../../../engine/src/dabs/symmetry'
+import { useSettingsStore } from '../../../stores/settingsStore'
 import { shapeKindOf } from '../../../lib/tools/toolSchemas'
 
 // (#530) The shape tool's session: the drag that starts a shape, the handles
@@ -53,6 +55,8 @@ export interface ShapeToolApi {
 export function useShapeTool({
   active, config, vpEl, vpRef, engineRef, paintTargetIdRef, paintTargetLockedRef, handActiveRef, dispatchOp,
 }: ShapeToolArgs): ShapeToolApi {
+  const symmetry = useSettingsStore(s => s.symmetry)
+  const mirror = useMemo(() => config && !config.infinite ? pageMirror(symmetry, config.width, config.height) : undefined, [symmetry, config])
   const frame = useRoomStore(s => s.shapeFrame)
   const setShapeFrame = useRoomStore(s => s.setShapeFrame)
 
@@ -79,9 +83,9 @@ export function useShapeTool({
     const settings = useRoomStore.getState().toolSettings
     const paint = shapePaintFrom(settings.shape)
     engine.previewShape(
-      layerId, shapeGeometryFrom(shapeKindOf(settings), settings.shape), next, paint.stroke, paint.fill,
+      layerId, shapeGeometryFrom(shapeKindOf(settings), settings.shape), next, paint.stroke, paint.fill, mirror,
     )
-  }, [engineRef, paintTargetIdRef])
+  }, [engineRef, paintTargetIdRef, mirror])
 
   const setFrame = useCallback((next: ShapeFrame) => {
     frameRef.current = next
@@ -120,10 +124,11 @@ export function useShapeTool({
       layerId,
       geometry: shapeGeometryFrom(shapeKindOf(settings), settings.shape),
       frame: open,
+      ...(mirror && { mirror }),
       stroke: paint.stroke,
       fill: paint.fill,
     })
-  }, [dispatchOp, engineRef, paintTargetIdRef, paintTargetLockedRef, setShapeFrame])
+  }, [mirror, dispatchOp, engineRef, paintTargetIdRef, paintTargetLockedRef, setShapeFrame])
 
   const commitRef = useRef(commit)
   commitRef.current = commit

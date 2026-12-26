@@ -126,6 +126,7 @@ export function createEngineNetworkCallbacks({
       if (packet.dabs.length > 0) previewScheduleRef?.current?.noteOperation(Date.now())
       sendLive({
         strokeId: packet.strokeId, layerId: packet.layerId, tool: packet.tool,
+        ...(packet.mirror && { mirror: packet.mirror }),
         ...(packet.alphaLocked && { alphaLocked: true }),
         preset: packet.preset, color: packet.color, packetSeq: packet.packetSeq,
         dabsPacked: packDabs(packet.dabs),

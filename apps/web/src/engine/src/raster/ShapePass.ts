@@ -65,7 +65,7 @@ export class ShapePass {
     const { gl } = this
     this.prog = createProgram(gl, DISPLAY_VERT, SHAPE_FRAG)
     this.uni = getUniforms(gl, this.prog, [
-      'u_dstSize', 'u_dstOrigin', 'u_center', 'u_rotCS', 'u_half',
+      'u_shapeMirror', 'u_dstSize', 'u_dstOrigin', 'u_center', 'u_rotCS', 'u_half',
       'u_kind', 'u_base', 'u_outer', 'u_inner', 'u_hasInner', 'u_strokeContours', 'u_band',
       'u_ringRatio', 'u_closePath', 'u_sectorMode', 'u_sectorDir', 'u_sectorCS',
       'u_starPoints', 'u_starRot', 'u_lineDir', 'u_lineHalfLen', 'u_lineCap',
@@ -96,6 +96,17 @@ export class ShapePass {
     }
   }
 
+  private regions(geometry: ShapeGeometry, frame: ShapeFrame, stroke: ShapeStroke | null, mirror?: ShapeOperation['mirror']) {
+    const frames = [frame]
+    if (mirror && Number.isFinite(mirror.position) && typeof mirror.vertical === 'boolean') {
+      frames.push({ ...frame, angle: -frame.angle, ...(mirror.vertical
+        ? { x: 2 * mirror.position - frame.x - frame.width }
+        : { y: 2 * mirror.position - frame.y - frame.height }) })
+    }
+    return frames.map(f => this.worldRect(geometry, f, stroke)).filter(r =>
+      r.maxX > r.minX && r.maxY > r.minY && Number.isFinite(r.minX + r.minY + r.maxX + r.maxY))
+  }
+
   /** One SHAPE_FRAG pass over one target buffer, whose world origin is
    *  (originX, originY). The shader turns each pixel into a world position
    *  itself, so a real tile, a scratch tile and a preview tile are all drawn
@@ -103,7 +114,7 @@ export class ShapePass {
    *  `BlitPasses.areaMask` established. */
   private run(
     target: AccumulationBuffer, originX: number, originY: number, params: ShapeDrawParams,
-    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false, mirror?: ShapeOperation['mirror'],
   ): void {
     const { gl } = this
     target.beginDraw(alphaLocked)
@@ -111,6 +122,7 @@ export class ShapePass {
     const u = this.uni
     gl.uniform2f(u.u_dstSize, target.width, target.height)
     gl.uniform2f(u.u_dstOrigin, originX, originY)
+    gl.uniform3f(u.u_shapeMirror, mirror?.vertical ? 1 : 0, mirror?.vertical ? 0 : 1, mirror ? 2 * mirror.position : -1)
     gl.uniform2f(u.u_center, params.centerX, params.centerY)
     gl.uniform2f(u.u_rotCS, params.cos, params.sin)
     gl.uniform2f(u.u_half, Math.max(params.halfX, 1e-6), Math.max(params.halfY, 1e-6))
@@ -147,16 +159,17 @@ export class ShapePass {
   /** Draws one shape into a layer, touching only the tiles it covers. */
   draw(layerBuf: ILayerBuffer, op: ShapeOperation): void {
     if (!op.stroke && !op.fill) return
-    const rect = this.worldRect(op.geometry, op.frame, op.stroke)
-    if (!(rect.maxX > rect.minX) || !(rect.maxY > rect.minY)) return
     const params = shapeDrawParams(op.geometry, op.frame, op.stroke)
-    for (const { buffer, originX, originY } of layerBuf.resolveForPaint(rect)) {
-      this.run(buffer, originX, originY, params, op.stroke, op.fill, op.alphaLocked)
+    const seen = new Set<string>()
+    for (const rect of this.regions(op.geometry, op.frame, op.stroke, op.mirror)) {
+      for (const { buffer, originX, originY } of layerBuf.resolveForPaint(rect)) {
+        const key = originX + ',' + originY
+        if (seen.has(key)) continue
+        seen.add(key)
+        this.run(buffer, originX, originY, params, op.stroke, op.fill, op.alphaLocked, op.mirror)
+      }
+      layerBuf.markContentPainted(rect)
     }
-    // (#155 Tier 2) Same as ImageImport's blit: the content bounds have to
-    // grow to include what was just painted, or a later transform or export
-    // can cut the shape off at the layer's previously-known extent.
-    layerBuf.markContentPainted(rect)
     this.ctx.layerPainted(op.layerId)
   }
 
@@ -172,7 +185,7 @@ export class ShapePass {
    *  be lying about the one thing it exists to show. */
   preview(
     layerId: string, geometry: ShapeGeometry, frame: ShapeFrame,
-    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false,
+    stroke: ShapeStroke | null, fill: ShapeFill | null, alphaLocked = false, mirror?: ShapeOperation['mirror'],
   ): void {
     const { previews } = this.ctx
     const layerBuf = this.ctx.layer(layerId)
@@ -187,24 +200,23 @@ export class ShapePass {
     }
     if (!layerBuf || (!stroke && !fill)) { drop(); return }
 
-    const rect = this.worldRect(geometry, frame, stroke)
-    if (!(rect.maxX > rect.minX) || !(rect.maxY > rect.minY)
-      || !Number.isFinite(rect.minX + rect.minY + rect.maxX + rect.maxY)) { drop(); return }
-
+    const regions = this.regions(geometry, frame, stroke, mirror)
+    if (!regions.length) { drop(); return }
     const params = shapeDrawParams(geometry, frame, stroke)
     const { w: tw, h: th } = this.ctx.tileSize()
     const tiles: PreviewTile[] = []
     const reused = new Set<string>()
-    for (const { tileX, tileY } of tilesOverlappingRect(rect, tw, th)) {
+    for (const rect of regions) for (const { tileX, tileY } of tilesOverlappingRect(rect, tw, th)) {
       const tileRect = tileWorldRect(tileX, tileY, tw, th)
       const key = `${tileRect.minX},${tileRect.minY}`
+      if (reused.has(key)) continue
+      reused.add(key)
       const old = oldByOrigin.get(key)
       const scratch = old ? old.buffer : new AccumulationBuffer(this.gl, tw, th)
-      if (old) reused.add(key)
       const existing = tileBufferAt(layerBuf, tileRect)
       if (existing) existing.copyTo(scratch)
       else scratch.clear()
-      this.run(scratch, tileRect.minX, tileRect.minY, params, stroke, fill, alphaLocked)
+      this.run(scratch, tileRect.minX, tileRect.minY, params, stroke, fill, alphaLocked, mirror)
       tiles.push(old ?? { originX: tileRect.minX, originY: tileRect.minY, buffer: scratch })
     }
     for (const [key, t] of oldByOrigin) {

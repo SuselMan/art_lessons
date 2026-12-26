@@ -1722,7 +1722,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
               className={styles.worldOverlayWrap}
               style={{ transform: canvasTransform }}
             >
-              {!config.infinite && symmetry.axis !== 'off' && ['pencil', 'liner', 'charcoal', 'eraser'].includes(tool) && (
+              {!config.infinite && symmetry.axis !== 'off' && (isDrawingTool(tool) || tool === 'shape' || tool === 'fill') && (
                 <div aria-hidden="true" className={styles.symmetryGuide} style={symmetry.axis === 'vertical'
                   ? { left: config.width * symmetry.percent / 100, height: config.height, borderLeftWidth: 1 / vp.zoom }
                   : { top: config.height * symmetry.percent / 100, width: config.width, borderTopWidth: 1 / vp.zoom }} />

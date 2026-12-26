@@ -63,6 +63,7 @@ export type Dab = {
 
 export type StrokeOperation = OperationBase & {
   type: 'stroke'
+  mirror?: { vertical: boolean; position: number }
   alphaLocked?: boolean
   /** Experimental: server must reject until generator replay is integrated. */
   generatorInput264?: GeneratorInputOperations264

@@ -631,7 +631,6 @@ function SymmetryButton() {
             </div>
           </>}
         </div>
-        <span className={slider.label}>{t('pen.symmetry')}</span>
       </div>, document.body,
     )}
   </>

@@ -5219,8 +5219,8 @@ export const SHAPE_FRAG = `
     return sdStarShape(p, prm);
   }
 
-  void main() {
-    vec2 worldPx = vec2(v_uv.x, 1.0 - v_uv.y) * u_dstSize + u_dstOrigin;
+  uniform vec3 u_shapeMirror;
+  vec2 shapeCoverage(vec2 worldPx) {
     vec2 rel = worldPx - u_center;
     vec2 p = vec2(rel.x * u_rotCS.x + rel.y * u_rotCS.y, -rel.x * u_rotCS.y + rel.y * u_rotCS.x);
 
@@ -5253,6 +5253,17 @@ export const SHAPE_FRAG = `
       }
     }
 
+    return vec2(fillA, strokeA);
+  }
+  void main() {
+    vec2 worldPx = vec2(v_uv.x, 1.0 - v_uv.y) * u_dstSize + u_dstOrigin;
+    vec2 coverage = shapeCoverage(worldPx);
+    if (u_shapeMirror.z >= 0.0) {
+      vec2 reflected = worldPx + u_shapeMirror.xy * (u_shapeMirror.z - 2.0 * dot(worldPx, u_shapeMirror.xy));
+      coverage = max(coverage, shapeCoverage(reflected));
+    }
+    float fillA = coverage.x;
+    float strokeA = coverage.y;
     // Stroke over fill, both premultiplied — the layer buffer stores
     // premultiplied colour in .rgb and coverage in .a, and beginDraw()'s
     // (ONE, ONE_MINUS_SRC_ALPHA) expects exactly this.

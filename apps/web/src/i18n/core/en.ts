@@ -698,7 +698,6 @@ export const en = {
   'layers.blend.pixelCombineNormal': 'Combine Normal',
   'layers.blend.pixelTangentNormalMap': 'Tangent Normal Map',
   'layers.lockAlphaShort': 'Lock α',
-  'pen.symmetry': 'Works with pencil, liner, charcoal and eraser.',
   'pen.off': 'Off',
   'pen.vertical': 'Vertical',
   'pen.horizontal': 'Horizontal',
