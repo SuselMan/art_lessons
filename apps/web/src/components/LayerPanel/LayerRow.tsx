@@ -308,13 +308,25 @@ function LayerRowImpl({
       <span className={clsx(styles.previewSlot, isFolderItem && styles.folderSlot)}
         data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
         {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
-        <span className={clsx(styles.preview, !isFolderItem && item.alphaLocked && styles.checker,
-          !isFolderItem && item.maskFor && styles.mask, !isFolderItem && item.textOnly && styles.text)}
-          style={{ backgroundColor, color: ink }}
-          title={isFolderItem ? t('layers.dragHandle') : item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : isBackground ? label : t('layers.dragHandle')}>
-          {isFolderItem ? <Icon name={collapsed ? 'folder' : 'folder_open'} />
-            : item.textOnly ? 'A' : !isBackground && <LayerPreview id={item.id} preview={layerPreview} />}
-        </span>
+        {isBackground ? (
+          <TooltipButton tooltipPlacement="left" holdTooltip={false}
+            className={clsx(styles.preview, styles.paperSwatch)}
+            style={{ backgroundColor }}
+            title={t('layers.backgroundColor')}
+            aria-label={t('layers.backgroundColor')}
+            aria-haspopup="dialog"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onChooseBackgroundColor() }}
+          />
+        ) : (
+          <span className={clsx(styles.preview, !isFolderItem && item.alphaLocked && styles.checker,
+            !isFolderItem && item.maskFor && styles.mask, !isFolderItem && item.textOnly && styles.text)}
+            style={{ backgroundColor, color: ink }}
+            title={isFolderItem ? t('layers.dragHandle') : item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
+            {isFolderItem ? <Icon name={collapsed ? 'folder' : 'folder_open'} />
+              : item.textOnly ? 'A' : <LayerPreview id={item.id} preview={layerPreview} />}
+          </span>
+        )}
       </span>
 
       {editing ? (
