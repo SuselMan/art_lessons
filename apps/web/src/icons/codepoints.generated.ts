@@ -61,6 +61,7 @@ export const ICON_CODEPOINTS: Record<MaterialIconName, string> = {
   'highlight_alt': '\u{e6d4}',
   'history': '\u{e28e}',
   'horizontal_rule': '\u{f108}',
+  'image': '\u{e251}',
   'image_not_supported': '\u{f116}',
   'info': '\u{e88e}',
   'ink_eraser': '\u{e6d0}',

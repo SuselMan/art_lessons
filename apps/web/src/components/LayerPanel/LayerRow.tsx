@@ -293,10 +293,16 @@ function LayerRowImpl({
           />
         ) : item.textOnly ? (
           <span className={clsx(styles.preview, styles.layerIcon, styles.text)} title={t('room.textLayer')}>A</span>
+        ) : item.placed ? (
+          <span className={clsx(styles.preview, styles.layerIcon)} role="img"
+            aria-label={t('layers.imageLayer')}
+            title={`${t('layers.imageLayer')} · ${item.placed.width}×${item.placed.height}`}>
+            <Icon name="image" />
+          </span>
         ) : (
           <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, maskLinked && styles.linked)}
             style={item.maskFor ? undefined : { backgroundColor, color: ink }}
-            title={item.placed ? `${t('layers.imageLayer')} · ${item.placed.width}×${item.placed.height}` : item.maskFor ? t(maskLinked ? 'layers.mask' : 'layers.maskDetached') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
+            title={item.maskFor ? t(maskLinked ? 'layers.mask' : 'layers.maskDetached') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
             <LayerPreview id={item.id} preview={layerPreview} />
           </span>
         )}
@@ -320,7 +326,6 @@ function LayerRowImpl({
             {label}
           </span>
           <span className={styles.details}>
-            {item.kind === 'layer' && item.placed && <span className={styles.blendLabel} title={`${item.placed.width}×${item.placed.height}`}>{t('layers.imageLayer')}</span>}
             {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
             {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
               <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}

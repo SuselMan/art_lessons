@@ -79,6 +79,7 @@ export const MATERIAL_ICON_NAMES = [
   // tool's own icon. Without it the chooser shows two identical pencils.
   'history',
   'horizontal_rule',
+  'image',
   'image_not_supported',
   'info',
   'ink_eraser',

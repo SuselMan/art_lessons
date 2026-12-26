@@ -297,7 +297,7 @@
 
 .folderToggleBtn { cursor: pointer; padding: 0; background: transparent; }
 .folderToggleBtn:hover { background: var(--color-surface-hover); }
-.folderToggleBtn :global(.material-symbols-outlined) { font-size: 23px; }
+.layerIcon :global(.material-symbols-outlined) { font-size: 23px; }
 
 .typeIcon { display: flex; color: var(--color-text-dim); }
 .typeIcon :global(.material-symbols-outlined) { font-size: 15px; }
