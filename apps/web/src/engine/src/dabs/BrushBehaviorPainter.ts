@@ -1,3 +1,4 @@
+import { mirrorStamps } from './symmetry'
 import { packedTipBounds, type PackedTipImage } from './PackedTipImage'
 import type {BristleGeometryStamp} from '../presets/brushBristle'
 import {isExperimentCellComposite} from '@grafetto/shared'
@@ -183,6 +184,7 @@ const STAMP_UNIFORMS = [ 'u_autoSpikes','u_autoSpikeAngle','u_dualFlip', 'u_hatc
 ]
 type BrushTarget = Pick<ILayerBuffer,'resolveForPaint'|'markContentPainted'>&Partial<Pick<ILayerBuffer,'resolveVisible'>>
 export interface BehaviorScratch extends BrushScratch {
+  stampMirror?: RibbonStrokeScratch['stampMirror']
   stampWatercolor?: RibbonStrokeScratch['stampWatercolor']
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
@@ -1710,7 +1712,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const constantPigment=!((brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===195&&hasHatchingTimedWash195Scope(brush))&&brush.hatching?.opaqueBackground)&&!((maskMaterialRoot||usesNativePixelMaterials(brush))&&materialVariant)&&!textureWash180&&!textureWash171&&!tangentWash&&!originalRgba&&!state.washVaryingPigment && !brush.tip.material && !behavior.colorAdjustment && !behavior.colorMix && !behavior.colorSource && !['hue','saturation','brightness'].some(key=>behavior.dynamics?.[key as 'hue'] || behavior.modulations?.[key as 'hue'])
     const needsFeedback = !!brush.watercolor || !constantPigment
     const inkMapper=this.bristleInkMapper(brush,state)
-    const incoming = dabs.flatMap(dab => {
+    const placed = dabs.flatMap(dab => {
       // WIP: state is still advanced by behaviorStampsForDab below; only the
       // generated coverage is suppressed for an empty auto-generator.
       const emptyAutoGenerator=!!brush.tip.generatorSize&&dab.generatorDiameter===0
@@ -1803,7 +1805,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const precision = behavior.precision
     const clonePrecision = precision && brush.clone
       ? new WeakMap<BehaviorPlaced, NonNullable<ReturnType<BrushBehaviorPainter['placeClonePrecision']>>>() : undefined
-    if (precision && !pixelSource) for (const stamp of incoming) {
+    if (precision && !pixelSource) for (const stamp of placed) {
       if (tangentLine195 && stamp.segmentLength !== undefined) continue
       if (clonePrecision) {
         const placement = this.placeClonePrecision(brush, stamp, state)
@@ -1827,6 +1829,9 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
       }
     }
     if(sharedGenerator)scratch.generatorRandom264=state.sequentialRandom
+    // Reflect after spacing, pressure, randomization and precision. Both tips
+    // enter one coverage history, including pending taper and wet pigment.
+    const incoming = scratch.stampMirror ? mirrorStamps(placed, scratch.stampMirror) : placed
     const {secondaryState,secondaryDirty}=earlySecondary??this.paintIndependentSecondary(target,brush,secondaryInputDabs,preset,pressure,scratch,finish,endpoint,execution,effectiveErase,mask190,maskResourceRoot190)
     if(sharedGenerator)state.sequentialRandom=scratch.generatorRandom264
     // Prepare once per admitted placed dab, before tile traversal. The same
@@ -1865,9 +1870,18 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
     const edge = (behavior.rendering?.burntEdges || brush.wet?.feather) ? scratch.noteBrushEdgePx(clamp((dabs[0]?.size ?? state.previous?.size ?? 1) * preset.sizeMultiplier * 0.06, 1.5, 14)) : 0
     let dirty: BrushBounds | undefined = oldPreview
     let nextPreview: BrushBounds | undefined
+    // When the two tips are far apart, don't allocate or composite the
+    // intervening tiles. Overlap and preview restoration still use one pass.
+    const axis = !oldPreview && !secondaryDirty && !tail.preview.length ? scratch.stampMirror : undefined
+    let low: BrushBounds | undefined, high: BrushBounds | undefined
     for (const s of all) {
       const footprint=footprintFor(s,edge+1)
-      if(footprint) dirty=unionBounds(dirty,footprint)
+      if (!footprint) continue
+      dirty=unionBounds(dirty,footprint)
+      if (axis) {
+        if ((axis.vertical ? s.x : s.y) < axis.position) low = unionBounds(low, footprint)
+        else high = unionBounds(high, footprint)
+      }
     }
     for (const s of tail.preview) {
       const footprint=footprintFor(s,edge+1)
@@ -1947,7 +1961,15 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         }
       }
     }
-    if(brush.markerComposite==='copy'||destinationWash){
+    const separate = axis && low && high && !destinationWash && !brush.markerComposite && !perDabComposite &&
+      (axis.vertical ? Math.ceil(low.maxX) < Math.floor(high.minX) : Math.ceil(low.maxY) < Math.floor(high.minY))
+    if (separate && low && high) {
+      for (const rect of [low, high]) sparseRects.set(String(sparseRects.size), {
+        minX: Math.floor(rect.minX), minY: Math.floor(rect.minY),
+        maxX: Math.ceil(rect.maxX), maxY: Math.ceil(rect.maxY),
+      })
+    }
+    if(brush.markerComposite==='copy'||destinationWash||separate){
       sparseRegions=new Map()
       for(const rect of sparseRects.values())for(const tile of target.resolveForPaint(rect)){
         let entry=sparseRegions.get(tile.buffer)
@@ -2530,7 +2552,7 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         (this.filterPass??=new FilterBrushPass(gl)).paint(brush.filter,tile,bounds,coverage,scratch,target)
         continue
       }
-      if(sparseRegions){
+      if(sparseRegions && !separate){
         // Coverage and original are stroke-lifetime buffers. Recomposition of an
         // overlapping region therefore always starts from the same BEGIN pixels.
         for(const patch of sparseRegions.get(tile.buffer)!.regions.values()){
@@ -2547,13 +2569,17 @@ prepareCloneBeginGesture(target:ILayerBuffer,first:Dab,userId:string,strokeId:st
         original = ceiling
       }
       const finalAlphaControl=(rawAlpha||inOutBlend)?[state.opacity,1,state.opacity] as const:undefined
-      const wetUnderlay = brush.watercolor && brush.watercolor.water > 0 && brush.watercolor.pigment > 0
-        ? this.ctx.wetBrushUnderlay?.(scratch, tile, bounds, brush.watercolor.version) : undefined
-      const restoreReveal = brush.watercolor ? this.ctx.preserveWatercolorReveal?.(tile, bounds) : undefined
-      try {
-        this.presentStrokeTile(tile,bounds,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl,undefined,wetUnderlay)
-      } finally {
-        restoreReveal?.()
+      const patches = separate ? sparseRegions!.get(tile.buffer)!.regions.values() : [bounds]
+      for (const patch of patches) {
+        const wetUnderlay = brush.watercolor && brush.watercolor.water > 0 && brush.watercolor.pigment > 0
+          ? this.ctx.wetBrushUnderlay?.(scratch, tile, patch, brush.watercolor.version) : undefined
+        const restoreReveal = brush.watercolor ? this.ctx.preserveWatercolorReveal?.(tile, patch) : undefined
+        try {
+          this.presentStrokeTile(tile,patch,original,coverage,ceiling,brush,state.opacity,edge,secondaryState,extendedComposite,usesNativeSketchSpray(brush)&&accumulation==='directOver'?clamp(digitalBrushCeiling(brush,dabs[0].pressure,pressure.opacity)*(incoming[0]?.opacityScale??1)*state.opacity):undefined,state.seed+(directParticleComposite?(state.dabSequence??0):0),brush.version===263||brush.version===265||brush.version===266||brush.version===267||brush.version===275?effectiveErase:undefined,finalAlphaControl,undefined,wetUnderlay)
+        } finally {
+          restoreReveal?.()
+        }
+        if (separate) target.markContentPainted(patch)
       }
     }
     if(cloneMergeCells&&!healingRequest&&stamps[0]){

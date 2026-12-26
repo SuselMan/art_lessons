@@ -9157,10 +9157,16 @@ export class PencilEngine implements PencilEngineAPI {
     this._paintReflection(target, op, dabs, child, end, sample)
   }
 
+  private _sharesStampCoverage(brush: ResolvedDigitalBrush): boolean {
+    return brush.model === 'stamp' && !this._beginCapability(brush) &&
+      (!!brush.wet || !!brush.watercolor || !brush.id.startsWith('imported-'))
+  }
+
   private _paintReflection(target: ILayerBuffer | AccumulationBuffer, op: StrokeOperation,
     dabs: readonly Dab[], child: readonly Dab[] | undefined, end: boolean, sample?: StrokeOperation['strokeEndSample']): void {
     // Marker and brush pen combine both paths in one coverage buffer below.
-    if (op.tool === 'marker' || op.tool === 'brushPen') return
+    if (op.tool === 'marker' || op.tool === 'brushPen' ||
+        (op.tool === 'digitalBrush' && this._sharesStampCoverage(digitalBrushFromPreset(op.preset)))) return
     const mirror = op.mirror
     if (!mirror || !Number.isFinite(mirror.position) || typeof mirror.vertical !== 'boolean') return
     // Quantize before reflecting, as a remote client starts with float32 samples.
@@ -9835,6 +9841,8 @@ export class PencilEngine implements PencilEngineAPI {
       if(first){if(!profile.brushStamp)throw Error('Filter147 stamp profile missing');this._brush.prepareFilterSmudge147(profile.brushStamp.brush);const ready=this._brush.prepareFilterBeginGesture(target,first,canonicalBeginRuntime.binding.userId,canonicalBeginRuntime.binding.strokeId,profile.brushStamp,execution,canonicalBeginRuntime,scratch);if(ready.kind==='notReady')throw new GridHostNotReady(ready,canonicalBeginRuntime.binding.layerId)}
     }
     const axis = wetOperation?.mirror ?? (ribbonScratch && ribbonScratch === this._ribbonStrokeScratch ? this._pathMirror : undefined)
+    if (axis && profile.brushStamp && this._sharesStampCoverage(profile.brushStamp.brush) &&
+        Number.isFinite(axis.position) && typeof axis.vertical === 'boolean') scratch.stampMirror = axis
     if ((tool === 'marker' || tool === 'brushPen') && axis && Number.isFinite(axis.position) && typeof axis.vertical === 'boolean') {
       // Render a pair at a time in a fixed order. Grouping all tips before all
       // connecting bands rounds coverage differently for different packet sizes.

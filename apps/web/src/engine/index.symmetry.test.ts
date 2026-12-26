@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { createTestEngine, dab, makeStroke } from './testing/engineTestUtils'
 
 for (const [tool, preset] of [
-  ['marker', 'bullet:8'], ['brushPen', 'normal'], ['smudge', 'normal'], ['digitalBrush', 'brush:hard-round@1'],
+  ['marker', 'bullet:8'], ['brushPen', 'normal'], ['smudge', 'normal'], ['digitalBrush', 'brush:hard-round@1'], ['digitalBrush', 'brush:wet-wash@2'],
 ] as const) {
   it(`${tool} replays a mirrored gesture as two separate paths from one operation`, () => {
     const { engine } = createTestEngine({ userId: 'local' }, { width: 64, height: 64 })
@@ -19,6 +19,9 @@ for (const [tool, preset] of [
         [5, undefined], [59, undefined], [14, 5], [50, 59], [32, 14],
       ])
       expect(new Set(ribbon.mock.calls.map(call => call[6])).size).toBe(1)
+    } else if (tool === 'digitalBrush') {
+      expect(paint).toHaveBeenCalledTimes(1)
+      expect(ribbon.mock.calls[0][6].stampMirror).toEqual(op.mirror)
     } else {
       expect(paint.mock.calls.map(call => call[1])).toEqual([
         [dab(5, 6), dab(14, 8), dab(32, 10)],

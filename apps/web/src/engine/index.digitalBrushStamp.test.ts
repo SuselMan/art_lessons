@@ -293,3 +293,20 @@ describe('digital brush, mixer (#573)', () => {
     expect(readLayerPixels(engine, 'L')!.every(v => v === 0)).toBe(true)
   })
 })
+
+it('Wet Wash shares coverage across the axis and skips the gap between distant tips', () => {
+  const engine = setupLayer(320, 320)
+  const stroke = (xs: number[]) => engine.appendOperation(makeStroke('user-a', 'L',
+    xs.map((x, i) => dab(x, 32 + 10 * i, { size: 20 })), {
+      tool: 'digitalBrush', preset: current('wet-wash'), mirror: { vertical: true, position: 160 },
+    }))
+  stroke([40])
+  expect(brushDraws(engine).filter(d => d.kind === 'composite')).toHaveLength(2)
+  const offset = stamps(engine).length
+  stroke([140, 160, 185, 160, 140])
+  const centers = stamps(engine).slice(offset).map(u => (u.get('u_dabCenter') as number[])[0])
+  // Both the coverage and the opacity ceiling use this sequence.
+  const path = [140, 180, 160, 185, 135, 160, 140, 180]
+  expect(centers).toEqual([...path, ...path])
+  expect(brushDraws(engine).filter(d => d.kind === 'composite')).toHaveLength(3)
+})

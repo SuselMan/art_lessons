@@ -163,6 +163,7 @@ export class RibbonStrokeScratch {
   canonicalSource?:CanonicalBeginSource
   filterSmudge147State?:FilterSmudge147State
   autoGeneratorSignature?: string
+  stampMirror?: import('../dabs/symmetry').Mirror
   brushBehavior?: BrushBehaviorState
   /** WIP generator operation cursor; independent of root dab state. */
   generatorRandom264?: KritaRandomSnapshot

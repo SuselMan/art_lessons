@@ -16,6 +16,21 @@ export function reflectDab<T extends Dab>(dab: T, { vertical, position }: Mirror
     ...(vertical ? { x: 2 * position - dab.x, tiltX: -dab.tiltX } : { y: 2 * position - dab.y, tiltY: -dab.tiltY }) }
 }
 
+export function mirrorStamps<T extends { x: number; y: number; angle: number; flipY: number }>(
+  stamps: readonly T[], { vertical, position }: Mirror,
+): T[] {
+  const result: T[] = []
+  for (const stamp of stamps) {
+    result.push(stamp)
+    const distance = (vertical ? stamp.x : stamp.y) - position
+    if (Math.abs(distance) < .25) continue
+    // Reflection reverses handedness as well as turning the tip.
+    result.push({ ...stamp, flipY: -stamp.flipY, angle: vertical ? Math.PI - stamp.angle : -stamp.angle,
+      ...(vertical ? { x: position - distance } : { y: position - distance }) })
+  }
+  return result
+}
+
 export function mirrorDabs(dabs: Dab[], mirror?: Mirror): Dab[] {
   if (!mirror) return dabs
   const { vertical, position } = mirror
