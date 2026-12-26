@@ -146,7 +146,8 @@
 }
 
 .sentinel {
-  height: 6px;
+  /* Measure the full drop target, keeping the visible rule at 1px. */
+  height: var(--space-20);
   flex-shrink: 0;
   margin: 0 var(--space-6);
   border-radius: var(--radius-sm);
