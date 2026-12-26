@@ -1125,7 +1125,6 @@ export const ru: Dictionary = {
   'layers.blend': 'Режим наложения',
   'layers.mask': 'Маска слоя',
   'layers.addMask': 'Добавить маску слоя',
-  'layers.maskHint': 'Чёрный скрывает, белый проявляет',
   'layers.maskDetached': 'Перетащите маску над слоем или папкой',
   'layers.alphaHint': 'Можно менять цвет внутри рисунка. Чтобы стереть часть слоя, отключи защиту прозрачности.',
   'layers.alphaLock': 'Блокировка прозрачности',

@@ -203,7 +203,7 @@ function LayerRowImpl({
   }
   if (!isBackground && (item.kind === 'folder' || !item.maskFor)) {
     appearance.push({ label: t('layers.addMask'), icon: 'circle', disabled: blocked || offline, separatorBefore: true,
-      title: t('layers.maskHint'), onClick: () => onAppearance(item.id, 'mask') })
+      onClick: () => onAppearance(item.id, 'mask') })
   }
   if (item.kind === 'layer' && !item.maskFor && !isBackground) {
     appearance.push({ label: t('layers.clip'), icon: 'keyboard_arrow_down', checked: !!item.clipped,
@@ -292,7 +292,7 @@ function LayerRowImpl({
         ) : (
           <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, maskLinked && styles.linked)}
             style={item.maskFor ? undefined : { backgroundColor, color: ink }}
-            title={item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
+            title={item.maskFor ? t(maskLinked ? 'layers.mask' : 'layers.maskDetached') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
             <LayerPreview id={item.id} preview={layerPreview} />
           </span>
         )}

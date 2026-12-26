@@ -994,11 +994,6 @@ export const LayerPanel = memo(function LayerPanel({
             if (canBlend && blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
           }} />
       </div>
-      {activeItem?.kind === 'layer' && activeItem.maskFor && (
-        <div className={styles.layerHint}>
-          <div>{t(maskLinks.has(activeId) ? 'layers.maskHint' : 'layers.maskDetached')}</div>
-        </div>
-      )}
       {opacityItem && (
         <div className={styles.opacityBar}>
           <span className={styles.opacityBarLabel}>{t('layers.opacity')}</span>
