@@ -295,9 +295,16 @@
   cursor: default;
 }
 
-.folderToggleBtn { cursor: pointer; padding: 0; background: transparent; }
-.folderToggleBtn:hover { background: var(--color-surface-hover); }
+.preview.folderToggleBtn {
+  width: 100%;
+  grid-template-columns: 1fr 32px;
+  cursor: pointer;
+  padding: 0;
+  background: transparent;
+}
+.preview.folderToggleBtn:hover { background: var(--color-surface-hover); }
 .layerIcon :global(.material-symbols-outlined) { font-size: 23px; }
+.folderToggleBtn :global(.material-symbols-outlined):first-child { font-size: 18px; }
 
 .typeIcon { display: flex; color: var(--color-text-dim); }
 .typeIcon :global(.material-symbols-outlined) { font-size: 15px; }

@@ -279,6 +279,7 @@ function LayerRowImpl({
             aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
             aria-expanded={!collapsed}
           >
+            <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
             <Icon name={collapsed ? 'folder' : 'folder_open'} />
           </TooltipButton>
         ) : isBackground ? (
