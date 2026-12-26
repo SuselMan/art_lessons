@@ -303,20 +303,9 @@
   cursor: default;
 }
 
-/* Keep the folder toggle separate from the thumbnail drag target. */
-.folderToggleBtn {
-  display: grid;
-  place-items: center;
-  flex: 0 0 22px;
-  height: 34px;
-  margin-left: -5px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--color-text-dim);
-}
-.folderToggleBtn:hover { color: var(--color-text); background: var(--color-surface-hover); }
-.folderToggleBtn :global(.material-symbols-outlined) { font-size: 18px; }
-.folderSlot :global(.material-symbols-outlined) { font-size: 23px; }
+.folderToggleBtn { cursor: pointer; padding: 0; background: transparent; }
+.folderToggleBtn:hover { background: var(--color-surface-hover); }
+.folderToggleBtn :global(.material-symbols-outlined) { font-size: 23px; }
 
 .typeIcon { display: flex; color: var(--color-text-dim); }
 .typeIcon :global(.material-symbols-outlined) { font-size: 15px; }
@@ -327,7 +316,6 @@
   justify-content: flex-end;
   padding-right: var(--space-4);
 }
-.folderSlot { flex-basis: 36px; }
 .preview {
   display: grid;
   place-items: center;
@@ -337,6 +325,7 @@
   border-radius: 0;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-paper-ink) 22%, transparent);
 }
+.layerIcon { color: var(--color-text); box-shadow: none; }
 .paperSwatch { cursor: pointer; padding: 0; }
 .paperSwatch:hover, .paperSwatch:focus-visible {
   outline: 2px solid var(--color-accent);

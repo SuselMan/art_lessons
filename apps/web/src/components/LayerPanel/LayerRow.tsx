@@ -293,22 +293,21 @@ function LayerRowImpl({
         )
       )}
 
-      {isFolderItem && (
-        <TooltipButton tooltipPlacement="left" holdTooltip={false}
-          className={styles.folderToggleBtn}
-          onPointerDown={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
-          title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
-          aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
-          aria-expanded={!collapsed}
-        >
-          <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
-        </TooltipButton>
-      )}
-      <span className={clsx(styles.previewSlot, isFolderItem && styles.folderSlot)}
+      <span className={styles.previewSlot}
         data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
         {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
-        {isBackground ? (
+        {isFolderItem ? (
+          <TooltipButton tooltipPlacement="left" holdTooltip={false}
+            className={clsx(styles.preview, styles.layerIcon, styles.folderToggleBtn)}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
+            title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
+            aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
+            aria-expanded={!collapsed}
+          >
+            <Icon name={collapsed ? 'folder' : 'folder_open'} />
+          </TooltipButton>
+        ) : isBackground ? (
           <TooltipButton tooltipPlacement="left" holdTooltip={false}
             className={clsx(styles.preview, styles.paperSwatch)}
             style={{ backgroundColor }}
@@ -318,13 +317,13 @@ function LayerRowImpl({
             onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); onChooseBackgroundColor() }}
           />
+        ) : item.textOnly ? (
+          <span className={clsx(styles.preview, styles.layerIcon, styles.text)} title={t('room.textLayer')}>A</span>
         ) : (
-          <span className={clsx(styles.preview, !isFolderItem && item.alphaLocked && styles.checker,
-            !isFolderItem && item.maskFor && styles.mask, !isFolderItem && item.textOnly && styles.text)}
+          <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask)}
             style={{ backgroundColor, color: ink }}
-            title={isFolderItem ? t('layers.dragHandle') : item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
-            {isFolderItem ? <Icon name={collapsed ? 'folder' : 'folder_open'} />
-              : item.textOnly ? 'A' : <LayerPreview id={item.id} preview={layerPreview} />}
+            title={item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
+            <LayerPreview id={item.id} preview={layerPreview} />
           </span>
         )}
       </span>
