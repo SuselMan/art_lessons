@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { validLayerText, type LayerText } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
@@ -8,7 +8,8 @@ import { useT } from '../../../i18n'
 import { isLayerLocked } from '../../../lib/layers/layers'
 import { useRoomStore } from '../../../stores/roomStore'
 import { sheetPoint, useExitTool, type LayerToolProps } from './LayerTool'
-import { bundled, fontLabel, google, importFont, listDeviceFonts, queryFonts, resolveFont } from './textFonts'
+import { FontPicker } from './FontPicker'
+import { fontLabel, rememberFont, resolveFont } from './textFonts'
 import styles from './LayerTool.module.css'
 
 // Let the browser wrap using its own shaping and word boundaries. Read the
@@ -63,11 +64,8 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
     size: Math.max(6, Math.min(256, Math.round(width / 12))), font: 'PT Sans',
   })
   const input = useRef<HTMLTextAreaElement>(null)
-  const file = useRef<HTMLInputElement>(null)
-  const [devices, setDevices] = useState<{ id: string; name: string }[]>([])
+  const [picking, setPicking] = useState(false)
   const [revision, retry] = useState(0)
-  const [query, setQuery] = useState('')
-  const [cyrillic, setCyrillic] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState(false)
@@ -75,7 +73,7 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
   const font = text.font ?? ''
   const family = resolved?.id === font ? resolved.family : undefined
   const offset = useRef<{ x: number; y: number; pointer: number; resize: boolean; moving: boolean; width?: number } | undefined>(undefined)
-  useExitTool(() => { if (!saving) close() })
+  useExitTool(() => { if (picking) setPicking(false); else if (!saving) close() })
   useEffect(() => {
     let disposed = false
     setError(false)
@@ -84,12 +82,12 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       if (!disposed) setResolved({ id: font, family })
     }).catch(() => { if (!disposed) setError(true) })
     return () => { disposed = true }
-  }, [font, devices, revision])
+  }, [font, revision])
   useEffect(() => {
     if (family && editing) hideOriginal(original.id)
     return () => hideOriginal()
   }, [family, editing, original.id, hideOriginal])
-  useEffect(() => { if (family) input.current?.focus({ preventScroll: true }) }, [family])
+  useEffect(() => { if (family && !picking) input.current?.focus({ preventScroll: true }) }, [family, picking])
 
   function place(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || hand || saving || !family) { offset.current = undefined; return }
@@ -160,23 +158,10 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       if (!editing && !dispatch({ type: 'layer_add', textOnly: true, layerId, name: t('room.textLayer') })) throw Error()
       if (!dispatch({ type: 'image_import', text, layerId, image, width, height, x: 0, y: 0 })) throw Error()
       useRoomStore.getState().setLayerStateLocal(prev => ({ ...prev, activeId: layerId, selectedIds: [] }))
+      rememberFont(font)
       close()
     } catch { setFailed(true) } finally { setSaving(false) }
   }
-  // The font list must not be reconciled on every keystroke or pointer move.
-  const options = useMemo(() => {
-    const match = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase())
-    const choices = [...google].filter(([name, meta]) => (!cyrillic || meta[0]) && match(name) && !bundled.includes(name))
-    return <>
-      <option value="">{t('room.systemFont')}</option>
-      {bundled.map(id => <option key={id}>{id}</option>)}
-      {font && !bundled.includes(font) && <option value={font}>{fontLabel(font)}</option>}
-      {devices.filter(d => d.id !== font && match(d.name)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-      <optgroup label="Google Fonts">
-        {choices.filter(([name]) => 'google:' + name !== font).map(([name]) => <option key={name} value={'google:' + name}>{name}</option>)}
-      </optgroup>
-    </>
-  }, [font, query, cyrillic, devices, t])
   return <>
     <div className={styles.surface} style={{ pointerEvents: hand ? 'none' : undefined, cursor: 'text' }}
       onPointerDown={place} onPointerMove={place} onLostPointerCapture={() => { offset.current = undefined }}>
@@ -196,36 +181,31 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       </div>
     </div>
     {createPortal(<aside className={styles.panel} aria-label={t('room.textLayer')}>
-      <strong>{editing ? t('room.editText') : t('room.textLayer')}</strong>
-      <div className={styles.group}>
-        <input type="search" aria-label={t('room.fontSearch')} placeholder={t('room.fontSearch')} value={query} onChange={e => setQuery(e.target.value)} />
-        <select aria-label={t('room.fontFamily')} value={font} disabled={saving}
-          onChange={e => { setError(false); setQuery(''); setText({ ...text, font: e.target.value }) }}>
-          {options}
-        </select>
-        <label className={styles.check}><input type="checkbox" checked={cyrillic} onChange={e => setCyrillic(e.target.checked)} />Google Fonts · {t('room.cyrillic')}</label>
-      </div>
-      <div className={styles.row}>
-        {queryFonts && <button className={styles.link} onClick={() => void listDeviceFonts().then(setDevices).catch(() => setError(true))}>{t('room.deviceFonts')}</button>}
-        <button className={styles.link} onClick={() => file.current?.click()}>{t('room.fontFile')}</button>
-        <input hidden ref={file} type="file" accept=".ttf,.otf,.woff,.woff2" onChange={e => {
-          const selected = e.target.files?.[0]
-          e.target.value = ''
-          if (selected) void importFont(selected).then(font => { setText(prev => ({ ...prev, font })); retry(n => n + 1) }).catch(() => setError(true))
-        }} />
-      </div>
-      <div className={styles.row}>
-        <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={text.size || ''}
-          onChange={e => setText({ ...text, size: Number(e.target.value) })} /></label>
-        <label>{t('room.textColor')}<input type="color" disabled={saving} value={text.color}
-          onChange={e => setText({ ...text, color: e.target.value })} /></label>
-      </div>
-      <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
-        error ? t('room.missingFont') : !family ? t('room.loadingFont') : t('room.textPosition')}</p>
-      <div className={styles.actions}>
-        <Button variant="secondary" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
-        <Button variant="primary" onClick={() => void save()} disabled={!valid || saving || changed()}>{t('room.applySheet')}</Button>
-      </div>
+      {picking ? <FontPicker font={font} value={text.value} close={() => setPicking(false)}
+        choose={id => {
+          setError(false)
+          setText(prev => ({ ...prev, font: id }))
+          retry(n => n + 1)
+          setPicking(false)
+        }} /> : <>
+        <strong>{editing ? t('room.editText') : t('room.textLayer')}</strong>
+        <button className={styles.font} aria-label={t('room.fontFamily')} disabled={saving} onClick={() => setPicking(true)}>
+          <span style={{ fontFamily: family }}>{font ? fontLabel(font) : t('room.systemFont')}</span>
+          <Icon name="expand_more" />
+        </button>
+        <div className={styles.row}>
+          <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={text.size || ''}
+            onChange={e => setText({ ...text, size: Number(e.target.value) })} /></label>
+          <label>{t('room.textColor')}<input type="color" disabled={saving} value={text.color}
+            onChange={e => setText({ ...text, color: e.target.value })} /></label>
+        </div>
+        <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
+          error ? t('room.missingFont') : !family ? t('room.loadingFont') : t('room.textPosition')}</p>
+        <div className={styles.actions}>
+          <Button variant="secondary" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={() => void save()} disabled={!valid || saving || changed()}>{t('room.applySheet')}</Button>
+        </div>
+      </>}
     </aside>, editor)}
   </>
 }

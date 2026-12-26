@@ -5,12 +5,17 @@ import '@fontsource/roboto-mono/400.css'
 import catalog from './googleFonts.json'
 
 export const bundled = ['PT Sans', 'PT Serif', 'Roboto Mono', 'Caveat']
-export const google = new Map(Object.entries(catalog))
+export const google = new Map<string, (number | boolean)[]>(Object.entries(catalog))
 type DeviceFont = { postscriptName: string; fullName: string; blob(): Promise<Blob> }
 export const queryFonts = typeof window === "undefined" ? undefined : (window as Window & { queryLocalFonts?: () => Promise<DeviceFont[]> }).queryLocalFonts
 const installed = new Map<string, DeviceFont>()
 const loaded = new Map<string, string>()
 let sequence = 0
+
+export let recent: string[] = []
+export function rememberFont(id: string) {
+  recent = [id, ...recent.filter(other => other !== id)].slice(0, 4)
+}
 
 export async function listDeviceFonts() {
   const fonts = await queryFonts!.call(window)
@@ -39,14 +44,14 @@ export function fontLabel(id: string) {
   return installed.get(id)?.fullName ?? id.replace(/^(google:|device:|file:[a-f0-9]+:)/, '')
 }
 
-// Only a catalog entry selected for editing can cause a network request.
+// Only visible previews or a selected catalog entry can cause a network request.
 // Never interpolate a remote layer's CSS, file URL or text into a request.
-async function googleFamily(name: string) {
+async function googleFamily(name: string, signal?: AbortSignal) {
   const entry = google.get(name)
   if (!entry) throw Error()
   const url = new URL('https://fonts.googleapis.com/css2')
   url.searchParams.set('family', name + ':wght@' + entry[1])
-  const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) })
+  const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) })
   if (!response.ok) throw Error()
   const css = new CSSStyleSheet()
   css.replaceSync(await response.text())
@@ -60,8 +65,7 @@ async function googleFamily(name: string) {
     faces.push(new FontFace(alias, 'url("' + src[1] + '")', range ? { unicodeRange: range } : {}))
   }
   if (!faces.length) throw Error()
-  for (const face of faces) document.fonts.add(face)
-  return alias
+  return { alias, faces }
 }
 
 export async function resolveFont(id: string) {
@@ -72,7 +76,26 @@ export async function resolveFont(id: string) {
   const device = installed.get(id)
   if (device) return register(id, await (await device.blob()).arrayBuffer())
   if (!id.startsWith('google:')) throw Error()
-  const alias = await googleFamily(id.slice(7))
+  const { alias, faces } = await googleFamily(id.slice(7))
+  for (const face of faces) document.fonts.add(face)
   loaded.set(id, alias)
+  return alias
+}
+
+export function localFonts() {
+  return [...installed.keys(), ...Array.from(loaded.keys()).filter(id => id.startsWith('file:'))]
+}
+
+// Scrolling through the catalog must not retain thousands of faces in the document.
+export async function previewFont(id: string, signal: AbortSignal) {
+  if (loaded.has(id) || !id || bundled.includes(id)) return resolveFont(id)
+  const device = installed.get(id)
+  const localAlias = device ? 'GrafettoFont' + ++sequence : ''
+  const { alias, faces } = device
+    ? { alias: localAlias, faces: [new FontFace(localAlias, await (await device.blob()).arrayBuffer())] }
+    : await googleFamily(id.slice(7), signal)
+  signal.throwIfAborted()
+  for (const face of faces) document.fonts.add(face)
+  signal.addEventListener('abort', () => { for (const face of faces) document.fonts.delete(face) }, { once: true })
   return alias
 }

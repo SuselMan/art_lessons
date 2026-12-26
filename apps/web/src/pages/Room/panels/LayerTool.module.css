@@ -16,25 +16,31 @@
   padding: var(--space-16); background: var(--color-surface); border-left: 1px solid var(--color-border);
   color: var(--color-text); font-size: 14px;
 }
-.panel :is(select,input,.link) {
+.panel :is(select,input[type=number],input[type=color]) {
   min-width: 0; width: 100%; padding: var(--space-8); min-height: 40px; font: inherit;
   color: inherit; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
 }
-.panel :is(input,button,select):focus-visible, .move:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.panel :is(input:not([type=search]),button,select):focus-visible, .move:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .panel input[type=checkbox] { width: 18px; min-height: 18px; accent-color: var(--color-accent); }
-.panel label, .group { display: grid; gap: var(--space-8); font-size: 13px; min-width: 0; }
-.panel .check, .actions { display: flex; gap: var(--space-8); align-items: center; }
+.panel label { display: grid; gap: var(--space-8); font-size: 13px; min-width: 0; }
+.actions { display: flex; gap: var(--space-8); align-items: center; }
 .actions { justify-content: flex-end; }
 .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
 .hint { color: var(--color-text-dim); line-height: 1.45; font-size: 13px; margin: 0; overflow-wrap: anywhere; }
-.link { cursor: pointer; }
-.link:hover { border-color: var(--color-accent); }
+.font {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
+  padding: var(--space-8); min-height: var(--touch-target-sm); border-radius: var(--radius-sm);
+  color: inherit; background: var(--color-surface-2); border: 1px solid var(--color-border-strong);
+  font-size: 17px; cursor: pointer;
+}
+.font:hover { border-color: var(--color-accent-border); }
+.font > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 800px) {
   .panel { top: auto; left: 0; width: 100%; max-height: 40%; padding: var(--space-8); gap: var(--space-8);
     border-top: 1px solid var(--color-border); border-left: none; }
   .panel > strong { display: none; }
   .actions { order: -1; position: sticky; top: 0; background: var(--color-surface); z-index: 1; }
-  .group { grid-template-columns: 1fr 1fr; align-items: center; }
+  .panel:has([data-font-picker]) { height: 48%; max-height: 48%; }
 }
 .resize {
   position: absolute; width: 32px; height: 40px; touch-action: none; cursor: ew-resize;
