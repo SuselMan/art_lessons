@@ -27,6 +27,13 @@ const GRAPH_DOT_SIZE = 30
  *  a CSS crop of the same asset rather than a second set of round files — same
  *  pixels, same download, and one place to replace when a stroke is re-shot. */
 export function OptionPreview({ option, shape }: OptionPreviewProps) {
+  if (option.blendMode) {
+    return (
+      <span className={styles.blendSample} aria-hidden="true">
+        <span style={{ mixBlendMode: option.blendMode }} />
+      </span>
+    )
+  }
   if (option.icon) {
     return (
       <span className={clsx(styles.preview, shape === 'dot' ? styles.previewIconDot : styles.previewIcon)}>

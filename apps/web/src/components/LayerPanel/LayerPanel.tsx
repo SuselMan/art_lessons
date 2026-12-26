@@ -983,7 +983,7 @@ export const LayerPanel = memo(function LayerPanel({
       <div className={styles.styleBar}>
         <OptionSelect disabled={!canBlend} label={t('layers.blend')}
           value={activeItem?.kind === 'layer' ? activeItem.blendMode ?? 'normal' : 'normal'}
-          options={LAYER_BLEND_MODES.map(value => ({ value, label: t(`layers.blend.${value}`) }))}
+          options={LAYER_BLEND_MODES.map(value => ({ value, blendMode: value, label: t(`layers.blend.${value}`) }))}
           onChange={value => {
             const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
             if (canBlend && blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
