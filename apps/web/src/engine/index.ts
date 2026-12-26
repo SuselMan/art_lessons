@@ -9159,6 +9159,8 @@ export class PencilEngine implements PencilEngineAPI {
 
   private _paintReflection(target: ILayerBuffer | AccumulationBuffer, op: StrokeOperation,
     dabs: readonly Dab[], child: readonly Dab[] | undefined, end: boolean, sample?: StrokeOperation['strokeEndSample']): void {
+    // Marker and brush pen combine both paths in one coverage buffer below.
+    if (op.tool === 'marker' || op.tool === 'brushPen') return
     const mirror = op.mirror
     if (!mirror || !Number.isFinite(mirror.position) || typeof mirror.vertical !== 'boolean') return
     // Quantize before reflecting, as a remote client starts with float32 samples.
@@ -9832,7 +9834,29 @@ export class PencilEngine implements PencilEngineAPI {
       const first=dabs.find(isGridRenderableDab137)
       if(first){if(!profile.brushStamp)throw Error('Filter147 stamp profile missing');this._brush.prepareFilterSmudge147(profile.brushStamp.brush);const ready=this._brush.prepareFilterBeginGesture(target,first,canonicalBeginRuntime.binding.userId,canonicalBeginRuntime.binding.strokeId,profile.brushStamp,execution,canonicalBeginRuntime,scratch);if(ready.kind==='notReady')throw new GridHostNotReady(ready,canonicalBeginRuntime.binding.layerId)}
     }
-    yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime,generatorSecondaryInput264)
+    const axis = wetOperation?.mirror ?? (ribbonScratch && ribbonScratch === this._ribbonStrokeScratch ? this._pathMirror : undefined)
+    if ((tool === 'marker' || tool === 'brushPen') && axis && Number.isFinite(axis.position) && typeof axis.vertical === 'boolean') {
+      // Render a pair at a time in a fixed order. Grouping all tips before all
+      // connecting bands rounds coverage differently for different packet sizes.
+      // Shared coverage also keeps the two composites from erasing one another
+      // when the nib crosses the axis. Each path still has its own predecessor.
+      let previous = prevDab ?? chunk?.prevDab
+      let reflectedPrevious = previous && reflectDab(codecDab(previous), axis)
+      for (const point of dabs) {
+        const dab = codecDab(point)
+        yield* this._ribbonStrokeWork(target, [dab], preset, presetName, profile, color, scratch,
+          previous && codecDab(previous), undefined, strokeSeed, !!ribbonScratch, pieceTris)
+        const reflected = reflectDab(dab, axis)
+        if (Math.abs((axis.vertical ? dab.x : dab.y) - axis.position) >= .25) {
+          yield* this._ribbonStrokeWork(target, [reflected], preset, presetName, profile, color, scratch,
+            reflectedPrevious, undefined, strokeSeed, !!ribbonScratch, pieceTris)
+        }
+        previous = dab
+        reflectedPrevious = reflected
+      }
+    } else {
+      yield* this._ribbonStrokeWork(target, dabs, preset, presetName, profile, color, scratch, prevDab ?? chunk?.prevDab, wetProfile, strokeSeed, !!ribbonScratch, pieceTris, execution,canonicalBeginRuntime,generatorSecondaryInput264)
+    }
     if (strokeEnd || (!strokeId && !ribbonScratch)) this._brush.finish(scratch,strokeEndSample)
     // Replay finishes the stroke inside this call as far as it can know: a
     // one-shot has painted every dab there is, a chunk every dab of its own
