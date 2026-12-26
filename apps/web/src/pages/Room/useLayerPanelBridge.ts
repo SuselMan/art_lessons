@@ -47,7 +47,17 @@ export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>
     setTool('transform')
   }, [])
 
-  return { captureReview, hasLayerContent, preloadImage, onImageImported }
+  const layerPreview = useCallback((id: string) => {
+    const engine = engineRef.current
+    const version = engine?.layerPreviewVersion?.(id)
+    if (!engine || version === undefined) return
+    return {
+      source: engine, version,
+      bake: () => engine.bakePreview(72, [{ id, opacity: 1 }], true),
+    }
+  }, [engineRef])
+
+  return { captureReview, hasLayerContent, preloadImage, onImageImported, layerPreview }
 }
 
 // An ACK can run ahead of the ordered stream. A received stroke can still

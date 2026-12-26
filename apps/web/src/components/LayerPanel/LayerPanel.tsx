@@ -33,7 +33,7 @@ import { ColorPicker } from '../ColorPicker'
 import { Icon } from '../Icon'
 import { PrecisionSlider } from '../PrecisionSlider'
 import { useConfirmDialog } from '../ConfirmDialog/useConfirmDialog'
-import { LayerRow } from './LayerRow'
+import { LayerRow, type LayerRowProps } from './LayerRow'
 import { buildFlatList, buildDropZoneMap, reconstructHierarchy, S_BOT } from './flatList'
 import {
   toggleSelection, toggleSelectAll, isAllSelected, shouldExitOnEmpty, beyondTolerance,
@@ -49,6 +49,7 @@ import { readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
 
 export interface LayerPanelProps {
+  layerPreview?: LayerRowProps['layerPreview']
   initialBackgroundColor: string
   layerState: LayerState
   /** Local per-user view state only: selection, collapse, local lock. */
@@ -124,7 +125,7 @@ class LayerTouchSensor extends TouchSensor {
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  initialBackgroundColor, layerState, onChange, onOp, isOwner, offline = false, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
+  layerPreview, initialBackgroundColor, layerState, onChange, onOp, isOwner, offline = false, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -1263,6 +1264,8 @@ export const LayerPanel = memo(function LayerPanel({
                   onDuplicate={handleDuplicate}
                   onClear={handleClear}
                   onFilters={onOpenFilters}
+                  layerPreview={layerPreview}
+                  backgroundColor={backgroundColor}
                   onAppearance={handleAppearance}
                   canClip={clipTargets.has(entry.id)}
                   canvasTools={!!onLayerAction}

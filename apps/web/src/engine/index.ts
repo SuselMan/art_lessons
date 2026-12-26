@@ -1201,7 +1201,8 @@ export interface PencilEngineAPI {
   activateDrawingFolder(activeId: string, folderId: string): boolean
   discardDrawingFolder(id: string): void
   isStampWatercolorBusy(): boolean
-  bakePreview(maxSide?: number, layers?: readonly CompositeItem[]): Promise<Blob | null>
+  bakePreview(maxSide?: number, layers?: readonly CompositeItem[], transparent?: boolean): Promise<Blob | null>
+  layerPreviewVersion?(id: string): string | undefined
   destroy(): void
 }
 
@@ -5670,7 +5671,14 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** See PencilEngineAPI's doc comment, and ADR 015 §5 for why it exists;
    *  the work is Exporter's (#494). */
-  async bakePreview(maxSide = 320, layers?: readonly CompositeItem[]): Promise<Blob | null> {
+  // Snapshot revisions cover painting and history. Restoring a saved board
+  // can populate an initially empty layer without making it dirty.
+  layerPreviewVersion(id: string): string | undefined {
+    if (this._destroyed || this._contextLost || this._strokeLayerId || this._rebuildJobs.size || this._unsettledLayers.has(id)) return
+    return this.getContentBounds(id) ? String(this._snapshots.pixelRevision(id)) : 'empty'
+  }
+
+  async bakePreview(maxSide = 320, layers?: readonly CompositeItem[], transparent = false): Promise<Blob | null> {
     await this._paper.ready()
     if (this._wcJoinedDeferred || this._wcJoinedDeferredError !== null || this._wcJoinedRecoveryLayers.size || this._wcJoinedTouchLease && this._strokeLayerId) return null
     if (this._destroyed || this._contextLost) return null
@@ -5678,7 +5686,8 @@ export class PencilEngine implements PencilEngineAPI {
     // Live thumbnails retry on the next tick. Avoid a synchronous GPU read
     // of a stale layer while its replacement is still being painted.
     if (this._rebuildJobs.size) return null
-    return this._exporter.bakePreview(maxSide, layers)
+    if (transparent && this._strokeLayerId) return null
+    return this._exporter.bakePreview(maxSide, layers, transparent)
   }
 
   destroy(): void {

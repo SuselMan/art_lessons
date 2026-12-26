@@ -171,15 +171,6 @@
 }
 
 /* ── Layer row ────────────────────────────────────────────────────────────── */
-/* (#326) 34 → 42 tall. This row is the densest thing in the editor — grip,
-   visibility, lock, owner-lock, type icon, name, opacity readout, ⋮ — and at
-   34px its 20px buttons had 7px of air above and below and 2px between them,
-   under any usable touch target on a tablet.
-   Vertical air is free here; horizontal air is not, and the control count has
-   already spent the whole horizontal budget: at 26px buttons the name was
-   left with ~30px and truncated to "Laye…". Hence 24px buttons and 3px gaps
-   against a widened panel — the row is at its limit, and the next round of
-   this has to be "which of these six belongs in the ⋮ menu", not more px. */
 .rowMain {
   display: flex;
   flex-direction: row;
@@ -263,10 +254,6 @@
 .rowMain:hover .grip { color: var(--color-text-dim); }
 .grip :global(.material-symbols-outlined) { font-size: 15px; }
 
-.gripSpacer { width: 18px; flex-shrink: 0; }
-
-/* Holds a .rowIconBtn's place on rows that don't render one — see LayerRow's
-   own comment at the owner-lock button. Must track .rowIconBtn's width. */
 .rowIconSpacer { width: 24px; flex-shrink: 0; }
 
 /* Inline icon buttons on rows (visibility, lock) */
@@ -274,8 +261,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 34px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -283,13 +270,12 @@
   transition: color var(--duration-fast), background var(--duration-fast);
 }
 .rowIconBtn:hover { color: var(--color-text); background: var(--color-surface-hover); }
-.rowIconBtn :global(.material-symbols-outlined) { font-size: 15px; }
+.rowIconBtn :global(.material-symbols-outlined) { font-size: 18px; }
 
 /* (#557) The eye during a solo. The soloed row's eye is lit; every other
    row's is faded rather than switched to the crossed-out glyph, since the
    shared visibility it reports has not changed — only this viewer's look at
-   it has. Faded further than .rowIconBtnDim so the two states are telling
-   apart on a tablet. */
+   it has. */
 .rowIconBtnSolo {
   color: var(--color-accent);
 }
@@ -297,14 +283,6 @@
 .rowIconBtnSoloHidden {
   color: var(--color-text-faint);
   opacity: 0.45;
-}
-
-/* Lock icon: dim (unlocked state) */
-.rowIconBtnDim {
-  color: var(--color-text-faint);
-}
-.rowIconBtnDim:hover {
-  color: var(--color-text);
 }
 
 /* Lock icon: locked state — accent color, always visible */
@@ -352,21 +330,76 @@
 .folderToggleBtn:hover { color: var(--color-text); background: var(--color-surface-hover); }
 .folderToggleBtn :global(.material-symbols-outlined) { font-size: 14px; }
 
-/* Raster layer type icon (non-clickable) */
-.typeIcon {
+.typeIcon { display: flex; color: var(--color-text-dim); }
+.typeIcon :global(.material-symbols-outlined) { font-size: 15px; }
+.previewSlot {
+  position: relative;
+  flex: 0 0 47px;
   display: flex;
-  align-items: center;
-  width: 18px;
-  flex-shrink: 0;
-  color: var(--color-text-faint);
+  justify-content: flex-end;
+  padding-right: var(--space-4);
 }
-.typeIcon :global(.material-symbols-outlined) { font-size: 13px; }
+.preview {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #e5e3df;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-paper-ink) 22%, transparent);
+}
+.previewSlot[data-layer-drag-grip] { touch-action: none; }
+.preview img { width: 32px; height: 32px; object-fit: contain; pointer-events: none; }
+.preview img:not([src]) { opacity: 0; }
+.text {
+  font: 600 23px/1 Georgia, serif;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+.mask {
+  width: 26px;
+  height: 26px;
+  margin-right: 3px;
+  background: white;
+}
+.mask img { width: 26px; height: 26px; filter: grayscale(1); }
+.mask::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  height: 27px;
+  width: 6px;
+  border: solid var(--color-text-dim);
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: var(--radius-sm);
+}
+.checker {
+  background: repeating-conic-gradient(#aaa 0 25%, #f8f8f8 0 50%) 0 0 / 10px 10px;
+}
+/* Preserve a checker border even for a fully opaque square fill. */
+.checker img { width: 24px; height: 24px; }
+.clip {
+  position: absolute;
+  left: -3px;
+  top: 6px;
+  font-size: 13px;
+  color: var(--color-text);
+}
+.rowMain:focus-visible, .rowIconBtn:focus-visible {
+  outline: 2px solid var(--color-accent-border);
+  outline-offset: -2px;
+}
+.rowActive:hover { background: color-mix(in srgb, var(--color-accent) 21%, transparent); }
 
 /* Name */
 .identity {
   min-width: 0;
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   line-height: 16px;
 }
 .name {
@@ -397,6 +430,7 @@
 .details {
   display: flex;
   gap: var(--space-5);
+  min-width: 0;
   align-items: center;
   font-size: 11px;
   line-height: 14px;
@@ -448,12 +482,6 @@
   flex-shrink: 0;
   padding: var(--space-4) var(--space-14) 0;
   gap: var(--space-4);
-}
-.mode {
-  flex-shrink: 0;
-  color: var(--color-accent);
-  font-size: 14px;
-  font-weight: 700;
 }
 .styleBar button:focus-visible { outline: 2px solid var(--color-accent); }
 .layerHint {

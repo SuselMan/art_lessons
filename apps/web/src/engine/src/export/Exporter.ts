@@ -243,8 +243,9 @@ export class Exporter {
    *  no content bounds; exportPNG falls back to the on-screen view there, and
    *  this falls back to blank paper of the viewport's size, which is the same
    *  picture without touching the visible canvas. */
-  bakePreview(maxSide: number, layers = this.ctx.compositeOrder()): Promise<Blob | null> {
-    const rect = this.ctx.infinite ? (this.allContentBounds(layers) ?? this.viewRect()) : this.sheetRect()
+  bakePreview(maxSide: number, layers = this.ctx.compositeOrder(), transparent = false): Promise<Blob | null> {
+    // Individual layer swatches frame their ink, even on a large fixed sheet.
+    const rect = transparent || this.ctx.infinite ? (this.allContentBounds(layers) ?? this.viewRect()) : this.sheetRect()
     const composite = this.buildContentComposite(rect, Math.max(1, Math.floor(maxSide)) * 2, layers)
     if (!composite) return Promise.resolve(null)
 
@@ -252,7 +253,8 @@ export class Exporter {
     const { gl } = this
     const { width: w, height: h } = buffer
     let current = new AccumulationBuffer(gl, w, h)
-    this.ctx.composePaper(buffer.texture, current.fbo, w, h, bounds)
+    if (transparent) this.renderTransparentInto(buffer.texture, current.fbo, w, h)
+    else this.ctx.composePaper(buffer.texture, current.fbo, w, h, bounds)
     buffer.destroy()
 
     for (const step of previewDownscaleChain(w, h, Math.max(1, Math.floor(maxSide)))) {
@@ -265,6 +267,7 @@ export class Exporter {
     const pixels = current.readPixels()
     const { width: pw, height: ph } = current
     current.destroy()
+    if (transparent) return this.ctx.encode(pixels, pw, ph, 'image/png')
     return this.ctx.encode(pixels, pw, ph, 'image/webp', 0.8)
   }
 

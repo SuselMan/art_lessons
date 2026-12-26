@@ -99,3 +99,29 @@ test('alpha lock preserves the PNG silhouette through replay', async ({ page }) 
   await drawStroke(page, [[450, 180], [450, 430]])
   expect((await coverage()).alpha).toBeGreaterThan(before.alpha)
 })
+
+test('layer preview follows ink, undo, redo and reload', async ({ page }) => {
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const preview = page.locator('[data-layer-drag-grip] img').first()
+  await expect(preview).toBeAttached()
+  await expect(preview).not.toHaveAttribute('src', /^blob:/)
+  await drawStroke(page, [[350, 300], [580, 300]])
+  const checkInk = async () => {
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => {
+      if (!img.complete || !img.naturalWidth) return false
+      const ctx = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      const pixels = ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data
+      return pixels.some((channel, i) => i % 4 === 3 && channel > 0)
+    })).toBe(true)
+  }
+  await checkInk()
+  await page.keyboard.press('Control+z')
+  await expect(preview).not.toHaveAttribute('src', /^blob:/)
+  await page.keyboard.press('Control+Shift+z')
+  await checkInk()
+  await page.reload()
+  await waitForRoomReady(page)
+  await checkInk()
+})

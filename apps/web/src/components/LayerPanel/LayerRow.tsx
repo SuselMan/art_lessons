@@ -1,4 +1,4 @@
-import { useRef, memo } from 'react'
+import { useEffect, useRef, memo } from 'react'
 import { TooltipButton } from '../Tooltip'
 import clsx from 'clsx'
 import { useSortable } from '@dnd-kit/sortable'
@@ -13,6 +13,8 @@ import { useLongPress } from '../../lib/input/useLongPress'
 import styles from './LayerPanel.module.css'
 
 export interface LayerRowProps {
+  layerPreview?: (id: string) => { source: object; version: string; bake: () => Promise<Blob | null> } | undefined
+  backgroundColor: string
   item: LayerItem
   depth: number
   isActive: boolean
@@ -105,8 +107,67 @@ function drawerRings(colors: readonly string[]): string {
     .join(', ')
 }
 
+// Keep GPU reads out of React renders. Only visible rows check revisions,
+// and each row owns at most one URL, including during board changes.
+function LayerPreview({ id, preview }: { id: string; preview: LayerRowProps['layerPreview'] }) {
+  const ref = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const image = ref.current
+    if (!image || !preview) return
+    let visible = false
+    let closed = false
+    let timer: number | undefined
+    let url: string | undefined
+    let source: object | undefined
+    let version: string | undefined
+    let busy = false
+    function clear() {
+      image?.removeAttribute('src')
+      if (url) URL.revokeObjectURL(url)
+      url = undefined
+    }
+    const update = async () => {
+      if (!visible || busy || closed) return
+      busy = true
+      try {
+        if (document.hidden) return
+        const next = preview(id)
+        if (!next || (next.source === source && next.version === version)) return
+        if (source !== next.source || next.version === 'empty') clear()
+        if (next.version !== 'empty') {
+          const blob = await next.bake()
+          if (!blob || closed || !visible || preview(id)?.source !== next.source) return
+          clear()
+          url = URL.createObjectURL(blob)
+          image.src = url
+        }
+        source = next.source
+        version = next.version
+      } catch {
+        // A missing tile during restore can be retried on the next tick.
+      } finally {
+        busy = false
+        if (visible && !closed) timer = window.setTimeout(update, 550)
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      window.clearTimeout(timer)
+      if (visible) void update()
+    })
+    observer.observe(image)
+    return () => {
+      closed = true
+      observer.disconnect()
+      window.clearTimeout(timer)
+      clear()
+    }
+  }, [id, preview])
+  return <img ref={ref} alt="" draggable={false} />
+}
+
 function LayerRowImpl({
-  item, depth, isActive, isSelected, isDragOverFolder, isTravelling = false, isOwner,
+  layerPreview, backgroundColor, item, depth, isActive, isSelected, isDragOverFolder, isTravelling = false, isOwner,
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
@@ -119,7 +180,8 @@ function LayerRowImpl({
   const soloPress = useLongPress({ onLongPress: () => onSolo?.(item.id) })
 
   const isFolderItem = isFolder(item)
-  const label = item.kind === 'layer' && item.textOnly && item.name === t('room.textLayer')
+  const generatedMask = item.kind === 'layer' && item.maskFor && item.name.startsWith(t('layers.mask') + ' · ')
+  const label = generatedMask ? t('layers.mask') : item.kind === 'layer' && item.textOnly && item.name === t('room.textLayer')
     ? item.text?.value.trim().split('\n')[0] || item.name
     : item.name
   const isBackground = item.id === BACKGROUND_LAYER_ID
@@ -182,12 +244,8 @@ function LayerRowImpl({
         // elapses, which on a long press is before anyone has decided whether
         // this is a drag at all.
         opacity: isTravelling ? 0.4 : 1,
-        // (#410) Depth is unbounded now; the indent is not. The row already
-        // carries eight controls, and past the fourth level a tablet panel has
-        // no width left for the name. Deeper rows stop stepping right rather
-        // than squeezing the name to nothing — the chain of folder headers
-        // above them still shows where they sit.
-        marginLeft: 3 + Math.min(depth, 3) * 14,
+        // (#410) Cap the indent to leave space for nested names.
+        marginLeft: 3 + Math.min(depth, 3) * 10,
       }}
       className={clsx(
         styles.rowMain,
@@ -232,15 +290,88 @@ function LayerRowImpl({
         )
       )}
 
-      {/* Touching the grip allows a reorder as soon as the finger moves. */}
-      {isBackground
-        ? <span className={styles.gripSpacer} />
-        : (
-          <span className={styles.grip} data-layer-drag-grip title={t('layers.dragHandle')}>
-            <Icon name="drag_indicator" />
+      {isFolderItem && <span className={styles.grip} data-layer-drag-grip title={t('layers.dragHandle')}>
+        <Icon name="drag_indicator" />
+      </span>}
+      {isFolderItem ? (
+        <TooltipButton tooltipPlacement="left" holdTooltip={false}
+          className={styles.folderToggleBtn}
+          onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
+          title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
+          aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
+        >
+          <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
+          <Icon name={collapsed ? 'folder' : 'folder_open'} />
+        </TooltipButton>
+      ) : (
+        <span className={styles.previewSlot} data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
+          {item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
+          <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, item.textOnly && styles.text)}
+            style={isBackground ? { backgroundColor } : undefined}
+            title={item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : isBackground ? label : t('layers.dragHandle')}>
+            {item.textOnly ? 'A' : !isBackground && <LayerPreview id={item.id} preview={layerPreview} />}
           </span>
-        )
-      }
+        </span>
+      )}
+
+      {editing ? (
+        <input
+          ref={nameRef}
+          className={styles.nameInput}
+          defaultValue={item.name}
+          autoFocus
+          onFocus={e => e.currentTarget.select()}
+          onBlur={commit}
+          onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onStopEditing?.() }}
+          onClick={e => e.stopPropagation()}
+        />
+      ) : (
+        <span className={styles.identity}>
+          <span className={styles.name} title={generatedMask ? item.name : label}
+            onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
+            {label}
+          </span>
+          {!selectionMode && <span className={styles.details}>
+            {generatedMask && <span className={styles.blendLabel}>{item.name.slice(t('layers.mask').length + 3)}</span>}
+            {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
+            {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
+              <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}
+          </span>}
+        </span>
+      )}
+
+      {/* The background shows the same lock, permanently on and not clickable:
+          it is the paper, and painting on it was never meant to be possible. */}
+      {showsLocked && <TooltipButton tooltipPlacement="left" holdTooltip={false}
+        className={clsx(styles.rowIconBtn, styles.rowIconBtnLocked)}
+        onClick={e => { e.stopPropagation(); onToggleLock(item.id) }}
+        disabled={isBackground || lockInherited}
+        title={lockLabel}
+        aria-label={lockLabel}
+      >
+        <Icon name="lock" />
+      </TooltipButton>}
+
+      {!isBackground && isOwnerLocked && (
+        <TooltipButton tooltipPlacement="left" holdTooltip={false}
+          className={clsx(
+            styles.rowIconBtn,
+            isOwner
+              ? styles.rowIconBtnOwnerLocked
+              : styles.rowIconBtnOwnerLockedReadOnly,
+          )}
+          onClick={isOwner ? e => { e.stopPropagation(); onToggleOwnerLock?.(item.id) } : undefined}
+          disabled={!isOwner}
+          title={isOwner
+            ? t(isOwnerLocked ? 'layers.ownerUnlock' : 'layers.ownerLock')
+            : t('layers.lockedByOwner')}
+          aria-label={isOwner
+            ? t(isOwnerLocked ? 'layers.ownerUnlockShort' : 'layers.ownerLockShort')
+            : t('layers.lockedByOwner')}
+        >
+          <Icon name="lock_person" />
+        </TooltipButton>
+      )}
 
       {/* (#557) The eye carries the solo gestures too, because the eye is
           where anyone used to another drawing app will try them. A long press
@@ -269,98 +400,6 @@ function LayerRowImpl({
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
       </TooltipButton>
 
-      {/* The background shows the same lock, permanently on and not clickable:
-          it is the paper, and painting on it was never meant to be possible. */}
-      <TooltipButton tooltipPlacement="left" holdTooltip={false}
-        className={clsx(styles.rowIconBtn, showsLocked ? styles.rowIconBtnLocked : styles.rowIconBtnDim)}
-        onClick={e => { e.stopPropagation(); onToggleLock(item.id) }}
-        disabled={isBackground || lockInherited}
-        title={lockLabel}
-        aria-label={lockLabel}
-      >
-        <Icon name={showsLocked ? 'lock' : 'lock_open'} />
-      </TooltipButton>
-
-      {/* Owner-lock badge (#254/#260) — visually distinct from the plain
-          lock button above (amber, `lock_person` icon), and shown to
-          non-owners only once the layer actually *is* locked (nothing to
-          toggle, so no point cluttering every row with a permanently-dim
-          icon the way the plain lock button above does). The owner always
-          sees it, locked or not, since it's their own toggle. */}
-      {/* (#326) When it isn't shown its slot still is, as an empty spacer —
-          otherwise every row that lacks it (the background, and any row a
-          non-owner sees unlocked) pulls its name and everything right of it
-          24px left, and the panel's column of names ends up ragged. Same
-          reason `.gripSpacer` above exists for the background's missing
-          drag handle. */}
-      {!isBackground && (isOwner || isOwnerLocked) ? (
-        <TooltipButton tooltipPlacement="left" holdTooltip={false}
-          className={clsx(
-            styles.rowIconBtn,
-            isOwner
-              ? (isOwnerLocked ? styles.rowIconBtnOwnerLocked : styles.rowIconBtnDim)
-              : styles.rowIconBtnOwnerLockedReadOnly,
-          )}
-          onClick={isOwner ? e => { e.stopPropagation(); onToggleOwnerLock?.(item.id) } : undefined}
-          disabled={!isOwner}
-          title={isOwner
-            ? t(isOwnerLocked ? 'layers.ownerUnlock' : 'layers.ownerLock')
-            : t('layers.lockedByOwner')}
-          aria-label={isOwner
-            ? t(isOwnerLocked ? 'layers.ownerUnlockShort' : 'layers.ownerLockShort')
-            : t('layers.lockedByOwner')}
-        >
-          <Icon name="lock_person" />
-        </TooltipButton>
-      ) : (
-        <span className={styles.rowIconSpacer} />
-      )}
-
-      {isFolderItem ? (
-        <TooltipButton tooltipPlacement="left" holdTooltip={false}
-          className={styles.folderToggleBtn}
-          onClick={e => { e.stopPropagation(); onToggleCollapse?.(item.id) }}
-          title={t(collapsed ? 'layers.expand' : 'layers.collapse')}
-          aria-label={t(collapsed ? 'layers.expand' : 'layers.collapse')}
-        >
-          <Icon name={collapsed ? 'chevron_right' : 'expand_more'} />
-          <Icon name={collapsed ? 'folder' : 'folder_open'} />
-        </TooltipButton>
-      ) : (
-        <span className={styles.typeIcon} title={item.textOnly ? t('room.textLayer') : item.maskFor ? t('layers.mask') : undefined}>
-          <Icon name={item.textOnly ? 'text_fields' : item.maskFor ? 'circle' : 'brush'} />
-        </span>
-      )}
-
-      {editing ? (
-        <input
-          ref={nameRef}
-          className={styles.nameInput}
-          defaultValue={item.name}
-          autoFocus
-          onFocus={e => e.currentTarget.select()}
-          onBlur={commit}
-          onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onStopEditing?.() }}
-          onClick={e => e.stopPropagation()}
-        />
-      ) : (
-        <span className={styles.identity}>
-          <span className={styles.name} title={label}
-            onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
-            {label}
-          </span>
-          {!selectionMode && <span className={styles.details}>
-            {item.kind === 'layer' && item.clipped && <span className={styles.mode} role="img"
-              aria-label={t('layers.clip')} title={t('layers.clip')}>↳</span>}
-            {item.kind === 'layer' && item.alphaLocked && <span className={styles.mode} role="img"
-              aria-label={t('layers.alphaLock')} title={t('layers.alphaLock')}>α</span>}
-            {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
-            {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
-              <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}
-          </span>}
-        </span>
-      )}
-
       {isBackground && !selectionMode && (
         <Menu
           triggerClassName={styles.rowIconBtn}
@@ -383,11 +422,6 @@ function LayerRowImpl({
           trigger={<Icon name="more_vert" />}
           actions={[
             ...appearance,
-            // (#434) The same three toggles the row's own icons carry, as a
-            // second route to them. Deliberately not a replacement: the icons
-            // show *state* at a glance across the whole list, which a menu
-            // cannot do, and the menu says in words what an icon only implies —
-            // "lock" and "lock for others" are two padlocks apart in the row.
             {
               label: t(item.visible ? 'layers.hide' : 'layers.show'),
               separatorBefore: appearance.length > 0,
