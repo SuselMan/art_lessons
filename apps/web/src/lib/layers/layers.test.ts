@@ -7,7 +7,7 @@ import type {
   LayerRenameOperation, LayerMergeOperation, LayerDuplicateOperation,
   LayerLockOperation, LayerOwnerLockOperation, Operation, OperationDraft,
 } from '@grafetto/shared'
-import { assignmentLayerId, BACKGROUND_LAYER_ID } from '@grafetto/shared'
+import { assignmentLayerId, BACKGROUND_LAYER_ID, LAYER_BLEND_MODES, rgbBlendCode } from '@grafetto/shared'
 
 import {
   applyContentOp, replayLayerState, overlayLocalFields, sanitizeSelection,
@@ -1347,6 +1347,15 @@ describe('raster layer styles', () => {
     { ...baseOp, id: 'clip', type: 'layer_style', layerId: 'shadow', clipped: true },
     { ...baseOp, id: 'clip2', type: 'layer_style', layerId: 'light', clipped: true },
   ]
+  it('replays every layer mode with a defined shader operation', () => {
+    expect(new Set(LAYER_BLEND_MODES).size).toBe(LAYER_BLEND_MODES.length)
+    for (const blendMode of LAYER_BLEND_MODES) {
+      if (blendMode === 'normal') continue
+      expect(rgbBlendCode(blendMode), blendMode).toBeGreaterThan(0)
+      const state = replayLayerState(initial, [{ ...baseOp, type: 'layer_style', layerId: 'shadow', blendMode }])
+      expect(computeCompositeOrder(state)[1]).toMatchObject({ id: 'shadow', blendMode })
+    }
+  })
   it('replays a clipping group and restores each property independently', () => {
     const styled = replayLayerState(initial, changes)
     expect(computeCompositeOrder(styled)).toEqual([

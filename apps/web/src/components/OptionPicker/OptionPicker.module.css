@@ -385,3 +385,28 @@
 @media (max-width: 550px) {
   .favoriteRow .item { grid-template-columns: auto minmax(0, 94px) minmax(0, 108px) 18px; }
 }
+
+.blendSample > span { overflow: hidden; }
+.blendSample > span > span {
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+}
+
+.blendList { width: min(300px, calc(100vw - 16px)); scroll-padding-top: 46px; }
+.blendList .section { flex: none; }
+.blendList .section + .section { border-top: 1px solid var(--color-border); }
+.blendList .item { width: 100%; }
+.blendRow { display: flex; align-items: center; }
+.blendRow .item { flex: 1; min-width: 0; }
+.blendRow .favorite { flex-shrink: 0; color: var(--color-text-dim); }
+.blendSearch {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  padding-bottom: var(--space-4);
+  background: var(--color-surface-raised);
+}

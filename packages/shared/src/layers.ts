@@ -1,7 +1,28 @@
+import type { BrushBlendMode } from './brushBehavior.js'
+
 /** (#613) A room's layer structure — rasters, folders, the order arrays —
  *  and the ids every room starts with. */
 
-export const LAYER_BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay'] as const
+// Presentation order is independent of the brush shader ABI. Stroke coverage
+// and dab-only alpha operations are deliberately excluded.
+export const LAYER_BLEND_GROUPS = {
+  standard: ['normal'],
+  darken: ['darken', 'multiply', 'colorBurn', 'linearBurn', 'darkerColor', 'easyBurn', 'gammaDark', 'shadeIFS', 'fogDarkenIFS'],
+  lighten: ['lighten', 'screen', 'colorDodge', 'add', 'lighterColor', 'easyDodge', 'gammaLight', 'gammaIllumination', 'luminositySAI', 'tintIFS', 'fogLightenIFS'],
+  contrast: ['overlay', 'softLight', 'hardLight', 'vividLight', 'linearLight', 'pinLight', 'hardMix', 'hardOverlay', 'softLightPhotoshop', 'softLightIFS', 'softLightPegtop', 'hardMixPhotoshop', 'kritaHardMix', 'kritaHardMixSofter', 'flatLight', 'superLight'],
+  inversion: ['difference', 'exclusion', 'subtract', 'divide', 'negation', 'grainExtract', 'grainMerge'],
+  color: ['hue', 'saturation', 'color', 'luminosity'],
+  lighting: ['glow', 'reflect', 'heat', 'freeze', 'glowHeat', 'heatGlow', 'reflectFreeze', 'freezeReflect', 'heatGlowFreezeReflectHybrid', 'lambertLighting', 'lambertLightingGamma22', 'penumbraA', 'penumbraB', 'penumbraC', 'penumbraD'],
+  arithmetic: ['allanon', 'additiveSubtractive', 'arcTangent', 'geometricMean', 'parallel', 'interpolation', 'interpolation2x', 'pNormA', 'pNormB'],
+  hsv: ['hsvColor', 'hsvHue', 'hsvSaturation', 'hsvIncreaseSaturation', 'hsvDecreaseSaturation', 'hsvValue', 'hsvIncreaseValue', 'hsvDecreaseValue'],
+  hsi: ['hsiColor', 'hsiHue', 'hsiSaturation', 'hsiIncreaseSaturation', 'hsiDecreaseSaturation', 'hsiIntensity', 'hsiIncreaseIntensity', 'hsiDecreaseIntensity'],
+  hsl: ['hslColor', 'hslHue', 'hslSaturation', 'hslIncreaseSaturation', 'hslDecreaseSaturation', 'hslLightness', 'hslIncreaseLightness', 'hslDecreaseLightness'],
+  hsy: ['hsyTint', 'hsyLuminize', 'hsyIncreaseSaturation', 'hsyDecreaseSaturation', 'hsyIncreaseLuminosity', 'hsyDecreaseLuminosity'],
+  binary: ['xor', 'or', 'and', 'nand', 'nor', 'xnor', 'implication', 'not_implication', 'converse', 'not_converse'],
+  modulo: ['modulo', 'modulo_continuous', 'divisive_modulo', 'divisive_modulo_continuous', 'modulo_shift', 'modulo_shift_continuous'],
+  normals: ['pixelCombineNormal', 'pixelTangentNormalMap'],
+} as const satisfies Record<string, readonly BrushBlendMode[]>
+export const LAYER_BLEND_MODES = Object.values(LAYER_BLEND_GROUPS).flat()
 export type LayerBlendMode = typeof LAYER_BLEND_MODES[number]
 
 export type LayerText = {

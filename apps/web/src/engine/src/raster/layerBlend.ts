@@ -1,4 +1,6 @@
-import { LAYER_BLEND_MODES } from '@grafetto/shared'
+import { isPixelModuloMode, rgbBlendCode, type PixelModuloMode } from '@grafetto/shared'
+import { createModuloTexture } from './kritaModulo'
+import { BRUSH_BLEND_GLSL, createBrushBlendGLSL, MODULO_BLEND_GLSL } from './brushBehaviorShaders'
 import { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { CompositeItem } from './LayerCompositor'
 import { DISPLAY_VERT } from './shaders'
@@ -6,36 +8,53 @@ import { createProgram, getUniforms } from './utils'
 
 // Inputs are premultiplied. Only the overlap uses the blend function. The
 // fixed-function stage finishes source-over, or source-atop inside a clip group.
-const FRAGMENT = `
+export function layerBlendFragment(extended: boolean) {
+  return `
   precision highp float;
   varying vec2 v_uv;
   uniform sampler2D u_source, u_back, u_before;
   uniform int u_mode;
   uniform bool u_atop;
+  ${extended ? createBrushBlendGLSL() + MODULO_BLEND_GLSL : BRUSH_BLEND_GLSL}
   void main() {
     vec4 s = texture2D(u_source, v_uv);
-    if (u_mode == 4 || u_mode == 5) {
+    if (u_mode == -1 || u_mode == -2) {
       // Unpainted pixels preserve the layer. Black conceals, white restores.
       float hide = clamp(s.a - dot(s.rgb, vec3(.2126,.7152,.0722)), 0., 1.);
-      gl_FragColor = u_mode == 5
+      gl_FragColor = u_mode == -2
         ? mix(texture2D(u_back, v_uv), texture2D(u_before, v_uv), hide)
         : vec4(0., 0., 0., hide);
+      return;
+    }
+    if (s.a == 0.0 && u_mode != 100) {
+      gl_FragColor = vec4(0.0);
       return;
     }
     vec4 d = texture2D(u_back, v_uv);
     vec3 a = s.rgb / max(s.a, 1.0/255.0);
     vec3 b = d.rgb / max(d.a, 1.0/255.0);
-    vec3 c = a;
-    if (u_mode == 1) c = a*b;
-    if (u_mode == 2) c = a+b-a*b;
-    if (u_mode == 3) c = mix(2.0*a*b, 1.0-2.0*(1.0-a)*(1.0-b), step(vec3(0.5), b));
+    ${extended ? `if (u_mode == 100) {
+      // SAI luminosity adds straight RGB weighted by source coverage.
+      float alpha = u_atop ? d.a : s.a + d.a * (1.0 - s.a);
+      gl_FragColor = vec4(roundLightenU8(b + a*s.a)*alpha, alpha);
+      return;
+    }
+    ` : ''}
+    vec3 c = ${extended ? 'u_mode == 92 ? moduloBlend(b,a) : ' : ''}brushBlend(b,a,float(u_mode));
     gl_FragColor = vec4(mix(s.rgb, c*s.a, u_atop ? 1.0 : d.a), s.a);
   }`
+}
 
 export function createLayerBlend(gl: WebGLRenderingContext) {
-  const program = createProgram(gl, DISPLAY_VERT, FRAGMENT)
-  const u = getUniforms(gl, program, ['u_source', 'u_back', 'u_before', 'u_mode', 'u_atop'])
-  const pos = gl.getAttribLocation(program, 'a_position')
+  // The common modes and masks do not need to compile the extended Krita bank.
+  function compile(extended: boolean) {
+    const program = createProgram(gl, DISPLAY_VERT, layerBlendFragment(extended))
+    const u = getUniforms(gl, program, ['u_source', 'u_back', 'u_before', 'u_mode', 'u_atop', 'u_moduloTable'])
+    return { program, u, pos: gl.getAttribLocation(program, 'a_position') }
+  }
+  let basic: ReturnType<typeof compile> | undefined
+  let extended: ReturnType<typeof compile> | undefined
+  const tables = new Map<PixelModuloMode, WebGLTexture>()
   return (quad: WebGLBuffer, items: readonly CompositeItem[], target: AccumulationBuffer,
     draw: (item: CompositeItem, into: AccumulationBuffer) => void,
     scratch?: [AccumulationBuffer, AccumulationBuffer]) => {
@@ -49,6 +68,8 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
       const [source, back] = scratch ?? [allocate(), allocate()]
       let group: AccumulationBuffer | undefined
       function blend(item: CompositeItem, src: AccumulationBuffer, dest: AccumulationBuffer, atop: boolean, before?: AccumulationBuffer) {
+        const mode = before ? -2 : item.mask ? -1 : rgbBlendCode(item.blendMode)
+        const { program, u, pos } = mode <= 25 ? basic ??= compile(false) : extended ??= compile(true)
         gl.activeTexture(gl.TEXTURE0)
         if (!item.mask || before) dest.copyTo(back)
         gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fbo)
@@ -67,10 +88,17 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
           gl.bindTexture(gl.TEXTURE_2D, before.texture)
         }
         gl.uniform1i(u.u_before, before ? 2 : 1)
-        gl.uniform1i(u.u_mode, before ? 5 : item.mask ? 4 : LAYER_BLEND_MODES.indexOf(item.blendMode ?? 'normal'))
+        if (isPixelModuloMode(item.blendMode)) {
+          gl.activeTexture(gl.TEXTURE3)
+          const table = tables.get(item.blendMode) ?? createModuloTexture(gl, item.blendMode)
+          tables.set(item.blendMode, table)
+          gl.bindTexture(gl.TEXTURE_2D, table)
+        }
+        gl.uniform1i(u.u_moduloTable, mode === 92 ? 3 : 1)
+        gl.uniform1i(u.u_mode, mode)
         gl.uniform1i(u.u_atop, Number(atop))
         gl.activeTexture(gl.TEXTURE0)
-        if (before) gl.disable(gl.BLEND)
+        if (before || mode === 100) gl.disable(gl.BLEND)
         else gl.enable(gl.BLEND)
         gl.blendFunc(item.mask ? gl.ZERO : atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.drawArrays(gl.TRIANGLES, 0, 6)

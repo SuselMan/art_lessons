@@ -1,4 +1,4 @@
-import { LAYER_BLEND_MODES } from '@grafetto/shared'
+import { fromPsdMode } from './fileBlend'
 import { readPsd, type Layer } from 'ag-psd'
 import type { BoardFile } from './boardFile'
 
@@ -23,7 +23,7 @@ export function psdBoard(bytes: ArrayBuffer, name: string): BoardFile {
       ctx.clearRect(0, 0, width, height)
       if (layer.canvas) ctx.drawImage(layer.canvas, layer.left ?? 0, layer.top ?? 0)
       return { ...common, image: canvas.toDataURL(), clipped: !!layer.clipping,
-        alphaLocked: !!layer.transparencyProtected, blendMode: LAYER_BLEND_MODES.find(m => m === layer.blendMode) }
+        alphaLocked: !!layer.transparencyProtected, blendMode: fromPsdMode(layer.blendMode) }
     })
   }
   return { format: 'grafetto-board-1', name, paper: 'flat', backgroundVisible: false,

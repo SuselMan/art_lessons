@@ -1,3 +1,4 @@
+import { blendSamples } from './blendSamples'
 import clsx from 'clsx'
 
 import { Icon } from '../Icon'
@@ -30,7 +31,7 @@ export function OptionPreview({ option, shape }: OptionPreviewProps) {
   if (option.blendMode) {
     return (
       <span className={styles.blendSample} aria-hidden="true">
-        <span style={{ mixBlendMode: option.blendMode }} />
+        <span><span style={{ backgroundColor: blendSamples[option.blendMode] }} /></span>
       </span>
     )
   }

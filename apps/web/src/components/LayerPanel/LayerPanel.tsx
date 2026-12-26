@@ -19,7 +19,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { LayerState, OperationDraft } from '@grafetto/shared'
-import { LAYER_BLEND_MODES, BACKGROUND_LAYER_ID } from '@grafetto/shared'
+import { LAYER_BLEND_GROUPS, LAYER_BLEND_MODES, BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { useT } from '../../i18n'
 import { hexToRgb, rgbToHex } from '../../lib/browser/color'
 import { localAuthor } from '../../lib/browser/localAuthor'
@@ -107,6 +107,11 @@ export const LayerPanel = memo(function LayerPanel({
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
+  const blendOptions = useMemo(() => Object.entries(LAYER_BLEND_GROUPS).flatMap(([key, modes]) =>
+    modes.map(value => ({
+      value, blendMode: value, label: t(`layers.blend.${value}`),
+      group: key === 'standard' ? '' : t(`layers.group.${key as keyof typeof LAYER_BLEND_GROUPS}`),
+    }))), [t])
   const { items, rootOrder, activeId, selectedIds } = layerState
   const activeItem = items[activeId]
   const backgroundColor = layerState.backgroundColor ?? initialBackgroundColor
@@ -983,7 +988,7 @@ export const LayerPanel = memo(function LayerPanel({
       <div className={styles.styleBar}>
         <OptionSelect disabled={!canBlend} label={t('layers.blend')}
           value={activeItem?.kind === 'layer' ? activeItem.blendMode ?? 'normal' : 'normal'}
-          options={LAYER_BLEND_MODES.map(value => ({ value, blendMode: value, label: t(`layers.blend.${value}`) }))}
+          options={blendOptions}
           onChange={value => {
             const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
             if (canBlend && blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })

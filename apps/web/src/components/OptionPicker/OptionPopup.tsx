@@ -1,5 +1,6 @@
+import { TextInput } from '../TextInput'
 import { BrushStrokePreview } from '../BrushStrokePreview'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 
@@ -11,6 +12,15 @@ import { Icon } from '../Icon'
 import { OptionPreview } from './OptionPreview'
 import type { PickerOption } from './types'
 import styles from './OptionPicker.module.css'
+
+const blendKey = 'grafetto.blendFavorites'
+function readPinned() {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(blendKey) ?? '[]')
+    if (Array.isArray(stored)) return new Set<string>(stored.filter(v => typeof v === 'string'))
+  } catch { /* Storage may be disabled. */ }
+  return new Set<string>()
+}
 
 interface OptionPopupProps {
   options: readonly PickerOption[]
@@ -25,17 +35,35 @@ interface OptionPopupProps {
 }
 
 export function OptionPopup({
-  options, value, onSelect, onDismiss, label, showHeading = false, popupRef, style,
+  options: source, value, onSelect, onDismiss, label, showHeading = false, popupRef, style,
 }: OptionPopupProps) {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const t = useT()
-  const hasFavorites = options.some(option => option.favoriteReference)
+  const blends = !!source[0]?.blendMode
+  const brushFavorites = source.some(option => option.favoriteReference)
+  const hasFavorites = blends || brushFavorites
+  const [query, setQuery] = useState('')
+  // Freeze the order until the next open so tapping a star never moves the row.
+  const [pinned] = useState(() => blends ? readPinned() : new Set<string>())
+  const [stars, setStars] = useState(pinned)
+  const options = useMemo(() => {
+    if (!blends) return source
+    const normalize = (s: string) => s.toLowerCase().replace(/[\s_-]/g, '')
+    const needle = normalize(query)
+    const matches = source.filter(o => [o.label, o.value, o.group ?? ''].some(s => normalize(s).includes(needle)))
+    const favorite = (o: PickerOption) => pinned.has(o.value) && o.value !== 'normal'
+    return [
+      ...matches.filter(o => o.value === 'normal'),
+      ...matches.filter(favorite).map(o => ({ ...o, group: t('gallery.favorites') })),
+      ...matches.filter(o => o.value !== 'normal' && !favorite(o)),
+    ]
+  }, [blends, source, pinned, query, t])
   const [favorites, setFavorites] = useState<Set<string> | null>(null)
   const [favoriteError, setFavoriteError] = useState('')
   const [saving, setSaving] = useState<Set<string>>(() => new Set())
   useEffect(() => {
-    if (!hasFavorites) return
+    if (!brushFavorites) return
     const controller = new AbortController()
     void listBrushFavorites(controller.signal).then(result => {
       if (!controller.signal.aborted) setFavorites(result)
@@ -43,7 +71,7 @@ export function OptionPopup({
       if (!controller.signal.aborted) setFavoriteError(t('gallery.loadFailed'))
     })
     return () => controller.abort()
-  }, [hasFavorites, t])
+  }, [brushFavorites, t])
 
   const visibleBrushes = options.flatMap(option => option.favoriteReference?.startsWith('brush:') ? [option.favoriteReference] : []).slice(0, 12).join('|')
   useEffect(() => {
@@ -81,7 +109,7 @@ export function OptionPopup({
 
   useLayoutEffect(() => {
     const popup = popupRef.current
-    if (!measured || !popup) return
+    if (!measured || !popup || popup.contains(document.activeElement)) return
 
     const index = Math.max(0, options.findIndex(option => option.value === value))
     const item = itemRefs.current[index]
@@ -91,14 +119,14 @@ export function OptionPopup({
     // before paint and scroll only the list, even when focusing by keyboard.
     item.focus({ preventScroll: true })
     const bounds = popup.getBoundingClientRect()
-    const top = bounds.top + popup.clientTop
+    const top = bounds.top + popup.clientTop + (blends ? popup.firstElementChild?.clientHeight ?? 0 : 0)
     const bottom = top + popup.clientHeight
     const itemBounds = item.getBoundingClientRect()
     const delta = itemBounds.top < top
       ? itemBounds.top - top
       : Math.max(0, itemBounds.bottom - bottom)
     if (delta) popup.scrollBy({ top: delta, behavior: 'instant' })
-  }, [measured, options, popupRef, value])
+  }, [measured, options, popupRef, value, blends])
 
   const moveFocus = (from: number, direction: 1 | -1) => {
     const next = Math.min(options.length - 1, Math.max(0, from + direction))
@@ -124,6 +152,22 @@ export function OptionPopup({
       {option.value === value && <Icon name="check" />}
     </button>
 
+    if (option.blendMode && option.value !== 'normal') return (
+      <div key={option.value} className={styles.blendRow}>
+        {button}
+        <IconButton className={styles.favorite} icon="star" size="sm" variant="ghost"
+          aria-label={`${t('gallery.favorite')} · ${option.label}`} aria-pressed={stars.has(option.value)}
+          onClick={() => {
+            const next = new Set(stars)
+            if (next.has(option.value)) next.delete(option.value)
+            else next.add(option.value)
+            try {
+              localStorage.setItem(blendKey, JSON.stringify([...next]))
+              setStars(next)
+            } catch { setFavoriteError(t('gallery.actionFailed')) }
+          }} />
+      </div>
+    )
     return reference ? (
       <div key={option.value} className={styles.favoriteRow}>
         {button}
@@ -158,11 +202,19 @@ export function OptionPopup({
   return createPortal(
     <div
       ref={popupRef}
-      className={clsx(styles.popup, grouped && styles.popupGrouped, showHeading && styles.popupWithHeading)}
+      className={clsx(styles.popup, blends && styles.blendList, grouped && !blends && styles.popupGrouped, showHeading && styles.popupWithHeading)}
       role={hasFavorites ? 'dialog' : 'listbox'}
       aria-label={label}
       style={style}
       onKeyDown={e => {
+        if (e.target instanceof HTMLInputElement && e.key !== 'ArrowDown' && e.key !== 'Escape') {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            if (options.length) itemRefs.current[0]?.click()
+          }
+          e.stopPropagation()
+          return
+        }
         const index = options.findIndex(o => o.value === document.activeElement?.getAttribute('data-value'))
         if (e.key === 'ArrowDown') { moveFocus(index, 1); e.preventDefault() }
         else if (e.key === 'ArrowUp') { moveFocus(index, -1); e.preventDefault() }
@@ -172,6 +224,13 @@ export function OptionPopup({
         else if (e.key === 'Tab' && !hasFavorites) { onDismiss(); e.stopPropagation() }
       }}
     >
+      {blends && <TextInput wrapperClassName={styles.blendSearch} type="search" controlSize="sm"
+        aria-label={t('layers.search')} placeholder={t('layers.search')} value={query}
+        onChange={event => {
+          setQuery(event.target.value)
+          if (popupRef.current) popupRef.current.scrollTop = 0
+        }} />}
+      {blends && !options.length && <div role="status" className={styles.sectionTitle}>{t('layers.noModes')}</div>}
       {showHeading && (
         <div className={styles.popupHeading}>
           <span>{label}</span>
@@ -183,8 +242,8 @@ export function OptionPopup({
         ? sections.map(section => (
           <div key={section.title} role="group" aria-label={section.title} className={styles.section}>
             {section.title && <div className={styles.sectionTitle}>{section.title}</div>}
-            <div className={styles.sectionGrid}>
-              {section.items.map(({ option, index }) => renderItem(option, index, true))}
+            <div className={blends ? undefined : styles.sectionGrid}>
+              {section.items.map(({ option, index }) => renderItem(option, index, !blends))}
             </div>
           </div>
         ))

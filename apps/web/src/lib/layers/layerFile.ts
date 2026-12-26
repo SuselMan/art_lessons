@@ -1,3 +1,4 @@
+import { toPsdMode, toOraMode } from './fileBlend'
 import { computeCompositeOrder } from './layers'
 import { BACKGROUND_LAYER_ID, type LayerState } from '@grafetto/shared'
 import type { Layer } from 'ag-psd'
@@ -38,7 +39,7 @@ export function psdDocument(state: LayerState, { merged, planes }: Planes) {
       }
       const imageData = masked.get(id) ?? planes.get(id)
       if (!imageData) throw Error('Missing layer')
-      return { ...common, imageData, blendMode: item.blendMode ?? 'normal',
+      return { ...common, imageData, blendMode: toPsdMode(item.blendMode),
         clipping: !!item.clipped, transparencyProtected: !!item.alphaLocked }
     })
   }
@@ -94,7 +95,7 @@ export async function layerFile(engine: PencilEngineAPI, state: LayerState, form
       } else {
         const path = 'data/layer' + number++ + '.png'
         node.setAttribute('src', path)
-        node.setAttribute('composite-op', 'svg:' + (layer.blendMode === 'normal' ? 'src-over' : layer.blendMode))
+        node.setAttribute('composite-op', toOraMode(layer.blendMode))
         files[path] = await png(layer.imageData as ImageData)
       }
     }
