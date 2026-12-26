@@ -45,7 +45,7 @@ import {
   isFolder, parentOf, getVisibleOrder, collectDescendants, computeMergeOrder,
   maskTargets, placementAbove, normalizeMoveSet, isLayerLocked, isLockedByAncestor, soloKeepSet,
 } from '../../lib/layers/layers'
-import { readImageFile } from '../../lib/browser/image'
+import { ImageReadError, readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
 
 export interface LayerPanelProps {
@@ -507,6 +507,7 @@ export const LayerPanel = memo(function LayerPanel({
   }, [items, layerState.rootOrder])
 
   const importInputRef = useRef<HTMLInputElement>(null)
+  const filesInputRef = useRef<HTMLInputElement>(null)
   const replaceId = useRef<string | null>(null)
   const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => {
     const row = layerState.items[id]
@@ -596,9 +597,9 @@ export const LayerPanel = memo(function LayerPanel({
     if (!file) return
 
     setImportError(null)
+    const replace = replaceId.current
+    replaceId.current = null
     try {
-      const replace = replaceId.current
-      replaceId.current = null
       const { dataUrl, width, height } = await readImageFile(file)
       // (#608) Decoded before the op, not after: the transform session opened
       // below frames the layer's painted content, and an import the engine
@@ -620,7 +621,13 @@ export const LayerPanel = memo(function LayerPanel({
       // closed) leaves an empty layer, and a gizmo on it would frame nothing.
       if (!replace && hasLayerContent(newId)) onImageImported?.()
     } catch (err) {
-      setImportError(err instanceof RangeError ? t('layers.imageTooLarge') : err instanceof Error ? err.message : t('layers.importFailed'))
+      if (err instanceof ImageReadError) {
+        if (await confirm({ title: t('layers.importFailed'), message: t('layers.imageUnreadable'),
+          confirmLabel: t('layers.chooseFromFiles') })) {
+          replaceId.current = replace
+          filesInputRef.current?.click()
+        }
+      } else setImportError(err instanceof RangeError ? t('layers.imageTooLarge') : t('layers.imageInvalid'))
     } finally {
       // Reset only once the read has actually finished (success or failure)
       // rather than immediately on change — resetting the input's value
@@ -628,7 +635,7 @@ export const LayerPanel = memo(function LayerPanel({
       // there's no upside to doing it before the read is done, either.
       input.value = ''
     }
-  }, [isOwner, addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
+  }, [confirm, isOwner, addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
 
   const handleDelete = useCallback(async (ids?: string[]) => {
     const targets = (ids ?? (selectedIds.length > 0 ? selectedIds : [activeId]))
@@ -1128,10 +1135,13 @@ export const LayerPanel = memo(function LayerPanel({
             <input
               ref={importInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              // Android Chrome can return unreadable photo-picker URIs even for
+              // local images. Use DocumentsUI and validate the bytes ourselves.
+              accept={/Android/i.test(navigator.userAgent) ? undefined : 'image/png,image/jpeg,image/webp'}
               className={styles.hiddenFileInput}
               onChange={handleImportImageChange}
             />
+            <input ref={filesInputRef} type="file" className={styles.hiddenFileInput} onChange={handleImportImageChange} />
             <span className={styles.toolbarSpacer} />
             {/* (#557) Solo, as a switch: lit while on, and then one press ends
                 it wherever it was started from. Here rather than in a banner
