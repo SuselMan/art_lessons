@@ -31,7 +31,7 @@ import styles from '../Room.module.css'
 type DragDown = ReturnType<typeof useDragToAdjust>['onPointerDown']
 
 export interface RoomHeaderProps {
-  openLayerDialog: (action: 'text' | 'liquify') => void
+  openLayerDialog: (action: 'text') => void
   dispatchOp?: (draft: OperationDraft) => unknown
   engineRef: RefObject<PencilEngineAPI | null>
   /** The lesson the name belongs to — the store's, or the URL's until it arrives. */
@@ -551,8 +551,7 @@ export function RoomHeader({
               title: offline ? t('room.offlineAction') : undefined,
             },
             ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), icon: 'text_fields' as const, separatorBefore: true, disabled: !roomContentReady,
-              onClick: () => openLayerDialog('text') }, { label: t('room.liquify'), icon: 'distort' as const, disabled: !roomContentReady,
-              onClick: () => openLayerDialog('liquify') }] : []),
+              onClick: () => openLayerDialog('text') }] : []),
             ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), icon: 'transform' as const, disabled: !roomContentReady,
               onClick: () => setSheetOpen(true) }] : []),
             { label: t('room.export'), icon: 'download', separatorBefore: true, onClick: () => setExportOpen(true) },

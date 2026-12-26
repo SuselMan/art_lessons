@@ -21,7 +21,7 @@ async function ink(page: Page) {
   })
 }
 
-test('pen hold and symmetry commit together, liquify replays on another client', async ({ browser, page }) => {
+test('pen hold and symmetry commit together, the stroke replays on another client', async ({ browser, page }) => {
   test.setTimeout(300000)
   const room = await createRoom(page)
   await waitForRoomReady(page)
@@ -52,32 +52,14 @@ test('pen hold and symmetry commit together, liquify replays on another client',
   await expect.poll(async () => (await ink(page)).left).toBe(0)
   await page.keyboard.press('Control+Shift+z')
   await expect.poll(async () => (await ink(page)).hash).toBe(before.hash)
-  await page.getByRole('button', {name:'Menu',exact:true}).click()
-  await page.getByRole('menuitem', {name:'Liquify'}).click()
-  const panel = page.getByRole('complementary', { name: 'Liquify' })
-  await expect(panel).toBeVisible()
-  const x = canvas.x + canvas.width / 2 - 112
-  await page.mouse.move(x, canvas.y + 280)
-  await page.mouse.down()
-  await page.mouse.move(x, canvas.y + 308, { steps: 3 })
-  await page.mouse.up()
-  await page.screenshot({path:'test-results/liquify.png'})
-  await panel.getByRole('button', {name:'Done'}).click({timeout:15000})
-  await waitForOperations(page, 'layer_filter')
-  const after = await ink(page)
-  expect(after.hash).not.toBe(before.hash)
-  await page.keyboard.press('Control+z')
-  await expect.poll(async () => (await ink(page)).hash).toBe(before.hash)
-  await page.keyboard.press('Control+Shift+z')
-  await expect.poll(async () => (await ink(page)).hash).toBe(after.hash)
   const context = await browser.newContext()
   try {
     const other = await context.newPage()
     await joinRoom(other, room)
     await waitForRoomReady(other)
-    await expect.poll(async () => (await ink(other)).hash).toBe(after.hash)
+    await expect.poll(async () => (await ink(other)).hash).toBe(before.hash)
     await page.reload()
     await waitForRoomReady(page)
-    await expect.poll(async () => (await ink(page)).hash).toBe(after.hash)
+    await expect.poll(async () => (await ink(page)).hash).toBe(before.hash)
   } finally { await context.close() }
 })

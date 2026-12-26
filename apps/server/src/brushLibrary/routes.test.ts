@@ -244,3 +244,31 @@ it('retains Krita resource bundles across restarts and isolates contextual impor
     expect(await upload(second, 'bob', 'dependent.kpp', 'same KPP')).toHaveLength(1)
   } finally { await second.close() }
 })
+
+it('advertises the same active Distort defaults for creation and room entry', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'brush-defaults-'))
+  directories.push(directory)
+  vi.stubEnv('GRAFETTO_BRUSH_STORAGE_DIR', join(directory, 'storage'))
+  const manifest = empty()
+  const sources = ['Grow', 'Move', 'Shrink', 'Other', 'Move']
+  sources.forEach((name, i) => {
+    const source = `v)_Distort_${name}.kpp`
+    manifest.brushes.push({ name: source, archived: i === 4, source, warnings: [], descriptor: {
+      id: 'imported-' + i.toString(16).repeat(16), version: 1, model: 'stamp', category: 'paint',
+      tip: { kind: 'round', hardness: 1, aspect: 1, rotation: 'fixed', angle: 0 },
+      paperInteraction: 0, spacing: .1, flow: 1, flowPer: 'pass', opacity: 1, pressureSmoothingPx: 0,
+      sizeByPressure: [[0, 0], [1, 1]], flowByPressure: [[0, 0], [1, 1]], opacityByPressure: [[0, 0], [1, 1]],
+    } })
+  })
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest))
+  vi.mocked(mayReadBoardContent).mockResolvedValue(true)
+  const server = Fastify()
+  server.addHook('onRequest', async request => { request.userId = 'alice' })
+  try {
+    await registerBrushLibraryRoutes(server, directory)
+    const defaults = (await server.inject('/api/brush-gallery/defaults')).json().references
+    expect(defaults.filter((ref: string) => ref.startsWith('brush:'))).toEqual(
+      [1, 0, 2].map(i => `brush:${manifest.brushes[i].descriptor.id}@1`))
+    expect((await server.inject('/api/brush-library?roomId=room')).json().selection).toEqual(defaults)
+  } finally { await server.close() }
+})

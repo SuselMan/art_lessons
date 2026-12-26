@@ -1,3 +1,4 @@
+import { brushPreviewUrl } from '../../lib/api/brushPreviewUrl'
 import { blendSamples } from './blendSamples'
 import clsx from 'clsx'
 
@@ -82,7 +83,7 @@ export function OptionPreview({ option, shape }: OptionPreviewProps) {
   return (
     <span
       className={clsx(styles.preview, shape === 'dot' ? styles.previewDot : styles.previewStrip)}
-      style={{ backgroundImage: `url(${option.image})` }}
+      style={{ backgroundImage: `url(${brushPreviewUrl(option.image)})` }}
       role="presentation"
     />
   )

@@ -128,6 +128,7 @@ export interface SnapshotUploadResult {
 /** The routes. `response` is the success body; a route with `noContent` may
  *  answer 204, which the client reads as `null`. */
 export interface ApiRoutes {
+  'GET /api/brush-gallery/defaults': { response: { references: string[] } }
   'POST /api/brush-gallery/resolve': { body: { references: string[] }; response: BrushLibrary }
   'GET /api/brush-gallery/previews/:key': { params: { key: string }; query: { roomId?: string }; response: ApiBinary }
   'GET /api/brush-gallery': { query: { tab?: string; q?: string; role?: string; category?: string; offset?: number; limit?: number }; response: import('./brushGallery.js').BrushGalleryPage }

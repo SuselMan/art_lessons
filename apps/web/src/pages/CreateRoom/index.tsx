@@ -1,3 +1,4 @@
+import { api } from '../../lib/api/api'
 import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useAuth } from '../../lib/api/authState'
 import { localAuthor } from '../../lib/browser/localAuthor'
@@ -167,7 +168,13 @@ export function CreateRoom() {
   const location = useLocation()
   const { folderId } = (location.state as CreateRoomNavState | undefined) ?? {}
   const [customBrushReferences, setBrushReferences] = useState<string[]>()
-  const brushReferences = customBrushReferences ?? [...DEFAULT_BRUSH_SELECTION]
+  const [defaults, setDefaults] = useState(DEFAULT_BRUSH_SELECTION)
+  useEffect(() => {
+    void api('GET /api/brush-gallery/defaults').then(({ references }) => setDefaults(references)).catch(() => {
+      // Older servers only advertise the native set.
+    })
+  }, [])
+  const brushReferences = customBrushReferences ?? defaults
   const [roomName,    setRoomName]    = useState('')
   // (#426) `fine` rather than `coarse`. Keep this in step with
   // DEFAULT_LAST_PAPER in stores/settingsStore.ts — that constant exists only

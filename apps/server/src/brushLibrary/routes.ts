@@ -53,6 +53,12 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
   operator.assets.clear()
   setBrushStorage(storage,operator.manifest)
   const samples = new BrushSamples(storage, process.env.GRAFETTO_BRUSH_PREVIEW_URL, error => app.log.warn({ err: error }, 'Brush sample generation failed'))
+  const defaultSelection = [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [GLAZE_REF] : [])]
+  for (const source of ['b)_Basic-5_Size.kpp', 'v)_Distort_Move.kpp', 'v)_Distort_Grow.kpp', 'v)_Distort_Shrink.kpp']) {
+    const preset = operator.manifest.brushes.filter(b => b.source === source && !b.archived).at(-1)
+    if (preset) defaultSelection.push(`brush:${preset.descriptor.id}@${preset.descriptor.version}`)
+  }
+  apiRoute(app, 'GET /api/brush-gallery/defaults', async () => ({ references: defaultSelection }))
   await registerBrushGalleryRoutes(app, storage, operator.manifest, samples, notify)
   app.addHook('onClose', async () => { await samples.close() })
   samples.enqueue(operator.manifest)
@@ -76,7 +82,7 @@ export async function registerBrushLibraryRoutes(app: FastifyInstance, directory
   const catalog=async(owner:string,room?:string)=> {
     if (!room) return merge(activeStock, storage.library('owners',owner))
     const { scope, infinite } = await brushSelectionRoom(room)
-    const selection = infinite ? [...DEFAULT_BRUSH_SELECTION] : gallery.selection(scope) ?? [...DEFAULT_BRUSH_SELECTION, ...(glaze ? [GLAZE_REF] : []), ...operator.manifest.brushes.filter(b => b.source === 'b)_Basic-5_Size.kpp' && !b.archived).slice(-1).map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`)]
+    const selection = infinite ? [...DEFAULT_BRUSH_SELECTION] : gallery.selection(scope) ?? defaultSelection
     storage.bindSelectionScope(room,scope)
     const historical = storage.library('rooms',room), shared = gallery.selectedLibrary(scope)
     const historyRefs = new Set([...historical.brushes, ...shared.brushes].map(b => `brush:${b.descriptor.id}@${b.descriptor.version}`))

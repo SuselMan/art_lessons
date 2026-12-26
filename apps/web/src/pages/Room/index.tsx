@@ -110,7 +110,6 @@ import { CanvasOverlays } from './overlays/CanvasOverlays'
 import { useCompactLayout } from './useCompactLayout'
 import { useNarrowHeader } from '../../lib/input/useNarrowHeader'
 import { TextTool } from './panels/TextTool'
-import { LiquifyTool } from './panels/LiquifyTool'
 import { RoomSidePanel, type SidePanelId } from './panels/RoomSidePanel'
 import { useJoinQueue } from './net/joinQueue'
 import { JoinGate } from './status/JoinGate'
@@ -247,7 +246,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // restore turned out to be needed — backwards from "preloader first, then
   // ready to draw." A joiner already started blocked the same way, via the
   // mount-engine effect's own replay / handleRoomState's reconnect branch.
-  const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | 'liquify' | null>(null)
+  const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | null>(null)
   useEffect(() => { setLayerDialog(null) }, [boardId])
   const [roomContentReady, setRoomContentReady] = useState(false)
   // (#429) Mirrored for the socket effect's live-stroke handler, which is
@@ -1755,10 +1754,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
-            layerDialog === 'liquify'
-              ? <LiquifyTool owner={isOwner} engine={engineRef.current} dispatch={dispatchOp} close={() => setLayerDialog(null)}
-                  editor={editorRef.current} vp={vp} hand={handHeld} />
-              : <TextTool create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
+            <TextTool create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />
           )}

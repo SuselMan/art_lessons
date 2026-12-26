@@ -75,7 +75,7 @@ export interface LayerPanelProps {
   onSoloChange: (ids: string[]) => void
   /** (#574) Opens the filter dialog on a layer. The dialog lives in the Room,
    *  not here: its preview draws on the canvas, which this panel never owns. */
-  onLayerAction?: (action: 'text' | 'newText' | 'liquify') => void
+  onLayerAction?: (action: 'text' | 'newText') => void
   onOpenFilters?: (layerId: string) => void
   /** Layer id → the colours of the peers drawing into it right now. Each such
    *  row gets an outline in those colours; a collapsed folder takes on the
@@ -509,7 +509,7 @@ export const LayerPanel = memo(function LayerPanel({
   const importInputRef = useRef<HTMLInputElement>(null)
   const filesInputRef = useRef<HTMLInputElement>(null)
   const replaceId = useRef<string | null>(null)
-  const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => {
+  const handleAppearance = useCallback((id: string, action: 'text' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => {
     const row = layerState.items[id]
     if (!row || id === BACKGROUND_LAYER_ID || isLayerLocked(layerState, id, isOwner)) return
     if (row.kind === 'layer' && row.maskFor) return

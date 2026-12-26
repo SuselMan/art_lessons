@@ -53,7 +53,7 @@ export interface LayerRowProps {
   maskLinked?: boolean
   canClip: boolean
   canvasTools: boolean
-  onAppearance: (id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => void
+  onAppearance: (id: string, action: 'text' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => void
   onClear?: (id: string) => void
   /** (#574) Opens the filter dialog on this layer. */
   onFilters?: (id: string) => void
@@ -201,8 +201,6 @@ function LayerRowImpl({
     } else if (canvasTools && item.textOnly) {
       appearance.push({ label: t('room.editText'), icon: 'text_fields', disabled: blocked, onClick: () => onAppearance(item.id, 'text') })
       appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked || !item.text, onClick: () => onAppearance(item.id, 'rasterize') })
-    } else if (canvasTools) {
-      appearance.push({ label: t('room.liquify'), icon: 'distort', disabled: blocked, onClick: () => onAppearance(item.id, 'liquify') })
     }
   }
   if (!isBackground && (item.kind === 'folder' || !item.maskFor)) {

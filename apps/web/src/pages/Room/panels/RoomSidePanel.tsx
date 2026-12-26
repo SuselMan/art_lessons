@@ -40,7 +40,7 @@ export interface RoomSidePanelProps {
   dispatchOp: (draft: OperationDraft) => void
   layerPanelBridge: ReturnType<typeof useLayerPanelBridge>
   /** (#574) Opens the filter dialog on a layer. */
-  onLayerAction?: (action: 'text' | 'newText' | 'liquify') => void
+  onLayerAction?: (action: 'text' | 'newText') => void
   onOpenFilters: (layerId: string) => void
   colorContent: ColorFlyoutContent
   joinQueue: JoinQueue
