@@ -57,18 +57,8 @@ export interface LayerRowProps {
   /** (#574) Opens the filter dialog on this layer. */
   onFilters?: (id: string) => void
   onDelete?: (id: string) => void
-  // (#411) Long-press-to-enter-selection-mode. `onPointerMove` cancels it:
-  // once the drag moved to the grip, `.rowMain` no longer sets
-  // `touch-action: none`, so a finger on a row scrolls the list — and a slow
-  // scroll would otherwise cross 500 ms and drop the user into selection mode
-  // they never asked for.
   onPointerDown?: (id: string, e: React.PointerEvent) => void
-  onPointerUp?: () => void
-  onPointerMove?: (e: React.PointerEvent) => void
-  /** Selection mode swaps the row's affordances: a checkbox appears, and the
-   *  per-row menu and opacity readout give up their space to it — the row was
-   *  already at its horizontal limit with eight controls (see the CSS note on
-   *  `.rowMain`). */
+  // In selection mode the checkbox occupies the menu slot.
   selectionMode?: boolean
   onToggleSelected?: (id: string) => void
   /** (#518) The row sits inside a folder that is locked. Its own flag is off,
@@ -173,7 +163,7 @@ function LayerRowImpl({
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
   offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, canClip, canvasTools,
-  onPointerDown, onPointerUp, onPointerMove,
+  onPointerDown,
   selectionMode = false, onToggleSelected, drawerColors,
 }: LayerRowProps) {
   const t = useT()
@@ -241,11 +231,6 @@ function LayerRowImpl({
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
-        // Only `isTravelling` — the panel's own answer, which already includes
-        // the grabbed row and, crucially, stays false until the drag actually
-        // moves. dnd-kit's `isDragging` goes true the moment the touch delay
-        // elapses, which on a long press is before anyone has decided whether
-        // this is a drag at all.
         opacity: isTravelling ? 0.4 : 1,
         // (#410) Cap the indent to leave space for nested names.
         marginLeft: 3 + Math.min(depth, 3) * 10,
@@ -258,14 +243,13 @@ function LayerRowImpl({
         isDragOverFolder && styles.rowDragTarget,
       )}
       {...(!isBackground && !offline && attributes)}
-      {...listeners}
       onClick={e => onActivate(item.id, e)}
-      onPointerDown={e => { listeners?.onPointerDown?.(e); onPointerDown?.(item.id, e) }}
-      onPointerUp={onPointerUp}
-      // The browser fires this when it takes the gesture for a pan; without it
-      // a pending long press would outlive a scroll that has already begun.
-      onPointerCancel={onPointerUp}
-      onPointerMove={onPointerMove}
+      onPointerDownCapture={e => {
+        // Buttons retain their own taps and holds. Motion can start on them too.
+        if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest('input')) return
+        listeners?.onPointerDown?.(e)
+      }}
+      onPointerDown={e => onPointerDown?.(item.id, e)}
     >
       {drawerColors && drawerColors.length > 0 && (
         <span
@@ -274,25 +258,6 @@ function LayerRowImpl({
           aria-hidden="true"
         />
       )}
-      {/* (#411) A checkbox in selection mode. Deliberately *additive* rather
-          than replacing the grip: dragging a whole selection is the point of
-          #413, so the handle has to survive the mode that builds the
-          selection. */}
-      {selectionMode && (isBackground
-        ? <span className={styles.rowIconSpacer} />
-        : (
-          <TooltipButton tooltipPlacement="left" holdTooltip={false}
-            className={clsx(styles.rowIconBtn, isSelected && styles.rowCheckboxOn)}
-            onClick={e => { e.stopPropagation(); onToggleSelected?.(item.id) }}
-            title={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
-            aria-label={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
-            aria-pressed={isSelected}
-          >
-            <Icon name={isSelected ? 'check_box' : 'check_box_outline_blank'} />
-          </TooltipButton>
-        )
-      )}
-
       <span className={styles.previewSlot}
         data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
         {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
@@ -345,12 +310,12 @@ function LayerRowImpl({
             onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
             {label}
           </span>
-          {!selectionMode && <span className={styles.details}>
+          <span className={styles.details}>
             {generatedMask && <span className={styles.blendLabel}>{item.name.slice(t('layers.mask').length + 3)}</span>}
             {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
             {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
               <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}
-          </span>}
+          </span>
         </span>
       )}
 
@@ -413,6 +378,21 @@ function LayerRowImpl({
       >
         <Icon name={item.visible ? 'visibility' : 'visibility_off'} />
       </TooltipButton>
+
+      {selectionMode && (isBackground
+        ? <span className={styles.rowIconSpacer} />
+        : (
+          <TooltipButton tooltipPlacement="left" holdTooltip={false}
+            className={clsx(styles.rowIconBtn, isSelected && styles.rowCheckboxOn)}
+            onClick={e => { e.stopPropagation(); onToggleSelected?.(item.id) }}
+            title={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
+            aria-label={t(isSelected ? 'layers.deselectRow' : 'layers.selectRow')}
+            aria-pressed={isSelected}
+          >
+            <Icon name={isSelected ? 'check_box' : 'check_box_outline_blank'} />
+          </TooltipButton>
+        )
+      )}
 
       {isBackground && !selectionMode && (
         <Menu

@@ -10,12 +10,10 @@ import {
   DragOverlay,
   useSensor,
   useSensors,
-  MouseSensor,
-  TouchSensor,
+  PointerSensor,
   type CollisionDetection,
   type DragStartEvent,
   type DragOverEvent,
-  type DragMoveEvent,
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -36,7 +34,7 @@ import { useConfirmDialog } from '../ConfirmDialog/useConfirmDialog'
 import { LayerRow, type LayerRowProps } from './LayerRow'
 import { buildFlatList, buildDropZoneMap, reconstructHierarchy, S_BOT } from './flatList'
 import {
-  toggleSelection, toggleSelectAll, isAllSelected, shouldExitOnEmpty, beyondTolerance,
+  toggleSelection, toggleSelectAll, isAllSelected, shouldExitOnEmpty,
 } from './selection'
 import { patchItem } from './utils'
 import { buildDuplicateOps } from './duplicate'
@@ -89,29 +87,9 @@ export interface LayerPanelProps {
   onImageImported?: () => void
 }
 
-// (#411) How long a still finger has to rest on a row to open selection mode,
-// and how far it may drift while doing so. The tolerance matters more than it
-// looks: the row is scrollable again now that dragging moved to the grip, so
-// without it a slow scroll would cross the threshold and drop the user into a
-// mode they never asked for.
+const DRAG_DISTANCE = 6
 const LONG_PRESS_MS = 500
-const LONG_PRESS_TOLERANCE_PX = 8
-
-/** How long a finger must rest on a row before it may drag it. Shorter than
- *  `LONG_PRESS_MS` on purpose: on touch the drag arms first and the release
- *  decides what the gesture was, so this is the point where "still holding"
- *  becomes committed, not where anything is decided. */
-const TOUCH_DRAG_DELAY_MS = 400
-
-// Preserve hold-to-drag on the row, where a swipe must remain free to scroll.
-// A touch starting on the grip can claim the drag as soon as the finger moves.
-class LayerTouchSensor extends TouchSensor {
-  constructor(props: ConstructorParameters<typeof TouchSensor>[0]) {
-    const target = props.event.target
-    const onGrip = target instanceof Element && target.closest('[data-layer-drag-grip]')
-    super(onGrip ? { ...props, options: { ...props.options, activationConstraint: { distance: 5 } } } : props)
-  }
-}
+const TOUCH_HOLD_MS = 400
 
 // Wrapped in memo (#127): Room re-renders far more often than layerState/
 // onChange/onOp actually change (e.g. every pointermove while panning, #126)
@@ -148,17 +126,6 @@ export const LayerPanel = memo(function LayerPanel({
   const dropZone = useMemo(() => buildDropZoneMap(flatList), [flatList])
 
   const [dragId, setDragId]                     = useState<string | null>(null)
-  /** Whether the armed drag has actually gone anywhere yet. On touch the drag
-   *  arms while the finger is still resting, and the release may turn out to
-   *  have meant "select" — so nothing may *look* picked up until it moves, or
-   *  every long press would show a row lifting and dropping back. */
-  const [dragMoved, setDragMoved]               = useState(false)
-  /** The same fact as `dragMoved`, readable synchronously. `onDragEnd` has to
-   *  know whether the gesture went anywhere, and it cannot ask the state
-   *  (stale inside the callback) nor the event: `DragEndEvent.delta` is derived
-   *  from the ending event's coordinates, and a `touchend` carries no touch
-   *  point — it reported zero travel for drags that plainly had travelled. */
-  const dragMovedRef                            = useRef(false)
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
   // (#310) Which row's name is being edited in place. Lifted out of LayerRow
   // so the row menu's Rename can start the same inline edit a double-click
@@ -167,7 +134,8 @@ export const LayerPanel = memo(function LayerPanel({
 
   const { confirm } = useConfirmDialog()
 
-  const longPressRef = useRef<{ id: string; timer: number; x: number; y: number } | null>(null)
+  const longPressRef = useRef<{ id: string; timer?: number; touchStart?: number } | null>(null)
+  const scrollY = useRef<number | null>(null)
 
   /** Set when a long press fires, cleared by `handleSuppressedClick`. */
   const suppressClickRef = useRef(false)
@@ -215,12 +183,8 @@ export const LayerPanel = memo(function LayerPanel({
   // and *then* reaching for the transform tool is the whole point.
   const [selectionMode, setSelectionMode] = useState(false)
 
-  // The mouse uses its own sensor so it cannot claim touch swipes. Touches
-  // on the rest of the row keep the delay: a swipe scrolls, a hold and move
-  // reorders, and a hold without moving opens selection mode.
   const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(LayerTouchSensor, { activationConstraint: { delay: TOUCH_DRAG_DELAY_MS, tolerance: 5 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_DISTANCE } }),
   )
 
   // ── item mutations ───────────────────────────────────────────────────────────
@@ -450,53 +414,29 @@ export const LayerPanel = memo(function LayerPanel({
     }))
   }, [onChange])
 
-  /** The mouse's route into selection mode: hold still, and since a still mouse
-   *  never arms a drag (PointerSensor wants 5px of travel), nothing competes
-   *  for the gesture and a plain timer is enough.
-   *
-   *  A finger does not come through here — its hold arms the drag first, and
-   *  `onDragEnd` decides. The timer is still started on touch and simply loses
-   *  the race to `onDragStart`, which cancels it. */
-  const handlePointerDown = useCallback((id: string, e: React.PointerEvent) => {
-    // Any fresh press starts a new story: a flag left standing by a long press
-    // whose click never arrived (the pointer moved, the row unmounted) must not
-    // swallow the next real tap.
-    suppressClickRef.current = false
-    // Mouse only. A finger's route into selection mode is the drag-end path,
-    // and running this timer for it as well is not merely redundant — a
-    // scrolling finger never delivers the `pointermove` that would cancel it,
-    // because the browser fires `pointercancel` the moment it takes the pan
-    // and then goes quiet. The timer would survive the swipe and fire into it.
-    if (e.pointerType !== 'mouse') return
-    if (id === BACKGROUND_LAYER_ID) return
-    if (selectionMode) return              // already there; a tap is enough
-    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer)
-    longPressRef.current = {
-      id, x: 0, y: 0,
-      timer: window.setTimeout(() => openSelectionAt(id), LONG_PRESS_MS),
-    }
-  }, [openSelectionAt, selectionMode])
-
-  const handlePointerUp = useCallback(() => {
-    if (longPressRef.current) {
-      window.clearTimeout(longPressRef.current.timer)
-      longPressRef.current = null
-    }
+  const cancelPress = useCallback(() => {
+    window.clearTimeout(longPressRef.current?.timer)
+    longPressRef.current = null
   }, [])
+  useEffect(() => cancelPress, [cancelPress])
 
-  // A finger that travels is scrolling the list, not resting on a row.
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    const pending = longPressRef.current
-    if (!pending) return
-    if (pending.x === 0 && pending.y === 0) {
-      pending.x = e.clientX
-      pending.y = e.clientY
-      return
+  const handlePointerDown = useCallback((id: string, e: React.PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || id === BACKGROUND_LAYER_ID || selectionMode) return
+    cancelPress()
+    // Touch still selects on release, so a hold followed by motion can reorder.
+    longPressRef.current = e.pointerType === 'touch'
+      ? { id, touchStart: e.timeStamp }
+      : { id, timer: window.setTimeout(() => openSelectionAt(id), LONG_PRESS_MS) }
+  }, [cancelPress, openSelectionAt, selectionMode])
+
+  const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    if (!e.isPrimary) return
+    const press = longPressRef.current
+    cancelPress()
+    if (press?.touchStart != null && e.timeStamp - press.touchStart >= TOUCH_HOLD_MS) {
+      openSelectionAt(press.id)
     }
-    if (beyondTolerance(pending, { x: e.clientX, y: e.clientY }, LONG_PRESS_TOLERANCE_PX)) {
-      handlePointerUp()
-    }
-  }, [handlePointerUp])
+  }, [cancelPress, openSelectionAt])
 
   // ── add / delete ─────────────────────────────────────────────────────────────
 
@@ -818,17 +758,14 @@ export const LayerPanel = memo(function LayerPanel({
   const dragReview = useRef<(() => number | undefined) | undefined>(undefined)
   const onDragStart = useCallback((e: DragStartEvent) => {
     dragReview.current = captureReview?.()
-    handlePointerUp() // a started drag is not a long-press — cancel the pending select
+    cancelPress()
     setDragId(String(e.active.id))
-    dragMovedRef.current = false
-    setDragMoved(false)
     setDragOverFolderId(null)
-  }, [handlePointerUp, captureReview])
+  }, [cancelPress, captureReview])
 
-  const onDragMove = useCallback((e: DragMoveEvent) => {
-    if (Math.hypot(e.delta.x, e.delta.y) <= LONG_PRESS_TOLERANCE_PX) return
-    dragMovedRef.current = true
-    setDragMoved(true)
+  const resetDrag = useCallback(() => {
+    setDragId(null)
+    setDragOverFolderId(null)
   }, [])
 
   // Build the contiguous block of ids that moves together with `id`. For a
@@ -876,8 +813,8 @@ export const LayerPanel = memo(function LayerPanel({
    *  about the one under the pointer, so the rest have to be dimmed by hand or
    *  a group drag looks like a single-row drag with four rows left behind. */
   const draggingIds = useMemo(
-    () => new Set(dragId && dragMoved ? movingIdsFor(dragId).flatMap(blockFor) : []),
-    [dragId, dragMoved, movingIdsFor, blockFor],
+    () => new Set(dragId ? movingIdsFor(dragId).flatMap(blockFor) : []),
+    [dragId, movingIdsFor, blockFor],
   )
 
   const dragPreview = draggingIds.size === 0
@@ -940,21 +877,8 @@ export const LayerPanel = memo(function LayerPanel({
   }, [items, dropZone, computeInsertIndex])
 
   const onDragEnd = useCallback((e: DragEndEvent) => {
-    setDragId(null)
-    const travelled = dragMovedRef.current
-    dragMovedRef.current = false
-    setDragMoved(false)
-    setDragOverFolderId(null)
+    resetDrag()
     const { active, over } = e
-
-    // A hold that armed the drag and then let go without going anywhere was
-    // never a reorder — it is the long press. On touch this is the only place
-    // it can be recognised, because arming the drag is what cancelled the timer
-    // that would otherwise have caught it.
-    if (!travelled) {
-      openSelectionAt(String(active.id))
-      return
-    }
 
     if (!over || active.id === over.id) return
 
@@ -1019,7 +943,7 @@ export const LayerPanel = memo(function LayerPanel({
     const neighbor = siblings[index + movingIds.length]
     const beforeId = neighbor === BACKGROUND_LAYER_ID ? null : neighbor ?? null
     onOp({ type: 'layer_move', layerIds: movingIds, parentId, index, beforeId, visibleSeq })
-  }, [captureReview, items, onOp, computeInsertIndex, openSelectionAt])
+  }, [captureReview, items, onOp, computeInsertIndex, resetDrag])
 
   // ── toolbar state ────────────────────────────────────────────────────────────
 
@@ -1034,6 +958,8 @@ export const LayerPanel = memo(function LayerPanel({
    *  the drag visibly changed other layers would look broken. */
   const opacityItem = items[targets[0]] ?? activeItem
 
+  const canBlend = activeItem?.kind === 'layer' && activeId !== BACKGROUND_LAYER_ID
+    && !activeItem.maskFor && selectedIds.length === 0
   const canMergeSelected = selectedIds.filter(id => id !== BACKGROUND_LAYER_ID && items[id]?.kind === 'layer').length >= 2
   const canMergeDown     = !canMergeSelected
     && activeItem?.kind === 'layer'
@@ -1045,20 +971,20 @@ export const LayerPanel = memo(function LayerPanel({
   return (
     <div
       className={styles.body}
-      onPointerUp={handlePointerUp}
+      onPointerUpCapture={handlePointerUp}
+      onPointerCancelCapture={cancelPress}
       onPointerDownCapture={handlePanelPointerDownCapture}
       onClickCapture={handleSuppressedClick}
     >
-      {activeItem?.kind === 'layer' && activeId !== BACKGROUND_LAYER_ID && !selectedIds.length && !activeItem.maskFor && (
-        <div className={styles.styleBar}>
-          <OptionSelect label={t('layers.blend')} value={activeItem.blendMode ?? 'normal'}
-            options={LAYER_BLEND_MODES.map(value => ({ value, label: t(`layers.blend.${value}`) }))}
-            onChange={value => {
-              const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
-              if (blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
-            }} />
-        </div>
-      )}
+      <div className={styles.styleBar}>
+        <OptionSelect disabled={!canBlend} label={t('layers.blend')}
+          value={activeItem?.kind === 'layer' ? activeItem.blendMode ?? 'normal' : 'normal'}
+          options={LAYER_BLEND_MODES.map(value => ({ value, label: t(`layers.blend.${value}`) }))}
+          onChange={value => {
+            const blendMode = LAYER_BLEND_MODES.find(mode => mode === value)
+            if (canBlend && blendMode) onOp({ type: 'layer_style', layerId: activeId, blendMode })
+          }} />
+      </div>
       {activeItem?.kind === 'layer' && activeItem.maskFor && (
         <div className={styles.layerHint}>
           <strong>{items[activeItem.maskFor]?.name}</strong>
@@ -1217,13 +1143,30 @@ export const LayerPanel = memo(function LayerPanel({
       {importError && <div className={styles.importError}>{importError}</div>}
 
       <div className={styles.list}
-        onPointerUp={handlePointerUp}
+        onPointerDownCapture={e => {
+          if (e.pointerType !== 'touch') return
+          if (e.isPrimary) scrollY.current = null
+          else if (!dragId) {
+            cancelPress()
+            suppressClickRef.current = true
+            scrollY.current = e.clientY
+          }
+        }}
+        onPointerMoveCapture={e => {
+          if (scrollY.current === null || e.pointerType !== 'touch') return
+          // Keep the primary pointer away from the document-level drag sensor.
+          e.stopPropagation()
+          if (!e.isPrimary) {
+            e.currentTarget.scrollTop += scrollY.current - e.clientY
+            scrollY.current = e.clientY
+          }
+        }}
       >
         <DndContext
           sensors={sensors}
           collisionDetection={collisionDetection}
           onDragStart={onDragStart}
-          onDragMove={onDragMove}
+          onDragCancel={resetDrag}
           onDragOver={onDragOver}
           onDragEnd={onDragEnd}
         >
@@ -1271,8 +1214,6 @@ export const LayerPanel = memo(function LayerPanel({
                   canvasTools={!!onLayerAction}
                   onDelete={handleMenuDelete}
                   onPointerDown={handlePointerDown}
-                  onPointerUp={handlePointerUp}
-                  onPointerMove={handlePointerMove}
                   selectionMode={selectionMode}
                   onToggleSelected={toggleSelected}
                 />

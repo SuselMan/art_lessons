@@ -181,16 +181,7 @@
   border-radius: var(--radius-md);
   margin: 0 var(--space-5);
   cursor: grab;
-  /* Was `none`, which forbade the browser from scrolling over a row at all —
-     and rows are the whole list, so it could not be flicked through on a
-     tablet. Same fix and same reasoning as #331 on MyLessons: what was really
-     eating the gesture was a PointerSensor racing the delayed TouchSensor (see
-     the sensor setup), not the browser. With that split, panning and pinch-zoom
-     go back to the browser and dnd-kit calls preventDefault itself once a long
-     press has promoted the gesture to a drag.
-     Horizontal panning stays ours — nothing here scrolls sideways, and leaving
-     it to the browser would let a diagonal drag turn into a swipe. */
-  touch-action: pan-y pinch-zoom;
+  touch-action: none;
   transition: background var(--duration-fast);
   /* Anchor for .drawerOutline. */
   position: relative;
@@ -240,9 +231,9 @@
 }
 
 /* Background row: no drag cursor */
-.rowBackground { cursor: default; }
+.rowBackground { cursor: default; touch-action: pan-y; }
 
-.rowIconSpacer { width: 24px; flex-shrink: 0; }
+.rowIconSpacer { width: 28px; flex-shrink: 0; }
 
 /* Inline icon buttons on rows (visibility, lock) */
 .rowIconBtn {
@@ -331,7 +322,6 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
-.previewSlot[data-layer-drag-grip] { touch-action: none; }
 .preview img { width: 32px; height: 32px; object-fit: contain; pointer-events: none; }
 .preview img:not([src]) { opacity: 0; }
 .text {
