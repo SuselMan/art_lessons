@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { OperationDraft } from '@grafetto/shared'
-import { DrawingAids } from '../../../components/SettingsPanel/StylusTab'
+import { createPortal } from 'react-dom'
+import { OptionGroup } from '../../../components/OptionGroup'
+import { PrecisionSlider } from '../../../components/PrecisionSlider'
+import slider from '../../../components/SettingsPanel/SoundTab.module.css'
+import { usePopupAnchor } from '../../../lib/input/usePopupAnchor'
 import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
@@ -197,11 +201,6 @@ export function RoomHeader({
   }, [config, engineRef])
 
   const [exportOpen, setExportOpen] = useState(false)
-  const [aidsOpen, setAidsOpen] = useState(false)
-  const symmetry = useSettingsStore(s => s.symmetry)
-  const strength = useSettingsStore(s => s.penStabilization)
-  const hold = useSettingsStore(s => s.holdShapes)
-  const mirrored = symmetry.axis !== 'off'
   const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
@@ -352,13 +351,6 @@ export function RoomHeader({
           The rule this panel is held to from here on (#320): a control earns
           a place here by being needed *while drawing*. */}
       <div className={styles.headerRight}>
-        {!compact && !config.infinite && <button type="button" aria-haspopup="dialog"
-          className={clsx(styles.rotationLockBtn, styles.aids, (mirrored || strength || hold) && styles.rotationLockBtnOn)}
-          aria-label={mirrored ? t('pen.mirror') + ' · ' + t(`pen.${symmetry.axis}` as const) : t('pen.aids')}
-          title={t('pen.aids')} onClick={() => setAidsOpen(true)}>
-          <Icon name="stylus" />
-          <span>{mirrored ? t('pen.mirror') + ' · ' + t(`pen.${symmetry.axis}` as const) : t('pen.aids')}</span>
-        </button>}
         {/* Rotation: drag up/down to turn the canvas by fine degrees, click
             to snap to the next quarter turn. (#106) If the angle is already
             exactly one of 0/90/180/270, a click advances to the next one,
@@ -424,10 +416,12 @@ export function RoomHeader({
                 onClick: () => mirrorView(axis),
               }))}
             />
+            {!config.infinite && <SymmetryButton />}
             <div className={styles.headerDivider} />
           </>
         )}
 
+        {compact && !config.infinite && <SymmetryButton />}
         <button
           className={styles.zoomLabel}
           onPointerDown={onZoomDragDown}
@@ -593,11 +587,52 @@ export function RoomHeader({
           </div>}
         </div>
       </Modal>}
-      {aidsOpen && <Modal title={t('pen.aids')} size="md" onClose={() => setAidsOpen(false)}>
-        <div className={dialog.body}><DrawingAids /></div>
-      </Modal>}
       {sheetOpen && engineRef.current && dispatchOp && <SheetDialog engine={engineRef.current}
         dispatch={dispatchOp} close={() => setSheetOpen(false)} />}
     </header>
   )
+}
+
+function SymmetryButton() {
+  const t = useT()
+  const symmetry = useSettingsStore(s => s.symmetry)
+  const setSymmetry = useSettingsStore(s => s.setSymmetry)
+  const [open, setOpen] = useState(false)
+  const { triggerRef, popupRef, style } = usePopupAnchor<HTMLButtonElement, HTMLDivElement>(
+    open, () => setOpen(false), { align: 'center', remeasureKey: symmetry.axis },
+  )
+  const label = t('pen.mirror') + ' · ' + t(`pen.${symmetry.axis}` as const)
+  return <>
+    <button type="button" ref={triggerRef} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={label} title={label} onClick={() => setOpen(v => !v)}
+      className={clsx(styles.rotationLockBtn, styles.symmetryButton, symmetry.axis !== 'off' && styles.rotationLockBtnOn)}
+      onKeyDown={e => {
+        if (open && e.key === 'Tab' && !e.shiftKey) {
+          e.preventDefault()
+          popupRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"], button:not([tabindex])')?.focus()
+        }
+      }}>
+      <Icon name="symmetry" />
+    </button>
+    {open && createPortal(
+      <div ref={popupRef} style={style} className={styles.symmetryPopup} role="dialog" aria-label={t('pen.mirror')}
+        onKeyDown={e => { if (e.key === 'Escape') triggerRef.current?.focus() }}>
+        <div className={slider.volume}>
+          <strong>{t('pen.mirror')}</strong>
+          <OptionGroup variant="segmented" ariaLabel={t('pen.mirror')} active={symmetry.axis}
+            options={(['off', 'vertical', 'horizontal'] as const).map(id => ({ id, label: t(`pen.${id}` as const) }))}
+            onSelect={axis => setSymmetry({ ...symmetry, axis })} />
+          {symmetry.axis !== 'off' && <>
+            <span className={slider.label}>{t('pen.axis')}</span>
+            <div className={slider.volumeControl}>
+              <PrecisionSlider orientation="horizontal" value={symmetry.percent} min={0} max={100} step={1}
+                onChange={percent => setSymmetry({ ...symmetry, percent })} formatValue={v => v + '%'} title={t('pen.axis')} />
+              <span className={slider.value}>{symmetry.percent}%</span>
+            </div>
+          </>}
+        </div>
+        <span className={slider.label}>{t('pen.symmetry')}</span>
+      </div>, document.body,
+    )}
+  </>
 }

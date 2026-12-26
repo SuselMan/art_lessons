@@ -22,29 +22,13 @@ const PRESET_LABELS: Record<PressureCurvePreset, TranslationKey> = {
   firmer: 'pressure.preset.firmer',
 }
 
-export function DrawingAids() {
+function PenOptions() {
   const t = useT()
-  const symmetry = useSettingsStore(s => s.symmetry)
-  const setSymmetry = useSettingsStore(s => s.setSymmetry)
   const holdShapes = useSettingsStore(s => s.holdShapes)
   const setHoldShapes = useSettingsStore(s => s.setHoldShapes)
   const strength = useSettingsStore(s => s.penStabilization)
   const setStrength = useSettingsStore(s => s.setPenStabilization)
   return <>
-      <div className={slider.volume}>
-        <span className={slider.label}>{t('pen.symmetry')}</span>
-        <OptionGroup variant="segmented" ariaLabel={t('pen.symmetry')} active={symmetry.axis}
-          options={(['off', 'vertical', 'horizontal'] as const).map(id => ({ id, label: t(`pen.${id}` as const) }))}
-          onSelect={axis => setSymmetry({ ...symmetry, axis })} />
-        {symmetry.axis !== 'off' && <>
-          <span className={slider.label}>{t('pen.axis')}</span>
-          <div className={slider.volumeControl}>
-            <PrecisionSlider orientation="horizontal" value={symmetry.percent} min={0} max={100} step={1}
-              onChange={percent => setSymmetry({ ...symmetry, percent })} formatValue={v => v + '%'} title={t('pen.axis')} />
-            <span className={slider.value}>{symmetry.percent}%</span>
-          </div>
-        </>}
-      </div>
       <div className={slider.volume}>
         <span className={slider.label}>{t('editorSettings.stabilization')}</span>
         <div className={slider.volumeControl}>
@@ -127,7 +111,7 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
 
   return (
     <div className={styles.panel}>
-      <DrawingAids />
+      <PenOptions />
       <div className={styles.calibration}>
         <div className={styles.summary}>
           <h3 className={styles.title}>{t('pressure.rangeSection')}</h3>
@@ -152,7 +136,6 @@ export function StylusTab({ onWideChange }: StylusTabProps) {
       <ResetDefaultsFooter onClick={() => {
         const settings = useSettingsStore.getState()
         settings.setHoldShapes(false)
-        settings.setSymmetry({ axis: 'off', percent: 50 })
         settings.setPenStabilization(0)
         setCalibration(IDENTITY_PRESSURE_CALIBRATION)
       }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
