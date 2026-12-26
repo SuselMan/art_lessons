@@ -41,7 +41,7 @@ import { buildDuplicateOps } from './duplicate'
 import { rollUpDrawerColors } from './drawerColors'
 import {
   isFolder, parentOf, getVisibleOrder, collectDescendants, computeMergeOrder,
-  placementAbove, normalizeMoveSet, isLayerLocked, isLockedByAncestor, soloKeepSet,
+  maskTargets, placementAbove, normalizeMoveSet, isLayerLocked, isLockedByAncestor, soloKeepSet,
 } from '../../lib/layers/layers'
 import { readImageFile } from '../../lib/browser/image'
 import styles from './LayerPanel.module.css'
@@ -475,6 +475,7 @@ export const LayerPanel = memo(function LayerPanel({
     onChange(p => ({ ...p, activeId: newId, selectedIds: [] }))
   }, [placeAbove, onChange, onOp])
 
+  const maskLinks = useMemo(() => maskTargets(layerState), [layerState])
   const clipTargets = useMemo(() => {
     const ids = new Set<string>()
     function scan(order: string[]) {
@@ -494,11 +495,14 @@ export const LayerPanel = memo(function LayerPanel({
 
   const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => {
     const row = layerState.items[id]
-    if (row?.kind !== 'layer' || row.maskFor || isLayerLocked(layerState, id, isOwner)) return
+    if (!row || id === BACKGROUND_LAYER_ID || isLayerLocked(layerState, id, isOwner)) return
+    if (row.kind === 'layer' && row.maskFor) return
+    if (action === 'mask') {
+      addLayerAbove(newLayerId(), t('layers.mask'), id)
+      return
+    }
+    if (row.kind !== 'layer') return
     switch (action) {
-      case 'mask':
-        addLayerAbove(newLayerId(), t('layers.mask') + ' · ' + row.name, id)
-        return
       case 'clip':
         if (row.clipped || clipTargets.has(id)) onOp({ type: 'layer_style', layerId: id, clipped: !row.clipped })
         return
@@ -987,8 +991,7 @@ export const LayerPanel = memo(function LayerPanel({
       </div>
       {activeItem?.kind === 'layer' && activeItem.maskFor && (
         <div className={styles.layerHint}>
-          <strong>{items[activeItem.maskFor]?.name}</strong>
-          <div>{t('layers.maskHint')}</div>
+          <div>{t(maskLinks.has(activeId) ? 'layers.maskHint' : 'layers.maskDetached')}</div>
         </div>
       )}
       {opacityItem && (
@@ -1210,6 +1213,7 @@ export const LayerPanel = memo(function LayerPanel({
                   layerPreview={layerPreview}
                   backgroundColor={backgroundColor}
                   onAppearance={handleAppearance}
+                  maskLinked={maskLinks.has(entry.id)}
                   canClip={clipTargets.has(entry.id)}
                   canvasTools={!!onLayerAction}
                   onDelete={handleMenuDelete}

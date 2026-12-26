@@ -327,13 +327,9 @@
 .text {
   font: 600 23px/1 Georgia, serif;
 }
-.mask {
-  width: 26px;
-  height: 26px;
-  margin-right: 3px;
-}
-.mask img { width: 26px; height: 26px; filter: grayscale(1); }
-.mask::before {
+.mask { background-color: white; }
+.mask img { filter: grayscale(1); }
+.mask.linked::before {
   content: '';
   position: absolute;
   left: 11px;

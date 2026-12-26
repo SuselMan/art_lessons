@@ -1,5 +1,6 @@
 import { validLayerText, type LayerText, BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, LAYER_BLEND_MODES, PAPER_TYPES,
   type LayerState, type LayerBlendMode, type OperationDraft, type PaperType } from '@grafetto/shared'
+import { maskTargets } from './layers'
 import { nanoid } from 'nanoid'
 import type { PencilEngineAPI } from '../../engine'
 import type { RoomInfo } from '../../stores/slices/roomSlice'
@@ -8,6 +9,7 @@ interface Plane {
   text?: LayerText
   ref?: number
   maskFor?: number
+  detachedMask?: boolean
   name: string
   visible: boolean
   opacity: number
@@ -34,6 +36,8 @@ export interface BoardFile {
 
 export function boardFile(engine: PencilEngineAPI, state: LayerState, room: RoomInfo): Blob {
   const ids = Object.values(state.items).filter(i => i.kind === 'layer' && i.id !== BACKGROUND_LAYER_ID).map(i => i.id)
+  const refs = Object.keys(state.items).filter(id => id !== BACKGROUND_LAYER_ID)
+  const targets = maskTargets(state)
   const { planes, rect } = engine.readPlanes(ids)
   const canvas = document.createElement('canvas')
   canvas.width = rect.width
@@ -42,12 +46,13 @@ export function boardFile(engine: PencilEngineAPI, state: LayerState, room: Room
   function stack(order: string[]): Plane[] {
     return order.filter(id => id !== BACKGROUND_LAYER_ID).map(id => {
       const item = state.items[id]
-      const common = { name: item.name, visible: item.visible, opacity: item.opacity }
+      const common = { ref: refs.indexOf(id), name: item.name, visible: item.visible, opacity: item.opacity }
       if (item.kind === 'folder') return { ...common, children: stack(item.children) }
       ctx.putImageData(planes.get(id)!, 0, 0)
       const image = canvas.toDataURL()
       if (image.length > 19 * 1024 * 1024 || image === 'data:,') throw Error('Layer too large')
-      return { ...common, image, text: item.text, ref: ids.indexOf(id), maskFor: item.maskFor ? ids.indexOf(item.maskFor) : undefined, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
+      return { ...common, image, text: item.text, maskFor: targets.has(id) ? refs.indexOf(targets.get(id)!) : undefined,
+        detachedMask: (item.maskFor && !targets.has(id)) || undefined, blendMode: item.blendMode, clipped: item.clipped, alphaLocked: item.alphaLocked }
     })
   }
   const doc: BoardFile = { format: 'grafetto-board-1', name: room.name, paper: room.paper,
@@ -86,11 +91,13 @@ export async function decodeBoard(doc: BoardFile) {
           [item.alphaLocked, item.clipped].some(v => v !== undefined && typeof v !== 'boolean')) throw Error('Invalid layer')
       const layerId = item.ref === undefined ? nanoid() : resolve(item.ref)
       if (item.ref !== undefined) {
-        if (seen.has(item.ref) || item.children) throw Error('Invalid layer reference')
+        if (seen.has(item.ref)) throw Error('Invalid layer reference')
         seen.add(item.ref)
-        if (item.maskFor === undefined) bases.add(item.ref)
+        if (item.maskFor === undefined && !item.detachedMask) bases.add(item.ref)
       }
+      if (item.detachedMask !== undefined && (item.detachedMask !== true || item.maskFor !== undefined)) throw Error('Invalid mask')
       if (item.children !== undefined) {
+        if (item.maskFor !== undefined || item.detachedMask) throw Error('Invalid folder mask')
         ops.push({ type: 'folder_add', layerId, parentId, name: item.name })
         await stack(item.children, depth + 1, layerId)
       } else {
@@ -104,7 +111,7 @@ export async function decodeBoard(doc: BoardFile) {
         decoded.src = image
         await decoded.decode()
         if (decoded.naturalWidth !== width || decoded.naturalHeight !== height) throw Error('Image size mismatch')
-        const maskFor = item.maskFor === undefined ? undefined : resolve(item.maskFor)
+        const maskFor = item.detachedMask ? layerId : item.maskFor === undefined ? undefined : resolve(item.maskFor)
         if (item.maskFor !== undefined) targets.add(item.maskFor)
         if (item.text !== undefined && !validLayerText(item.text)) throw Error('Invalid text')
         ops.push({ type: 'layer_add', ...(item.text && { textOnly: true }), maskFor, layerId, parentId, name: item.name },

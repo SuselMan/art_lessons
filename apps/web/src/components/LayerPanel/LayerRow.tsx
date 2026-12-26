@@ -50,6 +50,7 @@ export interface LayerRowProps {
   // about pixels a folder does not have, while duplicating one copies its shape
   // and everything inside it.
   onDuplicate?: (id: string) => void
+  maskLinked?: boolean
   canClip: boolean
   canvasTools: boolean
   onAppearance: (id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => void
@@ -162,7 +163,7 @@ function LayerRowImpl({
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
-  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, canClip, canvasTools,
+  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, maskLinked, canClip, canvasTools,
   onPointerDown,
   selectionMode = false, onToggleSelected, drawerColors,
 }: LayerRowProps) {
@@ -171,7 +172,7 @@ function LayerRowImpl({
   const soloPress = useLongPress({ onLongPress: () => onSolo?.(item.id) })
 
   const isFolderItem = isFolder(item)
-  const generatedMask = item.kind === 'layer' && item.maskFor && item.name.startsWith(t('layers.mask') + ' · ')
+  const generatedMask = item.kind === 'layer' && item.maskFor && /^(Layer Mask|Маска слоя)( · |$)/.test(item.name)
   const label = generatedMask ? t('layers.mask') : item.kind === 'layer' && item.textOnly && item.name === t('room.textLayer')
     ? item.text?.value.trim().split('\n')[0] || item.name
     : item.name
@@ -199,8 +200,12 @@ function LayerRowImpl({
     } else if (canvasTools) {
       appearance.push({ label: t('room.liquify'), icon: 'distort', disabled: blocked, onClick: () => onAppearance(item.id, 'liquify') })
     }
+  }
+  if (!isBackground && (item.kind === 'folder' || !item.maskFor)) {
     appearance.push({ label: t('layers.addMask'), icon: 'circle', disabled: blocked || offline, separatorBefore: true,
       title: t('layers.maskHint'), onClick: () => onAppearance(item.id, 'mask') })
+  }
+  if (item.kind === 'layer' && !item.maskFor && !isBackground) {
     appearance.push({ label: t('layers.clip'), icon: 'keyboard_arrow_down', checked: !!item.clipped,
       disabled: blocked || (!canClip && !item.clipped), title: t(canClip || item.clipped ? 'layers.clipHint' : 'layers.clipNeedsBase'),
       onClick: () => onAppearance(item.id, 'clip') })
@@ -285,8 +290,8 @@ function LayerRowImpl({
         ) : item.textOnly ? (
           <span className={clsx(styles.preview, styles.layerIcon, styles.text)} title={t('room.textLayer')}>A</span>
         ) : (
-          <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask)}
-            style={{ backgroundColor, color: ink }}
+          <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, maskLinked && styles.linked)}
+            style={item.maskFor ? undefined : { backgroundColor, color: ink }}
             title={item.maskFor ? t('layers.mask') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
             <LayerPreview id={item.id} preview={layerPreview} />
           </span>
@@ -297,7 +302,7 @@ function LayerRowImpl({
         <input
           ref={nameRef}
           className={styles.nameInput}
-          defaultValue={item.name}
+          defaultValue={generatedMask ? label : item.name}
           autoFocus
           onFocus={e => e.currentTarget.select()}
           onBlur={commit}
@@ -306,12 +311,11 @@ function LayerRowImpl({
         />
       ) : (
         <span className={styles.identity}>
-          <span className={styles.name} title={generatedMask ? item.name : label}
+          <span className={styles.name} title={label}
             onDoubleClick={e => { e.stopPropagation(); onStartEditing?.(item.id) }}>
             {label}
           </span>
           <span className={styles.details}>
-            {generatedMask && <span className={styles.blendLabel}>{item.name.slice(t('layers.mask').length + 3)}</span>}
             {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
             {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
               <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}

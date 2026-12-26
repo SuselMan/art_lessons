@@ -9,14 +9,17 @@ import { createProgram, getUniforms } from './utils'
 const FRAGMENT = `
   precision highp float;
   varying vec2 v_uv;
-  uniform sampler2D u_source, u_back;
+  uniform sampler2D u_source, u_back, u_before;
   uniform int u_mode;
   uniform bool u_atop;
   void main() {
     vec4 s = texture2D(u_source, v_uv);
-    if (u_mode == 4) {
+    if (u_mode == 4 || u_mode == 5) {
       // Unpainted pixels preserve the layer. Black conceals, white restores.
-      gl_FragColor = vec4(0., 0., 0., clamp(s.a - dot(s.rgb, vec3(.2126,.7152,.0722)), 0., 1.));
+      float hide = clamp(s.a - dot(s.rgb, vec3(.2126,.7152,.0722)), 0., 1.);
+      gl_FragColor = u_mode == 5
+        ? mix(texture2D(u_back, v_uv), texture2D(u_before, v_uv), hide)
+        : vec4(0., 0., 0., hide);
       return;
     }
     vec4 d = texture2D(u_back, v_uv);
@@ -31,7 +34,7 @@ const FRAGMENT = `
 
 export function createLayerBlend(gl: WebGLRenderingContext) {
   const program = createProgram(gl, DISPLAY_VERT, FRAGMENT)
-  const u = getUniforms(gl, program, ['u_source', 'u_back', 'u_mode', 'u_atop'])
+  const u = getUniforms(gl, program, ['u_source', 'u_back', 'u_before', 'u_mode', 'u_atop'])
   const pos = gl.getAttribLocation(program, 'a_position')
   return (quad: WebGLBuffer, items: readonly CompositeItem[], target: AccumulationBuffer,
     draw: (item: CompositeItem, into: AccumulationBuffer) => void,
@@ -45,9 +48,9 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
     try {
       const [source, back] = scratch ?? [allocate(), allocate()]
       let group: AccumulationBuffer | undefined
-      function blend(item: CompositeItem, src: AccumulationBuffer, dest: AccumulationBuffer, atop: boolean) {
+      function blend(item: CompositeItem, src: AccumulationBuffer, dest: AccumulationBuffer, atop: boolean, before?: AccumulationBuffer) {
         gl.activeTexture(gl.TEXTURE0)
-        if (!item.mask) dest.copyTo(back)
+        if (!item.mask || before) dest.copyTo(back)
         gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fbo)
         gl.viewport(0, 0, target.width, target.height)
         gl.useProgram(program)
@@ -59,17 +62,54 @@ export function createLayerBlend(gl: WebGLRenderingContext) {
         gl.activeTexture(gl.TEXTURE1)
         gl.bindTexture(gl.TEXTURE_2D, back.texture)
         gl.uniform1i(u.u_back, 1)
-        gl.uniform1i(u.u_mode, item.mask ? 4 : LAYER_BLEND_MODES.indexOf(item.blendMode ?? 'normal'))
+        if (before) {
+          gl.activeTexture(gl.TEXTURE2)
+          gl.bindTexture(gl.TEXTURE_2D, before.texture)
+        }
+        gl.uniform1i(u.u_before, before ? 2 : 1)
+        gl.uniform1i(u.u_mode, before ? 5 : item.mask ? 4 : LAYER_BLEND_MODES.indexOf(item.blendMode ?? 'normal'))
         gl.uniform1i(u.u_atop, Number(atop))
         gl.activeTexture(gl.TEXTURE0)
-        gl.enable(gl.BLEND)
+        if (before) gl.disable(gl.BLEND)
+        else gl.enable(gl.BLEND)
         gl.blendFunc(item.mask ? gl.ZERO : atop ? gl.DST_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.drawArrays(gl.TRIANGLES, 0, 6)
         gl.disable(gl.BLEND)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       }
+      // Keep pass-through blending. Capture the backdrop once per masked
+      // folder, then interpolate against it after all children have drawn.
+      const starts = new Map<string, Set<string>>()
+      const saved = new Map<string, AccumulationBuffer>()
+      const free: AccumulationBuffer[] = []
+      const visible = new Set(items.filter(row => !row.clipBase).map(row => row.id))
+      for (const mask of items) {
+        const first = mask.folderMembers?.find(id => visible.has(id))
+        if (!first || !mask.clipBase) continue
+        const ids = starts.get(first) ?? new Set<string>()
+        ids.add(mask.clipBase)
+        starts.set(first, ids)
+      }
       for (let i = 0; i < items.length; i++) {
         const base = items[i]
+        if (base.folderMembers && base.clipBase) {
+          const before = saved.get(base.clipBase)
+          if (!before) continue
+          source.clear()
+          draw(base, source)
+          blend(base, source, target, false, before)
+          if (items[i + 1]?.clipBase !== base.clipBase) {
+            saved.delete(base.clipBase)
+            free.push(before)
+          }
+          continue
+        }
+        for (const id of starts.get(base.id) ?? []) {
+          const before = free.pop() ?? allocate()
+          gl.activeTexture(gl.TEXTURE0)
+          target.copyTo(before)
+          saved.set(id, before)
+        }
         if (base.clipBase) continue // display filter excluded its base
         if (items[i + 1]?.clipBase === base.id) {
           group ??= allocate()

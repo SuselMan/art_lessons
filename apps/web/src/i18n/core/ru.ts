@@ -992,6 +992,7 @@ export const ru: Dictionary = {
   'layers.mask': 'Маска слоя',
   'layers.addMask': 'Добавить маску слоя',
   'layers.maskHint': 'Чёрный скрывает, белый проявляет',
+  'layers.maskDetached': 'Перетащите маску над слоем или папкой',
   'layers.blend.overlay': 'Перекрытие',
   'layers.alphaHint': 'Можно менять цвет внутри рисунка. Чтобы стереть часть слоя, отключи защиту прозрачности.',
   'layers.alphaLock': 'Блокировка прозрачности',

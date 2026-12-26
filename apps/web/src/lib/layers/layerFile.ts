@@ -9,12 +9,18 @@ export function psdDocument(state: LayerState, { merged, planes }: Planes) {
   const masked = new Map<string, ImageData>()
   for (const { id, mask, clipBase, opacity } of computeCompositeOrder(state)) {
     if (!mask || !clipBase) continue
-    const base = planes.get(clipBase)!
+    const folder = state.items[clipBase]?.kind === 'folder'
+    const base = folder ? merged : planes.get(clipBase)!
     const result = masked.get(clipBase) ?? new ImageData(new Uint8ClampedArray(base.data), base.width, base.height)
+    if (folder && !masked.has(clipBase)) result.data.fill(255)
     const m = planes.get(id)!.data
     for (let i = 0; i < m.length; i += 4) {
       const gray = (m[i] * .2126 + m[i + 1] * .7152 + m[i + 2] * .0722) / 255
-      result.data[i + 3] *= 1 - opacity * m[i + 3] / 255 * (1 - gray)
+      const keep = 1 - opacity * m[i + 3] / 255 * (1 - gray)
+      if (folder) {
+        result.data[i] *= keep
+        result.data[i + 1] = result.data[i + 2] = result.data[i]
+      } else result.data[i + 3] *= keep
     }
     masked.set(clipBase, result)
   }
@@ -25,7 +31,11 @@ export function psdDocument(state: LayerState, { merged, planes }: Planes) {
     }).reverse().map(id => {
       const item = state.items[id]
       const common = { name: item.name, opacity: item.opacity, hidden: !item.visible }
-      if (item.kind === 'folder') return { ...common, blendMode: 'pass through', children: stack(item.children) }
+      if (item.kind === 'folder') {
+        const imageData = masked.get(id)
+        return { ...common, blendMode: 'pass through', children: stack(item.children),
+          ...(imageData && { mask: { imageData, defaultColor: 255 } }) }
+      }
       const imageData = masked.get(id) ?? planes.get(id)
       if (!imageData) throw Error('Missing layer')
       return { ...common, imageData, blendMode: item.blendMode ?? 'normal',
@@ -69,7 +79,17 @@ export async function layerFile(engine: PencilEngineAPI, state: LayerState, form
       node.setAttribute('visibility', layer.hidden ? 'hidden' : 'visible')
       node.setAttribute('opacity', String(layer.opacity))
       if (layer.children) {
-        node.setAttribute('isolation', 'auto')
+        const mask = layer.mask?.imageData
+        node.setAttribute('isolation', mask ? 'isolate' : 'auto')
+        if (mask) {
+          const image = new ImageData(mask.width, mask.height)
+          for (let i = 0; i < image.data.length; i += 4) image.data[i + 3] = mask.data[i]
+          const path = 'data/mask' + number++ + '.png'
+          const cut = node.appendChild(xml.createElement('layer'))
+          cut.setAttribute('src', path)
+          cut.setAttribute('composite-op', 'svg:dst-in')
+          files[path] = await png(image)
+        }
         await stack(node, layer.children)
       } else {
         const path = 'data/layer' + number++ + '.png'

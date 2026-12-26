@@ -317,6 +317,24 @@ export function collectDescendants(state: LayerState, id: string): string[] {
   return out
 }
 
+// maskFor records the original target in the operation log. The current
+// target follows stacking order, even after a move, undo or replay.
+export function maskTargets(state: LayerState): Map<string, string> {
+  const targets = new Map<string, string>()
+  function scan(order: string[]) {
+    let target: string | undefined
+    for (const id of [...order].reverse()) {
+      const row = state.items[id]
+      if (row?.kind === 'layer' && row.maskFor) {
+        if (target) targets.set(id, target)
+      } else target = row && id !== BACKGROUND_LAYER_ID ? id : undefined
+    }
+  }
+  scan(state.rootOrder)
+  for (const row of Object.values(state.items)) if (isFolder(row)) scan(row.children)
+  return targets
+}
+
 /** Walks the hierarchy bottom→top and returns raster layers with effective
  *  opacity — every enclosing folder's multiplied into the layer's own, to any
  *  depth (#410). A hidden folder is skipped whole, without looking at what is
@@ -330,11 +348,13 @@ export function collectDescendants(state: LayerState, id: string): string[] {
  *  level of folders; nesting just multiplies one more factor into the same
  *  chain and costs nothing extra. Real group compositing would mean a
  *  framebuffer per folder, and nothing here assumes it. */
-type OrderedLayer = Pick<RasterLayer, 'id' | 'opacity' | 'blendMode'> & { clipBase?: string; mask?: boolean }
+type OrderedLayer = Pick<RasterLayer, 'id' | 'opacity' | 'blendMode'> & { clipBase?: string; mask?: boolean; folderMembers?: string[] }
 
 function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[] {
   const result: OrderedLayer[] = []
   const masks = new Map<string, OrderedLayer[]>()
+  const targets = maskTargets(state)
+  const folders: { id: string; start: number; end: number }[] = []
   const seen = new Set<string>()
   const walk = (ids: string[], inherited: number): void => {
     let base: string | undefined
@@ -345,18 +365,22 @@ function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[
       if (!item) continue
       const visible = includeHidden || item.visible
       if (!isFolder(item) && item.maskFor) {
-        if (visible) {
-          const group = masks.get(item.maskFor) ?? []
-          group.push({ id, opacity: inherited * item.opacity, clipBase: item.maskFor, mask: true })
-          masks.set(item.maskFor, group)
+        const target = targets.get(id)
+        if (visible && target) {
+          const group = masks.get(target) ?? []
+          group.push({ id, opacity: inherited * item.opacity, clipBase: target, mask: true })
+          masks.set(target, group)
         }
         continue
       }
       if (isFolder(item) || !item.clipped) base = visible && !isFolder(item) && id !== BACKGROUND_LAYER_ID ? id : undefined
       if (!visible) continue
       const opacity = inherited * item.opacity
-      if (isFolder(item)) walk(item.children, opacity)
-      else if (!item.clipped || base) result.push({
+      if (isFolder(item)) {
+        const start = result.length
+        walk(item.children, opacity)
+        if (result.length > start) folders.push({ id, start, end: result.length })
+      } else if (!item.clipped || base) result.push({
         id, opacity,
         ...(item.blendMode && item.blendMode !== 'normal' && { blendMode: item.blendMode }),
         ...(item.clipped && { clipBase: base }),
@@ -365,7 +389,17 @@ function orderedLayers(state: LayerState, includeHidden: boolean): OrderedLayer[
   }
   walk(state.rootOrder, 1)
   if (!masks.size) return result
-  return result.flatMap(item => [item, ...(masks.get(item.id) ?? [])])
+  // Close nested folders inside out, after the last child's clips and masks.
+  const tails = new Map<number, OrderedLayer[]>()
+  for (const { id, start, end } of folders) {
+    const group = masks.get(id)
+    if (!group) continue
+    const folderMembers = result.slice(start, end).map(row => row.id)
+    const tail = tails.get(end) ?? []
+    for (const mask of group) tail.push({ ...mask, folderMembers })
+    tails.set(end, tail)
+  }
+  return result.flatMap((item, index) => [item, ...(masks.get(item.id) ?? []), ...(tails.get(index + 1) ?? [])])
 }
 
 export function computeCompositeOrder(state: LayerState): OrderedLayer[] {
@@ -763,9 +797,7 @@ export function removeItems(
   removed: ReadonlySet<string>,
 ): Pick<LayerState, 'items' | 'rootOrder'> {
   const ids = new Set(removed)
-  for (const item of Object.values(state.items)) {
-    if (item.kind === 'layer' && item.maskFor && removed.has(item.maskFor)) ids.add(item.id)
-  }
+  for (const [mask, target] of maskTargets(state)) if (removed.has(target)) ids.add(mask)
   const items: LayerState['items'] = {}
   for (const [id, item] of Object.entries(state.items)) {
     if (ids.has(id)) continue

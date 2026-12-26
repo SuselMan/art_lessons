@@ -1144,6 +1144,7 @@ export const en = {
   'layers.mask': 'Layer Mask',
   'layers.addMask': 'Add Layer Mask',
   'layers.maskHint': 'Black hides, white reveals',
+  'layers.maskDetached': 'Drag the mask above a layer or folder',
   'layers.blend.overlay': 'Overlay',
   'layers.alphaHint': 'Paint inside existing marks. Turn off alpha lock to erase.',
   'layers.alphaLock': 'Alpha Lock',

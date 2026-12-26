@@ -1391,3 +1391,32 @@ it('rasterizes in place without mutating the editable history entry', () => {
   expect(editable.items.t).toMatchObject({ textOnly: true, text })
   expect(applyContentOp(raster, operation)).toBe(raster)
 })
+
+describe('mask placement', () => {
+  const state = stateOf({
+    m: layer('m', { maskFor: 'a' }), a: layer('a'), b: layer('b'), c: layer('c'),
+    f: folder('f', ['b', 'inner', 'g']), g: folder('g', ['c']),
+    inner: layer('inner', { maskFor: 'g' }),
+  }, ['m', 'a', 'f'])
+  it('retargets a dragged mask to the folder and deletes it with its current target', () => {
+    const moved = applyContentOp(state, { ...baseOp, type: 'layer_move', layerIds: ['m'], parentId: null, index: 1 })
+    expect(computeCompositeOrder(moved)).toEqual([
+      { id: 'c', opacity: 1 },
+      { id: 'inner', opacity: 1, clipBase: 'g', mask: true, folderMembers: ['c'] },
+      { id: 'b', opacity: 1 },
+      { id: 'm', opacity: 1, clipBase: 'f', mask: true, folderMembers: ['c', 'b'] },
+      { id: 'a', opacity: 1 },
+    ])
+    expect(removeItems(moved, new Set(['a'])).items.m).toBeDefined()
+    expect(removeItems(moved, new Set(['f'])).items.m).toBeUndefined()
+    expect(computeCompositeOrder(state).at(-1)?.clipBase).toBe('a')
+  })
+  it('does not jump over a hidden target or paint onto the background', () => {
+    const hidden = { ...state, items: { ...state.items, a: layer('a', { visible: false }) } }
+    expect(computeCompositeOrder(hidden).some(row => row.id === 'm')).toBe(false)
+    expect(computeCompositeOrder({ ...state, rootOrder: ['a', 'm', BACKGROUND_LAYER_ID] })).toEqual([{ id: 'a', opacity: 1 }])
+  })
+  it('applies consecutive masks to the same sibling', () => {
+    expect(computeCompositeOrder(stateOf({ m: state.items.m, inner: state.items.inner, a: state.items.a }, ['m', 'inner', 'a'])).map(row => row.clipBase)).toEqual([undefined, 'a', 'a'])
+  })
+})
