@@ -133,6 +133,7 @@ export const MATERIAL_ICON_NAMES = [
   'transform',
   'trip_origin',
   'tune',
+  'turn_left',
   'undo',
   'vertical_align_bottom',
   'view_list',

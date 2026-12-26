@@ -110,6 +110,7 @@ export const ICON_CODEPOINTS: Record<MaterialIconName, string> = {
   'transform': '\u{e428}',
   'trip_origin': '\u{e57b}',
   'tune': '\u{e429}',
+  'turn_left': '\u{eba6}',
   'undo': '\u{e166}',
   'vertical_align_bottom': '\u{e258}',
   'view_list': '\u{e8ef}',

@@ -352,11 +352,13 @@
 .checker img { width: 24px; height: 24px; }
 .clip {
   position: absolute;
-  left: 4px;
-  top: 6px;
-  font-size: 13px;
+  left: 0;
+  top: 50%;
+  display: flex;
+  transform: translateY(-50%) rotate(-90deg);
   color: var(--color-text);
 }
+.clip :global(.material-symbols-outlined) { font-size: 20px; }
 .rowMain:focus-visible, .rowIconBtn:focus-visible, .folderToggleBtn:focus-visible {
   outline: 2px solid var(--color-accent-border);
   outline-offset: -2px;

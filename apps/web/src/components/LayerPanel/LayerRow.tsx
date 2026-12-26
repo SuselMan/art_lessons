@@ -260,7 +260,7 @@ function LayerRowImpl({
       )}
       <span className={styles.previewSlot}
         data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
-        {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}>↴</span>}
+        {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}><Icon name="turn_left" /></span>}
         {isFolderItem ? (
           <TooltipButton tooltipPlacement="left" holdTooltip={false}
             className={clsx(styles.preview, styles.layerIcon, styles.folderToggleBtn)}
