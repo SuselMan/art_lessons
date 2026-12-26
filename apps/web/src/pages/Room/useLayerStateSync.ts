@@ -44,7 +44,7 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
     engine.setActiveLayer(layerState.activeId)
     const active = layerState.items[layerState.activeId]
     engine.setLocked(
-      (active?.kind === 'layer' && !!active.textOnly) ||
+      (active?.kind === 'layer' && (!!active.textOnly || !!active.placed)) ||
       isLayerLocked(layerState, layerState.activeId, isOwner)
       // (#557) Under solo rather than merely visible: a layer the solo has
       // put out of view is invisible to its author in exactly the sense #359

@@ -16,6 +16,7 @@
 // inside one blit.
 
 import type { ImageImportOperation, LayerTransformMatrix, Operation } from '@grafetto/shared'
+import { placedTexture } from './placedTexture'
 import { toHomography } from '@grafetto/shared'
 import type { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer } from '../buffers/ILayerBuffer'
@@ -151,6 +152,22 @@ export class ImageImport {
   ): void {
     const { gl } = this.ctx
 
+    if (op.placement) {
+      const matrix = op.placement
+      const corners = [0, op.width].flatMap(x => [0, op.height].map(y => applyMatrix(matrix, x, y)))
+      const xs = corners.map(p => p[0]), ys = corners.map(p => p[1])
+      const bounds = { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) }
+      const source = placedTexture(gl, img)
+      try {
+        layerBuf.clear()
+        for (const { buffer, originX, originY } of layerBuf.resolveForPaint(bounds)) {
+          source.draw(this.ctx.passes(), buffer, originX, originY, matrix)
+        }
+        layerBuf.markContentPainted(bounds)
+        this.ctx.layerPainted(op.layerId)
+      } finally { source.destroy() }
+      return
+    }
     if (op.text) layerBuf.clear()
     const texture = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, texture)

@@ -133,7 +133,7 @@ export class BlitPasses {
    *  #301 the frame's last drawing step is _composePaperToScreen, which writes
    *  the screen through its own program rather than this one. */
   transform(
-    source: AccumulationBuffer, matrixInv: Matrix3,
+    source: Pick<AccumulationBuffer, 'texture' | 'width' | 'height'> & Partial<Pick<AccumulationBuffer, 'setPointSampling'>>, matrixInv: Matrix3,
     dstW: number, dstH: number, targetFbo: WebGLFramebuffer | null,
     blend: 'over' | 'add' | 'atop' = 'over',
   ): void {
@@ -156,14 +156,14 @@ export class BlitPasses {
     // (#507) The shader does its own bilinear from exact texel centres — the
     // sampler must not interpolate underneath it, and must not be left on a
     // mip filter by an earlier composite. See setPointSampling.
-    source.setPointSampling(true)
+    source.setPointSampling?.(true)
     gl.bindTexture(gl.TEXTURE_2D, source.texture)
     gl.uniform1i(tu.u_source, 0)
     gl.uniform2f(tu.u_dstSize, dstW, dstH)
     gl.uniform2f(tu.u_srcSize, source.width, source.height)
     gl.uniformMatrix3fv(tu.u_matrixInv, false, toMat3(matrixInv))
     gl.drawArrays(gl.TRIANGLES, 0, 6)
-    source.setPointSampling(false)
+    source.setPointSampling?.(false)
 
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)

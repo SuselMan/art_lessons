@@ -53,7 +53,7 @@ export interface LayerRowProps {
   maskLinked?: boolean
   canClip: boolean
   canvasTools: boolean
-  onAppearance: (id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => void
+  onAppearance: (id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => void
   onClear?: (id: string) => void
   /** (#574) Opens the filter dialog on this layer. */
   onFilters?: (id: string) => void
@@ -194,7 +194,11 @@ function LayerRowImpl({
   const appearance: MenuAction[] = []
   const blocked = showsLocked || (isOwnerLocked && !isOwner)
   if (item.kind === 'layer' && !item.maskFor && !isBackground) {
-    if (canvasTools && item.textOnly) {
+    if (item.placed) {
+      appearance.push({ label: t('layers.replaceImage'), icon: 'add_photo_alternate', disabled: blocked || offline, onClick: () => onAppearance(item.id, 'replaceImage') })
+      appearance.push({ label: t('layers.resetImage'), icon: 'transform', disabled: blocked, onClick: () => onAppearance(item.id, 'resetImage') })
+      appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked, onClick: () => onAppearance(item.id, 'rasterize') })
+    } else if (canvasTools && item.textOnly) {
       appearance.push({ label: t('room.editText'), icon: 'text_fields', disabled: blocked, onClick: () => onAppearance(item.id, 'text') })
       appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked || !item.text, onClick: () => onAppearance(item.id, 'rasterize') })
     } else if (canvasTools) {
@@ -209,7 +213,7 @@ function LayerRowImpl({
     appearance.push({ label: t('layers.clip'), icon: 'keyboard_arrow_down', checked: !!item.clipped,
       disabled: blocked || (!canClip && !item.clipped), title: t(canClip || item.clipped ? 'layers.clipHint' : 'layers.clipNeedsBase'),
       onClick: () => onAppearance(item.id, 'clip') })
-    if (!item.textOnly) appearance.push({ label: t('layers.alphaLock'), icon: 'gradient', checked: !!item.alphaLocked,
+    if (!item.textOnly && !item.placed) appearance.push({ label: t('layers.alphaLock'), icon: 'gradient', checked: !!item.alphaLocked,
       title: t('layers.alphaHint'), disabled: blocked, onClick: () => onAppearance(item.id, 'alpha') })
   }
   const collapsed = isFolderItem && !!item.collapsed
@@ -292,7 +296,7 @@ function LayerRowImpl({
         ) : (
           <span className={clsx(styles.preview, item.alphaLocked && styles.checker, item.maskFor && styles.mask, maskLinked && styles.linked)}
             style={item.maskFor ? undefined : { backgroundColor, color: ink }}
-            title={item.maskFor ? t(maskLinked ? 'layers.mask' : 'layers.maskDetached') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
+            title={item.placed ? `${t('layers.imageLayer')} · ${item.placed.width}×${item.placed.height}` : item.maskFor ? t(maskLinked ? 'layers.mask' : 'layers.maskDetached') : item.alphaLocked ? t('layers.alphaLock') : t('layers.dragHandle')}>
             <LayerPreview id={item.id} preview={layerPreview} />
           </span>
         )}
@@ -316,6 +320,7 @@ function LayerRowImpl({
             {label}
           </span>
           <span className={styles.details}>
+            {item.kind === 'layer' && item.placed && <span className={styles.blendLabel} title={`${item.placed.width}×${item.placed.height}`}>{t('layers.imageLayer')}</span>}
             {item.opacity !== 1 && <span title={t('layers.opacity')}>{Math.round(item.opacity * 100)}%</span>}
             {item.kind === 'layer' && item.blendMode && item.blendMode !== 'normal' &&
               <span className={styles.blendLabel} title={t(`layers.blend.${item.blendMode}`)}>{t(`layers.blend.${item.blendMode}`)}</span>}
@@ -461,13 +466,13 @@ function LayerRowImpl({
             // (#574) Filters rewrite pixels, so they are off where painting
             // is: a folder has none, and a locked layer refuses them — shown
             // as disabled here rather than silently dropped at dispatch.
-            ...(onFilters && !(item.kind === 'layer' && item.textOnly) ? [{
+            ...(onFilters && !(item.kind === 'layer' && (item.textOnly || item.placed)) ? [{
               label: t('layers.filters'),
               icon: 'tune' as const,
               onClick: () => onFilters(item.id),
               disabled: isFolderItem || showsLocked || (isOwnerLocked && !isOwner),
             }] : []),
-            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem || !!item.textOnly },
+            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem || !!item.textOnly || !!item.placed },
             { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), disabled: offline, danger: true },
           ]}
         />

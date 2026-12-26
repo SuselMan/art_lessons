@@ -1,4 +1,5 @@
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024 // reference photos from a phone camera easily exceed this; no resize/recompress pipeline yet, just a clear rejection instead of silently bloating the Operation Log
+import { MAX_IMAGE_BYTES, validImageDimensions, validImageHeader, validImagePayload } from '@grafetto/shared'
+
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -28,9 +29,12 @@ function loadImageSize(dataUrl: string): Promise<{ width: number; height: number
  *  storage yet, see ImageImportOperation's doc comment in packages/shared). */
 export async function readImageFile(file: File): Promise<{ dataUrl: string; width: number; height: number }> {
   if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error(`Image is too large (max ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB)`)
+    throw RangeError('Image size')
   }
   const dataUrl = await readAsDataUrl(file)
+  if (!validImagePayload(dataUrl)) throw Error('PNG, JPEG, WebP')
   const { width, height } = await loadImageSize(dataUrl)
+  if (!validImageDimensions(width, height)) throw RangeError('Image dimensions')
+  if (!validImageHeader(dataUrl, width, height)) throw Error("PNG, JPEG, WebP")
   return { dataUrl, width, height }
 }

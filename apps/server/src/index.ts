@@ -89,7 +89,7 @@ await registerRateLimit(app)
 app.addHook('preHandler', identityHook)
 
 // Bound inbound Engine.IO packets while allowing large drawing operations.
-const MAX_HTTP_BUFFER_SIZE_BYTES = 20 * 1024 * 1024
+const MAX_HTTP_BUFFER_SIZE_BYTES = 56 * 1024 * 1024
 
 // (#366) WebSocket payload compression. socket.io v4 ships this *off* by
 // default (v2 had it on; it was dropped for being a poor trade on the small,

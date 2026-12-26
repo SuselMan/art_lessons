@@ -20,6 +20,12 @@ const merge = (seq: number): Operation => ({
 })
 
 describe('pixels', () => {
+  it('keeps the full image source even when the visible pixels have a snapshot', () => {
+    expect(isCoveredBySnapshot(new Map([['layer-1', 10]]), {
+      ...base(2), type: 'image_import', layerId: 'layer-1', image: 'data:', width: 1, height: 1,
+      placement: [1,0,0,0,1,0,0,0,1],
+    })).toBe(false)
+  })
   it('a stroke is covered up to its own layer’s coverage, and no further', () => {
     const covered = new Map([['layer-1', 10]])
     expect(isCoveredBySnapshot(covered, stroke(10))).toBe(true)

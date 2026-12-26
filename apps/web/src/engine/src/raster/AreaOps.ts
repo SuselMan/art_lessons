@@ -12,6 +12,7 @@
 import type {
   AreaFillOperation, AreaPasteOperation, FillSourceMode, ImageImportOperation, LayerTransformMatrix, SelectionShape,
 } from '@grafetto/shared'
+import { placedTexture } from './placedTexture'
 import { toHomography } from '@grafetto/shared'
 import { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
@@ -167,6 +168,8 @@ export class AreaOps {
   // selection it was built from — see acquireMask.
   private maskCache: { selection: SelectionShape; mask: MaskTexture } | null = null
 
+  private placedPreview?: ReturnType<typeof placedTexture>
+
   constructor(ctx: AreaOpsContext) {
     this.ctx = ctx
     this.gl = ctx.gl
@@ -176,6 +179,7 @@ export class AreaOps {
 
   /** Context loss: every GL object held here is already dead. */
   forget(): void {
+    this.placedPreview = undefined
     this.scratchPool.forget() // (#155) pooled GL objects are dead too, not worth destroy()ing
     // (#446) The mask texture died with the context. Dropping the cache entry
     // rather than deleting the texture is the point: deleting a name from a
@@ -186,6 +190,7 @@ export class AreaOps {
   }
 
   destroy(): void {
+    this.placedPreview?.destroy()
     this.scratchPool.destroy()
     this.releaseMask()
   }
@@ -368,6 +373,8 @@ export class AreaOps {
    *  rebuilt the actual buffers) or on cancel (e.g. Escape, switching tools
    *  mid-drag without releasing). */
   clearLayerTransformPreview(): void {
+    this.placedPreview?.destroy()
+    this.placedPreview = undefined
     this.ctx.previews.clear()
     this.ctx.display()
   }
@@ -836,7 +843,7 @@ export class AreaOps {
   previewAreaPaste(
     layerId: string, image: string,
     rect: { x: number; y: number; width: number; height: number },
-    wireMatrix: LayerTransformMatrix, alphaLocked = false,
+    wireMatrix: LayerTransformMatrix, alphaLocked = false, replace = false,
   ): void {
     const layerBuf = this.ctx.layer(layerId)
     const img = this.ctx.image(image)
@@ -883,9 +890,18 @@ export class AreaOps {
       const scratch = old ? old.buffer : new AccumulationBuffer(this.gl, tw, th)
       if (old) reused.add(key)
       const existing = tileBufferAt(layerBuf, tileRect)
-      if (existing) existing.copyTo(scratch)
-      else scratch.clear()
-      this.drawImageThroughMatrix(scratch, tileRect.minX, tileRect.minY, img, rect, matrix, alphaLocked)
+      if (replace) {
+        if (this.placedPreview?.image !== img) {
+          this.placedPreview?.destroy()
+          this.placedPreview = placedTexture(this.gl, img)
+        }
+        scratch.clear()
+        this.placedPreview.draw(this.ctx.passes(), scratch, tileRect.minX, tileRect.minY, matrix)
+      } else {
+        if (existing) existing.copyTo(scratch)
+        else scratch.clear()
+        this.drawImageThroughMatrix(scratch, tileRect.minX, tileRect.minY, img, rect, matrix, alphaLocked)
+      }
       tiles.push(old ?? { originX: tileRect.minX, originY: tileRect.minY, buffer: scratch })
     }
     for (const [key, t] of oldByOrigin) {
@@ -893,7 +909,8 @@ export class AreaOps {
     }
 
     this.ctx.previews.tiles.set(layerId, tiles)
-    this.ctx.previews.areaLayers.add(layerId)
+    if (replace) this.ctx.previews.areaLayers.delete(layerId)
+    else this.ctx.previews.areaLayers.add(layerId)
     this.ctx.display()
   }
 

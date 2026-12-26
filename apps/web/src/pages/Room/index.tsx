@@ -1,3 +1,5 @@
+import { isDrawingTool } from '../../stores/slices/toolSlice'
+import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import { RoomEntry } from './RoomEntry'
 import { useLocalConnection, useLocalSnapshot, useStorageRecovery } from './useLocalBoard'
 import type { LocalBoard } from './net/localBoard'
@@ -1301,7 +1303,10 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // `paintTargetId` itself rather than folded into it, because the two answer
   // different questions and one caller wants each: copying a region reads the
   // layer and is fine on a locked one, everything else here writes to it.
-  const paintTargetLocked = !!paintTargetId && isLayerLocked(layerState, paintTargetId, isOwner)
+  const { confirm: confirmRasterize } = useConfirmDialog()
+  const paintItem = paintTargetId && layerState.items[paintTargetId]
+  const imageTarget = paintItem && paintItem.kind === 'layer' && paintItem.placed ? paintItem : null
+  const paintTargetLocked = !!paintTargetId && (!!imageTarget || isLayerLocked(layerState, paintTargetId, isOwner))
   const paintTargetLockedRef = useRef(paintTargetLocked)
   paintTargetLockedRef.current = paintTargetLocked
 
@@ -1684,10 +1689,20 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
               // .viewport's own drag handlers, so the view moves and nothing
               // paints — no second "is the hand on?" check inside the engine's
               // pointer path, which is where the two would drift apart.
-              onPointerDownCapture={brushPreparing ? blockStrokeStart : undefined}
+              onPointerDownCapture={brushPreparing ? blockStrokeStart : imageTarget && !handActive &&
+                (isDrawingTool(tool) || tool === 'fill' || tool === 'shape') && !isLayerLocked(layerState, imageTarget.id, isOwner)
+                ? event => {
+                  if (event.button !== 0 || event.pointerType === 'touch') return
+                  blockStrokeStart(event)
+                  void confirmRasterize({ message: t('layers.rasterizeImage'), confirmLabel: t('room.rasterize') }).then(ok => {
+                    const current = useRoomStore.getState().layerState.items[imageTarget.id]
+                    if (ok && current?.kind === 'layer' && current.placed?.sourceId === imageTarget.placed?.sourceId)
+                      dispatchOp({ type: 'layer_style', layerId: imageTarget.id, rasterize: true })
+                  })
+                } : undefined}
               style={{
                 width: '100%', height: '100%',
-                pointerEvents: (roomContentReady && !editingBlocked && !layerDialog && !handActive && !shapeActive) ? undefined : 'none',
+                pointerEvents: (roomContentReady && !editingBlocked && !layerDialog && !handActive && (!shapeActive || imageTarget)) ? undefined : 'none',
               }}
             />
             {/* (#470) The transform moved here, off the canvas.

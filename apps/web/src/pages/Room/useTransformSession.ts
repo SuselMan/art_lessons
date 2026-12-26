@@ -9,6 +9,7 @@ import { selectionBoundsRect, transformSelection } from './gestures/selectionGes
 import {
   IDENTITY_MATRIX, isIdentityMatrix, type TransformBounds, type TransformMatrix,
 } from '../../lib/transform/transformMath'
+import { imageBounds } from '../../lib/layers/placedImage'
 import { useCommittableSession } from './shapes/useCommittableSession'
 
 /** (#493) The gizmo's open session. Authoritative — the store's matrix copy
@@ -113,11 +114,15 @@ export function useTransformSession({
   //
   // No layer comparison: the selection marks a region of the canvas, so it
   // applies to whichever layer is active now (see selectionSlice).
-  const areaSelection = transformTargetIds.length === 1 ? selection : null
+  const target = useRoomStore(s => s.layerState.items[transformTargetIds[0]])
+  const areaSelection = transformTargetIds.length === 1 && !(target?.kind === 'layer' && target.placed) ? selection : null
   const areaSelectionRef = useRef(areaSelection)
   areaSelectionRef.current = areaSelection
 
+  const placement = target?.kind === 'layer' ? target.placed : undefined
   const transformTargetKey = transformTargetIds.join(',')
+  const primaryId = transformTargetIds[0]
+  const placementKey = placement && JSON.stringify([placement.sourceId, placement.matrix])
   const transformTargetIdsRef = useRef(transformTargetIds)
   transformTargetIdsRef.current = transformTargetIds
 
@@ -151,6 +156,12 @@ export function useTransformSession({
     }
     let bounds: TransformBounds | null = null
     for (const layerId of transformTargetIds) {
+      const item = useRoomStore.getState().layerState.items[layerId]
+      if (item?.kind === 'layer' && item.placed) {
+        const rect = imageBounds(item.placed)
+        bounds = bounds ? unionTransformBounds(bounds, rect) : rect
+        continue
+      }
       engine.tightenContentBounds(layerId)
       const b = engine.getContentBounds(layerId)
       bounds = b ? (bounds ? unionTransformBounds(bounds, b) : b) : bounds
@@ -364,8 +375,16 @@ export function useTransformSession({
   useEffect(() => {
     if (!transformActive) return
     startTransformSession()
+    const engine = engineRef.current
     return () => {
-      commitTransformSessionRef.current(false)
+      // Reset and Replace supersede any unfinished drag of the previous image.
+      const current = useRoomStore.getState().layerState.items[primaryId]
+      const image = current?.kind === 'layer' && current.placed
+      if (placementKey && (!image || JSON.stringify([image.sourceId, image.matrix]) !== placementKey)) {
+        transformSessionRef.current = null
+        engine?.clearLayerTransformPreview()
+        setTransformSessionMatrix(null)
+      } else commitTransformSessionRef.current(false)
       setTransformBounds(null)
       setTransformCenterOverride(null)
     }
@@ -376,6 +395,7 @@ export function useTransformSession({
     // region, the same way changing the target layer does.
   }, [
     transformActive, transformTargetKey, areaSelection, startTransformSession,
+    placementKey, primaryId, engineRef, transformSessionRef, setTransformSessionMatrix,
     setTransformBounds, setTransformCenterOverride,
   ])
 

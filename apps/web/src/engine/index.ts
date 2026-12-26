@@ -68,7 +68,7 @@ import { RibbonPasses } from './src/raster/RibbonPasses'
 import { RibbonStrokePainter, stampReplayBatchSize, type RibbonLiveComposite, type RibbonStrokePainterContext } from './src/dabs/RibbonStrokePainter'
 import { rectOnTile, ribbonWaterDelivery } from './src/dabs/ribbonStrokeMath'
 import { nanoid } from 'nanoid'
-import type { StampedWatercolorVersion, PaperType, Dab, ToolType, Operation, StrokeOperation, ImageImportOperation, LayerTransformMatrix, SelectionShape, ShapeGeometry, ShapeFrame, ShapeStroke, ShapeFill, LayerFilter } from '@grafetto/shared'
+import type { PlacedImage, LayerTransformOperation, StampedWatercolorVersion, PaperType, Dab, ToolType, Operation, StrokeOperation, ImageImportOperation, LayerTransformMatrix, SelectionShape, ShapeGeometry, ShapeFrame, ShapeStroke, ShapeFill, LayerFilter } from '@grafetto/shared'
 import { DISPLAY_VERT, PAPER_COMPOSE_FRAG, WASH_REVEAL_FRAG, SCREEN_BLIT_FRAG } from './src/raster/shaders'
 import { washRevealHold, washRevealStep, washRevealRemaining } from './src/raster/washReveal'
 import { ShaderProgramError, createProgram, getUniforms, createQuadBuffer, createFullscreenQuad } from './src/raster/utils'
@@ -1008,7 +1008,7 @@ export interface PencilEngineAPI {
   // a Distort — exactly as it would arrive on a layer_transform op, so a
   // caller never has to decide which form to hand over. Widened once inside;
   // everything past that point is 3x3.
-  previewLayerTransform(transforms: Array<{ layerId: string; matrix: LayerTransformMatrix }>): void
+  previewLayerTransform(transforms: LayerTransformOperation['transforms']): void
   clearLayerTransformPreview(): void
   // (#446) The selection-scoped twin of previewLayerTransform: previews an
   // `area_transform` — the masked region lifted out of the layer, leaving a
@@ -4242,7 +4242,7 @@ export class PencilEngine implements PencilEngineAPI {
           // make a later undo unable to take it back off the layers it
           // genuinely still applies to.
           if (this._snapshots.isCovered(t.layerId, op.seq)) { appliedAny = true; continue }
-          this._area.bakeLayerTransform(buf, t.matrix)
+          this._transformLayer(buf, t)
           this._snapshots.markDirty(t.layerId)
           this._maybeCheckpoint(t.layerId)
           // #122: layer_transform is pixel-only — it never changes
@@ -5126,8 +5126,27 @@ export class PencilEngine implements PencilEngineAPI {
 
 
   /** Live gizmo-drag preview (#120) — see AreaOps.previewLayerTransform. */
-  previewLayerTransform(transforms: Array<{ layerId: string; matrix: LayerTransformMatrix }>): void {
-    this._area.previewLayerTransform(transforms)
+  private _placedSource(placed: PlacedImage) {
+    const source = this._log.entries.find(e => e.op.id === placed.sourceId)?.op
+    return source?.type === 'image_import' && source.placement ? source : undefined
+  }
+
+  private _transformLayer(buf: ILayerBuffer, entry: LayerTransformOperation['transforms'][number]) {
+    const source = entry.placed && this._placedSource(entry.placed)
+    if (source && entry.placed) {
+      // A late peer decode is repaired by _settleLateImage when the import lands.
+      this._images.paintDecoded(buf, { ...source, layerId: entry.layerId, placement: entry.placed.matrix })
+    } else this._area.bakeLayerTransform(buf, entry.matrix)
+  }
+
+  previewLayerTransform(transforms: LayerTransformOperation['transforms']): void {
+    const ordinary = transforms.filter(entry => !entry.placed)
+    if (ordinary.length) this._area.previewLayerTransform(ordinary)
+    for (const { layerId, placed } of transforms) {
+      const source = placed && this._placedSource(placed)
+      if (source && placed) this._area.previewAreaPaste(layerId, source.image,
+        { x: 0, y: 0, width: placed.width, height: placed.height }, placed.matrix, false, true)
+    }
   }
 
   /** Ends a gizmo-drag preview — see AreaOps.clearLayerTransformPreview. */
@@ -6706,7 +6725,7 @@ export class PencilEngine implements PencilEngineAPI {
         // `transforms` entries actually applies to the buffer being
         // rebuilt right now.
         const entry = op.transforms.find(t => t.layerId === layerId)
-        if (entry) this._area.bakeLayerTransform(buf, entry.matrix)
+        if (entry) this._transformLayer(buf, entry)
         break
       }
       // (#446) `buf` is this operation's own layer by construction here (the

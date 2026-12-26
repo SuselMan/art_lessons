@@ -34,6 +34,7 @@ export type LayerAddOperation = OperationBase & {
  *  size, needed to fit-center it within the canvas without redecoding. */
 export type ImageImportOperation = OperationBase & {
   type: 'image_import'
+  placement?: HomographyMatrixTuple
   text?: import('./layers.js').LayerText
   alphaLocked?: boolean
   layerId: string
@@ -316,5 +317,7 @@ export type LayerTransformOperation = OperationBase & {
   transforms: Array<{
     layerId: string
     matrix: LayerTransformMatrix
+    placed?: import('./placedImage.js').PlacedImage
+    resetPlacement?: boolean
   }>
 }

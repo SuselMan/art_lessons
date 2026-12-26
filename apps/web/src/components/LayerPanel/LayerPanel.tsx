@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { TooltipButton } from '../Tooltip'
 import type { Dispatch, SetStateAction } from 'react'
 import clsx from 'clsx'
+import { useRoomStore } from '../../stores/roomStore'
+import { fitImage } from '../../lib/layers/placedImage'
 import { newLayerId } from './newLayerId'
 import {
   DndContext,
@@ -504,7 +506,9 @@ export const LayerPanel = memo(function LayerPanel({
     return ids
   }, [items, layerState.rootOrder])
 
-  const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize') => {
+  const importInputRef = useRef<HTMLInputElement>(null)
+  const replaceId = useRef<string | null>(null)
+  const handleAppearance = useCallback((id: string, action: 'text' | 'liquify' | 'mask' | 'clip' | 'alpha' | 'rasterize' | 'replaceImage' | 'resetImage') => {
     const row = layerState.items[id]
     if (!row || id === BACKGROUND_LAYER_ID || isLayerLocked(layerState, id, isOwner)) return
     if (row.kind === 'layer' && row.maskFor) return
@@ -520,6 +524,17 @@ export const LayerPanel = memo(function LayerPanel({
       case 'alpha':
         if (!row.textOnly) onOp({ type: 'layer_style', layerId: id, alphaLocked: !row.alphaLocked })
         return
+      case 'replaceImage':
+        replaceId.current = id
+        importInputRef.current?.click()
+        return
+      case 'resetImage': {
+        const { room } = useRoomStore.getState()
+        if (!row.placed || !room) return
+        const matrix = fitImage(row.placed.width, row.placed.height, layerState.sheet?.w ?? room.width, layerState.sheet?.h ?? room.height)
+        onOp({ type: 'layer_transform', transforms: [{ layerId: id, matrix, resetPlacement: true }] })
+        return
+      }
       case 'rasterize':
         onOp({ type: 'layer_style', layerId: id, rasterize: true,
           name: row.name === t('room.textLayer') ? row.text?.value.trim().split('\n')[0] : undefined })
@@ -567,14 +582,11 @@ export const LayerPanel = memo(function LayerPanel({
     }
   }, [captureReview, selectedIds, items, rootOrder, layerState, placeAbove, onOp, onChange, t])
 
-  // Reference image import (#88) — always its own new layer (never onto an
-  // existing one), so image_import can assume a blank target with nothing
-  // else racing to paint it. layer_add's name reuses the filename since
-  // "Reference" for every import would be indistinguishable in the list.
-  const importInputRef = useRef<HTMLInputElement>(null)
+  // Only an explicit Replace action can target an existing image layer.
   const [importError, setImportError] = useState<string | null>(null)
 
   const handleImportImageClick = useCallback(() => {
+    replaceId.current = null
     importInputRef.current?.click()
   }, [])
 
@@ -585,23 +597,30 @@ export const LayerPanel = memo(function LayerPanel({
 
     setImportError(null)
     try {
+      const replace = replaceId.current
+      replaceId.current = null
       const { dataUrl, width, height } = await readImageFile(file)
       // (#608) Decoded before the op, not after: the transform session opened
       // below frames the layer's painted content, and an import the engine
       // still has to decode is not in the layer yet — the frame would fall
       // back to the whole sheet.
       await preloadImage?.(dataUrl)
-      const newId = newLayerId()
-      addLayerAbove(newId, file.name.replace(/\.[^./]+$/, '') || t('layers.referenceName'))
-      onOp({ type: 'image_import', layerId: newId, image: dataUrl, width, height })
+      const { room, layerState: state } = useRoomStore.getState()
+      if (!room) return
+      const row = replace && state.items[replace]
+      if (replace && (!row || row.kind !== 'layer' || !row.placed || isLayerLocked(state, replace, isOwner))) return
+      const newId = replace ?? newLayerId()
+      if (!replace) addLayerAbove(newId, file.name.replace(/\.[^./]+$/, '') || t('layers.referenceName'))
+      const placement = fitImage(width, height, state.sheet?.w ?? room.width, state.sheet?.h ?? room.height)
+      onOp({ type: 'image_import', placement, layerId: newId, image: dataUrl, width, height })
       // (#608) People did not find the transform tool on their own, and moving
       // and sizing a reference is nearly always the next thing done with it —
       // the same reasoning that already opens the gizmo on a paste. Only when
       // the pixels really landed: a refused op (room not ready, editing
       // closed) leaves an empty layer, and a gizmo on it would frame nothing.
-      if (hasLayerContent(newId)) onImageImported?.()
+      if (!replace && hasLayerContent(newId)) onImageImported?.()
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : t('layers.importFailed'))
+      setImportError(err instanceof RangeError ? t('layers.imageTooLarge') : err instanceof Error ? err.message : t('layers.importFailed'))
     } finally {
       // Reset only once the read has actually finished (success or failure)
       // rather than immediately on change — resetting the input's value
@@ -609,7 +628,7 @@ export const LayerPanel = memo(function LayerPanel({
       // there's no upside to doing it before the read is done, either.
       input.value = ''
     }
-  }, [addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
+  }, [isOwner, addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
 
   const handleDelete = useCallback(async (ids?: string[]) => {
     const targets = (ids ?? (selectedIds.length > 0 ? selectedIds : [activeId]))
@@ -1109,7 +1128,7 @@ export const LayerPanel = memo(function LayerPanel({
             <input
               ref={importInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               className={styles.hiddenFileInput}
               onChange={handleImportImageChange}
             />

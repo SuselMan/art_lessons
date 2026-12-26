@@ -140,9 +140,11 @@ const LOCK_EXEMPT_OP_TYPES: ReadonlySet<Operation['type']> = new Set<Operation['
  *  drawn before the lock is part of the picture, and re-deciding it against
  *  today's flags would quietly delete work every time the room reloaded. */
 export function isLockedAgainst(state: LayerState, op: OperationDraft, isOwner = false): boolean {
-  if (LOCK_EXEMPT_OP_TYPES.has(op.type)) return false
   return paintedLayerIds(op).some(id => {
     const layer = state.items[id]
+    if (layer?.kind === 'layer' && layer.placed && op.type !== 'layer_transform' &&
+        !(op.type === 'image_import' && op.placement)) return true
+    if (LOCK_EXEMPT_OP_TYPES.has(op.type)) return false
     return isLayerLocked(state, id, isOwner) || (layer?.kind === 'layer' && !!layer.textOnly &&
       !(op.type === 'image_import' && op.text) && !(op.type === 'layer_transform' && op.sheet))
   })
@@ -441,7 +443,10 @@ export function computeCompositeOrder(state: LayerState): OrderedLayer[] {
 export function eraseThroughTargets(state: LayerState, isOwner = false): string[] {
   return computeCompositeOrder(state)
     .map(entry => entry.id)
-    .filter(id => !isLayerLocked(state, id, isOwner))
+    .filter(id => {
+      const item = state.items[id]
+      return !(item?.kind === 'layer' && item.placed) && !isLayerLocked(state, id, isOwner)
+    })
 }
 
 /** Bottom→top order of the given layers for merging. Hidden layers are
@@ -656,8 +661,9 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       if (!item || isFolder(item) || item.id === BACKGROUND_LAYER_ID) return state
       // The author raster already lives in the layer. History restores the editable metadata.
       if ('rasterize' in op) {
-        if (op.rasterize !== true || !item.textOnly || !item.text) return state
+        if (op.rasterize !== true || (!item.placed && (!item.textOnly || !item.text))) return state
         const raster = { ...item, name: typeof op.name === 'string' && op.name.trim().slice(0, 100) || item.name }
+        delete raster.placed
         delete raster.textOnly
         delete raster.text
         return { ...state, items: { ...state.items, [item.id]: raster } }
@@ -695,7 +701,9 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       // not a safeguard. Owner-lock likewise: `ownerLocked` is the room owner
       // reserving a specific layer, and the reservation does not extend to
       // whatever anyone copies out of it.
+      const source = state.items[op.sourceId]
       const copy: RasterLayer = {
+        ...(source?.kind === 'layer' && source.placed && { placed: source.placed }),
         kind: 'layer', id: op.layerId, name: op.name,
         ...(op.sourceBlendMode && { blendMode: op.sourceBlendMode }),
         ...(op.sourceAlphaLocked && { alphaLocked: true }),
@@ -706,18 +714,24 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
         op.layerId, op.parentId, op.index)
     }
     case 'layer_transform': {
-      if (!op.sheet || ![op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)) return state
+      if (!op.sheet && !op.transforms.some(t => t.placed)) return state
+      if (op.sheet && ![op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)) return state
       const items = { ...state.items }
-      for (const { layerId, matrix } of op.transforms) {
+      for (const { layerId, matrix, placed } of op.transforms) {
         const item = items[layerId]
-        if (item?.kind === 'layer' && item.text) items[layerId] = { ...item, text: {
+        if (item?.kind === 'layer' && placed && item.placed?.sourceId === placed.sourceId) items[layerId] = { ...item, placed }
+        if (op.sheet && item?.kind === 'layer' && item.text) items[layerId] = { ...item, text: {
           ...item.text, x: item.text.x + matrix[4], y: item.text.y + matrix[5],
         } }
       }
-      return { ...state, items, sheet: { w: op.sheet.w, h: op.sheet.h } }
+      return { ...state, items, sheet: op.sheet ?? state.sheet }
     }
     case 'image_import': {
       const item = state.items[op.layerId]
+      if (op.placement && item?.kind === 'layer' && !item.textOnly && !item.maskFor) {
+        const placed = { sourceId: op.id, width: op.width, height: op.height, matrix: op.placement }
+        return { ...state, items: { ...state.items, [item.id]: { ...item, placed } } }
+      }
       if (!op.text || item?.kind !== 'layer' || !item.textOnly) return state
       return { ...state, items: { ...state.items, [item.id]: { ...item, text: op.text } } }
     }

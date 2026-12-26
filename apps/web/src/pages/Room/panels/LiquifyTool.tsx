@@ -17,7 +17,7 @@ export function LiquifyTool({ engine, dispatch, close, owner, editor, vp, hand }
   const solo = useRoomStore(s => s.soloIds)
   const [id] = useState(state.activeId)
   const layer = state.items[id]
-  const locked = !layer || layer.kind !== 'layer' || layer.textOnly || id === BACKGROUND_LAYER_ID ||
+  const locked = !layer || layer.kind !== 'layer' || layer.textOnly || !!layer.placed || id === BACKGROUND_LAYER_ID ||
     isLayerLocked(state, id, owner) || !isVisibleUnderSolo(state, id, solo)
   const [radius, setRadius] = useState(160)
   const [strength, setStrength] = useState(60)

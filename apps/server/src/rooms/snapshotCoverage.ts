@@ -194,6 +194,8 @@ export function isCoveredBySnapshot(
     seq <= (coveredSeqByLayer.get(layerId) ?? 0)
     || (structureCovered && layerStateIds !== null && !layerStateIds.has(layerId))
 
+  // Visible tiles do not contain the source outside the sheet.
+  if (op.type === 'image_import' && op.placement) return false
   if (isCoverableOp(op)) return pixelsCovered(op.layerId)
   if (op.type === 'layer_merge') return structureCovered && pixelsCovered(op.layerId)
   // (#449) Judged on the *copy*, never on the source: the source is unchanged
@@ -244,5 +246,6 @@ export function residentOperationWhere(
 ): Prisma.OperationWhereInput {
   const covered = [...coveredSeqByLayer].map(([layerId, seq]) => ({ layerId, seq: { lte: seq } }))
   if (covered.length === 0) return { roomId }
-  return { roomId, NOT: { type: { in: COVERABLE_OP_TYPES }, OR: covered } }
+  return { roomId, NOT: { type: { in: COVERABLE_OP_TYPES }, OR: covered,
+    AND: [{ OR: [{ tool: null }, { tool: { not: 'placed_image' } }] }] } }
 }

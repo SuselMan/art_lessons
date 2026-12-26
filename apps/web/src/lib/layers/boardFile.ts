@@ -1,4 +1,4 @@
-import { validLayerText, type LayerText, BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, LAYER_BLEND_MODES, PAPER_TYPES,
+import { validImageHeader, validPlacement, type HomographyMatrixTuple, validLayerText, type LayerText, BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, LAYER_BLEND_MODES, PAPER_TYPES,
   type LayerState, type LayerBlendMode, type OperationDraft, type PaperType } from '@grafetto/shared'
 import { maskTargets } from './layers'
 import { nanoid } from 'nanoid'
@@ -6,6 +6,7 @@ import type { PencilEngineAPI } from '../../engine'
 import type { RoomInfo } from '../../stores/slices/roomSlice'
 
 interface Plane {
+  placed?: { width: number; height: number; matrix: HomographyMatrixTuple }
   text?: LayerText
   ref?: number
   maskFor?: number
@@ -48,6 +49,12 @@ export function boardFile(engine: PencilEngineAPI, state: LayerState, room: Room
       const item = state.items[id]
       const common = { ref: refs.indexOf(id), name: item.name, visible: item.visible, opacity: item.opacity }
       if (item.kind === 'folder') return { ...common, children: stack(item.children) }
+      if (item.placed) {
+        const { sourceId, width, height, matrix } = item.placed
+        const source = engine.getOperations().find(op => op.id === sourceId)
+        if (source?.type !== 'image_import' || !source.placement) throw Error('Missing image source')
+        return { ...common, placed: { width, height, matrix }, image: source.image, blendMode: item.blendMode, clipped: item.clipped }
+      }
       ctx.putImageData(planes.get(id)!, 0, 0)
       const image = canvas.toDataURL()
       if (image.length > 19 * 1024 * 1024 || image === 'data:,') throw Error('Layer too large')
@@ -102,20 +109,32 @@ export async function decodeBoard(doc: BoardFile) {
         await stack(item.children, depth + 1, layerId)
       } else {
         const image = item.image
-        if (++rasters * width * height > 64 * 1024 * 1024 || typeof image !== 'string' ||
-            image.length > 19 * 1024 * 1024 || !image.startsWith('data:image/png;base64,iVBORw0KGgo')) throw Error('Invalid image')
-        const header = atob(image.slice(22, 54))
-        const size = new DataView(Uint8Array.from(header, c => c.charCodeAt(0)).buffer)
-        if (size.getUint32(16) !== width || size.getUint32(20) !== height) throw Error('Invalid image size')
-        const decoded = new Image()
-        decoded.src = image
-        await decoded.decode()
-        if (decoded.naturalWidth !== width || decoded.naturalHeight !== height) throw Error('Image size mismatch')
-        const maskFor = item.detachedMask ? layerId : item.maskFor === undefined ? undefined : resolve(item.maskFor)
-        if (item.maskFor !== undefined) targets.add(item.maskFor)
-        if (item.text !== undefined && !validLayerText(item.text)) throw Error('Invalid text')
-        ops.push({ type: 'layer_add', ...(item.text && { textOnly: true }), maskFor, layerId, parentId, name: item.name },
-          { type: 'image_import', ...(item.text && { text: item.text }), layerId, image, width, height, x: doc.infinite ? x : 0, y: doc.infinite ? y : 0 })
+        if (++rasters * width * height > 64 * 1024 * 1024 || typeof image !== 'string') throw Error('Invalid image')
+        if (item.placed) {
+          const { width: w, height: h, matrix } = item.placed
+          if (item.text || item.maskFor !== undefined || item.detachedMask || item.alphaLocked ||
+              !validPlacement(matrix, w, h) || !validImageHeader(image, w, h)) throw Error('Invalid placed image')
+          const decoded = new Image()
+          decoded.src = image
+          await decoded.decode()
+          if (decoded.naturalWidth !== w || decoded.naturalHeight !== h) throw Error('Image size mismatch')
+          ops.push({ type: 'layer_add', layerId, parentId, name: item.name },
+            { type: 'image_import', layerId, image, width: w, height: h, placement: matrix })
+        } else {
+          if (image.length > 19 * 1024 * 1024 || !image.startsWith('data:image/png;base64,iVBORw0KGgo')) throw Error('Invalid image')
+          const header = atob(image.slice(22, 54))
+          const size = new DataView(Uint8Array.from(header, c => c.charCodeAt(0)).buffer)
+          if (size.getUint32(16) !== width || size.getUint32(20) !== height) throw Error('Invalid image size')
+          const decoded = new Image()
+          decoded.src = image
+          await decoded.decode()
+          if (decoded.naturalWidth !== width || decoded.naturalHeight !== height) throw Error('Image size mismatch')
+          const maskFor = item.detachedMask ? layerId : item.maskFor === undefined ? undefined : resolve(item.maskFor)
+          if (item.maskFor !== undefined) targets.add(item.maskFor)
+          if (item.text !== undefined && !validLayerText(item.text)) throw Error('Invalid text')
+          ops.push({ type: 'layer_add', ...(item.text && { textOnly: true }), maskFor, layerId, parentId, name: item.name },
+            { type: 'image_import', ...(item.text && { text: item.text }), layerId, image, width, height, x: doc.infinite ? x : 0, y: doc.infinite ? y : 0 })
+        }
         if (item.blendMode) ops.push({ type: 'layer_style', layerId, blendMode: item.blendMode })
         if (item.alphaLocked) ops.push({ type: 'layer_style', layerId, alphaLocked: true })
         if (item.clipped) ops.push({ type: 'layer_style', layerId, clipped: true })

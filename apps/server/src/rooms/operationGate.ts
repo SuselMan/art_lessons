@@ -1,5 +1,5 @@
 import { annotationRejection } from './annotationPolicy.js'
-import { validLayerText, GLAZE_ID, glazeMix, needsReview } from '@grafetto/shared'
+import { validImageHeader, validPlacement, validLayerText, GLAZE_ID, glazeMix, needsReview } from '@grafetto/shared'
 import type { StructuralBoard } from './structuralLog.js'
 import { moveRejection, validMove } from './movePolicy.js'
 import{hasValidRecordedPenOperation}from '@grafetto/shared'
@@ -83,6 +83,11 @@ export function operationRejectReason(
   const participant = lesson.participants.get(userId)
   const isOwner = participant?.role === 'owner'
 
+  if (op.type === 'image_import' && op.placement !== undefined &&
+      (op.text || !validImageHeader(op.image, op.width, op.height) || !validPlacement(op.placement, op.width, op.height))) return 'invalid_operation'
+  if (op.type === 'layer_transform' && (!Array.isArray(op.transforms) || op.transforms.some(t =>
+    !t || (t.placed !== undefined && (!t.placed || typeof t.placed.sourceId !== 'string' ||
+      !validPlacement(t.placed.matrix, t.placed.width, t.placed.height)))))) return 'invalid_operation'
   if (op.type === 'image_import' && op.text !== undefined &&
       (!validLayerText(op.text) || !record.structuralLog.some(({ op: add, state }) =>
         state === 'done' && add.type === 'layer_add' && add.layerId === op.layerId && add.textOnly === true))) return 'invalid_operation'

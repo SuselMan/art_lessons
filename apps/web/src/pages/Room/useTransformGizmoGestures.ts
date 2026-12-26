@@ -2,6 +2,8 @@ import { useCallback, type RefObject } from 'react'
 import { clamp } from 'lodash-es'
 
 import type { PencilEngineAPI } from '../../engine'
+import { validPlacement } from '@grafetto/shared'
+import { placeTransform } from '../../lib/layers/placedImage'
 import { useRoomStore } from '../../stores/roomStore'
 import { clientToRoomPoint } from './viewport/cameraMath'
 import {
@@ -312,7 +314,9 @@ export function useTransformGizmoGestures({
         engine?.previewAreaTransform(session.targetIds[0], session.selection, matrix)
         return
       }
-      engine?.previewLayerTransform(session.targetIds.map(layerId => ({ layerId, matrix })))
+      const state = useRoomStore.getState().layerState
+      const entries = session.targetIds.map(layerId => placeTransform(state, { layerId, matrix }))
+      if (entries.every(({ placed: p }) => !p || validPlacement(p.matrix, p.width, p.height))) engine?.previewLayerTransform(entries)
     }
     const flushPreview = () => {
       rafId = null

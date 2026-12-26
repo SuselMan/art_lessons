@@ -1,7 +1,8 @@
 import { useCallback, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
 
-import { SNAPSHOT_SEQ_INTERVAL, type Operation, type OperationDraft, type RejectReason } from '@grafetto/shared'
+import { placeTransform } from '../../lib/layers/placedImage'
+import { validPlacement, SNAPSHOT_SEQ_INTERVAL, type Operation, type OperationDraft, type RejectReason } from '@grafetto/shared'
 
 import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import type { PencilEngineAPI } from '../../engine'
@@ -119,6 +120,15 @@ export function useOperationDispatch({
     // the log says, or a layer locked today would lose every stroke drawn on
     // it yesterday, once, permanently, on every client at the same moment.
     if (isLockedAgainst(useRoomStore.getState().layerState, draft, isOwnerRef.current)) return null
+    if (draft.type === 'layer_transform') {
+      const state = useRoomStore.getState().layerState
+      const transforms = draft.transforms.map(entry => placeTransform(state, entry))
+      if (transforms.some(({ placed: p }) => p && !validPlacement(p.matrix, p.width, p.height))) {
+        notifyWarning(t('layers.transformTooLarge'))
+        return null
+      }
+      draft = { ...draft, transforms }
+    }
     const op = { ...draft, id: nanoid(10), userId: useRoomStore.getState().userId, timestamp: Date.now() }
 
     if (earlyAnnotation) {

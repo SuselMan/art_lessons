@@ -45,6 +45,7 @@ export function validLayerText(text: LayerText): boolean {
 }
 
 export interface RasterLayer {
+  placed?: import('./placedImage.js').PlacedImage
   textOnly?: boolean
   text?: LayerText
   blendMode?: LayerBlendMode

@@ -55,7 +55,7 @@ export function persistOperation(roomId: string, op: Operation): void {
   enqueueWrite(roomId, () => prisma.operation.create({
     data: {
       id: op.id, seq: op.seq ?? 0, type: op.type, roomId, userId: op.userId,
-      layerId, tool: op.type === 'stroke' ? op.tool : null,
+      layerId, tool: op.type === 'stroke' ? op.tool : op.type === 'image_import' && op.placement ? 'placed_image' : null,
       data: op,
     },
   }))
