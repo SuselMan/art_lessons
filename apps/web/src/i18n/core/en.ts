@@ -738,7 +738,7 @@ export const en = {
   'room.fontSize': 'Size (px)',
   'room.recentColors': 'Recent colors',
   'room.textColor': 'Color',
-  'room.textChanged': 'This layer changed or is locked. Reopen the dialog.',
+  'room.textChanged': 'This layer changed or is locked. Cancel the edit and select the text again.',
   'room.sheetHint': 'Negative offsets extend the sheet. Use dimensions from 100 to 4096 pixels.',
   'room.saveProject': 'Save all boards · .grafetto',
   'room.saveBoard': 'Save board · .grafetto',

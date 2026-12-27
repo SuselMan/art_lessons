@@ -665,7 +665,7 @@ export const ru: Dictionary = {
   'room.fontSize': 'Размер (пкс)',
   'room.recentColors': 'Недавние цвета',
   'room.textColor': 'Цвет',
-  'room.textChanged': 'Слой изменился или заблокирован. Откройте окно заново.',
+  'room.textChanged': 'Слой изменился или заблокирован. Отмените правку и выберите текст заново.',
   'room.sheetHint': 'Отрицательные отступы расширяют лист. Размеры в пикселях от 100 до 4096.',
   'room.saveProject': 'Сохранить все доски · .grafetto',
   'room.saveBoard': 'Сохранить доску · .grafetto',

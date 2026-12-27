@@ -28,6 +28,7 @@ export interface ToolRailProps {
   compact: boolean
   /** Whether the room's toolset offers a tool (#548). */
   toolOffered: (tool: EditorTool) => boolean
+  textActive?: boolean
   onText?: () => void
   selectTool: (tool: EditorTool) => void
   /** The pinned colour well (#542) and the surface it opens. */
@@ -66,13 +67,14 @@ export interface ToolRailProps {
  *  and the annotations it counts are read from the stores; the two groups
  *  come in, because the floating panel is built from the same values. */
 export function ToolRail({
-  uiHidden, annotationRail, compact, toolOffered, selectTool, onText,
+  uiHidden, annotationRail, compact, toolOffered, selectTool, onText, textActive = false,
   railWellRef, well, wellLabel, colorExpanded, openRailColorSurface,
   drawingGroupTool, drawingGroupOptions, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue, selectGroupMember, drawingGroupActive, gradeHotkeyLabels,
   shapeKind, shapeKindOptions, hasTransformTargets, clearAllAnnotations,
 }: ToolRailProps): React.JSX.Element {
   const t = useT()
-  const tool = useRoomStore(s => s.tool)
+  const currentTool = useRoomStore(s => s.tool)
+  const tool = textActive ? null : currentTool
   const setToolSetting = useRoomStore(s => s.setToolSetting)
   const annotations = useRoomStore(s => s.annotations)
   const hotkeys = useSettingsStore(s => s.hotkeys)
@@ -81,7 +83,7 @@ export function ToolRail({
   const transformActive = tool === 'transform'
   const selectionActive = tool === 'selection'
   const fillActive = tool === 'fill'
-  const shapeActive = isShapeTool(tool)
+  const shapeActive = tool !== null && isShapeTool(tool)
   const annotateTextActive = tool === 'annotateText'
   const annotatePenActive = tool === 'annotatePen'
   const annotateEraserActive = tool === 'annotateEraser'
@@ -129,7 +131,7 @@ export function ToolRail({
       <ToolGroupButton
         className={styles.toolIconBtn}
         activeClassName={styles.toolIconBtnActive}
-        active={drawingGroupActive}
+        active={!textActive && drawingGroupActive}
         icon={TOOL_DISPLAY.pencil.icon}
         title={t(
           // The pencil's grade keys have nowhere else to be announced, so
@@ -238,8 +240,8 @@ export function ToolRail({
           addresses a region and stamps pixels into it, which is what the
           two tools beside it do. It is not a brush and does not emit a
           stroke (see NON_DRAWING_TOOLS). */}
-      {onText && <TooltipButton tooltipPlacement="right" className={styles.toolIconBtn}
-        title={t('room.shortText')} aria-label={t('room.shortText')} onClick={onText}>
+      {onText && <TooltipButton tooltipPlacement="right" className={clsx(styles.toolIconBtn, textActive && styles.toolIconBtnActive)}
+        aria-pressed={textActive} title={t('room.shortText')} aria-label={t('room.shortText')} onClick={onText}>
         <Icon name="text_fields" />
       </TooltipButton>}
       {toolOffered('fill') && (

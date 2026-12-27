@@ -1663,6 +1663,9 @@
 }
 
 .layerEditing .layerPanelWrap,
-.layerEditing .toolRail,
-.layerEditing .toolbar,
 .layerEditing .quickSettingsBar { visibility: hidden; }
+
+.leftHanded.layerEditing {
+  --text-panel-left: 0px;
+  --text-panel-right: auto;
+}

@@ -138,3 +138,9 @@ export async function previewFont(id: string, signal: AbortSignal) {
   signal.addEventListener('abort', () => { for (const face of faces) document.fonts.delete(face) }, { once: true })
   return alias
 }
+
+// Hit testing must not start network requests for every text layer.
+export function cachedFamily(id = '', face?: string) {
+  if (bundled.includes(id)) return '"' + id + '"'
+  return loaded.get(id.startsWith('google:') && face && face !== fontFaces(id)[0] ? id + ':' + face : id) ?? 'system-ui'
+}

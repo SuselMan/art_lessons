@@ -26,9 +26,16 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   }
   const dialog = page.getByRole('complementary', { name: 'Text layer' })
   const input = page.getByRole('textbox', { name: 'Text layer' })
-  const apply = () => dialog.getByRole('button', { name: 'Apply' }).click({timeout:30000})
+  const apply = () => page.getByRole('button', { name: 'Hand', exact: true }).click()
   const value = 'Привет\nGrafetto'
   await open()
+  await expect(input).toHaveCount(0)
+  const sheet = (await page.locator('[data-text-sheet]').boundingBox())!
+  const start = { x: sheet.x + sheet.width * .2, y: sheet.y + sheet.height / 3 }
+  await dialog.getByRole('button', { name: 'Bold', exact: true }).click()
+  await page.mouse.click(start.x, start.y)
+  await expect(input).toHaveCSS('font-weight', '700')
+  await dialog.getByRole('button', { name: 'Bold', exact: true }).click()
   await input.fill(value)
   await dialog.getByRole('button', { name: 'Color', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Hex color').fill('#de2380')
@@ -82,7 +89,14 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await expect.poll(async () => (await size(page))[2]).toBeLessThan((await size(page))[0])
   const before = await size(page)
   await page.getByRole('button', { name: 'Text', exact: true }).click()
-  await expect.poll(() => input.textContent()).toBe('')
+  await expect(input).toHaveCount(0)
+  await page.mouse.move(start.x, start.y + sheet.height / 3)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 150, start.y + sheet.height / 3, { steps: 5 })
+  await page.mouse.up()
+  await expect(input).toBeVisible()
+  expect(Math.abs((await input.boundingBox())!.width - 150)).toBeLessThan(3)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
   await page.getByRole('menuitem', { name: 'Edit text', exact: true }).click()
@@ -99,7 +113,13 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await page.keyboard.press('Control+End')
   await page.keyboard.type('!')
   const frame = (await input.boundingBox())!
-  await page.mouse.click(frame.x - 20, frame.y + frame.height + 10)
+  const grip = (await page.getByRole('button', { name: 'Move', exact: true }).boundingBox())!
+  await page.mouse.move(grip.x + 15, grip.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(grip.x - 5, grip.y + 15, { steps: 5 })
+  await page.mouse.up()
+  await page.mouse.click(frame.x - 35, frame.y + frame.height + 10)
+  await expect(input).toHaveCount(0)
   await apply()
   await expect(dialog).toBeHidden()
   await expect.poll(async () => (await size(page))[2]).toBeLessThan(before[2])
@@ -127,8 +147,8 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
     await page.reload()
     await waitForRoomReady(page)
     await check(page, after)
-    await page.getByText('Привет', { exact: true }).first().click({ timeout: 25000 })
     await open()
+    await page.mouse.click(frame.x - 10, frame.y + 12)
     await expect.poll(() => input.textContent()).toBe(value + '!')
     await expect(font).toContainText('PT Serif')
   } finally { await peer.close() }

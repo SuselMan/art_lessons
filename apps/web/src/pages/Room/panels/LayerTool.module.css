@@ -11,7 +11,7 @@
   width: 40px; height: 40px; cursor: move; display: grid; place-items: center;
 }
 .panel {
-  position: absolute; top: var(--header-h); bottom: 0; right: 0; width: 301px; z-index: 3;
+  position: absolute; top: var(--header-h); bottom: 0; left: var(--text-panel-left, auto); right: var(--text-panel-right, 0); width: 301px; z-index: 3;
   display: flex; flex-direction: column; gap: var(--space-16); overflow: auto;
   padding: var(--space-16); background: var(--color-surface); border-left: 1px solid var(--color-border);
   color: var(--color-text); font-size: 14px;
@@ -22,8 +22,6 @@
 }
 .panel :is(input:not([type=search]),button,select):focus-visible, .move:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .panel label { display: grid; gap: var(--space-8); font-size: 13px; min-width: 0; }
-.actions { display: flex; gap: var(--space-8); align-items: center; }
-.actions { justify-content: flex-end; }
 .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
 .hint { color: var(--color-text-dim); line-height: 1.45; font-size: 13px; margin: 0; overflow-wrap: anywhere; }
 .font {
@@ -35,10 +33,9 @@
 .font:hover { border-color: var(--color-accent-border); }
 .font > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 800px) {
-  .panel { top: auto; left: 0; width: 100%; max-height: 40%; padding: var(--space-8); gap: var(--space-8);
+  .panel { top: auto; width: calc(100% - var(--rail-col-w)); max-height: 40%; padding: var(--space-8); gap: var(--space-8);
     border-top: 1px solid var(--color-border); border-left: none; }
   .panel > strong { display: none; }
-  .actions { order: -1; position: sticky; top: 0; background: var(--color-surface); z-index: 1; }
   .panel:has([data-font-picker]) { height: 48%; max-height: 48%; }
 }
 .resize {
@@ -69,3 +66,4 @@
   --palette-swatch-width: calc((100% - 4 * var(--space-6)) / 5);
 }
 .input:has(> span:only-child:empty)::before { content: attr(data-placeholder); opacity: .5; position: absolute; pointer-events: none; }
+.preview { position: absolute; outline: 1px solid var(--color-accent); }

@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Socket } from 'socket.io-client'
 import clsx from 'clsx'
 import type {
-  Operation, LayerState,
+  Operation, LayerState, LayerText,
   ClientToServerEvents, ServerToClientEvents,
 } from '@grafetto/shared'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
@@ -247,7 +247,17 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // ready to draw." A joiner already started blocked the same way, via the
   // mount-engine effect's own replay / handleRoomState's reconnect branch.
   const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | null>(null)
-  useEffect(() => { setLayerDialog(null) }, [boardId])
+  const textDefaults = useRef<LayerText | null>(null)
+  const finishText = useRef<(() => Promise<boolean>) | null>(null)
+  function afterText(action: () => void) {
+    if (!finishText.current) { action(); return }
+    void finishText.current().then(ok => {
+      if (!ok) return
+      setLayerDialog(null)
+      action()
+    })
+  }
+  useEffect(() => { setLayerDialog(null); textDefaults.current = null }, [boardId])
   const [roomContentReady, setRoomContentReady] = useState(false)
   // (#429) Mirrored for the socket effect's live-stroke handler, which is
   // wired once per connection and must see the current value rather than
@@ -1567,7 +1577,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
       {/* ── Header ── (#493: RoomHeader) */}
       <RoomHeader
-        openLayerDialog={setLayerDialog}
+        openLayerDialog={() => { if (!layerDialog) setLayerDialog('newText') }}
         dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
@@ -1576,7 +1586,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
         historyBlocked={galleryOpenInClass}
         undoAtLimit={undoAtLimit}
-        handleUndo={() => { void handleUndo() }} handleRedo={() => { void handleRedo() }}
+        handleUndo={() => afterText(() => { void handleUndo() })} handleRedo={() => afterText(() => { void handleRedo() })}
         toggleAnnotationMode={toggleAnnotationMode}
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
         handleAnnotationsToggle={handleAnnotationsToggle}
@@ -1625,14 +1635,15 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         )}>
         {/* (#493) The rail itself — see ToolRail. */}
         <ToolRail
-          onText={roomContentReady && !config.infinite && !editingBlocked ? () => setLayerDialog('newText') : undefined}
+          textActive={!!layerDialog}
+          onText={roomContentReady && !config.infinite && !editingBlocked ? () => { if (!layerDialog) setLayerDialog('newText') } : undefined}
           uiHidden={uiHidden} annotationRail={annotationRail} compact={compact}
-          toolOffered={toolOffered} selectTool={selectTool}
+          toolOffered={toolOffered} selectTool={next => afterText(() => selectTool(next))}
           railWellRef={railWellRef} well={well} wellLabel={wellLabel}
           colorExpanded={colorFlyoutAt === railWellRef} openRailColorSurface={openRailColorSurface}
           drawingGroupTool={drawingGroupTool} drawingGroupOptions={drawingGroupOptions}
           drawingGroupValue={drawingGroupValue} eraserGroupOptions={eraserGroupOptions} smudgeGroupOptions={smudgeGroupOptions}
-          eraserGroupValue={eraserGroupValue} smudgeGroupValue={smudgeGroupValue} selectGroupMember={selectGroupMember}
+          eraserGroupValue={eraserGroupValue} smudgeGroupValue={smudgeGroupValue} selectGroupMember={(group, value) => afterText(() => { void selectGroupMember(group, value) })}
           drawingGroupActive={drawingGroupActive} gradeHotkeyLabels={gradeHotkeyLabels}
           shapeKind={shapeKind} shapeKindOptions={shapeKindOptions}
           hasTransformTargets={transformTargetIds.length > 0}
@@ -1754,7 +1765,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
-            <TextTool colorContent={colorContent} create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
+            <TextTool defaults={textDefaults} finishRef={finishText} captureReview={layerPanelBridge.captureReview}
+                  colorContent={colorContent} create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />
           )}
