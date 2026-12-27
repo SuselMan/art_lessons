@@ -1145,7 +1145,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // and a different member of the same tool group) ends that colour edit.
   const activePreset = tool === 'shape' ? shapeKind : tool === 'eraser' ? eraserGroupValue
     : tool === 'smudge' ? smudgeGroupValue : tool === 'digitalBrush' ? drawingGroupValue : null
-  useEffect(closeColorFlyout, [closeColorFlyout, tool, activePreset, layerDialog])
+  useEffect(closeColorFlyout, [closeColorFlyout, tool, activePreset, layerDialog, uiHidden])
+  useEffect(() => { setPanelFlyout(null) }, [uiHidden])
   const { renderTool, brushResourcesReady, cursorPresetName, nibAnchor, nibCanvasAngleRadians, tiltResponse, sizePx } =
     useToolSync({ engineRef, engineEpoch, canvasRef,activeColor })
   useWatercolorDevFlags(engineRef, engineEpoch)

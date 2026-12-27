@@ -95,6 +95,7 @@ export function TextTool({ onTapState, uiHidden, colorContent, engine, dispatch,
   const selected = selectedRuns(text, range)
   const active = selected[0] ?? text
   const [picking, setPicking] = useState<'font' | 'color' | null>(null)
+  useEffect(() => { setPicking(current => current === 'color' ? null : current) }, [uiHidden])
   const [rgb, setRgb] = useState(() => hexToRgb(text.color))
   useLayoutEffect(() => {
     setRgb(prev => rgbToHex(prev).toLowerCase() === active.color.toLowerCase() ? prev : hexToRgb(active.color))

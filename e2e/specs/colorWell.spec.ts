@@ -38,6 +38,30 @@ const close = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i])
 test.describe('picker on touch screens', () => {
   test.use({ hasTouch: true })
 
+  test('entering and leaving minimal UI closes the colour picker', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('al_device_type', 'tablet')
+      localStorage.setItem('al_minimal_ui', 'true')
+      localStorage.setItem('al_minimal_ui_tap', 'single')
+      localStorage.setItem('al_floating_panel', 'minimal')
+    })
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const panel = page.locator('#floating-tool-panel')
+    await railWell(page).tap()
+    await expect(flyout(page)).toBeVisible()
+    await page.touchscreen.tap(540, 335)
+    await expect(panel).toHaveJSProperty('inert', false)
+    await expect(flyout(page)).toBeHidden()
+
+    await panel.getByRole('button', { name: 'Open palette' }).tap()
+    await page.getByRole('button', { name: 'Open color picker' }).tap()
+    await expect(flyout(page)).toBeVisible()
+    await page.touchscreen.tap(540, 335)
+    await expect(panel).toHaveJSProperty('inert', true)
+    await expect(flyout(page)).toBeHidden()
+  })
+
   test('outside taps keep the picker open but changing tools closes it', async ({ page }) => {
     await createRoom(page)
     await waitForRoomReady(page)
