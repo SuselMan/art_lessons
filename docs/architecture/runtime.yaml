@@ -321,6 +321,7 @@ links:
       - { dir: '→', name: 'PATCH /api/me', type: 'Me', note: 'изменить свой профиль' }
       - { dir: '→', name: 'GET /api/users/:id/profile', type: 'avatar', note: 'фото и описание участника общей комнаты' }
       - { dir: '→', name: 'GET /api/brush-gallery', type: 'BrushGalleryPage', note: 'поиск и страницы публичной/личной библиотеки' }
+      - { dir: '→', name: 'GET /api/brush-gallery/defaults', type: 'references: string[]', note: 'ссылки на кисти стандартного набора' }
       - { dir: '→', name: 'POST /api/brush-gallery/resolve', type: 'BrushLibrary', note: 'только выбранные доступные описания' }
       - { dir: '→', name: 'PATCH /api/brush-gallery/favorites', type: 'ok', note: 'личное избранное' }
       - { dir: '→', name: 'DELETE /api/brush-gallery/uploads', type: 'ok', note: 'удалить личную ссылку, сохранить историю' }

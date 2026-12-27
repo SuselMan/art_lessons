@@ -1,4 +1,4 @@
-import { perspectiveGuides } from '../../../engine/src/input/rulerSnap'
+import { perspectiveGuides } from '../../../engine'
 import { useRoomStore } from '../../../stores/roomStore'
 import type { RulerPoint } from '../../../stores/slices/layerSlice'
 import styles from '../Room.module.css'

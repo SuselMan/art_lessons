@@ -8,7 +8,7 @@ import {
   frameFromDrag, frameFromHandleDrag, isDrawableFrame, shapeGeometryFrom, shapePaintFrom,
   type ShapeHandle,
 } from './shapeTool'
-import { pageMirror } from '../../../engine/src/dabs/symmetry'
+import { pageMirror } from '../../../engine'
 import { useSettingsStore } from '../../../stores/settingsStore'
 import { shapeKindOf } from '../../../lib/tools/toolSchemas'
 

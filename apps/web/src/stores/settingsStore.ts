@@ -1,4 +1,4 @@
-import type { Symmetry } from '../engine/src/dabs/symmetry'
+import type { Symmetry } from '../engine'
 import { create } from 'zustand'
 
 import { isPaperType, type PaperType } from '@grafetto/shared'

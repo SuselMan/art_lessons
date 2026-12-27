@@ -3,7 +3,6 @@ import { validImageHeader, validPlacement, type HomographyMatrixTuple, validLaye
 import { maskTargets } from './layers'
 import { nanoid } from 'nanoid'
 import type { PencilEngineAPI } from '../../engine'
-import type { RoomInfo } from '../../stores/slices/roomSlice'
 
 interface Plane {
   placed?: { width: number; height: number; matrix: HomographyMatrixTuple }
@@ -35,7 +34,7 @@ export interface BoardFile {
   layers: Plane[]
 }
 
-export function boardFile(engine: PencilEngineAPI, state: LayerState, room: RoomInfo): Blob {
+export function boardFile(engine: PencilEngineAPI, state: LayerState, room: Pick<BoardFile, 'name' | 'paper' | 'paperColor' | 'infinite'>): Blob {
   const ids = Object.values(state.items).filter(i => i.kind === 'layer' && i.id !== BACKGROUND_LAYER_ID).map(i => i.id)
   const refs = Object.keys(state.items).filter(id => id !== BACKGROUND_LAYER_ID)
   const targets = maskTargets(state)

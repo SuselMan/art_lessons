@@ -1,11 +1,11 @@
 import { BACKGROUND_LAYER_ID, INITIAL_LAYER_ID, type BoardSummary, type LayerState, type Operation } from '@grafetto/shared'
-import { PencilEngine, doneOperationsFromHistory, type PencilEngineAPI } from '../../engine'
-import { fetchBrushHistory } from '../../pages/Room/net/snapshotRestore'
-import { makeInitialLayerState } from '../../stores/slices/layerSlice'
-import type { RoomInfo } from '../../stores/slices/roomSlice'
-import { hexToRgb } from '../browser/color'
-import { boardFile, decodeBoard, type BoardFile } from './boardFile'
-import { computeCompositeOrder, replayLayerState } from './layers'
+import { PencilEngine, doneOperationsFromHistory, type PencilEngineAPI } from '../../../engine'
+import { fetchBrushHistory } from './snapshotRestore'
+import { makeInitialLayerState } from '../../../stores/slices/layerSlice'
+import type { RoomInfo } from '../../../stores/slices/roomSlice'
+import { hexToRgb } from '../../../lib/browser/color'
+import { boardFile, decodeBoard, type BoardFile } from '../../../lib/layers/boardFile'
+import { computeCompositeOrder, replayLayerState } from '../../../lib/layers/layers'
 
 interface ProjectFile {
   format: 'grafetto-project-1'
@@ -65,9 +65,9 @@ export async function importProject(doc: ProjectFile, author: string) {
         !page.name?.trim() || page.name.length > 256) throw Error('Invalid page')
     pages.push(await decodeBoard(page))
   }
-  const { openRoomSocket } = await import('../../pages/Room/net/roomSocket')
-  const { sendOperationWithTimeout } = await import('../../pages/Room/net/sendOperation')
-  const { createBoard } = await import('../api/api')
+  const { openRoomSocket } = await import('./roomSocket')
+  const { sendOperationWithTimeout } = await import('./sendOperation')
+  const { createBoard } = await import('../../../lib/api/api')
   const socket = openRoomSocket({ roomStateChunks: true })
   const root = pages[0].room
   try {

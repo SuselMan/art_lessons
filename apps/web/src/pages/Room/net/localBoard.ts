@@ -144,7 +144,7 @@ export async function importBoardFile(file: File, author: string, confirmProject
   if (doc?.format === 'grafetto-project-1') {
     if (!await confirmProject()) return null
     if (author !== localAuthor()) throw Error("Author changed")
-    const { importProject } = await import('../../../lib/layers/projectFile')
+    const { importProject } = await import('./projectFile')
     return importProject(doc, author)
   }
   const { room, ops } = await decodeBoard(doc)

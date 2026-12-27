@@ -221,7 +221,7 @@ export function RoomHeader({
       const { boardFile } = await import('../../../lib/layers/boardFile')
       const state = useRoomStore.getState().layerState
       const blob = project
-        ? await (await import('../../../lib/layers/projectFile')).projectFile(engine, state,
+        ? await (await import('../net/projectFile')).projectFile(engine, state,
           { ...config, id: useRoomStore.getState().boardId ?? config.id }, boards)
         : format === 'grafetto' ? boardFile(engine, state, config) : await layerFile(engine, state, format)
       const url = URL.createObjectURL(blob)

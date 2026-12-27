@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../../components/Button'
 import { SettingField } from '../../../components/SettingField'
-import { rectangleSelection } from '../../../engine/src/raster/selectionMask'
+import { rectangleSelection } from '../../../engine'
 import { useT } from '../../../i18n'
 import { type SettingDescriptor } from '../../../lib/tools/toolSchemas'
 import { useRoomStore } from '../../../stores/roomStore'
