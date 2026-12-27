@@ -2,10 +2,46 @@ import '@fontsource/pt-sans/400.css'
 import '@fontsource/pt-serif/400.css'
 import '@fontsource/caveat/400.css'
 import '@fontsource/roboto-mono/400.css'
+import '@fontsource/pt-sans/400-italic.css'
+import '@fontsource/pt-sans/700.css'
+import '@fontsource/pt-sans/700-italic.css'
+import '@fontsource/pt-serif/400-italic.css'
+import '@fontsource/pt-serif/700.css'
+import '@fontsource/pt-serif/700-italic.css'
+import '@fontsource/roboto-mono/100.css'
+import '@fontsource/roboto-mono/100-italic.css'
+import '@fontsource/roboto-mono/200.css'
+import '@fontsource/roboto-mono/200-italic.css'
+import '@fontsource/roboto-mono/300.css'
+import '@fontsource/roboto-mono/300-italic.css'
+import '@fontsource/roboto-mono/400-italic.css'
+import '@fontsource/roboto-mono/500.css'
+import '@fontsource/roboto-mono/500-italic.css'
+import '@fontsource/roboto-mono/600.css'
+import '@fontsource/roboto-mono/600-italic.css'
+import '@fontsource/roboto-mono/700.css'
+import '@fontsource/roboto-mono/700-italic.css'
+import '@fontsource/caveat/500.css'
+import '@fontsource/caveat/600.css'
+import '@fontsource/caveat/700.css'
 import catalog from './googleFonts.json'
 
 export const bundled = ['PT Sans', 'PT Serif', 'Roboto Mono', 'Caveat']
-export const google = new Map<string, (number | boolean)[]>(Object.entries(catalog))
+export const google = new Map<string, string[]>(Object.entries(catalog))
+const basic = ['400', '400i', '700', '700i']
+export function fontFaces(id: string) {
+  if (id.startsWith('google:')) return google.get(id.slice(7)) ?? ['400']
+  if (id === 'Caveat') return ['400', '500', '600', '700']
+  if (id === 'Roboto Mono') return google.get(id)!.filter(face => parseInt(face) <= 700)
+  return !id || bundled.includes(id) ? basic : ['400']
+}
+
+export function faceName(face: string) {
+  const names: Record<number, string> = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular',
+    500: 'Medium', 600: 'Semi Bold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' }
+  const weight = parseInt(face)
+  return face === '400i' ? 'Italic' : (names[weight] ?? weight) + (face.endsWith('i') ? ' Italic' : '')
+}
 type DeviceFont = { postscriptName: string; fullName: string; blob(): Promise<Blob> }
 export const queryFonts = typeof window === "undefined" ? undefined : (window as Window & { queryLocalFonts?: () => Promise<DeviceFont[]> }).queryLocalFonts
 const installed = new Map<string, DeviceFont>()
@@ -46,11 +82,13 @@ export function fontLabel(id: string) {
 
 // Only visible previews or a selected catalog entry can cause a network request.
 // Never interpolate a remote layer's CSS, file URL or text into a request.
-async function googleFamily(name: string, signal?: AbortSignal) {
+async function googleFamily(name: string, signal?: AbortSignal, style?: string) {
   const entry = google.get(name)
   if (!entry) throw Error()
   const url = new URL('https://fonts.googleapis.com/css2')
-  url.searchParams.set('family', name + ':wght@' + entry[1])
+  const variant = style ?? entry[0]
+  if (!entry.includes(variant)) throw Error()
+  url.searchParams.set('family', name + (variant.endsWith('i') ? ':ital,wght@1,' : ':wght@') + parseInt(variant))
   const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) })
   if (!response.ok) throw Error()
   const css = new CSSStyleSheet()
@@ -68,17 +106,18 @@ async function googleFamily(name: string, signal?: AbortSignal) {
   return { alias, faces }
 }
 
-export async function resolveFont(id: string) {
+export async function resolveFont(id: string, style?: string) {
   if (!id) return 'system-ui'
   if (bundled.includes(id)) return '"' + id + '"'
-  const cached = loaded.get(id)
+  const key = id.startsWith('google:') && style && style !== fontFaces(id)[0] ? id + ':' + style : id
+  const cached = loaded.get(key)
   if (cached) return cached
   const device = installed.get(id)
   if (device) return register(id, await (await device.blob()).arrayBuffer())
   if (!id.startsWith('google:')) throw Error()
-  const { alias, faces } = await googleFamily(id.slice(7))
+  const { alias, faces } = await googleFamily(id.slice(7), undefined, style)
   for (const face of faces) document.fonts.add(face)
-  loaded.set(id, alias)
+  loaded.set(key, alias)
   return alias
 }
 

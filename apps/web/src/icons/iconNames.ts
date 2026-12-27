@@ -28,6 +28,11 @@ export const MATERIAL_ICON_NAMES = [
   // share a glyph: they sit next to each other in the bar and are the pair a
   // user is most likely to confuse (one imitates a nib, the other imitates
   // nothing).
+  'format_align_center',
+  'format_align_left',
+  'format_align_right',
+  'format_strikethrough',
+  'format_underlined',
   'format_paint',
   // #557 — layer solo, on and off. A pair on purpose: the same frame with the
   // dot filled in or not reads as one switch in two positions.

@@ -5,9 +5,14 @@ from urllib.request import urlopen
 
 with urlopen("https://fonts.google.com/metadata/fonts", timeout=30) as response:
     families = json.load(response)["familyMetadataList"]
-catalog = {item["family"]: ["cyrillic" in item["subsets"], min(
-    (int(n) for n in item["fonts"] if n.isdecimal()), key=lambda n: abs(n - 400), default=400
-)] for item in sorted(families, key=lambda item: item["popularity"])}
+def styles(item):
+    faces = list(item["fonts"])
+    # The first face is also the preview and legacy layer default.
+    default = min(faces, key=lambda n: (n.endswith("i"), abs(int(n.rstrip("i")) - 400)))
+    return [default, *(n for n in faces if n != default)]
+
+
+catalog = {item["family"]: styles(item) for item in sorted(families, key=lambda item: item["popularity"])}
 if len(catalog) < 1000:
     raise ValueError("Incomplete Google Fonts index")
 target = Path(__file__).resolve().parents[1] / "apps/web/src/pages/Room/panels/googleFonts.json"

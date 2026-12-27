@@ -52,6 +52,12 @@ const isPrecached = (path: string) => anyPatternTakes(path) && !anyIgnoreDrops(p
 const routeMatching = (href: string) => runtimeRoutes.find((route) => route.match(new URL(href)))
 
 describe('service worker precache', () => {
+  it('only precaches regular faces for built-in text families', () => {
+    expect(isPrecached('assets/pt-sans-cyrillic-400-normal-test.woff2')).toBe(true)
+    expect(isPrecached('assets/pt-serif-latin-400-italic-test.woff2')).toBe(false)
+    expect(isPrecached('assets/roboto-mono-latin-ext-600-normal-test.woff2')).toBe(false)
+  })
+
   it('does not download the entire help center when installing the editor', () => {
     for (const path of ['help/index.html', 'ru/help/first-drawing/index.html', 'help/search.js', 'help/style.css', 'help/reader.js', 'help/screenshots.js', 'help/symbols.woff2']) {
       expect(isPrecached(path)).toBe(false)

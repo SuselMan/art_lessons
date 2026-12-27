@@ -47,6 +47,9 @@ export const precacheConfig: Pick<InjectManifestConfig, 'globPatterns' | 'globIg
     // The bake's textures. `paper/*.paper` rather than `paper/**` — the
     // previews matched above are wanted, these are not.
     'paper/*.paper',
+    // Keep the four regular editor faces offline. Load additional weights and italics on demand.
+    'assets/{pt-sans,pt-serif,roboto-mono,caveat}-*-italic-*.woff2',
+    'assets/{pt-sans,pt-serif,roboto-mono,caveat}-*-{100,200,300,500,600,700}-normal-*.woff2',
     // Optional preset photographs belong to the picker, not the initial app download.
     '**/imported-*.png',
     // Dev-only grain-variant bake (69 MB, gitignored, never built in CI).

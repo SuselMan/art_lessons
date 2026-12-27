@@ -8,7 +8,7 @@ import styles from './FontPicker.module.css'
 
 const catalog = [...google.keys()].filter(name => !bundled.includes(name)).map(name => 'google:' + name)
 
-function Sample({ id, sample }: { id: string; sample: string }) {
+function Sample({ id, sample, direction }: { direction: 'auto' | 'ltr' | 'rtl'; id: string; sample: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const t = useT()
   const [family, setFamily] = useState<string>()
@@ -36,12 +36,13 @@ function Sample({ id, sample }: { id: string; sample: string }) {
     observer.observe(ref.current!)
     return () => { observer.disconnect(); reset() }
   }, [id, sample])
-  return <span ref={ref} className={styles.sample} style={{ fontFamily: family || undefined }}>
+  return <span dir={direction} ref={ref} className={styles.sample} style={{ fontFamily: family || undefined }}>
     {family === undefined ? '…' : family ? sample : t('room.noPreview')}
   </span>
 }
 
-export function FontPicker({ font, value, choose, close }: {
+export function FontPicker({ font, value, direction, choose, close }: {
+  direction: 'auto' | 'ltr' | 'rtl'
   font: string; value: string; choose: (id: string) => void; close: () => void
 }) {
   const t = useT()
@@ -63,7 +64,7 @@ export function FontPicker({ font, value, choose, close }: {
     return <button key={id} className={styles.item} aria-label={name} aria-pressed={font === id} onClick={() => choose(id)}>
       <span className={styles.details}>
         <span className={styles.name}>{name}</span>
-        <Sample id={id} sample={sample || name} />
+        <Sample direction={direction} id={id} sample={sample || name} />
       </span>
       {font === id && <Icon name="check" />}
     </button>

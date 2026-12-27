@@ -9,42 +9,11 @@ import { isLayerLocked } from '../../../lib/layers/layers'
 import { useRoomStore } from '../../../stores/roomStore'
 import { sheetPoint, useExitTool, type LayerToolProps } from './LayerTool'
 import { FontPicker } from './FontPicker'
-import { fontLabel, rememberFont, resolveFont } from './textFonts'
+import { OptionGroup } from '../../../components/OptionGroup'
+import { Switch } from '../../../components/Switch'
+import { paintText } from './textLayout'
+import { fontFaces, faceName, fontLabel, rememberFont, resolveFont } from './textFonts'
 import styles from './LayerTool.module.css'
-
-// Let the browser wrap using its own shaping and word boundaries. Read the
-// resulting visual lines once at commit, preserving explicit blank lines.
-function visualLines(el: HTMLTextAreaElement) {
-  const mirror = document.createElement('div')
-  const css = getComputedStyle(el)
-  Object.assign(mirror.style, {
-    position: 'fixed', visibility: 'hidden', pointerEvents: 'none', left: '0', top: '0',
-    width: css.width, font: css.font, lineHeight: css.lineHeight, whiteSpace: css.whiteSpace,
-    overflowWrap: css.overflowWrap, wordBreak: css.wordBreak, letterSpacing: css.letterSpacing,
-  })
-  document.body.append(mirror)
-  try {
-    const lines: string[] = []
-    const range = document.createRange()
-    for (const paragraph of el.value.split('\n')) {
-      const node = document.createTextNode(paragraph)
-      mirror.replaceChildren(node)
-      let start = 0, top = 0
-      for (let i = 0; i < paragraph.length; i++) {
-        range.setStart(node, i)
-        range.setEnd(node, i + 1)
-        const y = range.getBoundingClientRect().top
-        if (i && y - top > parseFloat(css.lineHeight) / 2) {
-          lines.push(paragraph.slice(start, i))
-          start = i
-        }
-        top = y
-      }
-      lines.push(paragraph.slice(start))
-    }
-    return lines
-  } finally { mirror.remove() }
-}
 
 export function TextTool({ engine, dispatch, close, owner, create, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
   create: boolean
@@ -61,7 +30,7 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
   const editing = !create && original?.kind === 'layer' && original.textOnly
   const [text, setText] = useState<LayerText>(editing && original.text || {
     value: '', width: Math.round(width * .72), x: Math.round(width / 5), y: Math.round(height / 3), color: '#262332',
-    size: Math.max(6, Math.min(256, Math.round(width / 12))), font: 'PT Sans',
+    size: Math.max(6, Math.min(256, Math.round(width / 12))), font: 'PT Sans', direction: 'auto',
   })
   const input = useRef<HTMLTextAreaElement>(null)
   const [picking, setPicking] = useState(false)
@@ -71,18 +40,30 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
   const [error, setError] = useState(false)
   const [resolved, setResolved] = useState<{ id: string; family: string }>()
   const font = text.font ?? ''
-  const family = resolved?.id === font ? resolved.family : undefined
+  const faces = fontFaces(font)
+  const face = text.face ?? faces[0]
+  const key = JSON.stringify([font, face])
+  const family = !error && resolved?.id === key ? resolved.family : undefined
+  const direction = text.direction ?? 'ltr'
+  const leading = Math.max(.5, Math.min(4, (text.lineHeight || 125) / 100))
+  const spacing = Math.max(-100, Math.min(500, text.tracking || 0))
+  // Google and local files are registered under a unique alias per face.
+  const weight = font.startsWith('google:') ? 400 : parseInt(face)
+  const slant = !font.startsWith('google:') && face.endsWith('i') ? 'italic' : 'normal'
+  const prefix = slant + ' ' + weight + ' '
+  const decoration = [text.underline && 'underline', text.strike && 'line-through'].filter(Boolean).join(' ')
+  const [advanced, setAdvanced] = useState(false)
   const offset = useRef<{ x: number; y: number; pointer: number; resize: boolean; moving: boolean; width?: number } | undefined>(undefined)
   useExitTool(() => { if (picking) setPicking(false); else if (!saving) close() })
   useEffect(() => {
     let disposed = false
     setError(false)
-    void resolveFont(font).then(async family => {
-      await document.fonts.load('24px ' + family, input.current?.value || 'Aa')
-      if (!disposed) setResolved({ id: font, family })
+    void resolveFont(font, face).then(async family => {
+      await document.fonts.load(prefix + '24px ' + family, input.current?.value || 'Aa')
+      if (!disposed) setResolved({ id: key, family })
     }).catch(() => { if (!disposed) setError(true) })
     return () => { disposed = true }
-  }, [font, revision])
+  }, [font, revision, face, prefix, key])
   useEffect(() => {
     if (family && editing) hideOriginal(original.id)
     return () => hideOriginal()
@@ -126,30 +107,25 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
     const el = input.current
     if (!el) return
     el.style.height = '0px'
-    const h = Math.max(Math.ceil(size * 1.25), el.scrollHeight)
+    const h = Math.max(Math.ceil(size * leading), el.scrollHeight)
     el.style.height = h + 'px'
     el.scrollTop = 0
     setBoxHeight(h)
-  }, [text.value, family, boxWidth, size])
-  const valid = family && validLayerText(text) && !!text.value.trim() && text.x < width && text.y < height
+  }, [text.value, family, boxWidth, size, leading, spacing, text.kerning, weight, slant, direction])
+  const valid = family && faces.includes(face) && validLayerText(text) && !!text.value.trim() && text.x < width && text.y < height
   async function save() {
     if (!valid || saving || changed()) return
     setSaving(true)
     setFailed(false)
     try {
-      const css = text.size + 'px ' + family
+      const css = prefix + text.size + 'px ' + family
       await document.fonts.load(css, text.value)
       if (!input.current || changed()) return
-      const lines = text.width ? visualLines(input.current) : text.value.split('\n')
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
       const ctx = canvas.getContext('2d')!
-      ctx.font = css
-      ctx.fillStyle = text.color
-      const metrics = ctx.measureText('Mg')
-      const baseline = (text.size * 1.25 + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2
-      lines.forEach((line, i) => ctx.fillText(line, text.x, text.y + baseline + i * text.size * 1.25))
+      paintText(ctx, input.current, text, css)
       const image = canvas.toDataURL()
       if (image === 'data:,') throw Error()
       await engine.preloadImage(image)
@@ -166,9 +142,13 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
     <div className={styles.surface} style={{ pointerEvents: hand ? 'none' : undefined, cursor: 'text' }}
       onPointerDown={place} onPointerMove={place} onLostPointerCapture={() => { offset.current = undefined }}>
       <div className={styles.world} style={{ transform, width, height, overflow: 'hidden' }}>
-        <textarea ref={input} wrap={text.width ? "soft" : "off"} placeholder={t('room.enterText')} className={styles.input}
+        <textarea ref={input} dir={direction} wrap={text.width ? "soft" : "off"} placeholder={t('room.enterText')} className={styles.input}
           aria-label={t('room.textLayer')} maxLength={2048} value={text.value} readOnly={saving || !family}
           style={{ left: text.x, top: text.y, color: text.color, fontSize: size, fontFamily: family,
+            fontWeight: weight, fontStyle: slant, lineHeight: leading, letterSpacing: spacing,
+            fontKerning: text.kerning === false ? 'none' : 'auto', textAlign: text.align ?? 'start',
+            unicodeBidi: direction === 'auto' ? 'plaintext' : 'isolate', textDecorationLine: decoration,
+            textDecorationThickness: Math.max(1, size / 16), textUnderlineOffset: size * .1, textDecorationSkipInk: 'none',
             width: boxWidth, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outlineWidth: 1.5 / vp.zoom,
             outlineStyle: 'solid', visibility: family ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void save() } }}
@@ -181,10 +161,10 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       </div>
     </div>
     {createPortal(<aside className={styles.panel} aria-label={t('room.textLayer')}>
-      {picking ? <FontPicker font={font} value={text.value} close={() => setPicking(false)}
+      {picking ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(false)}
         choose={id => {
           setError(false)
-          setText(prev => ({ ...prev, font: id }))
+          setText(prev => ({ ...prev, font: id, face: id === font ? prev.face : undefined }))
           retry(n => n + 1)
           setPicking(false)
         }} /> : <>
@@ -193,14 +173,52 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
           <span style={{ fontFamily: family }}>{font ? fontLabel(font) : t('room.systemFont')}</span>
           <Icon name="expand_more" />
         </button>
+        {faces.length > 1 && <select aria-label={t('room.face')} disabled={saving} value={face}
+          onChange={e => setText({ ...text, face: e.target.value })}>
+          {faces.map(f => <option key={f} value={f}>{faceName(f)}</option>)}
+        </select>}
         <div className={styles.row}>
           <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={text.size || ''}
             onChange={e => setText({ ...text, size: Number(e.target.value) })} /></label>
           <label>{t('room.textColor')}<input type="color" disabled={saving} value={text.color}
             onChange={e => setText({ ...text, color: e.target.value })} /></label>
         </div>
+        <div className={styles.format}>
+          <OptionGroup variant="segmented" iconOnly ariaLabel={t('room.alignment')} active={text.align ?? 'start'}
+            allowEmpty onSelect={align => setText({ ...text, align: align === 'start' || align === text.align ? undefined : align })}
+            options={[
+              { id: 'left', icon: 'format_align_left', label: t('room.alignLeft'), disabled: saving },
+              { id: 'center', icon: 'format_align_center', label: t('room.alignCenter'), disabled: saving },
+              { id: 'right', icon: 'format_align_right', label: t('room.alignRight'), disabled: saving },
+            ]} />
+          {(['underline', 'strike'] as const).map(prop => <button key={prop} disabled={saving}
+            aria-label={t(prop === 'underline' ? 'room.underline' : 'room.strike')}
+            title={t(prop === 'underline' ? 'room.underline' : 'room.strike')} aria-pressed={!!text[prop]}
+            onClick={() => setText({ ...text, [prop]: !text[prop] })}>
+            <Icon name={prop === 'underline' ? 'format_underlined' : 'format_strikethrough'} />
+          </button>)}
+        </div>
+        <button className={styles.more} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
+          {t('room.typography')}<Icon name="expand_more" />
+        </button>
+        {advanced && <>
+          <div className={styles.row}>
+            <label>{t('room.leading')}<input type="number" min={50} max={400} disabled={saving}
+              value={Number.isNaN(text.lineHeight) ? '' : text.lineHeight ?? 125} onChange={e => setText({ ...text, lineHeight: e.target.valueAsNumber })} /></label>
+            <label>{t('room.tracking')}<input type="number" min={-100} max={500} step={0.1} disabled={saving}
+              value={Number.isNaN(text.tracking) ? '' : text.tracking ?? 0} onChange={e => setText({ ...text, tracking: e.target.valueAsNumber })} /></label>
+          </div>
+          <Switch label={t('room.kerning')} checked={text.kerning !== false} disabled={saving}
+            onChange={kerning => setText({ ...text, kerning })} />
+          <div className={styles.direction}>{t('room.direction')}
+            <OptionGroup variant="segmented" ariaLabel={t('room.direction')} active={direction}
+              onSelect={direction => setText({ ...text, direction })}
+              options={[{ id: 'auto', label: t('room.dirAuto'), disabled: saving },
+                { id: 'ltr', label: 'LTR', disabled: saving }, { id: 'rtl', label: 'RTL', disabled: saving }]} />
+          </div>
+        </>}
         <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
-          error ? t('room.missingFont') : !family ? t('room.loadingFont') : t('room.textPosition')}</p>
+          error || !faces.includes(face) ? t('room.missingFont') : !family ? t('room.loadingFont') : t('room.textPosition')}</p>
         <div className={styles.actions}>
           <Button variant="secondary" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={() => void save()} disabled={!valid || saving || changed()}>{t('room.applySheet')}</Button>
