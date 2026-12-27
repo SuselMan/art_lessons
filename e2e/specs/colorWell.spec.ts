@@ -35,6 +35,25 @@ function setting(page: Page, tool: string, key: string): Promise<unknown> {
 
 const close = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 0.01)
 
+test.describe('picker on touch screens', () => {
+  test.use({ hasTouch: true })
+
+  test('outside taps keep the picker open but changing tools closes it', async ({ page }) => {
+    await createRoom(page)
+    await waitForRoomReady(page)
+    await railWell(page).tap()
+    await expect(flyout(page)).toBeVisible()
+    await page.touchscreen.tap(540, 335)
+    await expect(flyout(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Eraser', exact: true }).tap()
+    await expect(flyout(page)).toBeHidden()
+    await railWell(page).tap()
+    await expect(flyout(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Text', exact: true }).tap()
+    await expect(flyout(page)).toBeHidden()
+  })
+})
+
 test.describe('the colour well', () => {
   test('a palette colour from the rail is the colour the next stroke is drawn in', async ({ page }) => {
     await createRoom(page)

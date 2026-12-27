@@ -1141,6 +1141,11 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     colorContent, colorFlyoutAt, openPanelColorSurface, railWellRef, panelWellRef, closeColorFlyout,
     openRailColorSurface, expandColorField,
   } = useToolColor({ engineRef, engineEpoch, socketRef })
+  // Outside touches leave the picker open. A different tool (including text
+  // and a different member of the same tool group) ends that colour edit.
+  const activePreset = tool === 'shape' ? shapeKind : tool === 'eraser' ? eraserGroupValue
+    : tool === 'smudge' ? smudgeGroupValue : tool === 'digitalBrush' ? drawingGroupValue : null
+  useEffect(closeColorFlyout, [closeColorFlyout, tool, activePreset, layerDialog])
   const { renderTool, brushResourcesReady, cursorPresetName, nibAnchor, nibCanvasAngleRadians, tiltResponse, sizePx } =
     useToolSync({ engineRef, engineEpoch, canvasRef,activeColor })
   useWatercolorDevFlags(engineRef, engineEpoch)
