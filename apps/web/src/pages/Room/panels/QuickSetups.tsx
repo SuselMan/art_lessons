@@ -34,20 +34,26 @@ function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup
     onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
     <Icon name={face.icon} />
     {preview && <svg className={styles.rings} viewBox="0 0 42 42" aria-hidden="true">
-      {preview.stroke && ring(19, rgbToHex(preview.stroke), preview.fraction, preview.opacity)}
-      {preview.fill && ring(preview.stroke ? 15 : 19, rgbToHex(preview.fill), preview.fraction, preview.opacity)}
-      {!preview.fill && !preview.stroke && ring(19, 'var(--color-text-dim)', preview.fraction, preview.opacity)}
+      {preview.stroke && ring(19, preview.stroke, preview.fraction, preview.opacity)}
+      {preview.fill && ring(preview.stroke ? 15 : 19, preview.fill, preview.fraction, preview.opacity)}
+      {!preview.fill && !preview.stroke && ring(19, null, preview.fraction, preview.opacity)}
     </svg>}
   </TooltipButton>
 }
 
-function ring(radius: number, color: string, fraction: number, opacity: number) {
+function ring(radius: number, rgb: [number, number, number] | null, fraction: number, opacity: number) {
   const length = 2 * Math.PI * radius
   const arc = Math.max(1, fraction * length)
+  const dash = fraction === 1 ? undefined : arc + ' ' + length
+  const brightness = rgb && (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2])
+  // Keep the track under translucent paint. Only the edges of the active
+  // segment need extra contrast when its colour is close to the track.
   return <>
+    {brightness !== null && <circle cx="21" cy="21" r={radius} strokeDasharray={dash}
+      className={styles.edge} data-tone={brightness < 0.46 ? 'dark' : 'light'} />}
     <circle cx="21" cy="21" r={radius} className={styles.track} />
-    <circle cx="21" cy="21" r={radius} stroke={color} opacity={opacity}
-      strokeDasharray={fraction === 1 ? undefined : arc + ' ' + length} />
+    <circle cx="21" cy="21" r={radius} stroke={rgb ? rgbToHex(rgb) : 'var(--color-text-dim)'} opacity={opacity}
+      strokeDasharray={dash} />
   </>
 }
 

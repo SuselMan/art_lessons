@@ -42,10 +42,15 @@
   height: 100%;
   pointer-events: none;
   fill: none;
+  overflow: visible;
   stroke-width: 3px;
   transform: rotate(-90deg);
 }
 .track { stroke: var(--color-border); }
+.edge { stroke-width: 5px; stroke-linecap: round; }
+.edge[data-tone=dark] { stroke: var(--color-text-dim); }
+:global([data-theme=light]) .edge[data-tone=dark] { stroke: none; }
+:global([data-theme=light]) .edge[data-tone=light] { stroke: var(--color-text-dim); }
 .setup[data-arc] {
   position: absolute;
   top: 50%;
