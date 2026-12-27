@@ -2,10 +2,11 @@ import { useMemo, useLayoutEffect, useState, type CSSProperties, type RefObject 
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
 import { measureFloatingPanelCenter, type PanelPosition } from '../../../components/FloatingToolPanel/panelPosition'
+import { rgbToHex } from '../../../lib/browser/color'
 import { useLongPress } from '../../../lib/input/useLongPress'
 import { useT } from '../../../i18n'
 import { useRoomStore } from '../../../stores/roomStore'
-import { setupOffset, type QuickSetup } from '../tools/quickSetups'
+import { setupOffset, setupPreview, type QuickSetup } from '../tools/quickSetups'
 import styles from './QuickSetups.module.css'
 import { faces, type useQuickSetups } from './useQuickSetups'
 
@@ -20,16 +21,26 @@ function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup
     current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))
   ), [current, item])
   const press = useLongPress({ onLongPress: () => edit(item) })
-  const size = item.values.size
+  const preview = setupPreview(item)
+  const size = preview?.size
+  const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
   return <TooltipButton className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
     style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
     aria-label={label} aria-pressed={active} holdTooltip={false}
     tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
-    title={label + (typeof size === 'number' ? ' · ' + size + ' px' : '')}
+    aria-description={description} title={description ? label + ' · ' + description : label}
     {...press} onClick={() => apply(item)}
     onContextMenu={event => { event.preventDefault(); edit(item) }}
     onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
-    <Icon name={face.icon} /><span className={styles.badge} aria-hidden="true">{number}</span>
+    <Icon name={face.icon} />
+    {preview && <span className={styles.badge} aria-hidden="true">
+      <span className={styles.paint} style={{
+        backgroundColor: preview.fill ? rgbToHex(preview.fill) : item.tool === 'shape' ? 'transparent' : 'var(--color-text-dim)',
+        border: preview.stroke ? '3px solid ' + rgbToHex(preview.stroke) : undefined,
+        opacity: preview.opacity,
+      }} />
+      {size && <span className={styles.size} data-compact={size.length > 3}>{size}</span>}
+    </span>}
   </TooltipButton>
 }
 

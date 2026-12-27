@@ -65,5 +65,6 @@ test('numbered setups restore settings and keep their slots across layouts', asy
   await first.click({ button: 'right' })
   await button('Delete').click()
   await expect(first).toHaveCount(0)
-  await expect(second).toHaveText(/2/)
+  const savedSize = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.size)
+  await expect(second).toContainText(String(savedSize))
 })

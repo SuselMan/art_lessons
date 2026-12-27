@@ -34,20 +34,42 @@
 .setup:hover { color: var(--color-text); background: var(--color-surface-2); }
 .setup:focus-visible { outline: 2px solid var(--color-accent-border); outline-offset: 1px; }
 .setup[aria-pressed=true] { border-color: var(--color-accent-border); color: var(--color-accent-border); }
+.setup:has(.badge) :global(.material-symbols-outlined) {
+  transform: translate(-6px, -6px);
+  font-size: 19px;
+}
+.setup[data-arc=left]:has(.badge) :global(.material-symbols-outlined) { transform: translate(6px, -6px); }
 .setup .badge {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
-  width: 17px;
-  line-height: 17px;
+  bottom: -3px;
+  right: -3px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: var(--color-text);
-  color: var(--color-surface);
-  font-size: 11px;
-  font-weight: 600;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
 }
-.setup[aria-pressed=true] .badge { background: var(--color-accent); color: var(--color-on-accent); }
-.setup[data-arc=left] .badge { left: -2px; right: auto; }
+.setup[data-arc=left] .badge { left: -3px; right: auto; }
+.paint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-clip: padding-box;
+}
+/* Only the paint fades. An opaque halo separates the digits from both
+   the checkerboard and the stroke, even when they cross a colour boundary. */
+.size {
+  position: relative;
+  color: #111;
+  -webkit-text-stroke: 2.5px #fff;
+  paint-order: stroke fill;
+  font: 700 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.size[data-compact=true] { font-size: 10px; letter-spacing: -0.3px; }
 .setup[data-arc] {
   position: absolute;
   top: 50%;

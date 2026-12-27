@@ -8,6 +8,19 @@ export interface QuickSetup {
   slot: number
   values: ToolSettingsValue
 }
+// A saved setup is independent of the current tool and palette.
+export function setupPreview({ tool, values }: QuickSetup) {
+  const shape = tool === 'shape'
+  const stroke = shape && values.strokeOn !== false && Array.isArray(values.strokeColor) ? values.strokeColor : null
+  const color = shape ? (values.fillOn && values.kind !== 'line' ? values.fillColor : null) : values.color
+  const fill = Array.isArray(color) ? color : null
+  const width = shape ? (stroke ? values.strokeWidth : null) : values.size
+  const size = typeof width === 'number' ? String(Number(width.toFixed(2)))
+    : tool === 'liner' && typeof width === 'string' ? width : ''
+  if (!size && !fill && !stroke) return null
+  return { fill, stroke, size, opacity: typeof values.opacity === 'number' ? values.opacity : 1 }
+}
+
 export function annotationSetup(tool: EditorTool) {
   return tool.startsWith('annotate')
 }
