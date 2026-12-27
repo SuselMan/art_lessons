@@ -1,8 +1,8 @@
 import type { LayerText, TextRun, TextStyle } from '@grafetto/shared'
 import { fontFaces } from './textFonts'
 
-export type TextRange = { start: number; end: number }
-export const emptyRange = { start: 0, end: 0 }
+export type TextRange = { start: number; end: number; backward?: boolean }
+export const emptyRange: TextRange = { start: 0, end: 0 }
 export function styleOf({ font, face, color, size, underline, strike }: TextStyle): TextStyle {
   return { font, face, color, size, underline: underline || undefined, strike: strike || undefined }
 }

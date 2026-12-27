@@ -128,6 +128,22 @@ export function useOperationDispatch({
         return null
       }
       draft = { ...draft, transforms }
+      // Restore the last local text raster when available. Applying just the
+      // inverse to clipped or downscaled pixels would lose parts of the text.
+      // Imported boards may only have projected pixels, so retain the inverse
+      // transform for that case.
+      const entry = transforms.length === 1 ? transforms[0] : undefined
+      if (entry?.resetPlacement && !entry.placed) {
+        const layer = state.items[entry.layerId]
+        const source = engineRef.current?.getOperations().findLast(op =>
+          op.type === 'image_import' && op.layerId === entry.layerId)
+        if (layer?.kind === 'layer' && layer.text && source?.type === 'image_import' && source.text &&
+            (!source.text.matrix || source.localTextPixels)) {
+          draft = { type: 'image_import', layerId: entry.layerId, image: source.image,
+            width: source.width, height: source.height, x: source.x, y: source.y,
+            text: { ...layer.text, matrix: undefined } }
+        }
+      }
     }
     const op = { ...draft, id: nanoid(10), userId: useRoomStore.getState().userId, timestamp: Date.now() }
 

@@ -31,7 +31,7 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await open()
   await input.fill(value)
   await dialog.getByRole('button', { name: 'Color', exact: true }).click()
-  await dialog.getByLabel('Hex color').fill('#de2380')
+  await page.getByRole('dialog').getByLabel('Hex color').fill('#de2380')
   await expect(input).toHaveCSS('color', 'rgb(222, 35, 128)')
   await page.keyboard.press('Escape')
   const font = dialog.getByRole('button', { name: 'Font', exact: true })

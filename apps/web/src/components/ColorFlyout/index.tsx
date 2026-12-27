@@ -133,6 +133,8 @@ export function ColorFlyoutBody({
 }
 
 interface ColorFlyoutProps extends ColorFlyoutContent {
+  children?: React.ReactNode
+  dismissOnTouch?: boolean
   open: boolean
   onDismiss: () => void
   /** The well the popover hangs off. Held by the caller because there is more
@@ -141,7 +143,7 @@ interface ColorFlyoutProps extends ColorFlyoutContent {
   placement?: 'left' | 'right'
 }
 
-export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', ...content }: ColorFlyoutProps) {
+export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', children, dismissOnTouch = false, ...content }: ColorFlyoutProps) {
   const t = useT()
   const { popupRef, style } = usePopupAnchor<HTMLElement, HTMLDivElement>(open, onDismiss, {
     // Beside the well, never under it. Both wells this hangs off sit inside
@@ -150,7 +152,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', .
     // tall dropped below either of them covers it whole.
     placement,
     triggerRef: anchorRef,
-    dismissOnTouch: false,
+    dismissOnTouch,
     // The stroke/fill row appears and disappears with the tool, and the
     // palette grows as colours are saved from inside this very popover — both
     // change its height while it stays open.
@@ -162,6 +164,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', .
   return createPortal(
     <div ref={popupRef} className={styles.flyout} style={style} role="dialog" aria-label={t('room.panel.color')}>
       <ColorFlyoutBody {...content} onClose={onDismiss} />
+      {children}
     </div>,
     document.body,
   )

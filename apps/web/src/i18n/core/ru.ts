@@ -491,7 +491,6 @@ export const ru: Dictionary = {
   'room.moveText': 'Переместить',
   'room.shortText': 'Текст',
   'room.editText': 'Править текст',
-  'room.textPosition': 'Коснитесь листа или перетащите надпись.',
   'layers.search': 'Найти режим',
   'layers.noModes': 'Режимы не найдены',
   'layers.group.standard': 'Основные',

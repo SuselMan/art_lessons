@@ -721,13 +721,13 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
       })) return state
       if (op.sheet && ![op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)) return state
       const items = { ...state.items }
-      for (const { layerId, matrix, placed } of op.transforms) {
+      for (const { layerId, matrix, placed, resetPlacement } of op.transforms) {
         const item = items[layerId]
         if (item?.kind === 'layer' && placed && item.placed?.sourceId === placed.sourceId) items[layerId] = { ...item, placed }
         if (item?.kind === 'layer' && item.text) {
           const delta = toHomography(matrix)
           const next = item.text.matrix ? composeMatrix(delta, item.text.matrix) : delta
-          items[layerId] = { ...item, text: { ...item.text, matrix: next } }
+          items[layerId] = { ...item, text: { ...item.text, matrix: resetPlacement ? undefined : next } }
         }
       }
       return { ...state, items, sheet: op.sheet ?? state.sheet }

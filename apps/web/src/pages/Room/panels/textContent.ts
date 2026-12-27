@@ -10,10 +10,15 @@ export function readSelection(el: HTMLElement): TextRange | undefined {
   prefix.selectNodeContents(el)
   prefix.setEnd(range.startContainer, range.startOffset)
   const start = prefix.toString().length
-  return { start, end: start + range.toString().length }
+  const backward = !selection.isCollapsed && selection.anchorNode === range.endContainer &&
+    selection.anchorOffset === range.endOffset
+  return { start, end: start + range.toString().length, backward }
 }
 
 export function restoreSelection(el: HTMLElement, offsets: TextRange) {
+  const current = readSelection(el)
+  if (current && current.start === offsets.start && current.end === offsets.end &&
+    !!current.backward === !!offsets.backward) return
   const range = document.createRange()
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   let pos = 0, started = false
@@ -26,8 +31,10 @@ export function restoreSelection(el: HTMLElement, offsets: TextRange) {
     if (offsets.end <= end) {
       range.setEnd(node, offsets.end - pos)
       const selection = el.ownerDocument.getSelection()
-      selection?.removeAllRanges()
-      selection?.addRange(range)
+      // Keep the stationary endpoint as the anchor when the user drags
+      // the leading handle, including across formatting boundaries.
+      if (offsets.backward) selection?.setBaseAndExtent(node, offsets.end - pos, range.startContainer, range.startOffset)
+      else selection?.setBaseAndExtent(range.startContainer, range.startOffset, node, offsets.end - pos)
       return
     }
     pos = end

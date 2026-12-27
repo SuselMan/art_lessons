@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { validLayerText, type LayerText, type TextStyle } from '@grafetto/shared'
-import { ColorFlyoutBody, type ColorFlyoutContent } from '../../../components/ColorFlyout'
+import { ColorFlyout, type ColorFlyoutContent } from '../../../components/ColorFlyout'
 import { ColorWell } from '../../../components/ColorWell'
 import { PaletteSwatches } from '../../../components/PaletteBar'
 import { hexToRgb, rgbToHex } from '../../../lib/browser/color'
@@ -49,7 +49,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const selection = useRef(emptyRange)
   function select(next: typeof range) {
     selection.current = next
-    setRange(prev => prev.start === next.start && prev.end === next.end ? prev : next)
+    setRange(prev => prev.start === next.start && prev.end === next.end && prev.backward === next.backward ? prev : next)
   }
   useEffect(() => {
     function track() {
@@ -82,10 +82,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     setRgb(next)
     format(() => ({ color: rgbToHex(next) }))
   }
-  const colorPanel = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (picking === 'color') colorPanel.current?.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus({ preventScroll: true })
-  }, [picking])
+  const colorWell = useRef<HTMLButtonElement>(null)
   const [revision, retry] = useState(0)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -141,6 +138,10 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     const local = inverse ? applyMatrix(inverse, point.x, point.y) : point
     const p = { x: Math.round(local.x), y: Math.round(local.y) }
     if (e.type === 'pointerdown') {
+      if (picking === 'color') { e.preventDefault(); return }
+      // Native touch handles extend below the editable box. Don't capture
+      // their gesture as a request to reposition the entire text layer.
+      if (e.pointerType !== 'mouse' && range.start !== range.end && e.target === e.currentTarget) return
       if (input.current?.contains(e.target as Node) || e.button !== 0) return
       const moving = e.target !== e.currentTarget
       if (!moving && (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height)) return
@@ -169,6 +170,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   }
   const [boxHeight, setBoxHeight] = useState(0)
   const size = Math.max(6, Math.min(1024, text.size || 16))
+  const moveBelow = text.y * vp.zoom < 46
   const boxWidth = text.width ?? Math.max(size, width - text.x)
   useLayoutEffect(() => {
     const el = input.current
@@ -225,21 +227,25 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
           onCompositionEnd={e => { composing.current = false; updateValue(e.currentTarget) }}
           onInput={e => { if (!composing.current) updateValue(e.currentTarget) }}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void save() } }} />
-        {family && <button className={styles.move} aria-label={t('room.moveText')} style={{ left: text.x, top: text.y * vp.zoom < 40 ? text.y + boxHeight - 40 + 40 / vp.zoom : text.y - 40,
-          transform: 'scale(' + 1 / vp.zoom + ')', pointerEvents: hand ? 'none' : 'auto' }}><Icon name="drag_indicator" /></button>}
+        {family && <button className={styles.move} aria-label={t('room.moveText')}
+          style={{ left: text.x + boxWidth, top: moveBelow ? text.y + boxHeight : text.y,
+            transformOrigin: moveBelow ? 'top right' : 'bottom right',
+            transform: `translate(-100%, ${moveBelow ? 0 : -100}%) scale(${1 / vp.zoom}) translateY(${moveBelow ? 6 : -6}px)`,
+            pointerEvents: hand ? 'none' : 'auto' }}><Icon name="drag_indicator" /></button>}
         {family && <button className={styles.resize} data-resize aria-label={t('room.sheetWidth')}
           style={{ left: text.x + boxWidth, top: text.y + boxHeight / 2, transform: 'translate(-50%, -50%) scale(' + 1 / vp.zoom + ')',
             pointerEvents: hand ? 'none' : 'auto' }} />}
       </div>
     </div>
     {createPortal(<aside className={styles.panel} aria-label={t('room.textLayer')}>
-      {picking === 'color' ? <div className={styles.colorPanel} ref={colorPanel}>
-        <ColorFlyoutBody {...colorContent} pair={undefined} value={rgb} onChange={chooseColor} onClose={() => setPicking(null)} />
+      <ColorFlyout {...colorContent} open={picking === 'color'} placement="left" dismissOnTouch
+        anchorRef={colorWell} pair={undefined} value={rgb} onChange={chooseColor} onDismiss={() => setPicking(null)}>
         {recentTextColors.length > 0 && <div className={styles.recent}>
           <span>{t('room.recentColors')}</span>
           <PaletteSwatches palette={recentTextColors} value={rgb} onSelect={chooseColor} />
         </div>}
-      </div> : picking === 'font' ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(null)}
+      </ColorFlyout>
+      {picking === 'font' ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(null)}
         choose={id => {
           setError(false)
           format(prev => ({ font: id, face: id === prev.font ? prev.face : undefined }))
@@ -261,8 +267,8 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
         <div className={styles.row}>
           <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={active.size || ''}
             onChange={e => { const size = Number(e.target.value); format(() => ({ size })) }} /></label>
-          <label>{t('room.textColor')}<ColorWell label={t('room.textColor')} fill={rgb}
-            onClick={() => { if (!saving) setPicking('color') }} /></label>
+          <label>{t('room.textColor')}<ColorWell ref={colorWell} expanded={picking === 'color'} label={t('room.textColor')} fill={rgb}
+            onClick={() => { if (!saving) setPicking(picking === 'color' ? null : 'color') }} /></label>
         </div>
         <div className={styles.format}>
           <button disabled={saving || !selected.some(r => faceInfo(r).bold !== bold ? false : !!faceInfo(r).boldFace)} aria-pressed={bold} aria-label={t('room.bold')} title={t('room.bold')}
@@ -302,8 +308,8 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
                 { id: 'ltr', label: 'LTR', disabled: saving }, { id: 'rtl', label: 'RTL', disabled: saving }]} />
           </div>
         </>}
-        <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
-          error || !faces.includes(face) ? t('room.missingFont') : !family ? t('room.loadingFont') : t('room.textPosition')}</p>
+        {(changed() || failed || error || !faces.includes(face) || !family) && <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
+          error || !faces.includes(face) ? t('room.missingFont') : t('room.loadingFont')}</p>}
         <div className={styles.actions}>
           <Button variant="secondary" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={() => void save()} disabled={!valid || saving || changed()}>{t('room.applySheet')}</Button>

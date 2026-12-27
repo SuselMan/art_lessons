@@ -564,7 +564,6 @@ export const en = {
   'room.moveText': 'Move',
   'room.shortText': 'Text',
   'room.editText': 'Edit text',
-  'room.textPosition': 'Tap the sheet or drag the text into place.',
   'layers.search': 'Find a mode',
   'layers.noModes': 'No matching modes',
   'layers.group.standard': 'Standard',

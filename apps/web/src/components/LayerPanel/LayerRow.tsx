@@ -200,6 +200,7 @@ function LayerRowImpl({
       appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked, onClick: () => onAppearance(item.id, 'rasterize') })
     } else if (canvasTools && item.textOnly) {
       appearance.push({ label: t('room.editText'), icon: 'text_fields', disabled: blocked, onClick: () => onAppearance(item.id, 'text') })
+      appearance.push({ label: t('layers.resetImage'), icon: 'transform', disabled: blocked || !item.text?.matrix, onClick: () => onAppearance(item.id, 'resetImage') })
       appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked || !item.text, onClick: () => onAppearance(item.id, 'rasterize') })
     }
   }

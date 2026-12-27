@@ -3,6 +3,7 @@ import { TooltipButton } from '../Tooltip'
 import type { Dispatch, SetStateAction } from 'react'
 import clsx from 'clsx'
 import { useRoomStore } from '../../stores/roomStore'
+import { invertMatrix } from '../../lib/transform/transformMath'
 import { fitImage } from '../../lib/layers/placedImage'
 import { newLayerId } from './newLayerId'
 import {
@@ -530,6 +531,11 @@ export const LayerPanel = memo(function LayerPanel({
         importInputRef.current?.click()
         return
       case 'resetImage': {
+        if (row.text?.matrix) {
+          const matrix = invertMatrix(row.text.matrix)
+          if (matrix) onOp({ type: 'layer_transform', transforms: [{ layerId: id, matrix, resetPlacement: true }] })
+          return
+        }
         const { room } = useRoomStore.getState()
         if (!row.placed || !room) return
         const matrix = fitImage(row.placed.width, row.placed.height, layerState.sheet?.w ?? room.width, layerState.sheet?.h ?? room.height)

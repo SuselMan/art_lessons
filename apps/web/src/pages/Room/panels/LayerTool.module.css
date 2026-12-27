@@ -6,7 +6,7 @@
   white-space: pre; outline: 1px solid var(--color-accent); cursor: text; line-height: 1.25;
 }
 .move {
-  position: absolute; pointer-events: auto; touch-action: none; transform-origin: bottom left;
+  position: absolute; pointer-events: auto; touch-action: none;
   border: 0; border-radius: var(--radius-sm); color: var(--color-text); background: var(--color-surface);
   width: 40px; height: 40px; cursor: move; display: grid; place-items: center;
 }
@@ -39,7 +39,7 @@
     border-top: 1px solid var(--color-border); border-left: none; }
   .panel > strong { display: none; }
   .actions { order: -1; position: sticky; top: 0; background: var(--color-surface); z-index: 1; }
-  .panel:has([data-font-picker], .colorPanel) { height: 48%; max-height: 48%; }
+  .panel:has([data-font-picker]) { height: 48%; max-height: 48%; }
 }
 .resize {
   position: absolute; width: 32px; height: 40px; touch-action: none; cursor: ew-resize;
@@ -63,8 +63,6 @@
 .panel > [data-font-picker] { flex-shrink: 1; }
 .more[aria-expanded=true] > :last-child { transform: rotate(180deg); }
 
-.colorPanel { width: 208px; align-self: center; }
-.colorPanel > :first-child { padding-top: 0; }
 .recent {
   display: grid; gap: var(--space-8); border-top: 1px solid var(--color-border);
   padding: var(--space-12); color: var(--color-text-dim); font-size: 13px;
