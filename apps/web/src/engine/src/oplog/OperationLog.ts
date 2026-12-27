@@ -440,6 +440,17 @@ export class OperationLog {
       e.state === state && e.op.type === 'stroke' && e.op.userId === op.userId && e.op.strokeId === strokeId)
   }
 
+  // Undo targets the last chunk, Redo the first. Compare the whole gesture.
+  hasPendingUndo(target: LogEntry): boolean {
+    if (this._confirmedCount === this._entries.length) return false
+    const ids = new Set(this._gestureEntries(target, 'undone').map(e => e.op.id))
+    for (let i = this._confirmedCount; i < this._entries.length; i++) {
+      const { op, state } = this._entries[i]
+      if (state === 'done' && op.type === 'operation_undo' && ids.has(op.targetOpId)) return true
+    }
+    return false
+  }
+
   /** (#520) Every layer the gesture `op` belongs to has pixels on — `op`'s own
    *  layer alone for anything that isn't part of a multi-operation stroke.
    *

@@ -439,6 +439,16 @@ describe('undo/redo grouped by gesture (strokeId)', () => {
     return log
   }
 
+  it('waits for the last chunk’s optimistic Undo when redoing the first chunk', () => {
+    const log = logWith(...gesture(['a1', 'a2'], 'g1'))
+    log.append({ type: 'operation_undo', id: 'undo', userId: 'user-a', timestamp: 1, targetOpId: 'a2' }, { pending: true })
+    log.applyUndo('a2', 'user-a')
+    expect(log.redoTarget('user-a')?.id).toBe('a1')
+    expect(log.hasPendingUndo(log.entries[0])).toBe(true)
+    log.confirm('undo', 3)
+    expect(log.hasPendingUndo(log.entries[0])).toBe(false)
+  })
+
   it('undoes every chunk of one gesture in a single call', () => {
     const log = logWith(...gesture(['a1', 'a2', 'a3'], 'g1'))
     const target = log.undoTarget('user-a')!

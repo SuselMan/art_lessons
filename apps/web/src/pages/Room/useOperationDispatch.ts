@@ -1,4 +1,4 @@
-import { useCallback, useRef, useSyncExternalStore, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
 
 import { placeTransform } from '../../lib/layers/placedImage'
@@ -204,10 +204,33 @@ export function useOperationDispatch({
     return target === null || (target?.op.type === 'stroke' && !target.pending && atLimit(target))
   })
 
+  // A local Undo is visible before the server has reserved its Redo.
+  // Wait for either confirmation path, and never redirect the tap to another stroke.
+  const deferredRedo = useRef<(() => void) | undefined>(undefined)
+  const cancelDeferredRedo = useCallback(() => {
+    deferredRedo.current?.()
+    deferredRedo.current = undefined
+  }, [])
+  useEffect(() => cancelDeferredRedo, [cancelDeferredRedo, connected, editingBlocked, historyBlocked, roomContentReady])
+
   const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
     const entry = engineRef.current?.historyTarget(direction)
     if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
     if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
+    if (direction === 'redo' && entry.awaitingUndo && connected) {
+      const engine = engineRef.current
+      cancelDeferredRedo()
+      deferredRedo.current = engine?.subscribeHistory?.(() => {
+        const next = engine?.historyTarget('redo')
+        if (engine !== engineRef.current || next?.op.id !== entry.op.id) return cancelDeferredRedo()
+        if (next.awaitingUndo) return
+        cancelDeferredRedo()
+        if (!historyBlockedRef.current && connectedRef.current && !outbox.hasPendingHistory(next.op.id)) {
+          dispatchOp({ type: 'operation_redo', targetOpId: next.op.id }, true)
+        }
+      })
+      return true
+    }
     if (outbox.hasPendingHistory(entry.op.id)) return true
     // Fall through to engine.undo(): it flips the whole gesture immediately
     // and queues the same operation through onLocalOperation. Assignment
@@ -216,7 +239,7 @@ export function useOperationDispatch({
         engineRef.current?.canUndoStrokeLocally(entry.op)) return false
     dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
     return true
-  }, [connected, dispatchOp, engineRef, atLimit, outbox])
+  }, [connected, dispatchOp, engineRef, atLimit, outbox, cancelDeferredRedo])
 
   // (#263) A structural undo/redo (layer_add/layer_delete/layer_merge) can
   // silently wipe a layer's content on the canvas even though nothing is
@@ -233,6 +256,7 @@ export function useOperationDispatch({
   // when they actually run, so a confirmed undo still acts on current state.
   const latestUndo = useRef<() => Promise<void>>(async () => {})
   const handleUndo = useCallback(async () => {
+    cancelDeferredRedo()
     if (historyBlockedRef.current) return
     const store = useRoomStore.getState()
     if (!roomContentReady && store.reviewAnnotationHistory !== null && store.annotationMode) {
@@ -281,7 +305,7 @@ export function useOperationDispatch({
     const undone = engineRef.current?.undo()
     resetTransformSessionRef.current()
     if (undone) syncFromLog()
-  }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [cancelDeferredRedo, outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, transformSessionRef, resetTransformSessionRef])
 
   latestUndo.current = handleUndo

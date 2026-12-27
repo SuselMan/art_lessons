@@ -100,3 +100,40 @@ test('two local Undos precede delivery and a refusal restores only its own strok
   await waitForRoomReady(page)
   await expect.poll(pixels).toEqual(first)
 })
+
+test('Redo waits for optimistic Undo to reach the server', async ({ page }) => {
+  let release: (() => void) | undefined
+  let redos = 0
+  await page.routeWebSocket(/socket\.io/, socket => {
+    const server = socket.connectToServer()
+    socket.onMessage(message => {
+      if (String(message).includes('"operation_undo"')) {
+        release = () => server.send(message)
+        return
+      }
+      if (String(message).includes('"operation_redo"')) redos++
+      server.send(message)
+    })
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const layer = await activeLayerId(page)
+  const pixels = () => inkHashes(page, layer)
+  await drawStroke(page, [[420, 330], [580, 340]])
+  await waitForOperations(page, 'stroke')
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  const ink = await pixels()
+  expect(ink.length).toBeGreaterThan(0)
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => !!release).toBe(true)
+  await expect.poll(pixels).toEqual([])
+  await page.keyboard.press('Control+Shift+z')
+  await page.keyboard.press('Control+Shift+z')
+  expect(redos).toBe(0)
+  release?.()
+  await expect.poll(pixels).toEqual(ink)
+  expect(redos).toBe(1)
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect.poll(pixels).toEqual(ink)
+})
