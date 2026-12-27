@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../../components/Icon'
+import { OptionGroup } from '../../../components/OptionGroup'
 import { TextInput } from '../../../components/TextInput'
 import { useT } from '../../../i18n'
 import { bundled, fontLabel, google, importFont, listDeviceFonts, localFonts, previewFont, queryFonts, recent } from './textFonts'
 import styles from './FontPicker.module.css'
 
 const catalog = [...google.keys()].filter(name => !bundled.includes(name)).map(name => 'google:' + name)
-const lacksCyrillic = (id: string) => id.startsWith('google:') && google.get(id.slice(7))?.[0] === false
 
 function Sample({ id, sample }: { id: string; sample: string }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -47,28 +47,23 @@ export function FontPicker({ font, value, choose, close }: {
   const t = useT()
   const file = useRef<HTMLInputElement>(null)
   const [query, search] = useState('')
-  const [filters, showFilters] = useState(false)
-  const [cyrillic, filter] = useState(false)
+  const [tab, setTab] = useState<'recent' | 'system' | 'google'>('recent')
   const [local, setLocal] = useState(localFonts)
   const [error, setError] = useState('')
   const [limit, setLimit] = useState(40)
   const sample = Array.from(value.trim().replace(/\s+/g, ' ')).slice(0, 48).join('')
-  const russian = /\p{Script=Cyrillic}/u.test(value)
   const term = query.trim().toLowerCase()
   const label = (id: string) => id ? fontLabel(id) : t('room.systemFont')
-  const matches = (id: string) => label(id).toLowerCase().includes(term) && !(cyrillic && lacksCyrillic(id))
-  const results = catalog.filter(matches)
-  if (russian && !cyrillic) results.sort((a, b) => Number(lacksCyrillic(a)) - Number(lacksCyrillic(b)))
-  const device = ['', ...local].filter(matches)
-  const builtin = bundled.filter(matches)
+  const matches = (id: string) => label(id).toLowerCase().includes(term)
+  const results = term ? catalog.filter(matches) : tab === 'google' ? catalog : []
+  const device = term || tab === 'system' ? ['', ...local].filter(matches) : []
+  const builtin = term ? bundled.filter(matches) : tab === 'recent' ? bundled.filter(id => !recent.includes(id)) : []
   const row = (id: string) => {
-    const unsupported = russian && lacksCyrillic(id)
     const name = label(id)
     return <button key={id} className={styles.item} aria-label={name} aria-pressed={font === id} onClick={() => choose(id)}>
       <span className={styles.details}>
         <span className={styles.name}>{name}</span>
-        <Sample id={id} sample={unsupported || !sample ? name : sample} />
-        {unsupported && <span className={styles.name}>{t('room.noCyrillic')}</span>}
+        <Sample id={id} sample={sample || name} />
       </span>
       {font === id && <Icon name="check" />}
     </button>
@@ -78,19 +73,22 @@ export function FontPicker({ font, value, choose, close }: {
       <button aria-label={t('common.close')} onClick={close} autoFocus><Icon name="chevron_left" /></button>
       <TextInput type="search" aria-label={t('room.fontSearch')} placeholder={t('room.fontSearch')}
         value={query} onChange={e => { search(e.target.value); setLimit(40) }} />
-      <button aria-label={t('room.fontFilters')} aria-expanded={filters} aria-pressed={cyrillic}
-        onClick={() => showFilters(!filters)}><Icon name="tune" /></button>
     </div>
-    {filters && <label className={styles.filter}><input type="checkbox" checked={cyrillic}
-      onChange={e => { filter(e.target.checked); setLimit(40) }} />Google Fonts · {t('room.cyrillic')}</label>}
-    {error && <span role="alert">{error}</span>}
-    <div className={styles.list} key={JSON.stringify([term, cyrillic])} onScroll={e => {
+    {!term && <OptionGroup ariaLabel={t('room.fontFamily')} active={tab}
+      onSelect={id => { setTab(id); setLimit(40); setError('') }}
+      options={[
+        { id: 'recent', label: t('room.recentFonts') },
+        { id: 'system', label: t('room.systemFonts') },
+        { id: 'google', label: 'Google Fonts' },
+      ]} />}
+    {error && !term && <span role="alert">{error}</span>}
+    <div className={styles.list} key={JSON.stringify([term, tab])} onScroll={e => {
       const el = e.currentTarget
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 450) setLimit(limit + 40)
     }}>
-      {!term && recent.some(matches) && <><h3>{t('room.recentFonts')}</h3>{recent.filter(matches).map(row)}</>}
+      {!term && tab === 'recent' && recent.map(row)}
       {!!builtin.length && <><h3>Grafetto</h3>{builtin.map(row)}</>}
-      {(!term || !!device.length) && <><h3>{t('room.deviceFonts')}</h3>
+      {!!device.length && <>{term && <h3>{t('room.deviceFonts')}</h3>}
         {!term && <>
           {queryFonts && !local.some(id => id.startsWith('device:')) && <button onClick={async () => {
             setError('')
@@ -109,8 +107,8 @@ export function FontPicker({ font, value, choose, close }: {
         </>}
         {device.slice(0, limit).map(row)}
       </>}
-      {!!results.length && device.length <= limit && <><h3>Google Fonts</h3>{results.slice(0, limit).map(row)}</>}
-      {!results.length && !builtin.length && !device.length && <p role="status">{t('room.noFonts')}</p>}
+      {!!results.length && device.length <= limit && <>{term && <h3>Google Fonts</h3>}{results.slice(0, limit).map(row)}</>}
+      {term && !results.length && !builtin.length && !device.length && <p role="status">{t('room.noFonts')}</p>}
     </div>
   </div>
 }
