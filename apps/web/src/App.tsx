@@ -26,6 +26,7 @@ const CreateRoom = lazy(() => import('./pages/CreateRoom').then(m => ({ default:
 const Room       = lazy(() => importRoomPage().then(m => ({ default: m.Room })))
 const Auth       = lazy(() => import('./pages/Auth').then(m => ({ default: m.Auth })))
 const MyLessons  = lazy(() => import('./pages/MyLessons').then(m => ({ default: m.MyLessons })))
+const Profile    = lazy(() => import('./pages/Settings/Profile').then(m => ({ default: m.Profile })))
 const Settings   = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })))
 const NotFound   = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })))
 // (#588) Its own chunk like every page, which here matters for more than size:
@@ -121,6 +122,7 @@ export function App() {
                 <Route path="/room/:id" element={<Room />} />
                 <Route path="/login" element={<Auth />} />
                 <Route path="/my-lessons" element={<LessonsEntry />} />
+                <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/admin" element={<Admin />} />
                 {/* (#572) Anything else. Without it a non-matching address

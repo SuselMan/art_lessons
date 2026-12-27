@@ -80,3 +80,10 @@
   opacity: 0.55;
   pointer-events: none;
 }
+
+@media (max-width: 360px) {
+  .nav { gap: var(--space-4); }
+  .link { font-size: 12px; }
+  .identity { min-width: 40px; justify-content: center; }
+  .identity :global(.material-symbols-outlined) { display: none; }
+}

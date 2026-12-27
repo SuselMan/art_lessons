@@ -13,13 +13,13 @@ test.describe('leaving a room', () => {
     await waitForRoomReady(page)
 
     await page.getByRole('button', { name: 'Menu' }).click()
-    await page.getByRole('menuitem', { name: 'Leave project' }).click()
+    await page.getByRole('menuitem', { name: 'Back to projects' }).click()
     await expect(page.getByText('Leave this project?')).toBeVisible()
     await page.getByRole('button', { name: 'Stay' }).click()
     await expect(page).toHaveURL(new RegExp(`/room/${id}$`))
 
     await page.getByRole('button', { name: 'Menu' }).click()
-    await page.getByRole('menuitem', { name: 'Leave project' }).click()
+    await page.getByRole('menuitem', { name: 'Back to projects' }).click()
     await page.getByRole('button', { name: 'Leave', exact: true }).click()
     await expect(page).not.toHaveURL(/\/room\//)
   })

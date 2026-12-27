@@ -590,6 +590,7 @@ export const LayerPanel = memo(function LayerPanel({
   }, [captureReview, selectedIds, items, rootOrder, layerState, placeAbove, onOp, onChange, t])
 
   // Only an explicit Replace action can target an existing image layer.
+  const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
 
   const handleImportImageClick = useCallback(() => {
@@ -602,6 +603,7 @@ export const LayerPanel = memo(function LayerPanel({
     const file = input.files?.[0]
     if (!file) return
 
+    setImporting(true)
     setImportError(null)
     const replace = replaceId.current
     replaceId.current = null
@@ -612,6 +614,7 @@ export const LayerPanel = memo(function LayerPanel({
       // still has to decode is not in the layer yet — the frame would fall
       // back to the whole sheet.
       await preloadImage?.(dataUrl)
+      if (importInputRef.current !== input && filesInputRef.current !== input) return
       const { room, layerState: state } = useRoomStore.getState()
       if (!room) return
       const row = replace && state.items[replace]
@@ -640,6 +643,7 @@ export const LayerPanel = memo(function LayerPanel({
       // doesn't invalidate the already-grabbed File reference by spec, but
       // there's no upside to doing it before the read is done, either.
       input.value = ''
+      setImporting(false)
     }
   }, [confirm, isOwner, addLayerAbove, onOp, t, preloadImage, hasLayerContent, onImageImported])
 
@@ -1135,7 +1139,7 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={offline && selectedIds.length > 0} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={importing} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
               <Icon name="add_photo_alternate" />
             </TooltipButton>
             <input

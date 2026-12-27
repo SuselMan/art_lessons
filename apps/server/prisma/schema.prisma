@@ -22,6 +22,8 @@ model User {
   id                String            @id @default(uuid())
   email             String?           @unique
   name              String?
+  bio               String?
+  avatar            String?
   // Subscription/monetization tier (#5). Gates unrestricted room ownership
   // (paid) vs free-tier limits — orthogonal to per-room roles, which come
   // from Room.ownerId / RoomParticipant, not from account type.
