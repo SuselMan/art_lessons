@@ -16,7 +16,8 @@ import { useRoomStore } from '../../../stores/roomStore'
 import { useSettingsStore } from '../../../stores/settingsStore'
 import type { EditorTool, PrimaryDrawingTool } from '../../../stores/slices/toolSlice'
 import type { ColorWellState } from '../tools/colorWell'
-import { isShapeTool, SHAPE_KIND_ICONS, SHAPE_KIND_LABEL_KEYS } from '../../../lib/tools/toolSchemas'
+import { SELECTION_SHAPES, type SelectionShapeKind } from '../../../lib/tools/selectionShapes'
+import { TOOL_SCHEMAS, isShapeTool, SHAPE_KIND_ICONS, SHAPE_KIND_LABEL_KEYS } from '../../../lib/tools/toolSchemas'
 import styles from '../Room.module.css'
 
 export interface ToolRailProps {
@@ -82,6 +83,8 @@ export function ToolRail({
   const rulerActive = tool === 'ruler'
   const perspective = useRoomStore(s => !!s.toolSettings.ruler.perspective)
   const transformActive = tool === 'transform'
+  const selectionKind = useRoomStore(s => s.toolSettings.selection.shape) as SelectionShapeKind
+  const { optionIcons: icons, optionLabelKeys: labels } = TOOL_SCHEMAS.selection.shape
   const selectionActive = tool === 'selection'
   const fillActive = tool === 'fill'
   const shapeActive = tool !== null && isShapeTool(tool)
@@ -243,13 +246,20 @@ export function ToolRail({
           nothing selectable the gestures simply do not start, and a
           disabled tool button is a dead end rather than an explanation. */}
       {toolOffered('selection') && (
-        <TooltipButton tooltipPlacement="right"
-          className={clsx(styles.toolIconBtn, selectionActive && styles.toolIconBtnActive)}
+        <ToolGroupButton
+          className={styles.toolIconBtn} activeClassName={styles.toolIconBtnActive}
+          active={selectionActive} icon={icons![selectionKind]}
           title={t('tool.selectionTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleSelection) })}
-          aria-label={t('tool.selection')}
-          aria-pressed={selectionActive}
-          onClick={() => selectTool('selection')}
-        ><Icon name="highlight_alt" /></TooltipButton>
+          label={t('tool.selection')} touchLabel={t(labels![selectionKind])}
+          options={SELECTION_SHAPES.map(value => ({ value, label: t(labels![value]), icon: icons![value] }))}
+          value={selectionKind}
+          onSelect={value => {
+            if (value !== selectionKind) useRoomStore.getState().setPendingSelection(null)
+            setToolSetting('selection', 'shape', value)
+            selectTool('selection')
+          }}
+          onActivate={() => selectTool('selection')}
+        />
       )}
       {/* (#453) Next to the selection rather than among the brushes: it
           addresses a region and stamps pixels into it, which is what the

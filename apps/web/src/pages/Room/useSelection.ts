@@ -94,7 +94,7 @@ export function useSelection({
 
   // ── Selection gestures (#446) ──────────────────────────────────────────
   //
-  // One catcher, three gestures, told apart by the tool's own `shape` setting
+  // One catcher, four gestures, told apart by the tool's own `shape` setting
   // — the same "the tool decides what a press means" shape Room's handleRulerDown
   // has. Pen and mouse only, like every other canvas gesture in this editor
   // (see handleRulerDown's own touch guard): on a tablet a finger moves the
@@ -135,7 +135,7 @@ export function useSelection({
     const start = toPoint(e.clientX, e.clientY)
     const state = useRoomStore.getState()
     const settings = state.toolSettings.selection
-    if (settings.wand) {
+    if (selectionShapeKind === 'wand') {
       const layer = paintTargetIdRef.current
       const engine = engineRef.current
       if (!engine || (!layer && !settings.sampleVisible)) return

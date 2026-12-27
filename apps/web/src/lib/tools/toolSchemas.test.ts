@@ -79,6 +79,19 @@ describe('toolSchemas load/save', () => {
     expect(loadToolSettings(storage, 'room1')).toEqual(defaultToolSettings())
   })
 
+  it('moves the legacy wand override into the selection group and saves the next choice', () => {
+    const storage = memoryStorage()
+    storage.setItem('al_room_settings:room1', JSON.stringify({
+      v: 1, data: { toolSettings: { selection: { shape: 'polygon', wand: true, tolerance: 0.3 } } },
+    }))
+    const settings = loadToolSettings(storage, 'room1')
+    expect(settings.selection).toMatchObject({ shape: 'wand', tolerance: 0.3 })
+    expect(settings.selection).not.toHaveProperty('wand')
+    settings.selection.shape = 'freehand'
+    saveToolSettings(storage, 'room1', settings)
+    expect(loadToolSettings(storage, 'room1').selection.shape).toBe('freehand')
+  })
+
   it('falls back to the default for an unknown enum option', () => {
     const storage = memoryStorage()
     storage.setItem('al_room_settings:room1', JSON.stringify({
@@ -276,7 +289,7 @@ describe('option pickers (#335, #391)', () => {
         // … and the transform tool's working mode (#391), which is a mode
         // rather than a material but is chosen the same way, and the selection
         // tool's way of drawing a region (#446), which is the same again.
-        'transform.mode', 'selection.shape', 'selection.combine',
+        'transform.mode', 'selection.combine',
         // … and the tilt response (#409), on exactly the five tools whose dab
         // geometry reads the tilt curve. Spelled out rather than derived, so
         // adding the field to a sixth tool — a liner, say, whose shape ignores

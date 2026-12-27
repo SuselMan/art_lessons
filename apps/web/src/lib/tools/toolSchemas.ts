@@ -1155,43 +1155,33 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       optionIcons: { replace: 'highlight_alt', add: 'add', subtract: 'horizontal_rule' },
       uiControls: ['select'], quickAccess: true, default: 'replace',
     },
-    wand: {
-      nameKey: 'tool.selection.wand', valueType: { kind: 'boolean' },
-      uiControls: ['toggle'], quickAccess: true, default: false,
-    },
     sampleVisible: {
       nameKey: 'tool.selection.visible', valueType: { kind: 'boolean' },
-      uiControls: ['toggle'], quickAccess: true, default: false, visibleWhen: v => !!v.wand,
+      uiControls: ['toggle'], quickAccess: true, default: false, visibleWhen: v => v.shape === 'wand',
     },
     tolerance: {
       nameKey: 'tool.field.tolerance',
       valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
-      uiControls: ['slider', 'input'], quickAccess: true, default: 0.05, visibleWhen: v => !!v.wand,
+      uiControls: ['slider', 'input'], quickAccess: true, default: 0.05, visibleWhen: v => v.shape === 'wand',
     },
     shape: {
-      visibleWhen: v => !v.wand,
+      visibleWhen: () => false,
       nameKey: 'tool.field.selectionShape',
       valueType: { kind: 'enumOptions', options: SELECTION_SHAPES },
       optionLabelKeys: {
         rectangle: 'tool.selectionShape.rectangle',
         polygon: 'tool.selectionShape.polygon',
         freehand: 'tool.selectionShape.freehand',
+        wand: 'tool.selection.wand',
       },
-      // Hand-drawn glyphs (Ilya, 13.08), the same way the transform modes
-      // have them: a way of drawing is a gesture, not a material, so there is
-      // nothing to photograph — and the quick-panel button is preview-only.
-      // Custom rather than Material because the nearest symbols there were a
-      // generic dashed square, a polyline diagram and a scribble, which share
-      // no visual language with each other; these three are one family, and
-      // each says what the gesture *is*: a marquee, a chain of vertices, a
-      // loop drawn by hand.
       optionIcons: {
         rectangle: 'rectangle-lasso',
         polygon: 'point-lasso',
         freehand: 'freehand-lasso',
+        wand: 'magic-wand',
       },
-      uiControls: ['select'],
-      quickAccess: true,
+      uiControls: [],
+      quickAccess: false,
       default: 'rectangle' satisfies SelectionShapeKind,
     },
   },
@@ -1698,6 +1688,8 @@ export function loadToolSettings(storage: KeyValueStorage, roomId: string): Tool
       values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
     }
     const raw=stored?.[toolId]
+    // Older rooms stored the wand as a switch overriding the last lasso.
+    if (toolId === 'selection' && raw?.wand === true) values.shape = 'wand'
     if((raw?.curveCosmeticWidth===true || raw?.sprayZeroDiameter===true) && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
       values.size=0
       if(raw.sprayZeroDiameter===true)values.sprayZeroDiameter=true
