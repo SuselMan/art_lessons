@@ -96,8 +96,13 @@ export function handleEditorKey(e: KeyboardEvent, ctx: EditorKeyContext): void {
     if (e.key === 'Escape') { ctx.cancelLasso(); e.preventDefault(); return }
   }
   if (e.key === 'Escape') {
-    const { rulerLine, toolSettings, setRulerLine } = useRoomStore.getState()
-    if (rulerLine && (ctx.tool === 'ruler' || toolSettings.ruler.lock)) {
+    const { rulerLine, perspectiveLine, toolSettings, setRulerLine, setToolSetting } = useRoomStore.getState()
+    if (toolSettings.ruler.perspective && perspectiveLine && toolSettings.ruler.showPerspective) {
+      setToolSetting('ruler', 'showPerspective', false)
+      e.preventDefault()
+      return
+    }
+    if (!toolSettings.ruler.perspective && rulerLine && (ctx.tool === 'ruler' || toolSettings.ruler.lock)) {
       setRulerLine(null)
       e.preventDefault()
       return

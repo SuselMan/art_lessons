@@ -1272,6 +1272,7 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
     // trap rather than a feature.
     lock: {
       nameKey: 'tool.field.lockRuler',
+      visibleWhen: v => !v.perspective,
       descriptionKey: 'tool.field.keepRulerVisibleHint',
       valueType: { kind: 'boolean' },
       uiControls: ['toggle'],
@@ -1286,12 +1287,26 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
     perspective: {
       nameKey: 'tool.field.perspective',
       valueType: { kind: 'boolean' },
-      uiControls: ['toggle'],
-      quickAccess: true,
+      uiControls: [], quickAccess: false, visibleWhen: () => false,
       default: false,
+    },
+    showPerspective: {
+      nameKey: 'tool.field.showPerspective',
+      valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: true, transient: true,
+      visibleWhen: v => !!v.perspective,
+      default: true,
+    },
+    perspectiveSnap: {
+      nameKey: 'tool.field.rulerSnap',
+      visibleWhen: v => !!v.perspective,
+      valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: true,
+      default: true,
     },
     snap: {
       nameKey: 'tool.field.rulerSnap',
+      visibleWhen: v => !v.perspective,
       valueType: { kind: 'boolean' },
       uiControls: ['toggle'],
       quickAccess: true,

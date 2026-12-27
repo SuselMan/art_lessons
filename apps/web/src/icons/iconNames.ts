@@ -164,7 +164,7 @@ export type MaterialIconName = (typeof MATERIAL_ICON_NAMES)[number]
 export const CUSTOM_ICON_NAMES = [
   'keyboard',
   'bullet-tip', 'charcoal', 'chisel-tip', 'distort', 'free-transform', 'freehand-lasso',
-  'point-lasso', 'rectangle-lasso', 'skew-and-rotate', 'smudge', 'symmetry',
+  'perspective', 'point-lasso', 'rectangle-lasso', 'skew-and-rotate', 'smudge', 'symmetry',
   // (#529) The shape stroke's three geometric choices — where the stroke sits
   // relative to the contour, how it turns a corner, how it ends. Custom rather
   // than Material for the reason the lasso glyphs are: each of these is a

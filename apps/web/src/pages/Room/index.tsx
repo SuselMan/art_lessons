@@ -1596,6 +1596,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
       {/* ── Header ── (#493: RoomHeader) */}
       <RoomHeader
+        gridAvailable={toolOffered('grid')} colorContent={colorContent}
         openLayerDialog={() => openText('newText')}
         dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}

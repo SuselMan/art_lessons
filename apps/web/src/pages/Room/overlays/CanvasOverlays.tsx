@@ -74,7 +74,7 @@ export function CanvasOverlays({
   // now rather than a store flag toggled by the toolbar button, which is what
   // lets it stay on screen under every other tool while its button selects it
   // like any other. It still intercepts no pointer events and blocks nothing.
-  const grid = useRoomStore(s => s.toolSettings.grid)
+  const grid = useRoomStore(s => s.gridPreview ?? s.toolSettings.grid)
   const gridSettings = {
     cellWidth: grid.cellWidth as number,
     cellHeight: grid.cellHeight as number,
@@ -89,7 +89,7 @@ export function CanvasOverlays({
   // (#23, #405) The line outlives the ruler being selected: nothing ever clears
   // it, so the same straight edge is back the moment the ruler is picked up
   // again. Whether it is *on screen* meanwhile is `rulerVisible`.
-  const rulerLine = useRoomStore(s => s.rulerLine)
+  const rulerLine = useRoomStore(s => s.toolSettings.ruler.perspective ? s.perspectiveLine : s.rulerLine)
   // Content bounding box (engine.getContentBounds, unioned across the
   // current target(s)) — null while the tool is off, or before the first
   // computation lands. See useTransformSession.

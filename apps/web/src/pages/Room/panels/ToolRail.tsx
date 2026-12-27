@@ -60,7 +60,7 @@ export interface ToolRailProps {
 
 /** (#493) The tool rail on the left: the pinned colour, one button per
  *  verb — the drawing group, eraser, smudge, hand, eyedropper, ruler,
- *  transform, selection, fill, the shape group, grid — or, in annotation
+ *  transform, selection, fill, the shape group — or, in annotation
  *  mode and the compact shell, the annotation tools.
  *
  *  Out of Room's render. Which tool is in hand, the hotkeys its titles quote
@@ -80,6 +80,7 @@ export function ToolRail({
   const hotkeys = useSettingsStore(s => s.hotkeys)
   const eyedropperActive = tool === 'eyedropper'
   const rulerActive = tool === 'ruler'
+  const perspective = useRoomStore(s => !!s.toolSettings.ruler.perspective)
   const transformActive = tool === 'transform'
   const selectionActive = tool === 'selection'
   const fillActive = tool === 'fill'
@@ -202,13 +203,27 @@ export function ToolRail({
         ><Icon name="colorize" /></TooltipButton>
       )}
       {toolOffered('ruler') && (
-        <TooltipButton tooltipPlacement="right"
-          className={clsx(styles.toolIconBtn, rulerActive && styles.toolIconBtnActive)}
-          title={t('tool.rulerTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleRuler) })}
-          aria-label={t('tool.ruler')}
-          aria-pressed={rulerActive}
-          onClick={() => selectTool('ruler')}
-        ><Icon name="square_foot" /></TooltipButton>
+        <ToolGroupButton
+          className={styles.toolIconBtn} activeClassName={styles.toolIconBtnActive}
+          active={rulerActive}
+          icon={perspective ? 'perspective' : 'square_foot'}
+          title={perspective ? t('tool.perspectiveTitle') : t('tool.rulerTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleRuler) })}
+          label={t(perspective ? 'tool.perspective' : 'tool.ruler')}
+          options={[
+            { value: 'ruler', label: t('tool.ruler'), icon: 'square_foot' },
+            { value: 'perspective', label: t('tool.perspective'), icon: 'perspective' },
+          ]}
+          value={perspective ? 'perspective' : 'ruler'}
+          onSelect={value => {
+            setToolSetting('ruler', 'perspective', value === 'perspective')
+            if (value === 'perspective') setToolSetting('ruler', 'showPerspective', true)
+            selectTool('ruler')
+          }}
+          onActivate={() => {
+            if (perspective) setToolSetting('ruler', 'showPerspective', true)
+            selectTool('ruler')
+          }}
+        />
       )}
       {toolOffered('transform') && (
         <TooltipButton tooltipPlacement="right"
@@ -298,22 +313,6 @@ export function ToolRail({
         />
       )}
 
-      <div className={styles.toolDivider} />
-
-      {/* (#405) Selects the grid tool; whether the grid is *drawn* is its
-          own `show` setting in the column to the right, which is what lets
-          it stay up under every other tool. Selecting it currently does
-          nothing but put those settings on screen — the grid has no canvas
-          gesture of its own until #406 gives it move and rotate. */}
-      {toolOffered('grid') && (
-        <TooltipButton tooltipPlacement="right"
-          className={clsx(styles.toolIconBtn, tool === 'grid' && styles.toolIconBtnActive)}
-          title={t('tool.gridTitle', { hotkey: formatHotkeyLabel(hotkeys.toggleGrid) })}
-          aria-label={t('tool.grid')}
-          aria-pressed={tool === 'grid'}
-          onClick={() => selectTool('grid')}
-        ><Icon name="grid_on" /></TooltipButton>
-      )}
       </>)}
       {/* (#512) The hand, in the compact shell only — its full-layout twin
           is inside the block above. Here it is not a convenience but the

@@ -167,6 +167,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', c
       <ColorFlyoutBody {...content} onClose={onDismiss} />
       {children}
     </div>,
-    document.body,
+    // Keep a modal's colour picker inside its focus trap and stacking context.
+    anchorRef.current?.closest('[aria-modal="true"]') ?? document.body,
   )
 }

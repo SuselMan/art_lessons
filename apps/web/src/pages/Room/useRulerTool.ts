@@ -28,15 +28,27 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
   const config = useRoomStore(s => s.room)
   const toolSettings = useRoomStore(s => s.toolSettings)
   const rulerActive = useRoomStore(s => s.tool) === 'ruler'
-  const rulerLine = useRoomStore(s => s.rulerLine)
-  const setRulerLine = useRoomStore(s => s.setRulerLine)
+  const perspective = !!toolSettings.ruler.perspective
+  const rulerLine = useRoomStore(s => perspective ? s.perspectiveLine : s.rulerLine)
+  const setRulerLine = useRoomStore(s => perspective ? s.setPerspectiveLine : s.setRulerLine)
+  const showPerspective = !!toolSettings.ruler.showPerspective
+
+  // Start with a usable horizon in the visible viewport, including infinite boards.
+  useEffect(() => {
+    if (!perspective || !rulerActive || !showPerspective || rulerLine || !config) return
+    const rect = vpRef.current?.getBoundingClientRect()
+    if (!rect?.width) return
+    const point = (fraction: number) => clientToRoomPoint(
+      rect.left + rect.width * fraction, rect.top + rect.height / 2, rect, vp, config,
+    )
+    setRulerLine({ a: point(0.25), b: point(0.75) })
+  }, [perspective, rulerActive, showPerspective, rulerLine, config, vpRef, vp, setRulerLine])
 
 
   // (#405) The ruler's two settings, from the same TOOL_SCHEMAS store every
   // other tool's live in.
   const rulerLock = toolSettings.ruler.lock as boolean
-  const perspective = !!toolSettings.ruler.perspective
-  const rulerSnap = toolSettings.ruler.snap as boolean
+  const rulerSnap = !!(perspective ? toolSettings.ruler.perspectiveSnap : toolSettings.ruler.snap)
   // (#445) Visibility is the selection first, the setting second: the ruler is
   // on screen while it is in hand, and `lock` only decides whether it stays
   // there under every other tool. Unlocked (the default) it behaves like a
@@ -47,7 +59,7 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
   // This one boolean is the master switch the old `show` was: what is not
   // visible neither snaps (the engine sync below) nor can be grabbed (the
   // catcher), because an invisible line bending strokes is a trap.
-  const rulerVisible = rulerActive || rulerLock
+  const rulerVisible = perspective ? showPerspective : rulerActive || rulerLock
   // (#448) Is a ruler gesture running right now? Only the distance bubble
   // reads it: a measurement is worth showing while it is being taken and
   // nothing but clutter over the drawing afterwards. Local state rather than
@@ -61,7 +73,7 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
   // was unmounted under it (the tool switched by hotkey mid-gesture, with the
   // pen still down) cannot leave the bubble standing over a locked ruler: a
   // gesture can only run while the ruler is in hand in the first place.
-  const rulerMeasuring = rulerDragging && rulerActive
+  const rulerMeasuring = rulerDragging && rulerActive && !perspective
 
   // Ruler tool (#89, #405): the engine only ever knows about the ruler as a
   // *snapping* guide, so this is where "is there a line to snap to right now"
@@ -122,7 +134,7 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
     // of this catcher, and native listeners on an ancestor run *before* React
     // dispatches here — so without this the same drag would pan and lay a
     // ruler line at once.
-    if (handActive) return
+    if (handActive || !rulerVisible) return
     const el = vpRef.current
     if (!el || !config) return
     e.stopPropagation()
@@ -164,14 +176,17 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
     // zero-length line and a drag that lays a real one are the same gesture at
     // this point, and rulerSnap.ts already refuses a degenerate line rather
     // than dividing by zero (MIN_RULER_LENGTH_SQ).
-    setRulerLine(computeLine(e.clientX, e.clientY))
+    if (!perspective || gesture !== 'new') setRulerLine(computeLine(e.clientX, e.clientY))
     setRulerDragging(true)
 
     const onMove = (ev: PointerEvent) => {
       if (ev.pointerId !== penPointerId) return
       // Escape can clear the guide before the pointer is released.
-      if (!useRoomStore.getState().rulerLine) return
-      setRulerLine(computeLine(ev.clientX, ev.clientY))
+      const state = useRoomStore.getState()
+      if (perspective ? !state.toolSettings.ruler.showPerspective : !state.rulerLine) return
+      const next = computeLine(ev.clientX, ev.clientY)
+      if (perspective && Math.hypot(next.a.x - next.b.x, next.a.y - next.b.y) < Math.max(1, 12 / vp.zoom)) return
+      setRulerLine(next)
     }
     // (#448) `end`, not `up`: a pointercancel (the browser taking the gesture
     // over) never sends pointerup, and a distance bubble left standing after
@@ -186,7 +201,7 @@ export function useRulerTool({ engineRef, vpRef, vp, handActive }: RulerToolDeps
     overlay.addEventListener('pointermove', onMove)
     overlay.addEventListener('pointerup', onEnd)
     overlay.addEventListener('pointercancel', onEnd)
-  }, [vpRef, vp, config, handActive, rulerLine, setRulerLine])
+  }, [vpRef, vp, config, handActive, rulerLine, setRulerLine, perspective, rulerVisible])
 
   // (#405) The catcher's own cursor, per pointer position — the one cursor in
   // the editor that cannot come from a CSS class, because which gesture is on

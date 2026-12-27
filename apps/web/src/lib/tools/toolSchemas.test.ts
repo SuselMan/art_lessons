@@ -129,7 +129,10 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   it('keeps ruler toggles and grid visibility and color within quick access', () => {
     const quickFields = (toolId: 'ruler' | 'grid') =>
       Object.entries(TOOL_SCHEMAS[toolId]).filter(([, field]) => field.quickAccess).map(([name]) => name)
-    expect(quickFields('ruler')).toEqual(['lock', 'perspective', 'snap'])
+    const guides = (perspective: boolean) => quickFields('ruler').filter(key =>
+      TOOL_SCHEMAS.ruler[key].visibleWhen?.({ perspective }) !== false)
+    expect(guides(false)).toEqual(['lock', 'snap'])
+    expect(guides(true)).toEqual(['showPerspective', 'perspectiveSnap'])
     expect(quickFields('grid')).toEqual(['show', 'color'])
   })
 
@@ -145,7 +148,7 @@ describe('the selectable tools all have a panel to show (#405)', () => {
   // lighting up, until #406 gives the tool a gesture of its own.)
   it('defaults the ruler to unlocked and snapping, and the grid to hidden', () => {
     const defaults = defaultToolSettings()
-    expect(defaults.ruler).toEqual({ lock: false, perspective: false, snap: true })
+    expect(defaults.ruler).toEqual({ lock: false, perspective: false, showPerspective: true, perspectiveSnap: true, snap: true })
     expect(defaults.grid).toEqual({ show: false, cellWidth: 0, cellHeight: 0, color: [105 / 255, 112 / 255, 127 / 255] })
   })
 
@@ -388,10 +391,10 @@ describe('transient settings (#391)', () => {
   // A deliberate list, like the exponential-scale one above: opting a field
   // out of persistence is a product decision per field, so it should be
   // impossible to add one without this test noticing.
-  it('exempts exactly the transform tool\'s mode and proportions lock', () => {
+  it('exempts session visibility and transform controls', () => {
     const transient = (Object.keys(TOOL_SCHEMAS) as UiToolId[]).flatMap(toolId =>
       Object.entries(TOOL_SCHEMAS[toolId]).filter(([, d]) => d.transient).map(([key]) => `${toolId}.${key}`))
-    expect(transient.sort()).toEqual(['transform.keepProportions', 'transform.mode'])
+    expect(transient.sort()).toEqual(['ruler.showPerspective', 'transform.keepProportions', 'transform.mode'])
   })
 
   it('starts a transient field at its default however the room was left', () => {

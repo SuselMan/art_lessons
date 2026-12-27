@@ -185,6 +185,7 @@ export interface ToolSlice {
   // loadToolSettings(localStorage, roomId) once at mount via
   // setAllToolSettings (the store itself has no concept of "room id" to
   // load from automatically).
+  gridPreview: ToolSettingsMap['grid'] | null
   toolSettings: ToolSettingsMap
   /** Preserve each chosen preset's size/strength during this room session. */
   brushPreferences: Record<string, { size: number; opacity: number; angle?: number }>
@@ -234,6 +235,7 @@ export const createToolSlice: StateCreator<ToolSlice> = set => ({
       lastDrawingTool: recentDrawingTools[0],
     }
   }),
+  gridPreview: null,
   toolSettings: defaultToolSettings(),
   brushPreferences: {},
   setToolSetting: (toolId, key, value) => set(state => {

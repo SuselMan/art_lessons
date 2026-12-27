@@ -5,6 +5,8 @@ import { OptionGroup } from '../../../components/OptionGroup'
 import { PrecisionSlider } from '../../../components/PrecisionSlider'
 import slider from '../../../components/SettingsPanel/SoundTab.module.css'
 import { usePopupAnchor } from '../../../lib/input/usePopupAnchor'
+import type { ColorFlyoutContent } from '../../../components/ColorFlyout'
+import { GridDialog } from './GridDialog'
 import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
@@ -35,6 +37,8 @@ import styles from '../Room.module.css'
 type DragDown = ReturnType<typeof useDragToAdjust>['onPointerDown']
 
 export interface RoomHeaderProps {
+  gridAvailable: boolean
+  colorContent: ColorFlyoutContent
   openLayerDialog: (action: 'text') => void
   dispatchOp?: (draft: OperationDraft) => unknown
   engineRef: RefObject<PencilEngineAPI | null>
@@ -85,6 +89,7 @@ export interface RoomHeaderProps {
  *  export and session save, the share action, and the toggles that fold into
  *  the menu when the header is narrow. */
 export function RoomHeader({
+  gridAvailable, colorContent,
   openLayerDialog, dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
   angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
   historyBlocked, undoAtLimit, handleUndo, handleRedo,
@@ -201,6 +206,9 @@ export function RoomHeader({
   }, [config, engineRef])
 
   const [exportOpen, setExportOpen] = useState(false)
+  const [gridOpen, setGridOpen] = useState(false)
+  const gridShown = useRoomStore(s => !!s.toolSettings.grid.show)
+  const setToolSetting = useRoomStore(s => s.setToolSetting)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
@@ -519,6 +527,11 @@ export function RoomHeader({
               checked: isFullscreen,
               onClick: toggleFullscreen,
             }] : []),
+            ...(gridAvailable ? [
+              { label: t('tool.field.showGrid'), icon: 'grid_on' as const, checked: gridShown,
+                shortcut: formatHotkeyLabel(hotkeys.toggleGrid), onClick: () => setToolSetting('grid', 'show', !gridShown) },
+              { label: t('room.editGrid'), icon: 'tune' as const, onClick: () => setGridOpen(true) },
+            ] : []),
             // (#460) First of the menu's own items: inviting someone into
             // the project you already have open is the one thing here that
             // is about other people. Disabled until the room itself has
@@ -532,7 +545,7 @@ export function RoomHeader({
               onClick: () => { if (config) shareRoom(config) },
               disabled: offline || config === null,
               title: offline ? t('room.offlineAction') : undefined,
-              separatorBefore: foldedHeaderToggles.length > 0 || fullscreenSupported,
+              separatorBefore: gridAvailable || foldedHeaderToggles.length > 0 || fullscreenSupported,
             },
             {
               // Disabled offline for the upload half of the job
@@ -564,6 +577,7 @@ export function RoomHeader({
           ]}
         />
       </div>
+      {gridOpen && gridAvailable && <GridDialog colorContent={colorContent} close={() => setGridOpen(false)} />}
       {exportOpen && <Modal title={t('room.export')} size="sm" onClose={() => setExportOpen(false)}>
         <div className={dialog.body}>
           <Button disabled={!roomContentReady} onClick={() => { setExportOpen(false); void handleExport() }}>

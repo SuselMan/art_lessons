@@ -97,6 +97,8 @@ export interface LayerSlice {
   // snapping is on), it just stops being draggable. Only hiding it — the
   // ruler tool's own `show` setting — takes it out of play, and that hides
   // rather than clears, so the same line comes back.
+  perspectiveLine: { a: RulerPoint; b: RulerPoint } | null
+  setPerspectiveLine: (line: { a: RulerPoint; b: RulerPoint } | null) => void
   rulerLine: { a: RulerPoint; b: RulerPoint } | null
   setRulerLine: (line: { a: RulerPoint; b: RulerPoint } | null) => void
   /** Content bounds the open transform session started from, in canvas space.
@@ -131,6 +133,8 @@ export const createLayerSlice: StateCreator<LayerSlice> = set => ({
   layerDrawers: {},
   setLayerDrawers: drawers => set({ layerDrawers: drawers }),
 
+  perspectiveLine: null,
+  setPerspectiveLine: line => set({ perspectiveLine: line }),
   rulerLine: null,
   setRulerLine: line => set({ rulerLine: line }),
   transformBounds: null,

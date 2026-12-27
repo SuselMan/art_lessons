@@ -136,7 +136,13 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // used to be `lastDrawingTool` for the eraser and smudge but a hardcoded
   // pencil for charcoal, liner and marker, so the same gesture landed
   // somewhere different depending on which button you pressed.
+  // The G shortcut and existing floating-panel slots now toggle a view overlay.
+  const toggleGrid = useCallback(() => {
+    if (toolOffered('grid')) setToolSetting('grid', 'show', shown => !shown)
+  }, [setToolSetting, toolOffered])
+
   const selectTool = useCallback((next: EditorTool) => {
+    if (next === 'grid') return toggleGrid()
     choiceAbort.current?.abort()
     if (!toolOffered(next)) return
     if (next === 'eraser' || next === 'smudge') {
@@ -144,7 +150,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       if (chosen === 'native' && !nativeOffered(next) || chosen !== 'native' && !brushes[next].some(b => b.descriptor.id === chosen)) setToolSetting(next, 'brush', nativeOffered(next) ? 'native' : brushes[next][0]?.descriptor.id ?? 'native')
     }
     setTool(next)
-  }, [setTool, toolOffered, nativeOffered, brushes, toolSettings, setToolSetting])
+  }, [toggleGrid, setTool, toolOffered, nativeOffered, brushes, toolSettings, setToolSetting])
 
   // (#544) Picking one member out of a group's fan in the floating panel. The
   // two groups differ exactly here and nowhere the panel can see: a material
@@ -232,10 +238,11 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // claiming otherwise. Both halves route through here so a second press
   // always lands on the tool you were drawing with, whichever key it was.
   const toggleTool = useCallback((next: EditorTool) => {
+    if (next === 'grid') return toggleGrid()
     choiceAbort.current?.abort()
     if (!toolOffered(next)) return
     setTool(prev => { const chosen = toggledTool(prev, next, drawingTool, enabledTools); return toolOffered(chosen) ? chosen : fallbackTool })
-  }, [setTool, drawingTool, enabledTools, toolOffered, fallbackTool])
+  }, [toggleGrid, setTool, drawingTool, enabledTools, toolOffered, fallbackTool])
 
   // (#548) The hand that was holding a tool the room has just stopped
   // offering. Every other path is closed by `selectTool` above, but this one

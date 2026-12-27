@@ -61,10 +61,10 @@ export function RulerOverlay({ a, b, zoom, angle, showDistance }: RulerOverlayPr
     <div className={styles.rulerLayer}>
       <svg className={styles.rulerSvg}>
         {!!perspective && <g opacity=".35">{perspectiveGuides({ a, b }).map((line, i) =>
-          <line key={i} x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} className={styles.rulerLine} />)}</g>}
-        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={styles.rulerLine} />
-        <circle cx={a.x} cy={a.y} r={ENDPOINT_RADIUS} className={styles.rulerEndpoint} />
-        <circle cx={b.x} cy={b.y} r={ENDPOINT_RADIUS} className={styles.rulerEndpoint} />
+          <line vectorEffect="non-scaling-stroke" style={{ strokeWidth: 1 }} key={i} x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} className={styles.rulerLine} />)}</g>}
+        <line vectorEffect="non-scaling-stroke" x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={styles.rulerLine} />
+        <circle cx={a.x} cy={a.y} vectorEffect="non-scaling-stroke" r={ENDPOINT_RADIUS * counterScale} className={styles.rulerEndpoint} />
+        <circle cx={b.x} cy={b.y} vectorEffect="non-scaling-stroke" r={ENDPOINT_RADIUS * counterScale} className={styles.rulerEndpoint} />
       </svg>
       {showDistance && (
         <div

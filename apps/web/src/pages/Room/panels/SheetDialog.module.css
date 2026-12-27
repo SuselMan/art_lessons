@@ -33,3 +33,4 @@
 .fields label { display: grid; gap: var(--space-4); font-size: 12px; }
 .hint { color: var(--color-text-dim); line-height: 1.45; font-size: 12px; margin: 0; }
 .body input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.gridColor { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
