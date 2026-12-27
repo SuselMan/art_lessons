@@ -1,4 +1,5 @@
-import { readToolValues, type ToolSettingsValue } from '../../../lib/tools/toolSchemas'
+import { linearScale } from '../../../lib/tools/sliderScale'
+import { LINER_SIZE_LABELS, readToolValues, toolSettingDescriptor, type ToolSettingsValue } from '../../../lib/tools/toolSchemas'
 import { DRAWING_TOOLS, NON_DRAWING_TOOLS, type EditorTool } from '../../../stores/slices/toolSlice'
 
 export const SETUP_KEY = 'al_quick_setups_v1'
@@ -18,7 +19,17 @@ export function setupPreview({ tool, values }: QuickSetup) {
   const size = typeof width === 'number' ? String(Number(width.toFixed(2)))
     : tool === 'liner' && typeof width === 'string' ? width : ''
   if (!size && !fill && !stroke) return null
-  return { fill, stroke, size, opacity: typeof values.opacity === 'number' ? values.opacity : 1 }
+  // Match the slider, including logarithmic sizes and brush-specific limits.
+  let fraction = 1
+  if (typeof width === 'number') {
+    const range = toolSettingDescriptor(tool, shape ? 'strokeWidth' : 'size', values)?.valueType
+    if (range?.kind === 'numberRange') {
+      fraction = (range.scale ?? linearScale).toPosition(width, range.min, range.max)
+    }
+  } else if (tool === 'liner' && size) {
+    fraction = LINER_SIZE_LABELS.indexOf(size) / (LINER_SIZE_LABELS.length - 1)
+  }
+  return { fill, stroke, size, fraction: Math.max(0, Math.min(1, fraction)), opacity: typeof values.opacity === 'number' ? values.opacity : 1 }
 }
 
 export function annotationSetup(tool: EditorTool) {

@@ -1,4 +1,4 @@
-import { useMemo, useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { useMemo, useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
 import { measureFloatingPanelCenter, type PanelPosition } from '../../../components/FloatingToolPanel/panelPosition'
@@ -33,15 +33,22 @@ function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup
     onContextMenu={event => { event.preventDefault(); edit(item) }}
     onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
     <Icon name={face.icon} />
-    {preview && <span className={styles.badge} aria-hidden="true">
-      <span className={styles.paint} style={{
-        backgroundColor: preview.fill ? rgbToHex(preview.fill) : item.tool === 'shape' ? 'transparent' : 'var(--color-text-dim)',
-        border: preview.stroke ? '3px solid ' + rgbToHex(preview.stroke) : undefined,
-        opacity: preview.opacity,
-      }} />
-      {size && <span className={styles.size} data-compact={size.length > 3}>{size}</span>}
-    </span>}
+    {preview && <svg className={styles.rings} viewBox="0 0 42 42" aria-hidden="true">
+      {preview.stroke && ring(19, rgbToHex(preview.stroke), preview.fraction, preview.opacity)}
+      {preview.fill && ring(preview.stroke ? 15 : 19, rgbToHex(preview.fill), preview.fraction, preview.opacity)}
+      {!preview.fill && !preview.stroke && ring(19, 'var(--color-text-dim)', preview.fraction, preview.opacity)}
+    </svg>}
   </TooltipButton>
+}
+
+function ring(radius: number, color: string, fraction: number, opacity: number) {
+  const length = 2 * Math.PI * radius
+  const arc = Math.max(1, fraction * length)
+  return <>
+    <circle cx="21" cy="21" r={radius} className={styles.track} />
+    <circle cx="21" cy="21" r={radius} stroke={color} opacity={opacity}
+      strokeDasharray={fraction === 1 ? undefined : arc + ' ' + length} />
+  </>
 }
 
 interface Props extends Actions {
@@ -52,7 +59,7 @@ export function QuickSetups({ items, apply, edit, panel }: Props) {
   const [bounds, setBounds] = useState<{ x: number; y: number; width: number; height: number }>()
   const ref = panel?.containerRef
   const position = panel?.position
-  useLayoutEffect(() => {
+  useEffect(() => {
     const container = ref?.current
     if (!container || !ref) return
     function measure() {

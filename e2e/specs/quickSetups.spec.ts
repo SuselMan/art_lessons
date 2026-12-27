@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createRoom, waitForRoomReady } from '../support/room'
 
-test('numbered setups restore settings and keep their slots across layouts', async ({ page }) => {
+test('ring setups restore settings and keep their slots across layouts', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('al_floating_panel', sessionStorage.getItem('rail') ? 'never' : 'always')
     localStorage.setItem('al_locale', 'en')
@@ -53,6 +53,9 @@ test('numbered setups restore settings and keep their slots across layouts', asy
   await expect(button('Delete')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect(panel.locator('[data-arc]')).toHaveCount(5)
   await page.evaluate(() => sessionStorage.setItem('rail', '1'))
   await page.setViewportSize({width: 900, height: 650})
   await page.reload()
@@ -66,5 +69,7 @@ test('numbered setups restore settings and keep their slots across layouts', asy
   await button('Delete').click()
   await expect(first).toHaveCount(0)
   const savedSize = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.size)
-  await expect(second).toContainText(String(savedSize))
+  await expect(second).toHaveAttribute('aria-description', savedSize + ' px')
+  await expect(second.locator('svg circle[stroke]')).toHaveCount(1)
+  await expect(second).not.toContainText(String(savedSize))
 })
