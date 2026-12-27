@@ -51,7 +51,8 @@ export function selectionBounds(selection: SelectionShape): WorldRect | null {
     maxX: Math.ceil(maxX), maxY: Math.ceil(maxY),
   }
   if (rect.maxX <= rect.minX || rect.maxY <= rect.minY) return null
-  return rect
+  const pad = featherRadius(selection)
+  return { minX: rect.minX - pad, minY: rect.minY - pad, maxX: rect.maxX + pad, maxY: rect.maxY + pad }
 }
 
 /** Mask texture size for a rect — one texel per world pixel until that would
@@ -177,7 +178,33 @@ export function rasterizeSelectionMask(
     }
   }
 
+  const radius = featherRadius(selection)
+  if (radius) {
+    blurAxis(out, width, height, 1, width, Math.round(radius / pxW))
+    blurAxis(out, height, width, width, 1, Math.round(radius / pxH))
+  }
   return out
+}
+
+function featherRadius(selection: SelectionShape) {
+  return Math.min(64, Math.max(0, Math.round(selection.feather || 0)))
+}
+
+// Fixed divisor treats samples outside the padded mask as transparent.
+function blurAxis(data: Uint8Array, length: number, lines: number, step: number, stride: number, r: number) {
+  if (!r) return
+  const line = new Uint8Array(length)
+  for (let i = 0; i < lines; i++) {
+    const base = i * stride
+    for (let j = 0; j < length; j++) line[j] = data[base + j * step]
+    let sum = 0
+    for (let j = 0; j < Math.min(r, length); j++) sum += line[j]
+    for (let j = 0; j < length; j++) {
+      if (j + r < length) sum += line[j + r]
+      if (j > r) sum -= line[j - r - 1]
+      data[base + j * step] = Math.round(sum / (2 * r + 1))
+    }
+  }
 }
 
 /** Convenience for callers that just want "the mask for this selection" —

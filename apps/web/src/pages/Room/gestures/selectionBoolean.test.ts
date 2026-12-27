@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { rasterizeSelectionMask } from '../../../engine/src/raster/selectionMask'
-import { combine, outlines, wand } from './selectionBoolean'
+import { rasterizeSelectionMask, selectionBounds } from '../../../engine/src/raster/selectionMask'
+import { combine, outlines, wand, offsetSelection } from './selectionBoolean'
 
 const rect = { minX: 0, minY: 0, maxX: 10, maxY: 10, x: 0, y: 0, width: 10, height: 10 }
 const box = (a: number, b: number) => ({ points: [a, a, b, a, b, b, a, b] })
@@ -36,4 +36,36 @@ it('clips expanded GL fills to both islands and excludes the hole and outside se
   expect(fill(0).bounds).toBeNull()
   const { coverage } = fill(9)
   expect([coverage[90], coverage[72], coverage[27], coverage[9]]).toEqual([255, 0, 0, 255])
+})
+
+it('separates islands, seals gaps, and antialiases only the boundary', () => {
+  const data = new Uint8ClampedArray(400)
+  for (let y = 0; y < 10; y++) data[4 * (y * 10 + 5) + 3] = 255
+  const image = { ...rect, data } as unknown as ImageData
+  const mask = (options = {}) => rasterizeSelectionMask(wand(image, rect, 1, 1, 0, options)!, rect, 10, 10)
+  expect(mask({ contiguous: false })[9]).toBe(255)
+  expect(mask({ antiAlias: true })[0]).toBeLessThan(255)
+  expect(mask({ antiAlias: true })[11]).toBe(255)
+  data[4 * 55 + 3] = 0
+  expect(mask()[9]).toBe(255)
+  expect(mask({ gapClose: 1 })[9]).toBe(0)
+})
+
+it('intersects, inverts, grows and contracts outlines including holes', () => {
+  const intersection = combine(box(1, 6), box(4, 8), 'intersect')!
+  const count = (shape: typeof intersection) => rasterizeSelectionMask(shape, rect, 10, 10).filter(Boolean).length
+  expect(count(intersection)).toBe(4)
+  expect(combine(intersection, null, 'intersect')).toBeNull()
+  expect(count(combine(box(0, 10), intersection, 'subtract')!)).toBe(96)
+  expect(count(offsetSelection(box(1, 9), -2)!)).toBe(16)
+  expect(count(offsetSelection(box(4, 6), 2)!)).toBeGreaterThan(20)
+  expect(offsetSelection(box(4, 6), -2)).toBeNull()
+})
+
+it('replays a feathered selection with padded, symmetric falloff', () => {
+  const shape = { ...box(2, 8), feather: 2 }
+  expect(selectionBounds(shape)).toEqual({ minX: 0, minY: 0, maxX: 10, maxY: 10 })
+  const mask = rasterizeSelectionMask(shape, rect, 10, 10)
+  expect([...mask.slice(40, 45)]).toEqual([51, 102, 153, 204, 255])
+  expect(rasterizeSelectionMask(JSON.parse(JSON.stringify(shape)), rect, 10, 10)).toEqual(mask)
 })

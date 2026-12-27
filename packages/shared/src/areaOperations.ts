@@ -29,6 +29,7 @@ import type { OperationBase } from './operationBase.js'
  *  screen pixels would land somewhere else on every other participant's
  *  canvas. */
 export type SelectionShape = {
+  feather?: number
   points: number[]
 }
 

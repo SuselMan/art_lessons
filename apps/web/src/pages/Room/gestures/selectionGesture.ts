@@ -125,7 +125,9 @@ export function transformSelection(
   selection: SelectionShape, matrix: readonly number[],
 ): SelectionShape | null {
   const moved = mapSelectionPoints(selection.points, matrix)
-  return moved ? selectionFromPoints(moved) : null
+  const result = moved ? selectionFromPoints(moved) : null
+  if (result && selection.feather) result.feather = selection.feather
+  return result
 }
 
 /** Axis-aligned bounds of a selection, in layer coordinates — what the

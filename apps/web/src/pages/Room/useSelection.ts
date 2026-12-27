@@ -108,6 +108,7 @@ export function useSelection({
   // polygon is actually open, so it costs nothing the rest of the time.
   const [selectionCursor, setSelectionCursor] = useState<{ x: number; y: number } | null>(null)
   const selectionRectRef = useRef<DOMRect | null>(null)
+  const gestureMode = useRef<unknown>(null)
 
   const finishSelection = useCallback((points: number[]) => {
     setPendingSelection(null)
@@ -116,7 +117,7 @@ export function useSelection({
     // invisible sliver behind — see selectionFromPoints on why a tap and a
     // twitch must both land here.
     const state = useRoomStore.getState()
-    setSelection(combine(state.selection, selectionFromPoints(points), state.toolSettings.selection.combine))
+    setSelection(combine(state.selection, selectionFromPoints(points), gestureMode.current))
   }, [setPendingSelection, setSelection])
 
   const handleSelectionDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -135,6 +136,9 @@ export function useSelection({
     const start = toPoint(e.clientX, e.clientY)
     const state = useRoomStore.getState()
     const settings = state.toolSettings.selection
+    if (selectionShapeKind !== 'polygon' || !state.pendingSelection) {
+      gestureMode.current = e.shiftKey ? (e.altKey ? 'intersect' : 'add') : e.altKey ? 'subtract' : settings.combine
+    }
     if (selectionShapeKind === 'wand') {
       const layer = paintTargetIdRef.current
       const engine = engineRef.current
@@ -144,10 +148,59 @@ export function useSelection({
       try {
         const ids = settings.sampleVisible ? Object.keys(state.layerState.items).filter(id =>
           id !== BACKGROUND_LAYER_ID && state.layerState.items[id].kind === 'layer') : [layer!]
-        const data = engine.readPlanes(ids)
-        const image = settings.sampleVisible ? data.merged : data.planes.get(layer!)!
-        const selected = wand(image, data.rect, start.x, start.y, Number(settings.tolerance))
-        setSelection(combine(state.selection, selected, settings.combine))
+        const data = engine.readPlanes(ids, settings.sampleVisible ? 'merged' : 'active')
+        const target = e.currentTarget
+        const pointer = e.pointerId
+        const initialX = e.clientX
+        const base = Number(settings.tolerance)
+        let current = base
+        let next = base
+        let frame = 0
+        const controller = new AbortController()
+        const stop = () => {
+          controller.abort()
+          cancelAnimationFrame(frame)
+          if (target.hasPointerCapture(pointer)) target.releasePointerCapture(pointer)
+        }
+        const restore = () => {
+          stop()
+          setSelection(state.selection)
+          state.setToolSetting('selection', 'tolerance', base)
+        }
+        const preview = () => {
+          frame = 0
+          const live = useRoomStore.getState()
+          if (live.tool !== 'selection' || live.toolSettings.selection.shape !== 'wand') return stop()
+          try {
+            const selected = wand(data.merged, data.rect, start.x, start.y, next, {
+              gapClose: Number(settings.gapClose), contiguous: settings.contiguous !== false,
+              antiAlias: settings.antiAlias !== false,
+            })
+            setSelection(combine(state.selection, selected, gestureMode.current))
+            if (next !== current) state.setToolSetting('selection', 'tolerance', next)
+            current = next
+          } catch {
+            restore()
+            void showAlert({ message: t('tool.selection.tooLarge') })
+          }
+        }
+        const move = (event: PointerEvent) => {
+          if (event.pointerId !== pointer) return
+          const dx = event.clientX - initialX
+          next = Math.abs(dx) < 4 ? base : Math.max(0, Math.min(1, Math.round(100 * (base + dx / 300)) / 100))
+          if (event.type === 'pointerup') {
+            if (current !== next) preview()
+            stop()
+          } else if (!frame && next !== current) frame = requestAnimationFrame(preview)
+        }
+        const cancel = (event: PointerEvent) => { if (event.pointerId === pointer) restore() }
+        target.setPointerCapture(pointer)
+        const opts = { signal: controller.signal }
+        target.addEventListener('pointermove', move, opts)
+        target.addEventListener('pointerup', move, opts)
+        target.addEventListener('pointercancel', cancel, opts)
+        target.addEventListener('lostpointercapture', cancel, opts)
+        preview()
       } catch {
         void showAlert({ message: t('tool.selection.tooLarge') })
       }
@@ -252,7 +305,7 @@ export function useSelection({
     setPendingSelection(null)
     setSelectionCursor(null)
     const state = useRoomStore.getState()
-    setSelection(combine(state.selection, closeAfterDoubleClick(open), state.toolSettings.selection.combine))
+    setSelection(combine(state.selection, closeAfterDoubleClick(open), gestureMode.current))
   }, [setPendingSelection, setSelection])
 
   // Rubber band for the open point-by-point lasso — the only gesture with

@@ -1150,14 +1150,27 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
   selection: {
     combine: {
       nameKey: 'tool.field.selectionMode',
-      valueType: { kind: 'enumOptions', options: ['replace', 'add', 'subtract'] },
-      optionLabelKeys: { replace: 'tool.selection.replace', add: 'tool.selection.add', subtract: 'tool.selection.subtract' },
-      optionIcons: { replace: 'highlight_alt', add: 'add', subtract: 'horizontal_rule' },
+      valueType: { kind: 'enumOptions', options: ['replace', 'add', 'subtract', 'intersect'] },
+      optionLabelKeys: { replace: 'tool.selection.replace', add: 'tool.selection.add', subtract: 'tool.selection.subtract', intersect: 'tool.selection.intersect' },
+      optionIcons: { replace: 'highlight_alt', add: 'add', subtract: 'horizontal_rule', intersect: 'intersect' },
       uiControls: ['select'], quickAccess: true, default: 'replace',
+    },
+    contiguous: {
+      nameKey: 'tool.selection.contiguous', valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: false, default: true, visibleWhen: v => v.shape === 'wand',
+    },
+    gapClose: {
+      nameKey: 'tool.selection.gap', valueType: { kind: 'numberRange', min: 0, max: 3, step: 1, format: pxFormat },
+      uiControls: ['slider', 'input'], quickAccess: false, default: 0,
+      visibleWhen: v => v.shape === 'wand' && v.contiguous !== false,
+    },
+    antiAlias: {
+      nameKey: 'tool.selection.aa', valueType: { kind: 'boolean' },
+      uiControls: ['toggle'], quickAccess: false, default: true, visibleWhen: v => v.shape === 'wand',
     },
     sampleVisible: {
       nameKey: 'tool.selection.visible', valueType: { kind: 'boolean' },
-      uiControls: ['toggle'], quickAccess: true, default: false, visibleWhen: v => v.shape === 'wand',
+      uiControls: ['toggle'], quickAccess: false, default: false, visibleWhen: v => v.shape === 'wand',
     },
     tolerance: {
       nameKey: 'tool.field.tolerance',
