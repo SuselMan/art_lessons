@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { createPortal } from 'react-dom'
 import { validLayerText, type LayerText, type TextStyle } from '@grafetto/shared'
 import { ColorFlyout, type ColorFlyoutContent } from '../../../components/ColorFlyout'
+import { Disclosure } from '../../../components/Disclosure'
 import { ColorWell } from '../../../components/ColorWell'
 import { PaletteSwatches } from '../../../components/PaletteBar'
 import { hexToRgb, rgbToHex } from '../../../lib/browser/color'
@@ -418,10 +419,7 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
             { id: 'center', icon: 'format_align_center', label: t('room.alignCenter'), disabled: saving },
             { id: 'right', icon: 'format_align_right', label: t('room.alignRight'), disabled: saving },
           ]} />
-        <button className={styles.more} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
-          {t('room.typography')}<Icon name="expand_more" />
-        </button>
-        {advanced && <>
+        <Disclosure label={t('room.typography')} expanded={advanced} onChange={setAdvanced}>
           <div className={styles.row}>
             <label>{t('room.leading')}<input type="number" min={50} max={400} disabled={saving}
               value={Number.isNaN(text.lineHeight) ? '' : text.lineHeight ?? 125} onChange={e => setText({ ...text, lineHeight: e.target.valueAsNumber })} /></label>
@@ -436,7 +434,7 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
               options={[{ id: 'auto', label: t('room.dirAuto'), disabled: saving },
                 { id: 'ltr', label: 'LTR', disabled: saving }, { id: 'rtl', label: 'RTL', disabled: saving }]} />
           </div>
-        </>}
+        </Disclosure>
         {(changed() || failed || error || !faces.includes(face) || !family) && <p className={styles.hint} role="status">{changed() ? t('room.textChanged') : failed ? t('room.textFailure') :
           error || !faces.includes(face) ? t('room.missingFont') : t('room.loadingFont')}</p>}
         {placed && (changed() || failed || error) && <Button variant="secondary" disabled={saving} onClick={reset}>{t('common.cancel')}</Button>}

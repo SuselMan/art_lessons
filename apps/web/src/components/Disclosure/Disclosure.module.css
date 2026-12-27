@@ -1,0 +1,21 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: var(--touch-target-sm);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+}
+.trigger[aria-expanded=true] > :last-child { transform: rotate(180deg); }
+.trigger:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+@media (hover: hover) {
+  .trigger:hover { color: var(--color-accent); }
+}
+.content:not([hidden]) { display: contents; }
