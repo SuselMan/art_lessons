@@ -1684,6 +1684,24 @@ interface StoredToolSettings {
   toolSettings?: Partial<Record<UiToolId, Partial<Record<string, unknown>>>>
 }
 
+/** Explicit setups also remember temporary tool modes, unlike automatic room restore. */
+export function readToolValues(toolId: UiToolId, raw?: Record<string, unknown>, includeTransient = false): ToolSettingsValue {
+  const values: ToolSettingsValue = {}
+  for (const key of Object.keys(TOOL_SCHEMAS[toolId])) {
+    const descriptor = toolSettingDescriptor(toolId, key, values)
+    const storedValue = descriptor.transient && !includeTransient ? undefined : raw?.[key]
+    values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
+  }
+  // Older rooms stored the wand as a switch overriding the last lasso.
+  if (toolId === 'selection' && raw?.wand === true) values.shape = 'wand'
+  if((raw?.curveCosmeticWidth===true || raw?.sprayZeroDiameter===true) && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
+    values.size=0
+    if(raw.sprayZeroDiameter===true)values.sprayZeroDiameter=true
+    else values.curveCosmeticWidth=true
+  }
+  return clampToolSize140(toolId, values)
+}
+
 /** Loads this room's last-used tool settings, validated field-by-field
  *  against TOOL_SCHEMAS and falling back to defaults for anything missing/
  *  invalid/added-since-last-visit — never a blind trust of stored JSON.
@@ -1694,21 +1712,7 @@ export function loadToolSettings(storage: KeyValueStorage, roomId: string): Tool
   const stored = readRoomSettings<StoredToolSettings>(storage, roomId)?.toolSettings
   const map = {} as ToolSettingsMap
   for (const toolId of Object.keys(TOOL_SCHEMAS) as UiToolId[]) {
-    const values: ToolSettingsValue = {}
-    for (const key of Object.keys(TOOL_SCHEMAS[toolId])) {
-      const descriptor = toolSettingDescriptor(toolId, key, values)
-      const storedValue = descriptor.transient ? undefined : stored?.[toolId]?.[key]
-      values[key] = storedValue === undefined ? descriptor.default : coerceSettingValue(descriptor, storedValue)
-    }
-    const raw=stored?.[toolId]
-    // Older rooms stored the wand as a switch overriding the last lasso.
-    if (toolId === 'selection' && raw?.wand === true) values.shape = 'wand'
-    if((raw?.curveCosmeticWidth===true || raw?.sprayZeroDiameter===true) && raw.size===0 && typeof values.brush==='string' && values.brush.startsWith('imported-')){
-      values.size=0
-      if(raw.sprayZeroDiameter===true)values.sprayZeroDiameter=true
-      else values.curveCosmeticWidth=true
-    }
-    map[toolId] = clampToolSize140(toolId,values)
+    map[toolId] = readToolValues(toolId, stored?.[toolId])
   }
   // #482: one targeted legacy read, because the generic loop above can only
   // fall back to a default and that would silently drop a choice someone made.

@@ -102,6 +102,8 @@ import { CanvasCatchers } from './editing/CanvasCatchers'
 import { CropOverlay } from './panels/CropOverlay'
 import { RoomHeader } from './panels/RoomHeader'
 import { ToolRail } from './panels/ToolRail'
+import { QuickSetups } from './panels/QuickSetups'
+import { useQuickSetups } from './panels/useQuickSetups'
 import { QuickSettingsBar } from './panels/QuickSettingsBar'
 import { resolveDisplayName } from './participants/displayName'
 import { cameraTransformCss, fitSheetView } from './viewport/cameraMath'
@@ -342,7 +344,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#493) The toolset gate, every way a tool gets into a hand, and the two
   // groups the rail and the floating panel show — see useToolChoice.
   const {
-    toolOffered, selectTool, selectGroupMember, toggleTool, drawingGroupOptions, drawingGroupTool, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue,
+    toolOffered, selectTool, selectSetup, selectGroupMember, toggleTool, drawingGroupOptions, drawingGroupTool, drawingGroupValue, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue,
     galleryRole, openGallery, closeGallery, drawingGroupActive, shapeKind, shapeKindOptions, panelGroups, floatingSlotTool,
     brushSelectionPending,
   } = useToolChoice(id, engineRef)
@@ -869,6 +871,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const { uiHidden: minimalHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
     useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast })
   const uiHidden = minimalHidden || cropping
+  const setups = useQuickSetups(annotationRail, setup => afterText(() => selectSetup(setup.tool, setup.values)))
+  const panelHidden = cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)
+  const railSetups = panelHidden || (uiHidden && toolSettings[tool].nib === 'chisel' && typeof toolSettings[tool].angle === 'number')
 
   // ── require a room id ────────────────────────────────────────────────────────
   // Config itself no longer loads here: the creator's is known synchronously
@@ -1711,8 +1716,12 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           clearSelection={clearSelection} transformSelectionAvailable={transformSelectionAvailable}
           onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
-        />}
+        >
+          <div>{setups.addButton}</div>
+          {railSetups && <QuickSetups {...setups} />}
+        </QuickSettingsBar>}
         </div>
+        {setups.dialog}
 
         {/* ── Viewport ── */}
         {/* (#319) The grab cursor lives on .viewport rather than the canvas
@@ -1916,9 +1925,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           wellLabel={wellLabel}
           palette={palette}
           onSelectColor={v => applyToolColor(colorTool, v)}
-          // Opens the flyout on the panel's own well, not on the rail's — the
-          // rail may not be on screen at all, which is the case this panel
-          // exists for.
+          // Anchor on the panel when the rail is hidden.
           onOpenColorPicker={openPanelColorSurface}
           // The two service entries in the palette fan, present only for a tool
           // that carries two colours. Touch-sized where the glyph's own ring is
@@ -1929,21 +1936,18 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           onPositionChange={setPanelPosition}
           containerRef={editorRef}
           enabledTools={enabledTools}
-          // (#512) Never in the compact shell, and this is the one place the
-          // shell had to say so twice. The panel is a *replacement* toolkit —
-          // its whole purpose is to hand you the drawing tools when the
-          // toolbar is not there — so a shell that removes the drawing tools
-          // from the toolbar and leaves this up has removed nothing at all.
-          // Found exactly that way: the toolbar was clean and the panel was
-          // still handing out a pencil.
-          hidden={cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)}
+          // #512: compact mode must also hide drawing shortcuts.
+          hidden={panelHidden}
           layout={floatingPanelLayout}
           onLayoutChange={setFloatingPanelLayout}
           undoHotkeyLabel={formatHotkeyLabel(hotkeys.undo)}
           redoHotkeyLabel={formatHotkeyLabel(hotkeys.redo)}
           flyout={panelFlyout}
           onFlyoutChange={setPanelFlyout}
-        />
+        >
+          {!railSetups && !colorFlyoutAt && setups.items.length > 0 &&
+            <QuickSetups {...setups} panel={{ position: panelPosition, containerRef: editorRef }} />}
+        </FloatingToolPanel>
 
         {/* (#542) The one colour surface: the picker and the palette together,
             hanging off whichever well opened it. */}
@@ -1955,15 +1959,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {...colorContent}
         />
 
-        {/* #277/#278: marker chisel-nib angle dial — orbits FloatingToolPanel
-            the same way its own color flyout does, but as a continuously
-            draggable ring instead of fixed swatch slots (see RadialDial's
-            own doc comment for the interaction spec and why it deliberately
-            differs from PrecisionSlider's no-tap-jump rule). Decides for
-            itself whether to render (#309) — it is the one bit of chrome
-            that unmounts mid-stroke instead of merely going unresponsive,
-            and keeping that decision out here would put `strokeActive` back
-            in Room's render path. */}
+        {/* #277/#309: the dial owns its stroke subscription to avoid re-rendering Room. */}
         <ChiselAngleDial
           panelPosition={panelPosition}
           containerRef={editorRef}

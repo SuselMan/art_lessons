@@ -91,6 +91,7 @@ const FLYOUT_LAYOUT: RayLayoutConfig = {
 }
 
 interface Props {
+  children?: React.ReactNode
   /** The tool actually in hand, or null while it is something no slot can
    *  name (the annotation tools, which only exist in the compact shell this
    *  panel is hidden in). Drives which slots are lit, and nothing else: what
@@ -230,7 +231,7 @@ export function FloatingToolPanel({
   wellFill, wellStroke, wellHighlight, wellLabel, wellRef, pair,
   palette, onSelectColor, onOpenColorPicker,
   roomId, position, onPositionChange, containerRef, hidden, flyout, onFlyoutChange,
-  undoHotkeyLabel, redoHotkeyLabel, enabledTools,
+  undoHotkeyLabel, redoHotkeyLabel, enabledTools, children,
 }: Props) {
   const t = useT()
   // Mount-then-transition: items first render collapsed onto the panel's
@@ -595,6 +596,7 @@ export function FloatingToolPanel({
         onPointerDown={onPointerDown}
         title={t('palette.dragPanel')}
       >
+        {!hidden && !flyout && children}
         {/* (#542) 44px, matching the eight slots around it. It was 32 — the
             smallest target on a panel built for a finger, below this project's
             own 40-48px floor, and the only control here that was. The room was

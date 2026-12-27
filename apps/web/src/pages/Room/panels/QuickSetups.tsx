@@ -1,0 +1,61 @@
+import { useMemo, useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { Icon } from '../../../components/Icon'
+import { TooltipButton } from '../../../components/Tooltip'
+import { measureFloatingPanelCenter, type PanelPosition } from '../../../components/FloatingToolPanel/panelPosition'
+import { useLongPress } from '../../../lib/input/useLongPress'
+import { useT } from '../../../i18n'
+import { useRoomStore } from '../../../stores/roomStore'
+import { setupOffset, type QuickSetup } from '../tools/quickSetups'
+import styles from './QuickSetups.module.css'
+import { faces, type useQuickSetups } from './useQuickSetups'
+
+type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit'>
+function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup; offset?: PanelPosition }) {
+  const t = useT()
+  const face = faces[item.tool]
+  const number = item.slot + 1
+  const label = item.name || t(face.labelKey) + ' ' + number
+  const current = useRoomStore(s => s.tool === item.tool ? s.toolSettings[item.tool] : null)
+  const active = useMemo(() => !!current && Object.entries(item.values).every(([key, value]) =>
+    current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))
+  ), [current, item])
+  const press = useLongPress({ onLongPress: () => edit(item) })
+  const size = item.values.size
+  return <TooltipButton className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+    style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
+    aria-label={label} aria-pressed={active} holdTooltip={false}
+    tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
+    title={label + (typeof size === 'number' ? ' · ' + size + ' px' : '')}
+    {...press} onClick={() => apply(item)}
+    onContextMenu={event => { event.preventDefault(); edit(item) }}
+    onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
+    <Icon name={face.icon} /><span className={styles.badge} aria-hidden="true">{number}</span>
+  </TooltipButton>
+}
+
+interface Props extends Actions {
+  items: QuickSetup[]
+  panel?: { position: PanelPosition | null; containerRef: RefObject<HTMLElement | null> }
+}
+export function QuickSetups({ items, apply, edit, panel }: Props) {
+  const [bounds, setBounds] = useState<{ x: number; y: number; width: number; height: number }>()
+  const ref = panel?.containerRef
+  const position = panel?.position
+  useLayoutEffect(() => {
+    const container = ref?.current
+    if (!container || !ref) return
+    function measure() {
+      if (!container || !ref) return
+      const center = measureFloatingPanelCenter(position ?? null, ref)
+      if (center) setBounds({ ...center, width: container.clientWidth, height: container.clientHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [ref, position])
+  if (!items.length || (panel && !bounds)) return null
+  const buttons = items.map(item => <SetupButton key={item.slot} item={item} apply={apply} edit={edit}
+    offset={panel && bounds ? setupOffset(item.slot, bounds.x, bounds.y, bounds.width, bounds.height) : undefined} />)
+  return panel ? <>{buttons}</> : <div className={styles.list}>{buttons}</div>
+}

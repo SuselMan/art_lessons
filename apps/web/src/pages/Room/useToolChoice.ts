@@ -11,7 +11,7 @@ import { type BrushGalleryRole, DEFAULT_BRUSH_SELECTION, hasExperimentCurrentPat
 import { isFloatingPanelTool, TOOL_DISPLAY } from '../../components/FloatingToolPanel/tools'
 import type { PanelGroups, SlotGroup } from '../../components/FloatingToolPanel/slots'
 import type { PickerOption } from '../../components/OptionPicker/types'
-import { getToolColor, shapeKindOf, SHAPE_KIND_ICONS, SHAPE_KIND_LABEL_KEYS } from '../../lib/tools/toolSchemas'
+import { type ToolSettingsValue, readToolValues, getToolColor, shapeKindOf, SHAPE_KIND_ICONS, SHAPE_KIND_LABEL_KEYS } from '../../lib/tools/toolSchemas'
 import { pickerImportedBrushes } from '../../lib/tools/brushCatalog'
 import { brushPhoto, TOOL_PHOTOS } from '../../lib/tools/toolTypeImages'
 import { useT } from '../../i18n'
@@ -22,6 +22,10 @@ import {
 } from '../../stores/slices/toolSlice'
 import { orderedMaterials, drawingGroupToolFor, toggledTool } from './tools/toolChoice'
 import { useRememberedTool } from './useRememberedTool'
+
+function restoreSettings(tool: EditorTool, values: ToolSettingsValue) {
+  useRoomStore.setState(state => ({ toolSettings: { ...state.toolSettings, [tool]: values } }))
+}
 
 // Keep a press that began during preparation out of the engine, even if the
 // brush becomes ready before the pointer is released.
@@ -171,10 +175,14 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   }, [selectTool, setToolSetting])
 
   // Commit only after the textures and the GPU plan are ready.
-  const selectGroupMember = useCallback(async (group: SlotGroup, value: string) => {
+  const selectGroupMember = useCallback(async (group: SlotGroup, value: string, setup?: { tool: EditorTool; values: ToolSettingsValue }) => {
     choiceAbort.current?.abort()
+    const apply = () => {
+      commitGroupMember(group, value)
+      if (setup) restoreSettings(setup.tool, setup.values)
+    }
     const importedId = value.startsWith('digital:') ? value.slice(8) : value
-    if (!importedId.startsWith('imported-')) { commitGroupMember(group, value); return }
+    if (!importedId.startsWith('imported-')) { apply(); return }
     const controller = new AbortController()
     const state = useRoomStore.getState(), board = state.boardId, engine = engineRef.current
     if (!board || !engine) return
@@ -190,7 +198,7 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
     controller.signal.addEventListener('abort', finish, { once: true })
     try {
       const descriptor = digitalBrushFromPreset(importedId)
-      const cfg = state.toolSettings.digitalBrush
+      const cfg = setup?.values ?? state.toolSettings.digitalBrush
       const preset = digitalBrushPreset(descriptor.id, descriptor.version, {
         size: group === 'eraser' || group === 'smudge' ? true : cfg.sizeFromPressure as boolean,
         opacity: group === 'eraser' || group === 'smudge' ? true : cfg.opacityFromPressure as boolean,
@@ -208,14 +216,14 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
       if (controller.signal.aborted) return
       await publishBrushPresets(board, [preset])
       if (controller.signal.aborted) return
-      const color = getToolColor(state.toolSettings, 'digitalBrush')
+      const color = getToolColor(setup && group === 'drawing' ? { ...state.toolSettings, digitalBrush: setup.values } : state.toolSettings, 'digitalBrush')
       const result = await engine.prepareBrush(preset, {
         signal: controller.signal, pattern,
         ...(value.startsWith('digital:') && state.canvasGradientSelection?.room !== board ? { gradient: makeDefaultBrushGradient(color) } : {}),
       })
       if (controller.signal.aborted || result.status === 'cancelled' || useRoomStore.getState().boardId !== board) return
       if (result.status === 'skipped') throw new Error('Brush texture budget exceeded')
-      commitGroupMember(group, value)
+      apply()
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error('Brush selection preparation failed', error)
@@ -383,10 +391,24 @@ export function useToolChoice(roomId: string | undefined, engineRef: RefObject<P
   // annotation set, and the panel is not on screen alongside those anyway.
   const floatingSlotTool = isFloatingPanelTool(tool) ? tool : null
 
+  function selectSetup(id: EditorTool, values: ToolSettingsValue) {
+    const unavailable = () => notifyWarning(t('setup.unavailable'))
+    if (!toolOffered(id)) return unavailable()
+    if (id === 'digitalBrush' || id === 'eraser' || id === 'smudge') {
+      const group = id === 'digitalBrush' ? 'drawing' : id
+      const value = id === 'digitalBrush' ? 'digital:' + values.brush : values.brush === 'native' ? id : String(values.brush)
+      if (!panelGroups[group].members.some(member => member.value === value && !member.action)) return unavailable()
+      void selectGroupMember(group, value, { tool: id, values: readToolValues(id, values, true) })
+      return
+    }
+    selectTool(id)
+    restoreSettings(id, values)
+  }
+
   return {
     brushSelectionPending,
     galleryRole, openGallery: () => setGalleryRole(''), closeGallery: () => setGalleryRole(null),
-    toolOffered, selectTool, selectGroupMember, toggleTool,
+    toolOffered, selectTool, selectSetup, selectGroupMember, toggleTool,
     drawingGroupOptions, drawingGroupTool, drawingGroupValue, drawingGroupActive, eraserGroupOptions, smudgeGroupOptions, eraserGroupValue, smudgeGroupValue, shapeKind, shapeKindOptions,
     panelGroups, floatingSlotTool,
   }

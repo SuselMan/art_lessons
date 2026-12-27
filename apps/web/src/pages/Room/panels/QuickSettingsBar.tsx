@@ -15,6 +15,7 @@ import { TOOL_SCHEMAS, toolSettingDescriptor, type UiToolId } from '../../../lib
 import styles from '../Room.module.css'
 
 export interface QuickSettingsBarProps {
+  children?: React.ReactNode
   uiHidden: boolean
   /** The phone-sized "annotations only" shell (#512). */
   compact: boolean
@@ -50,7 +51,7 @@ export interface QuickSettingsBarProps {
  *  Out of Room's render. The tool, its settings, the open shape, the
  *  selection and the clipboard are read from the stores. */
 export function QuickSettingsBar({
-  uiHidden, compact, onShapeFrameChange, paintTargetId, paintTargetLocked,
+  uiHidden, compact, children, onShapeFrameChange, paintTargetId, paintTargetLocked,
   copySelection, cutSelection, pasteClipboard, deleteSelectionContents, clearSelection,
   transformSelectionAvailable, onWatercolorDry, onCloneSourcePick,
 }: QuickSettingsBarProps): React.JSX.Element {
@@ -112,6 +113,7 @@ export function QuickSettingsBar({
           live in the full settings panel instead (Ilya, 05.09): the rail is
           for what a hand reaches for mid-gesture. */}
       {shapeFrame && <ShapeFrameFields frame={shapeFrame} onChange={onShapeFrameChange} />}
+      {children}
       {selectedBrush?.watercolor && <WatercolorDryButton onDry={onWatercolorDry} />}
       {/* (#446) What can be done with a selection, as buttons rather than
           only as Ctrl+C/X/V. A tablet is a first-class target here and has

@@ -231,3 +231,14 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* Mask the start of the setup buttons' travel behind the disc. */
+.panel:has([data-arc])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  pointer-events: none;
+  z-index: -1;
+}
