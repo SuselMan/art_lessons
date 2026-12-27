@@ -779,7 +779,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // while a second finger landing behind it pans normally. Nothing about the
   // gesture had to be invented, and nothing about it changes anywhere the
   // finger does not draw.
-  toolActiveRef.current = !!layerDialog || eyedropperActive || annotateWithFinger
+  toolActiveRef.current = !layerDialog && (eyedropperActive || annotateWithFinger)
 
   // (#362) Declared before useViewport because it feeds it: the pinch/rotate
   // edges the toast lives by are only observable from inside that hook's own
@@ -836,7 +836,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // screen to put down (see clearSelectionOnTap). With none, a tap means
   // nothing to that tool, so the chrome toggle keeps it — unlike the gizmo,
   // which is either up or the tool is not in hand at all.
-  const canvasTapClaimed = !!layerDialog || transformActive || (selectionActive && selection !== null)
+  const canvasTapClaimed = !layerDialog && (transformActive || (selectionActive && selection !== null))
   // (#99, #189, #321, #509) Minimal UI: the tap that hides the chrome, and the
   // annotation gestures' side of it — see useMinimalUi.
   const { uiHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
@@ -1765,7 +1765,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
-            <TextTool defaults={textDefaults} finishRef={finishText} captureReview={layerPanelBridge.captureReview}
+            <TextTool uiHidden={uiHidden} defaults={textDefaults} finishRef={finishText} captureReview={layerPanelBridge.captureReview}
                   colorContent={colorContent} create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />

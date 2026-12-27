@@ -22,7 +22,7 @@ import { TapTracker } from './tapTracker'
  *  it is now the shared half of two different questions: it answers "did this
  *  touch land on the canvas", which every reader of a canvas tap has to ask
  *  before deciding what the tap meant. */
-export const INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, [role="button"]'
+export const INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, [contenteditable], [role="button"]'
 
 /** One short, stationary, single-finger touch on the canvas — and nothing
  *  else: not a drag, not one finger of a pinch, not a press that landed on a

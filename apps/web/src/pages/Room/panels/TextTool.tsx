@@ -26,7 +26,8 @@ import styles from './LayerTool.module.css'
 // Like recent fonts, only remember committed choices for this session.
 let recentTextColors: string[] = []
 
-export function TextTool({ colorContent, engine, dispatch, close, owner, create, defaults, finishRef, captureReview, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owner, create, defaults, finishRef, captureReview, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+  uiHidden: boolean
   colorContent: ColorFlyoutContent
   create: boolean
   defaults: React.RefObject<LayerText | null>
@@ -59,6 +60,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const [preview, setPreview] = useState<Pick<LayerText, 'x' | 'y' | 'width'> | null>(null)
   const input = useRef<HTMLDivElement>(null)
   const composing = useRef(false)
+  const [imeActive, setImeActive] = useState(false)
   const [range, setRange] = useState(emptyRange)
   const selection = useRef(emptyRange)
   function select(next: typeof range) {
@@ -76,7 +78,9 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     return () => document.removeEventListener('selectionchange', track)
   }, [])
   function updateValue(el: HTMLElement) {
-    const value = el.innerText.replace(/\r/g, '').slice(0, 2048).replace(/[\uD800-\uDBFF]$/, '')
+    // A lone BR is the browser's caret holder after deleting the last character.
+    const empty = !el.textContent && el.querySelectorAll('br').length === 1
+    const value = empty ? '' : el.innerText.replace(/\r/g, '').slice(0, 2048).replace(/[\uD800-\uDBFF]$/, '')
     const caret = Math.min(value.length, readSelection(el)?.end ?? value.length)
     const next = replaceValue(text, value, caret, selection.current)
     select({ start: caret, end: caret })
@@ -142,6 +146,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const m = text.matrix
   const matrixCSS = m ? ' matrix3d(' + [m[0],m[1],0,m[2],m[3],m[4],0,m[5],0,0,1,0,m[6],m[7],0,m[8]].join(',') + ')' : ''
   function place(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'touch') return
     if (!e.isPrimary || hand || saving) { offset.current = undefined; return }
     const point = sheetPoint(e, vp, width, height)
     if (picking) {
@@ -149,8 +154,6 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
       return
     }
     if (e.type === 'pointerdown' && e.target === e.currentTarget && e.button === 0) {
-      // Leave native touch selection handles to the browser.
-      if (placed && e.pointerType !== 'mouse' && range.start !== range.end) return
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
       start.current = { ...point, pointer: e.pointerId }
@@ -195,19 +198,22 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
       if (input.current?.contains(e.target as Node) || e.button !== 0) return
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
-      offset.current = { pointer: e.pointerId, width: text.width, resize: (e.target as Element).closest('[data-resize]') !== null, x: p.x - text.x, y: p.y - text.y }
+      const resize = (e.target as Element).closest('[data-resize]') !== null
+      offset.current = { pointer: e.pointerId, width: intrinsic ? undefined : boxWidth, resize,
+        x: p.x - text.x - (resize ? Math.round(boxWidth) : 0), y: p.y - text.y }
       input.current?.focus({ preventScroll: true })
+      if (resize) return
     }
     if (offset.current?.pointer !== e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     if (offset.current.resize) {
-      setText({ ...text, width: Math.min(width - text.x, Math.max(Math.min(width, size), p.x - text.x)) })
+      setText({ ...text, width: Math.min(width - text.x, Math.max(Math.min(width, size), p.x - text.x - offset.current.x)) })
       return
     }
     const drag = offset.current
-    const minWidth = drag.width ?? size
+    const minWidth = Math.ceil(drag.width ?? boxWidth)
     const x = Math.max(0, Math.min(width - minWidth, p.x - drag.x))
     const y = Math.max(0, Math.min(height - boxHeight, p.y - drag.y))
-    setText({ ...text, x, y, width: drag.width && Math.min(drag.width, width - x) })
+    if (x !== text.x || y !== text.y) setText({ ...text, x, y, width: drag.width })
   }
   function changed() {
     const current = useRoomStore.getState().layerState
@@ -218,8 +224,21 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   }
   const [boxHeight, setBoxHeight] = useState(0)
   const size = Math.max(6, Math.min(1024, text.size || 16))
-  const moveBelow = text.y * vp.zoom < 46
-  const boxWidth = text.width ?? Math.max(size, width - text.x)
+  const [naturalWidth, setNaturalWidth] = useState(0)
+  // Left-aligned point labels grow with the text. Keep the original alignment
+  // area for centered, right-aligned and bidirectional paragraphs.
+  const intrinsic = !text.width && (text.align === 'left' || (!text.align &&
+    (direction === 'ltr' || (direction === 'auto' && !/[\u0590-\u08ff\ufb1d-\ufeff]/u.test(text.value)))))
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!el || !intrinsic) return
+    const measure = () => setNaturalWidth(parseFloat(getComputedStyle(el).width))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [intrinsic, placed])
+  const boxWidth = text.width ?? (intrinsic ? Math.min(width - text.x, Math.max(size, naturalWidth)) : Math.max(size, width - text.x))
   useLayoutEffect(() => {
     const el = input.current
     if (!el || !families || composing.current) return
@@ -229,7 +248,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     el.style.height = h + 'px'
     el.scrollTop = 0
     setBoxHeight(h)
-  }, [text, families, boxWidth, size, leading, spacing, direction])
+  }, [text, families, boxWidth, size, leading, spacing, direction, intrinsic, width])
   useLayoutEffect(() => {
     const el = input.current
     if (!families || picking || !el) return
@@ -240,6 +259,8 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     restoreSelection(el, selection.current)
   }, [families, picking, placed])
   function reset() {
+    composing.current = false
+    setImeActive(false)
     setPlaced(false)
     setEditing(false)
     setFailed(false)
@@ -248,8 +269,16 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     setText(defaults.current ?? preset)
     tap.current = null
   }
-  async function finish() {
-    if (saving || composing.current) return false
+  async function finish(): Promise<boolean> {
+    if (saving) return false
+    if (composing.current) {
+      // Blur commits the keyboard's pending word. Save from the render
+      // containing compositionend, never from this stale text snapshot.
+      input.current?.blur()
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      if (composing.current || !finishRef.current) return false
+      return finishRef.current()
+    }
     if (!placed) return true
     if (editing && original?.kind === 'layer' && JSON.stringify(original.text) === JSON.stringify(text)) {
       reset()
@@ -308,32 +337,36 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     <div className={styles.surface} style={{ pointerEvents: hand ? 'none' : undefined, cursor: 'text' }}
       onPointerDown={place} onPointerMove={place} onPointerUp={place}
       onLostPointerCapture={() => { offset.current = undefined; start.current = null; setPreview(null) }}>
-      <div data-text-sheet className={styles.world} style={{ transform: transform + matrixCSS, width, height, overflow: 'hidden' }}>
+      <div data-text-sheet className={styles.world} style={{ transform: transform + matrixCSS, width, height }}>
         {preview && <div className={styles.preview} style={{ left: preview.x, top: preview.y,
           width: preview.width, height: size * leading, outlineWidth: 1.5 / vp.zoom }} />}
-        {placed && <><div ref={input} dir={direction} role="textbox" aria-multiline="true" data-placeholder={t('room.enterText')}
+        {placed && <><div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+        <div ref={input} dir={direction} role="textbox" aria-multiline="true" data-placeholder={!text.value && !imeActive ? t('room.enterText') : undefined}
           className={styles.input} aria-label={t('room.textLayer')} contentEditable={!saving && family ? 'plaintext-only' : false}
           style={{ left: text.x, top: text.y, color: text.color, ...base, lineHeight: leading, letterSpacing: spacing,
             fontKerning: text.kerning === false ? 'none' : 'auto', textAlign: text.align ?? 'start',
             unicodeBidi: direction === 'auto' ? 'plaintext' : 'isolate',
-            width: boxWidth, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outlineWidth: 1.5 / vp.zoom,
+            width: intrinsic ? 'max-content' : boxWidth,
+            minWidth: intrinsic ? Math.min(width - text.x, size * (text.value || imeActive ? 1 : 6)) : undefined,
+            maxWidth: intrinsic ? width - text.x : undefined, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outlineWidth: 1.5 / vp.zoom,
             outlineStyle: 'solid', visibility: families ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
-          onCompositionStart={() => { composing.current = true }}
-          onCompositionEnd={e => { composing.current = false; updateValue(e.currentTarget) }}
+          onCompositionStart={() => { composing.current = true; setImeActive(true) }}
+          onCompositionEnd={e => { composing.current = false; setImeActive(false); updateValue(e.currentTarget) }}
           onInput={e => { if (!composing.current) updateValue(e.currentTarget) }}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void finish() } }} />
+        </div>
         {family && <button className={styles.move} aria-label={t('room.moveText')}
-          style={{ left: text.x + boxWidth, top: moveBelow ? text.y + boxHeight : text.y,
-            transformOrigin: moveBelow ? 'top right' : 'bottom right',
-            transform: `translate(-100%, ${moveBelow ? 0 : -100}%) scale(${1 / vp.zoom}) translateY(${moveBelow ? 6 : -6}px)`,
+          style={{ left: text.x + boxWidth, top: text.y,
+            transformOrigin: 'bottom right',
+            transform: `translate(-100%, -100%) scale(${1 / vp.zoom}) translateY(-6px)`,
             pointerEvents: hand ? 'none' : 'auto' }}><Icon name="drag_indicator" /></button>}
         {family && <button className={styles.resize} data-resize aria-label={t('room.sheetWidth')}
-          style={{ left: text.x + boxWidth, top: text.y + boxHeight / 2, transform: 'translate(-50%, -50%) scale(' + 1 / vp.zoom + ')',
+          style={{ left: text.x + boxWidth, top: text.y + boxHeight / 2, transformOrigin: 'left center', transform: 'translateY(-50%) scale(' + 1 / vp.zoom + ')',
             pointerEvents: hand ? 'none' : 'auto' }} />}
         </>}
       </div>
     </div>
-    {createPortal(<aside className={styles.panel} aria-label={t('room.textLayer')}>
+    {createPortal(<aside style={{ visibility: uiHidden ? 'hidden' : undefined }} className={styles.panel} aria-label={t('room.textLayer')}>
       <ColorFlyout {...colorContent} open={picking === 'color'} placement="left" dismissOnTouch
         anchorRef={colorWell} pair={undefined} value={rgb} onChange={chooseColor} onDismiss={() => setPicking(null)}>
         {recentTextColors.length > 0 && <div className={styles.recent}>
