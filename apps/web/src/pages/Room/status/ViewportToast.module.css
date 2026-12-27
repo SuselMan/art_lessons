@@ -2,7 +2,7 @@
    surface, border, shadow, the pointer-events rule — belongs to Notice. */
 .values {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-8);
 }
 
@@ -23,4 +23,28 @@
 
 .separator {
   color: var(--color-text-dim);
+}
+
+.toast .lock {
+  width: var(--touch-target-sm);
+  height: var(--touch-target-sm);
+  margin-left: 0;
+}
+
+.toast .lock :global(.material-symbols-outlined) {
+  font-size: 18px;
+  color: inherit;
+}
+
+.toast .lock:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 460px) {
+  .toast {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: min(260px, calc(100vw - 32px));
+  }
 }

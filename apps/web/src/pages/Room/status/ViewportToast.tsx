@@ -1,5 +1,6 @@
 import { useT } from '../../../i18n'
 import { Notice } from '../../../components/Notice'
+import { RotationLockButton } from '../RotationLockButton'
 import styles from './ViewportToast.module.css'
 
 interface ViewportToastProps {
@@ -21,8 +22,8 @@ interface ViewportToastProps {
  *
  *  Both values in one strip, not two: a pinch almost always turns the canvas a
  *  little as well, so separate indicators would mean two strips per gesture
- *  reporting one gesture. The reset likewise covers both, and resets exactly
- *  the two numbers shown — the pan is left where it is, so nobody loses the
+ *  reporting one gesture. Reset keeps a locked angle and otherwise resets
+ *  both numbers — the pan is left where it is, so nobody loses the
  *  spot they were drawing on (unlike "fit canvas", which also re-centres).
  *
  *  Rendered through `Notice` rather than as a fifth hand-rolled strip: that is
@@ -34,6 +35,7 @@ export function ViewportToast({ zoomPercent, angleDeg, onReset, onFit }: Viewpor
 
   return (
     <Notice
+      className={styles.toast}
       variant="neutral"
       icon="pinch"
       // No `role`: these two numbers are a live duplicate of the header's own
@@ -45,6 +47,7 @@ export function ViewportToast({ zoomPercent, angleDeg, onReset, onFit }: Viewpor
           <span className={styles.value}>{zoomPercent}%</span>
           <span className={styles.separator} aria-hidden="true">·</span>
           <span className={styles.value}>{angleDeg}°</span>
+          <RotationLockButton className={styles.lock} />
         </span>
       }
       actions={[{ label: t('room.viewportReset'), onClick: onReset }, { label: t('room.viewportFit'), onClick: onFit }]}

@@ -29,6 +29,7 @@ import { useShareRoom } from '../../../components/RoomAccessControl/useShareRoom
 import { useRoomStore } from '../../../stores/roomStore'
 import { useSettingsStore } from '../../../stores/settingsStore'
 import { useReviewSharing } from './useReviewSharing'
+import { RotationLockButton } from '../RotationLockButton'
 import { SyncIndicator } from '../status/SyncIndicator'
 import type { Viewport } from '../viewport/useViewport'
 import styles from '../Room.module.css'
@@ -143,7 +144,6 @@ export function RoomHeader({
   // and the quarter-turn click aren't handed a gesture that would do nothing.
   const mirror = useRoomStore(s => s.viewport.mirror ?? 0)
   const rotationLocked = useRoomStore(s => s.rotationLocked)
-  const setRotationLocked = useRoomStore(s => s.setRotationLocked)
 
   // (#211 epic, #216) The same owner-only rename the lesson list offers, in
   // the one place the name is already on screen: click the header label and
@@ -372,15 +372,7 @@ export function RoomHeader({
                 "needed while drawing" test the rest of this panel is held to
                 (#320). It is also where the person is already looking, because
                 the angle they didn't ask for is displayed right there. */}
-            <button
-              className={clsx(styles.rotationLockBtn, rotationLocked && styles.rotationLockBtnOn)}
-              onClick={() => setRotationLocked(!rotationLocked)}
-              aria-pressed={rotationLocked}
-              title={t(rotationLocked ? 'room.rotationUnlock' : 'room.rotationLock')}
-              aria-label={t(rotationLocked ? 'room.rotationUnlock' : 'room.rotationLock')}
-            >
-              <Icon name={rotationLocked ? 'lock' : 'lock_open'} />
-            </button>
+            <RotationLockButton />
 
             <Menu
               trigger={<Icon name="flip" />}
