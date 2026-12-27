@@ -1,3 +1,4 @@
+import { SelectionOptions } from './SelectionOptions'
 import { CanvasGradientControls } from './CanvasGradientControls'
 import {CanvasPatternControls} from './CanvasPatternControls'
 import type { ShapeFrame } from '@grafetto/shared'
@@ -61,6 +62,7 @@ export function ToolSettingsTab({ onExpandColor, onShapeFrameChange }: ToolSetti
           once, and the rail is for what a hand reaches for
           mid-gesture. Only while a shape is open — they resize
           that shape, not the tool. */}
+      {settingsToolId === 'selection' && <SelectionOptions />}
       {settingsToolId === 'digitalBrush' && <><CanvasPatternControls /><CanvasGradientControls /></>}
       {shapeFrame && <ShapeRatioPresets frame={shapeFrame} onChange={onShapeFrameChange} />}
     </div>

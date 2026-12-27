@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { rasterizeSelectionMask, selectionBounds } from '../../../engine/src/raster/selectionMask'
-import { combine, outlines, wand, offsetSelection } from './selectionBoolean'
+import { combine, outlines, wand, offsetSelection, closeWandGaps } from './selectionBoolean'
 
 const rect = { minX: 0, minY: 0, maxX: 10, maxY: 10, x: 0, y: 0, width: 10, height: 10 }
 const box = (a: number, b: number) => ({ points: [a, a, b, a, b, b, a, b] })
@@ -68,4 +68,23 @@ it('replays a feathered selection with padded, symmetric falloff', () => {
   const mask = rasterizeSelectionMask(shape, rect, 10, 10)
   expect([...mask.slice(40, 45)]).toEqual([51, 102, 153, 204, 255])
   expect(rasterizeSelectionMask(JSON.parse(JSON.stringify(shape)), rect, 10, 10)).toEqual(mask)
+})
+
+it('matches bucket opening at larger radii and falls back for thin seeds', async () => {
+  const { blockedRowSpans, openingOfSoft } = await import('../../../engine/src/raster/floodFill')
+  const w = 67, h = 45
+  const soft = Uint8Array.from({ length: w * h }, (_, i) =>
+    (i % w === 32 && Math.abs(Math.floor(i / w) - 22) > 5) || (i % w === 7) ? 0 : 255)
+  const blocked = blockedRowSpans(soft, w, h)
+  for (const seed of [0, 15, 22 * w + 32, w * h - 1]) {
+    for (const radius of [1, 3, 6, 10]) {
+      let expected = soft
+      for (let r = radius; r > 0; r--) {
+        const candidate = openingOfSoft(soft, w, h, r, blocked)
+        if (candidate[seed]) { expected = candidate; break }
+      }
+      const actual = closeWandGaps(soft.map(v => v / 255), w, h, radius, seed)
+      expect(actual.map(v => v * 255)).toEqual(expected)
+    }
+  }
 })

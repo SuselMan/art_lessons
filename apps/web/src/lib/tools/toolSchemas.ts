@@ -1159,11 +1159,6 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       nameKey: 'tool.selection.contiguous', valueType: { kind: 'boolean' },
       uiControls: ['toggle'], quickAccess: false, default: true, visibleWhen: v => v.shape === 'wand',
     },
-    gapClose: {
-      nameKey: 'tool.selection.gap', valueType: { kind: 'numberRange', min: 0, max: 3, step: 1, format: pxFormat },
-      uiControls: ['slider', 'input'], quickAccess: false, default: 0,
-      visibleWhen: v => v.shape === 'wand' && v.contiguous !== false,
-    },
     antiAlias: {
       nameKey: 'tool.selection.aa', valueType: { kind: 'boolean' },
       uiControls: ['toggle'], quickAccess: false, default: true, visibleWhen: v => v.shape === 'wand',
@@ -1176,6 +1171,11 @@ export const TOOL_SCHEMAS: Record<UiToolId, ToolSchema> = {
       nameKey: 'tool.field.tolerance',
       valueType: { kind: 'numberRange', min: 0, max: 1, step: 0.01, format: percentFormat, parse: percentParse },
       uiControls: ['slider', 'input'], quickAccess: true, default: 0.05, visibleWhen: v => v.shape === 'wand',
+    },
+    gapClose: {
+      nameKey: 'tool.selection.gap', valueType: { kind: 'numberRange', min: 0, max: 10, step: 1, format: pxFormat },
+      uiControls: ['slider', 'input'], quickAccess: true, default: 3,
+      visibleWhen: v => v.shape === 'wand' && v.contiguous !== false,
     },
     shape: {
       visibleWhen: () => false,

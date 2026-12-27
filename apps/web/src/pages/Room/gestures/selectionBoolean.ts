@@ -1,5 +1,4 @@
 import { differenceD, intersectD, inflatePathsD, EndType, JoinType, FillRule, unionD, type PathsD } from 'clipper2-ts'
-import { blockedRowSpans, openingOfSoft } from '../../../engine/src/raster/floodFill'
 import type { SelectionShape } from '@grafetto/shared'
 
 // Join closed contours by walking to each and back along the same edge.
@@ -86,15 +85,11 @@ export function wand(image: ImageData, origin: { x: number; y: number }, x: numb
     return true
   }
   const contiguous = options.contiguous !== false
-  const gap = Math.min(3, Math.round(options.gapClose ?? 0))
+  const gap = Math.min(10, Math.round(options.gapClose ?? 0))
   if (contiguous && gap > 0) {
     const soft = new Uint8Array(w * h)
-    for (let i = 0; i < soft.length; i++) if (matches(i)) soft[i] = 255
-    const blocked = blockedRowSpans(soft, w, h)
-    for (let r = gap; r > 0; r--) {
-      const candidate = openingOfSoft(soft, w, h, r, blocked)
-      if (candidate[seed]) { open = candidate; break }
-    }
+    for (let i = 0; i < soft.length; i++) if (matches(i)) soft[i] = 1
+    open = closeWandGaps(soft, w, h, gap, seed)
   }
   const pending = contiguous ? [seed] : []
   let cursor = 0
@@ -140,4 +135,48 @@ export function wand(image: ImageData, origin: { x: number; y: number }, x: numb
   }
   const loops = unionD(spans, FillRule.NonZero, 3)
   return joined(options.antiAlias ? smooth(loops) : loops)
+}
+
+
+
+// A square opening like the bucket's, specialized for a binary mask. Two
+// rolling counts per pass keep the cost per pixel independent of radius.
+export function closeWandGaps(mask: Uint8Array, w: number, h: number, gap: number, seed: number) {
+  const temp = new Uint8Array(mask.length)
+  const out = new Uint8Array(mask.length)
+  const count = new Uint16Array(w)
+  function pass(src: Uint8Array, dest: Uint8Array, r: number, dilate: boolean) {
+    for (let y = 0; y < h; y++) {
+      const row = y * w
+      let n = 0
+      for (let x = 0; x < Math.min(r, w); x++) n += src[row + x]
+      for (let x = 0; x < w; x++) {
+        if (x + r < w) n += src[row + x + r]
+        if (x > r) n -= src[row + x - r - 1]
+        temp[row + x] = Number(dilate ? n > 0 : n === Math.min(w, x + r + 1) - Math.max(0, x - r))
+      }
+    }
+    count.fill(0)
+    for (let y = -r; y < h; y++) {
+      const span = Math.min(h, y + r + 1) - Math.max(0, y - r)
+      for (let x = 0; x < w; x++) {
+        if (y + r < h) count[x] += temp[(y + r) * w + x]
+        if (y > r) count[x] -= temp[(y - r - 1) * w + x]
+        if (y >= 0) dest[y * w + x] = Number(dilate ? count[x] > 0 : count[x] === span)
+      }
+    }
+  }
+  // Prefer a smaller gap over losing the clicked pixel on a thin stroke.
+  // Square openings are nested, so search for the largest surviving radius.
+  let low = 0, high = gap, r = gap
+  while (r > 0) {
+    pass(mask, out, r, false)
+    pass(out, out, r, true)
+    if (out[seed]) {
+      if (r === high) return out
+      low = r
+    } else high = r - 1
+    r = Math.ceil((low + high) / 2)
+  }
+  return mask
 }

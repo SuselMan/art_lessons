@@ -1,4 +1,3 @@
-import { SelectionOptions } from './SelectionOptions'
 import{digitalBrushFromPreset}from'../../../engine'
 import { useQuickSettingsFit } from './useQuickSettingsFit'
 import clsx from 'clsx'
@@ -112,7 +111,6 @@ export function QuickSettingsBar({
           is — an exact size cannot be set with a pen. The ratio presets
           live in the full settings panel instead (Ilya, 05.09): the rail is
           for what a hand reaches for mid-gesture. */}
-      {selectionActive && (selection || toolSettings.selection.shape === 'wand') && <SelectionOptions />}
       {shapeFrame && <ShapeFrameFields frame={shapeFrame} onChange={onShapeFrameChange} />}
       {selectedBrush?.watercolor && <WatercolorDryButton onDry={onWatercolorDry} />}
       {/* (#446) What can be done with a selection, as buttons rather than
