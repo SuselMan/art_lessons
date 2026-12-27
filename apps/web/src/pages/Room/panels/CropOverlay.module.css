@@ -41,8 +41,9 @@
 }
 .options { top: max(12px, env(safe-area-inset-top)); }
 .actions { bottom: max(12px, env(safe-area-inset-bottom)); }
-.options input, .options select, .options > button[aria-pressed] {
-  height: 36px;
+.ratio { width: 128px; }
+.options input, .options > button[aria-pressed] {
+  height: var(--touch-target-sm);
   color: inherit;
   background: var(--color-bg);
   border: 1px solid var(--color-border);

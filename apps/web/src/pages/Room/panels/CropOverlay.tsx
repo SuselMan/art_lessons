@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { BACKGROUND_LAYER_ID, type OperationDraft, type SelectionShape } from '@grafetto/shared'
 import { Button } from '../../../components/Button'
+import { OptionSelect } from '../../../components/OptionPicker'
 import { Icon } from '../../../components/Icon'
 import { useT } from '../../../i18n'
 import { isLayerLocked } from '../../../lib/layers/layers'
@@ -32,6 +33,7 @@ export function CropOverlay({ vp, dispatch, selection, hand, close, applied, bus
   const height = state.sheet?.h ?? room.height
   const [base] = useState({ x: 0, y: 0, w: width, h: height })
   const [rect, setRect] = useState(base)
+  const ratioField = useRef<HTMLDivElement>(null)
   const [ratio, setRatio] = useState(0)
   const [preset, setPreset] = useState('')
   const [draft, setDraft] = useState<{ key: 'w' | 'h'; value: string } | null>(null)
@@ -50,8 +52,9 @@ export function CropOverlay({ vp, dispatch, selection, hand, close, applied, bus
   useEffect(() => {
     if (base.w !== width || base.h !== height) close()
     function key(e: KeyboardEvent) {
+      if (ratioField.current?.querySelector('[aria-expanded="true"]')) return
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
-      else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLSelectElement)) {
+      else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault()
         e.stopPropagation()
         if (e.target instanceof HTMLInputElement) e.target.blur()
@@ -72,7 +75,7 @@ export function CropOverlay({ vp, dispatch, selection, hand, close, applied, bus
   }
   function down(e: PointerEvent<HTMLDivElement>) {
     const target = e.target as Element
-    if (drag.current || hand || e.button !== 0 || target.closest('section')) return
+    if (!e.currentTarget.contains(target) || drag.current || hand || e.button !== 0 || target.closest('section')) return
     const edge = (target.closest<HTMLElement>('[data-edge]')?.dataset.edge ?? 'draw') as Drag['edge']
     if (edge === 'draw' && e.pointerType === 'touch') return
     e.preventDefault()
@@ -133,20 +136,23 @@ export function CropOverlay({ vp, dispatch, selection, hand, close, applied, bus
       {dimension('w')} × {dimension('h')} px
       <button aria-pressed={!!ratio} title={t('room.cropLock')} aria-label={t('room.cropLock')}
         onClick={() => lock(ratio ? 0 : w / h)}><Icon name={ratio ? 'lock' : 'lock_open'} /></button>
-      <select aria-label={t('room.cropRatio')} value={preset || (ratio ? 'custom' : '')}
-        onChange={e => {
-          const value = e.target.value
-          if (!value) return lock(0)
-          const [a, b] = value.split(':').map(Number)
-          const next = a / b
-          lock(next, value)
-          const sized = sizeCrop(rect, 'e', Math.min(w, h * next), h, next)
-          setRect({ ...sized, x: x + Math.round((w - sized.w) / 2) })
-        }}>
-        <option value="">{t('room.cropFree')}</option>
-        {ratio > 0 && !preset && <option value="custom" disabled>{t('room.cropCustom')}</option>}
-        {ratios.map(name => <option key={name}>{name}</option>)}
-      </select>
+      <div ref={ratioField} className={styles.ratio}>
+        <OptionSelect label={t('room.cropRatio')} value={preset || (ratio ? 'custom' : 'free')}
+          options={[
+            { value: 'free', label: t('room.cropFree') },
+            ...(ratio && !preset ? [{ value: 'custom', label: t('room.cropCustom') }] : []),
+            ...ratios.map(value => ({ value, label: value })),
+          ]}
+          onChange={value => {
+            if (value === 'free') return lock(0)
+            if (value === 'custom') return
+            const [a, b] = value.split(':').map(Number)
+            const next = a / b
+            lock(next, value)
+            const sized = sizeCrop(rect, 'e', Math.min(w, h * next), h, next)
+            setRect({ ...sized, x: x + Math.round((w - sized.w) / 2) })
+          }} />
+      </div>
       {bounds && <Button variant="secondary" onClick={() => {
         lock(0)
         setRect(sizeCrop({ ...base, x: Math.floor(bounds.x), y: Math.floor(bounds.y) }, 'se',
