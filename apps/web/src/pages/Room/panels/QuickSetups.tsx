@@ -25,6 +25,7 @@ function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item:
   const size = preview?.size
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
   return <TooltipButton inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+    data-swatch-left={offset && (offset.x < 0) !== (offset.y < 0)}
     style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
     aria-label={label} aria-pressed={active} holdTooltip={false}
     tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
@@ -33,28 +34,15 @@ function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item:
     onContextMenu={event => { event.preventDefault(); edit(item) }}
     onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
     <Icon name={face.icon} />
-    {preview && <svg className={styles.rings} viewBox="0 0 42 42" aria-hidden="true">
-      {preview.stroke && ring(19, preview.stroke, preview.fraction, preview.opacity)}
-      {preview.fill && ring(preview.stroke ? 15 : 19, preview.fill, preview.fraction, preview.opacity)}
-      {!preview.fill && !preview.stroke && ring(19, null, preview.fraction, preview.opacity)}
-    </svg>}
+    {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true">
+      <span className={styles.paint} style={{
+        backgroundColor: preview.fill ? rgbToHex(preview.fill) : 'transparent',
+        border: preview.stroke ? '2px solid ' + rgbToHex(preview.stroke) : undefined,
+        opacity: preview.opacity,
+      }} />
+    </span>}
+    {size && <span className={styles.size} aria-hidden="true">{size}</span>}
   </TooltipButton>
-}
-
-function ring(radius: number, rgb: [number, number, number] | null, fraction: number, opacity: number) {
-  const length = 2 * Math.PI * radius
-  const arc = Math.max(1, fraction * length)
-  const dash = fraction === 1 ? undefined : arc + ' ' + length
-  const brightness = rgb && (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2])
-  // Keep the track under translucent paint. Only the edges of the active
-  // segment need extra contrast when its colour is close to the track.
-  return <>
-    {brightness !== null && <circle cx="21" cy="21" r={radius} strokeDasharray={dash}
-      className={styles.edge} data-tone={brightness < 0.46 ? 'dark' : 'light'} />}
-    <circle cx="21" cy="21" r={radius} className={styles.track} />
-    <circle cx="21" cy="21" r={radius} stroke={rgb ? rgbToHex(rgb) : 'var(--color-text-dim)'} opacity={opacity}
-      strokeDasharray={dash} />
-  </>
 }
 
 interface Props extends Actions {

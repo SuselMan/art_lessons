@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createRoom, waitForRoomReady } from '../support/room'
 
-test('ring setups restore settings and keep their slots across layouts', async ({ page }) => {
+test('quick setups restore settings and keep their slots across layouts', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('al_floating_panel', sessionStorage.getItem('rail') ? 'never' : 'always')
     localStorage.setItem('al_locale', 'en')
@@ -73,6 +73,6 @@ test('ring setups restore settings and keep their slots across layouts', async (
   await expect(first).toHaveCount(0)
   const savedSize = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.size)
   await expect(second).toHaveAttribute('aria-description', savedSize + ' px')
-  await expect(second.locator('svg circle[stroke]')).toHaveCount(1)
-  await expect(second).not.toContainText(String(savedSize))
+  await expect(second.locator('svg circle')).toHaveCount(0)
+  await expect(second.getByText(String(savedSize), { exact: true })).toHaveCSS('font-size', '10px')
 })

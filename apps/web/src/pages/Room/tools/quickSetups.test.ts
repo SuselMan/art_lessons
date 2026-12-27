@@ -3,24 +3,22 @@ import { defaultToolSettings } from '../../../lib/tools/toolSchemas'
 import { parseSetups, SETUP_COUNT, setupOffset, setupPreview } from './quickSetups'
 
 describe('quick setups', () => {
-  it('shows saved paint on the size ring, including zero opacity and liner widths', () => {
+  it('shows saved paint separately from size, including zero opacity and liner widths', () => {
     expect(setupPreview({ tool: 'pencil', slot: 0, values: { size: 400, color: [1, 1, 1], opacity: 0 } }))
-      .toMatchObject({ fill: [1, 1, 1], size: '400', opacity: 0, fraction: 1 })
+      .toMatchObject({ fill: [1, 1, 1], size: '400', opacity: 0 })
     expect(setupPreview({ tool: 'liner', slot: 1, values: { size: '0.05' } })?.size).toBe('0.05')
     expect(setupPreview({ tool: 'hand', slot: 2, values: {} })).toBeNull()
   })
-  it('tracks the logarithmic slider from minimum to midpoint and maximum', () => {
-    const fraction = (size: number) => setupPreview({ tool: 'pencil', slot: 0, values: { size } })?.fraction
-    expect(fraction(1)).toBe(0)
-    expect(fraction(20)).toBeCloseTo(0.5)
-    expect(fraction(400)).toBe(1)
+  it('keeps the numeric size independent of the slider scale and omits paint for erasers', () => {
+    expect(setupPreview({ tool: 'eraser', slot: 1, values: { size: 20 } }))
+      .toEqual({ fill: null, stroke: null, size: '20', opacity: 1 })
   })
   it('honours disabled stroke and ignores the hidden fill on a line', () => {
     const values = { ...defaultToolSettings().shape, fillOn: true }
     expect(setupPreview({ tool: 'shape', slot: 0, values: { ...values, kind: 'line' } }))
       .toMatchObject({ stroke: values.strokeColor, fill: null, size: '4' })
     expect(setupPreview({ tool: 'shape', slot: 0, values: { ...values, kind: 'rectangle', strokeOn: false } }))
-      .toMatchObject({ stroke: null, fill: values.fillColor, size: '', fraction: 1 })
+      .toMatchObject({ stroke: null, fill: values.fillColor, size: '' })
   })
   it('keeps hidden colors and explicit temporary modes after a round trip', () => {
     const defaults = defaultToolSettings()
