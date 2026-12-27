@@ -735,6 +735,7 @@ export const en = {
   'room.direction': 'Text direction',
   'room.dirAuto': 'Auto',
   'room.fontSize': 'Size (px)',
+  'room.recentColors': 'Recent colors',
   'room.textColor': 'Color',
   'room.textChanged': 'This layer changed or is locked. Reopen the dialog.',
   'room.sheetHint': 'Negative offsets extend the sheet. Use dimensions from 100 to 4096 pixels.',

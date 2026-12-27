@@ -30,6 +30,10 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   const value = 'Привет\nGrafetto'
   await open()
   await input.fill(value)
+  await dialog.getByRole('button', { name: 'Color', exact: true }).click()
+  await dialog.getByLabel('Hex color').fill('#de2380')
+  await expect(input).toHaveCSS('color', 'rgb(222, 35, 128)')
+  await page.keyboard.press('Escape')
   const font = dialog.getByRole('button', { name: 'Font', exact: true })
   await font.click()
   const search = dialog.getByRole('searchbox')
@@ -75,6 +79,7 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await expect(dialog.getByRole('button', { name: 'Underline' })).toHaveAttribute('aria-pressed', 'true')
   await dialog.getByRole('button', { name: 'More options' }).click()
   await expect(dialog.getByLabel('Line height (%)')).toHaveValue('140')
+  await expect(input).toHaveCSS('color', 'rgb(222, 35, 128)')
   await input.fill(value + '!')
   const frame = (await input.boundingBox())!
   await page.mouse.click(frame.x - 20, frame.y + frame.height + 10)

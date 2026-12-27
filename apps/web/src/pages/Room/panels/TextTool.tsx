@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { validLayerText, type LayerText } from '@grafetto/shared'
+import { ColorFlyoutBody, type ColorFlyoutContent } from '../../../components/ColorFlyout'
+import { ColorWell } from '../../../components/ColorWell'
+import { PaletteSwatches } from '../../../components/PaletteBar'
+import { hexToRgb, rgbToHex } from '../../../lib/browser/color'
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
 import { newLayerId } from '../../../components/LayerPanel/newLayerId'
@@ -15,7 +19,11 @@ import { paintText } from './textLayout'
 import { fontFaces, faceName, fontLabel, rememberFont, resolveFont } from './textFonts'
 import styles from './LayerTool.module.css'
 
-export function TextTool({ engine, dispatch, close, owner, create, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+// Like recent fonts, only remember committed choices for this session.
+let recentTextColors: string[] = []
+
+export function TextTool({ colorContent, engine, dispatch, close, owner, create, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+  colorContent: ColorFlyoutContent
   create: boolean
   transform: string
   hideOriginal: (id?: string) => void
@@ -33,7 +41,16 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
     size: Math.max(6, Math.min(256, Math.round(width / 12))), font: 'PT Sans', direction: 'auto',
   })
   const input = useRef<HTMLTextAreaElement>(null)
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<'font' | 'color' | null>(null)
+  const [rgb, setRgb] = useState(() => hexToRgb(text.color))
+  function chooseColor(next: typeof rgb) {
+    setRgb(next)
+    setText(prev => ({ ...prev, color: rgbToHex(next) }))
+  }
+  const colorPanel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (picking === 'color') colorPanel.current?.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus({ preventScroll: true })
+  }, [picking])
   const [revision, retry] = useState(0)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -54,7 +71,7 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
   const decoration = [text.underline && 'underline', text.strike && 'line-through'].filter(Boolean).join(' ')
   const [advanced, setAdvanced] = useState(false)
   const offset = useRef<{ x: number; y: number; pointer: number; resize: boolean; moving: boolean; width?: number } | undefined>(undefined)
-  useExitTool(() => { if (picking) setPicking(false); else if (!saving) close() })
+  useExitTool(() => { if (picking) setPicking(null); else if (!saving) close() })
   useEffect(() => {
     let disposed = false
     setError(false)
@@ -135,6 +152,7 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       if (!dispatch({ type: 'image_import', text, layerId, image, width, height, x: 0, y: 0 })) throw Error()
       useRoomStore.getState().setLayerStateLocal(prev => ({ ...prev, activeId: layerId, selectedIds: [] }))
       rememberFont(font)
+      recentTextColors = [text.color, ...recentTextColors.filter(hex => hex !== text.color)].slice(0, 5)
       close()
     } catch { setFailed(true) } finally { setSaving(false) }
   }
@@ -161,15 +179,21 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
       </div>
     </div>
     {createPortal(<aside className={styles.panel} aria-label={t('room.textLayer')}>
-      {picking ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(false)}
+      {picking === 'color' ? <div className={styles.colorPanel} ref={colorPanel}>
+        <ColorFlyoutBody {...colorContent} pair={undefined} value={rgb} onChange={chooseColor} onClose={() => setPicking(null)} />
+        {recentTextColors.length > 0 && <div className={styles.recent}>
+          <span>{t('room.recentColors')}</span>
+          <PaletteSwatches palette={recentTextColors} value={rgb} onSelect={chooseColor} />
+        </div>}
+      </div> : picking === 'font' ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(null)}
         choose={id => {
           setError(false)
           setText(prev => ({ ...prev, font: id, face: id === font ? prev.face : undefined }))
           retry(n => n + 1)
-          setPicking(false)
+          setPicking(null)
         }} /> : <>
         <strong>{editing ? t('room.editText') : t('room.textLayer')}</strong>
-        <button className={styles.font} aria-label={t('room.fontFamily')} disabled={saving} onClick={() => setPicking(true)}>
+        <button className={styles.font} aria-label={t('room.fontFamily')} disabled={saving} onClick={() => setPicking('font')}>
           <span style={{ fontFamily: family }}>{font ? fontLabel(font) : t('room.systemFont')}</span>
           <Icon name="expand_more" />
         </button>
@@ -180,8 +204,8 @@ export function TextTool({ engine, dispatch, close, owner, create, editor, vp, t
         <div className={styles.row}>
           <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={text.size || ''}
             onChange={e => setText({ ...text, size: Number(e.target.value) })} /></label>
-          <label>{t('room.textColor')}<input type="color" disabled={saving} value={text.color}
-            onChange={e => setText({ ...text, color: e.target.value })} /></label>
+          <label>{t('room.textColor')}<ColorWell label={t('room.textColor')} fill={rgb}
+            onClick={() => { if (!saving) setPicking('color') }} /></label>
         </div>
         <div className={styles.format}>
           <OptionGroup variant="segmented" iconOnly ariaLabel={t('room.alignment')} active={text.align ?? 'start'}

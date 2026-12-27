@@ -1754,7 +1754,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
-            <TextTool create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
+            <TextTool colorContent={colorContent} create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />
           )}

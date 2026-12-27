@@ -16,7 +16,7 @@
   padding: var(--space-16); background: var(--color-surface); border-left: 1px solid var(--color-border);
   color: var(--color-text); font-size: 14px;
 }
-.panel :is(select,input[type=number],input[type=color]) {
+.panel :is(select,input[type=number]) {
   min-width: 0; width: 100%; padding: var(--space-8); min-height: 40px; font: inherit;
   color: inherit; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
 }
@@ -39,7 +39,7 @@
     border-top: 1px solid var(--color-border); border-left: none; }
   .panel > strong { display: none; }
   .actions { order: -1; position: sticky; top: 0; background: var(--color-surface); z-index: 1; }
-  .panel:has([data-font-picker]) { height: 48%; max-height: 48%; }
+  .panel:has([data-font-picker], .colorPanel) { height: 48%; max-height: 48%; }
 }
 .resize {
   position: absolute; width: 32px; height: 40px; touch-action: none; cursor: ew-resize;
@@ -61,3 +61,11 @@
 .panel > * { flex-shrink: 0; }
 .panel > [data-font-picker] { flex-shrink: 1; }
 .more[aria-expanded=true] > :last-child { transform: rotate(180deg); }
+
+.colorPanel { width: 208px; align-self: center; }
+.colorPanel > :first-child { padding-top: 0; }
+.recent {
+  display: grid; gap: var(--space-8); border-top: 1px solid var(--color-border);
+  padding: var(--space-12); color: var(--color-text-dim); font-size: 13px;
+  --palette-swatch-width: calc((100% - 4 * var(--space-6)) / 5);
+}
