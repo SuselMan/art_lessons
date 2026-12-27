@@ -1,9 +1,15 @@
 import { useT } from '../../../i18n'
 import { Notice } from '../../../components/Notice'
+import { formatHotkeyLabel } from '../../../lib/input/hotkeys'
+import { useSettingsStore } from '../../../stores/settingsStore'
+import { useRoomStore } from '../../../stores/roomStore'
+import type { useZoomControls } from '../useZoomControls'
 import { RotationLockButton } from '../RotationLockButton'
 import styles from './ViewportToast.module.css'
 
-interface ViewportToastProps {
+interface ViewportToastProps extends Pick<ReturnType<typeof useZoomControls>,
+  'onAngleDragDown' | 'onZoomDragDown' | 'turnAngle' | 'resetZoom'> {
+  onAdjust: (active: boolean) => void
   /** Already resolved to what the header would display — for infinite rooms
    *  that is relative to the device-native scale, not to `vp.zoom` itself. The
    *  toast must never disagree with the readout it stands in for. */
@@ -30,8 +36,12 @@ interface ViewportToastProps {
  *  the whole point of #343, and the geometry a floating strip over the canvas
  *  needs (pointer-events off except where there's a button, shadow, surface
  *  treatment) is already solved there and had already drifted four ways once. */
-export function ViewportToast({ zoomPercent, angleDeg, onReset, onFit }: ViewportToastProps): React.JSX.Element {
+export function ViewportToast({
+  zoomPercent, angleDeg, onReset, onFit, onAngleDragDown, onZoomDragDown, turnAngle, resetZoom, onAdjust,
+}: ViewportToastProps): React.JSX.Element {
   const t = useT()
+  const locked = useRoomStore(s => s.rotationLocked)
+  const shortcut = useSettingsStore(s => s.hotkeys.resetRotation)
 
   return (
     <Notice
@@ -43,10 +53,22 @@ export function ViewportToast({ zoomPercent, angleDeg, onReset, onFit }: Viewpor
       // a pinch digit by digit for no gain (Notice's own guidance on when to
       // leave the role off).
       message={
-        <span className={styles.values}>
-          <span className={styles.value}>{zoomPercent}%</span>
+        <span
+          className={styles.values}
+          onGotPointerCapture={() => onAdjust(true)}
+          onLostPointerCapture={() => onAdjust(false)}
+        >
+          <button type="button" className={styles.value} title={t('room.zoom')}
+            onPointerDown={onZoomDragDown} onClick={resetZoom}>
+            {zoomPercent}%
+          </button>
           <span className={styles.separator} aria-hidden="true">·</span>
-          <span className={styles.value}>{angleDeg}°</span>
+          <button type="button" className={styles.value} aria-disabled={locked}
+            title={locked ? t('room.rotationLockedHint', { angle: String(angleDeg) })
+              : t('room.rotation', { hotkey: formatHotkeyLabel(shortcut) })}
+            onPointerDown={locked ? undefined : onAngleDragDown} onClick={locked ? undefined : turnAngle}>
+            {angleDeg}°
+          </button>
           <RotationLockButton className={styles.lock} />
         </span>
       }

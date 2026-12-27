@@ -817,7 +817,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
   // (#493) What "100%" means, the resets, and the drag gestures on the zoom
   // and angle readouts — see useZoomControls.
-  const { zoomPercent, resetZoom, resetZoomAndRotation, onZoomDragDown, onAngleDragDown } =
+  const { zoomPercent, turnAngle, resetZoom, resetZoomAndRotation, onZoomDragDown, onAngleDragDown } =
     useZoomControls({ vp, setVp, infinite: config?.infinite ?? false })
 
   // Hand (#319, #443) — the drag itself lives in useViewport; Room owns the
@@ -1639,7 +1639,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
         leaveRoom={leaveRoom} connected={connected} pending={outboxState.pending}
-        angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} setVp={setVp} mirrorView={mirrorView}
+        angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} turnAngle={turnAngle} mirrorView={mirrorView}
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
         historyBlocked={galleryOpenInClass}
         undoAtLimit={undoAtLimit}
@@ -1859,7 +1859,10 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           isOwner={isOwner} isBlockedByFreeze={isBlockedByFreeze} classView={classView} selectBoard={selectBoard}
           closed={{ busy: closedBusy, onReopen: reopenRoom, onTakeCopy: takeRoomCopy }}
           lostWork={lostWork} onUndoLostWork={undoLostWorkRecovery} onDismissLostWork={() => setLostWork(null)}
-          toast={!cropping && uiHidden && viewportToastVisible ? { zoomPercent, angleDeg, onReset: resetZoomAndRotation, onFit: fitCanvas } : null}
+          toast={!cropping && uiHidden && viewportToastVisible ? {
+            zoomPercent, angleDeg, onZoomDragDown, onAngleDragDown, turnAngle, resetZoom,
+            onAdjust: onPinchPhase, onReset: resetZoomAndRotation, onFit: fitCanvas,
+          } : null}
           connection={{ connected, everConnected, pending: outboxState.pending, stalled: outboxState.stalled, ...outboxActions }}
         />
 

@@ -27,6 +27,14 @@ export function useZoomControls({ vp, setVp, infinite }: ZoomControlsDeps) {
   const resetZoom = useCallback(() => {
     setVp(v => ({ ...v, zoom: zoomBase }))
   }, [setVp, zoomBase])
+  const turnAngle = useCallback(() => {
+    setVp(v => {
+      const deg = Math.round(v.angle * 180 / Math.PI)
+      const normalized = ((deg % 360) + 360) % 360
+      const next = normalized % 90 === 0 ? (normalized + 90) % 360 : 0
+      return { ...v, angle: next * Math.PI / 180 }
+    })
+  }, [setVp])
   // Both values at once, for the toast's single button — and only those two.
   // `fitCanvas` would also re-centre, which in minimal UI means the drawing
   // jumping out from under the fingers that just finished a gesture on it.
@@ -60,5 +68,5 @@ export function useZoomControls({ vp, setVp, infinite }: ZoomControlsDeps) {
     { min: 0, max: 360, sensitivity: ROTATE_DEG_PER_PX, wrap: true },
   )
 
-  return { zoomPercent, resetZoom, resetZoomAndRotation, onZoomDragDown, onAngleDragDown }
+  return { zoomPercent, turnAngle, resetZoom, resetZoomAndRotation, onZoomDragDown, onAngleDragDown }
 }

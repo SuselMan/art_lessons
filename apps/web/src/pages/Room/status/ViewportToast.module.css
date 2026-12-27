@@ -13,7 +13,15 @@
    of them, sized for the widest either readout can reach — "2000%" at the 20x
    zoom clamp, "359°" at the top of the normalized angle range. Without both,
    crossing 99% → 100% visibly nudges the strip. */
-.value {
+.toast .value {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: ns-resize;
+  height: var(--touch-target-sm);
+  padding: 0;
+  color: inherit;
+  font: inherit;
   min-width: 5ch;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
@@ -36,6 +44,10 @@
   color: inherit;
 }
 
+.toast .value[aria-disabled="true"] { cursor: default; color: var(--color-text-dim); }
+.toast .value:not([aria-disabled="true"]):hover { color: var(--color-accent); }
+
+.toast .value:focus-visible,
 .toast .lock:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

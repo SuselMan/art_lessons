@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import type { OperationDraft } from '@grafetto/shared'
 import { createPortal } from 'react-dom'
 import { OptionGroup } from '../../../components/OptionGroup'
@@ -31,7 +31,6 @@ import { useSettingsStore } from '../../../stores/settingsStore'
 import { useReviewSharing } from './useReviewSharing'
 import { RotationLockButton } from '../RotationLockButton'
 import { SyncIndicator } from '../status/SyncIndicator'
-import type { Viewport } from '../viewport/useViewport'
 import styles from '../Room.module.css'
 
 type DragDown = ReturnType<typeof useDragToAdjust>['onPointerDown']
@@ -58,7 +57,7 @@ export interface RoomHeaderProps {
   pending: number
   angleDeg: number
   onAngleDragDown: DragDown
-  setVp: Dispatch<SetStateAction<Viewport>>
+  turnAngle: () => void
   zoomPercent: number
   onZoomDragDown: DragDown
   mirrorView: (axis: 1 | 2) => void
@@ -92,7 +91,7 @@ export interface RoomHeaderProps {
 export function RoomHeader({
   gridAvailable, colorContent,
   openLayerDialog, dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
-  angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, onCrop, mirrorView,
+  angleDeg, onAngleDragDown, turnAngle, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, onCrop, mirrorView,
   historyBlocked, undoAtLimit, handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
   knownLessonId, myHandRaised, setHandRaised,
@@ -348,16 +347,7 @@ export function RoomHeader({
               // tooltip in any browser, and the tooltip is the only place the
               // readout gets to say *why* it stopped responding.
               aria-disabled={rotationLocked}
-              onClick={() => {
-                if (rotationLocked) return
-                setVp(v => {
-                  const deg = Math.round(v.angle * 180 / Math.PI)
-                  const normalizedDeg = ((deg % 360) + 360) % 360
-                  const isAtCanonicalAngle = normalizedDeg % 90 === 0
-                  const nextDeg = isAtCanonicalAngle ? (normalizedDeg + 90) % 360 : 0
-                  return { ...v, angle: nextDeg * Math.PI / 180 }
-                })
-              }}
+              onClick={rotationLocked ? undefined : turnAngle}
               title={rotationLocked
                 ? t('room.rotationLockedHint', { angle: String(angleDeg) })
                 : t('room.rotation', { hotkey: formatHotkeyLabel(hotkeys.resetRotation) })}
