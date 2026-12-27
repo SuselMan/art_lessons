@@ -59,6 +59,11 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const font = text.font ?? ''
   const faces = fontFaces(font)
   const face = text.face ?? faces[0]
+  const italic = face.endsWith('i')
+  const bold = parseInt(face) >= 600
+  const italicFace = italic ? face.slice(0, -1) : face + 'i'
+  const boldFace = faces.filter(f => f.endsWith('i') === italic && (parseInt(f) >= 600) !== bold)
+    .sort((a, b) => Math.abs(parseInt(a) - (bold ? 400 : 700)) - Math.abs(parseInt(b) - (bold ? 400 : 700)))[0]
   const key = JSON.stringify([font, face])
   const family = !error && resolved?.id === key ? resolved.family : undefined
   const direction = text.direction ?? 'ltr'
@@ -197,7 +202,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
           <span style={{ fontFamily: family }}>{font ? fontLabel(font) : t('room.systemFont')}</span>
           <Icon name="expand_more" />
         </button>
-        {faces.length > 1 && <select aria-label={t('room.face')} disabled={saving} value={face}
+        {faces.some(f => !['400', '400i', '700', '700i'].includes(f)) && <select aria-label={t('room.face')} disabled={saving} value={face}
           onChange={e => setText({ ...text, face: e.target.value })}>
           {faces.map(f => <option key={f} value={f}>{faceName(f)}</option>)}
         </select>}
@@ -208,13 +213,10 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
             onClick={() => { if (!saving) setPicking('color') }} /></label>
         </div>
         <div className={styles.format}>
-          <OptionGroup variant="segmented" iconOnly ariaLabel={t('room.alignment')} active={text.align ?? 'start'}
-            allowEmpty onSelect={align => setText({ ...text, align: align === 'start' || align === text.align ? undefined : align })}
-            options={[
-              { id: 'left', icon: 'format_align_left', label: t('room.alignLeft'), disabled: saving },
-              { id: 'center', icon: 'format_align_center', label: t('room.alignCenter'), disabled: saving },
-              { id: 'right', icon: 'format_align_right', label: t('room.alignRight'), disabled: saving },
-            ]} />
+          <button disabled={saving || !boldFace} aria-pressed={bold} aria-label={t('room.bold')} title={t('room.bold')}
+            onClick={() => setText({ ...text, face: boldFace })}><Icon name="format_bold" /></button>
+          <button disabled={saving || !faces.includes(italicFace)} aria-pressed={italic} aria-label={t('room.italic')} title={t('room.italic')}
+            onClick={() => setText({ ...text, face: italicFace })}><Icon name="format_italic" /></button>
           {(['underline', 'strike'] as const).map(prop => <button key={prop} disabled={saving}
             aria-label={t(prop === 'underline' ? 'room.underline' : 'room.strike')}
             title={t(prop === 'underline' ? 'room.underline' : 'room.strike')} aria-pressed={!!text[prop]}
@@ -222,6 +224,13 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
             <Icon name={prop === 'underline' ? 'format_underlined' : 'format_strikethrough'} />
           </button>)}
         </div>
+        <OptionGroup variant="segmented" iconOnly ariaLabel={t('room.alignment')} active={text.align ?? 'start'}
+          allowEmpty onSelect={align => setText({ ...text, align: align === 'start' || align === text.align ? undefined : align })}
+          options={[
+            { id: 'left', icon: 'format_align_left', label: t('room.alignLeft'), disabled: saving },
+            { id: 'center', icon: 'format_align_center', label: t('room.alignCenter'), disabled: saving },
+            { id: 'right', icon: 'format_align_right', label: t('room.alignRight'), disabled: saving },
+          ]} />
         <button className={styles.more} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
           {t('room.typography')}<Icon name="expand_more" />
         </button>

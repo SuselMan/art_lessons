@@ -726,6 +726,8 @@ export const en = {
   'room.alignLeft': 'Align left',
   'room.alignCenter': 'Center',
   'room.alignRight': 'Align right',
+  'room.bold': 'Bold',
+  'room.italic': 'Italic',
   'room.underline': 'Underline',
   'room.strike': 'Strikethrough',
   'room.typography': 'More options',

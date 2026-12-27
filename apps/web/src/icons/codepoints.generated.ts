@@ -18,6 +18,8 @@ export const ICON_CODEPOINTS: Record<MaterialIconName, string> = {
   'format_align_center': '\u{e234}',
   'format_align_left': '\u{e236}',
   'format_align_right': '\u{e237}',
+  'format_bold': '\u{e238}',
+  'format_italic': '\u{e23f}',
   'format_strikethrough': '\u{e246}',
   'format_underlined': '\u{e249}',
   'format_paint': '\u{e243}',

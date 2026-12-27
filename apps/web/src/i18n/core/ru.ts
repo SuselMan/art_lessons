@@ -653,6 +653,8 @@ export const ru: Dictionary = {
   'room.alignLeft': 'По левому краю',
   'room.alignCenter': 'По центру',
   'room.alignRight': 'По правому краю',
+  'room.bold': 'Жирный',
+  'room.italic': 'Курсив',
   'room.underline': 'Подчёркивание',
   'room.strike': 'Зачёркивание',
   'room.typography': 'Дополнительно',
