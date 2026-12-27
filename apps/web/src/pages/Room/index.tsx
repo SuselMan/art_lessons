@@ -1948,8 +1948,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           flyout={panelFlyout}
           onFlyoutChange={setPanelFlyout}
         >
-          {!railSetups && !colorFlyoutAt && setups.items.length > 0 &&
-            <QuickSetups {...setups} panel={{ position: panelPosition, containerRef: editorRef }} />}
+          {!railSetups && setups.items.length > 0 &&
+            <QuickSetups {...setups} collapsed={!!panelFlyout || !!colorFlyoutAt} panel={{ position: panelPosition, containerRef: editorRef }} />}
         </FloatingToolPanel>
 
         {/* (#542) The one colour surface: the picker and the palette together,

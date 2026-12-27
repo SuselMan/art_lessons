@@ -596,7 +596,7 @@ export function FloatingToolPanel({
         onPointerDown={onPointerDown}
         title={t('palette.dragPanel')}
       >
-        {!hidden && !flyout && children}
+        {!hidden && children}
         {/* (#542) 44px, matching the eight slots around it. It was 32 — the
             smallest target on a panel built for a finger, below this project's
             own 40-48px floor, and the only control here that was. The room was

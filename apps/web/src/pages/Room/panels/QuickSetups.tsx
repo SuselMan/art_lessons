@@ -10,8 +10,8 @@ import { setupOffset, setupPreview, type QuickSetup } from '../tools/quickSetups
 import styles from './QuickSetups.module.css'
 import { faces, type useQuickSetups } from './useQuickSetups'
 
-type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit'>
-function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup; offset?: PanelPosition }) {
+type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit'> & { collapsed?: boolean }
+function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item: QuickSetup; offset?: PanelPosition }) {
   const t = useT()
   const face = faces[item.tool]
   const number = item.slot + 1
@@ -24,7 +24,7 @@ function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup
   const preview = setupPreview(item)
   const size = preview?.size
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
-  return <TooltipButton className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+  return <TooltipButton inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
     style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
     aria-label={label} aria-pressed={active} holdTooltip={false}
     tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
@@ -61,7 +61,7 @@ interface Props extends Actions {
   items: QuickSetup[]
   panel?: { position: PanelPosition | null; containerRef: RefObject<HTMLElement | null> }
 }
-export function QuickSetups({ items, apply, edit, panel }: Props) {
+export function QuickSetups({ items, apply, edit, panel, collapsed }: Props) {
   const [bounds, setBounds] = useState<{ x: number; y: number; width: number; height: number }>()
   const ref = panel?.containerRef
   const position = panel?.position
@@ -79,7 +79,7 @@ export function QuickSetups({ items, apply, edit, panel }: Props) {
     return () => observer.disconnect()
   }, [ref, position])
   if (!items.length || (panel && !bounds)) return null
-  const buttons = items.map(item => <SetupButton key={item.slot} item={item} apply={apply} edit={edit}
+  const buttons = items.map(item => <SetupButton key={item.slot} collapsed={collapsed} item={item} apply={apply} edit={edit}
     offset={panel && bounds ? setupOffset(item.slot, bounds.x, bounds.y, bounds.width, bounds.height) : undefined} />)
   return panel ? <>{buttons}</> : <div className={styles.list}>{buttons}</div>
 }

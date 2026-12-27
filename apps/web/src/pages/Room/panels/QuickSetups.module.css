@@ -60,9 +60,21 @@
   box-shadow: var(--shadow-md);
   touch-action: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .setup[data-arc] { animation: emerge 280ms cubic-bezier(.16,.76,.25,1) backwards; }
+.setup[data-arc][inert] {
+  transform: translate(-50%, -50%) translate(calc(var(--x) * .4), calc(var(--y) * .4));
+  visibility: hidden;
+  pointer-events: none;
 }
-@keyframes emerge {
-  from { transform: translate(-50%, -50%) translate(calc(var(--x) * .45), calc(var(--y) * .45)); }
+@media (prefers-reduced-motion: no-preference) {
+  .setup[data-arc] {
+    transition: transform 280ms cubic-bezier(.16,.76,.25,1);
+  }
+  .setup[data-arc][inert] {
+    transition: transform 180ms ease-in, visibility 0s 180ms;
+  }
+  @starting-style {
+    .setup[data-arc] {
+      transform: translate(-50%, -50%) translate(calc(var(--x) * .4), calc(var(--y) * .4));
+    }
+  }
 }

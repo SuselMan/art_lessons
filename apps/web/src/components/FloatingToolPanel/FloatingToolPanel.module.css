@@ -20,6 +20,17 @@
   z-index: 5;
   transition: opacity var(--duration-fast);
 }
+/* Occlude the moving setup buttons while leaving the outer fan unclipped. */
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: inherit;
+  border: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
 .panel:active {
   cursor: grabbing;
 }
