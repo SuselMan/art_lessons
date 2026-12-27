@@ -16,7 +16,7 @@
 // the batched (default) and fallback (forced) paths and require bit-exact
 // pixels — not just "close", since nothing here should introduce any
 // float-precision drift: it's the same values, same order, same blend.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { Dab } from '@grafetto/shared'
 
@@ -58,6 +58,26 @@ function spiralDabs(cx: number, cy: number, turns: number, steps: number): Dab[]
 }
 
 describe('#123: batched (ANGLE_instanced_arrays) dab rendering matches the pre-batching per-dab-uniform path', () => {
+  it('paces oversized stamps while retaining exact pixels and skips readback on small strokes', () => {
+    const { engine, canvas } = createTestEngine({ userId: 'user-a' }, { width: 16, height: 16 })
+    engine.appendOperation(makeLayerAdd('user-a', 'L1'))
+    const reads = vi.spyOn(canvas.getContext('webgl')!, 'readPixels')
+    const small = spiralDabs(8, 8, 2, 20)
+    const large = spiralDabs(8, 8, 3, 240).map(d => ({ ...d, size: 400 }))
+    engine.appendOperation(makeStroke('user-a', 'L1', small))
+    expect(reads).not.toHaveBeenCalled()
+    engine.appendOperation(makeStroke('user-a', 'L1', large))
+    expect(reads.mock.calls.length).toBeGreaterThan(1)
+    const reference = createTestEngine({ userId: 'user-a' }, { width: 16, height: 16 }).engine
+    forceUniformPath(reference)
+    reference.appendOperation(makeLayerAdd('user-a', 'L1'))
+    reference.appendOperation(makeStroke('user-a', 'L1', small))
+    for (let i = 0; i < large.length; i += 10) {
+      reference.appendOperation(makeStroke('user-a', 'L1', large.slice(i, i + 10)))
+    }
+    expectPixelsEqual(readLayerPixels(engine, 'L1')!, readLayerPixels(reference, 'L1')!)
+  })
+
   it('is bit-identical for a tight overlapping spiral stroke (pencil)', () => {
     const dabs = spiralDabs(20, 20, 3, 40)
 

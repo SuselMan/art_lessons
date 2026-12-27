@@ -64,6 +64,7 @@ type Uniforms = Record<string, WebGLUniformLocation | null>
 
 export class StampPainter {
   private readonly gl: WebGLRenderingContext
+  private readonly completionPixel = new Uint8Array(4)
   private readonly ctx: StampContext
 
   // The plain per-dab program (DAB_VERT + DAB_FRAG) — shared with the ribbon
@@ -263,14 +264,33 @@ export class StampPainter {
       if (erasing) buffer.beginErase()
       else buffer.beginDraw(alphaLocked)
 
-      // #123: batch every dab in this call into one instanced draw call when
-      // the extension is available (effectively always, in practice) — see
-      // paintInstanced's docstring for why this preserves the exact
-      // sequential per-dab blend order the fallback loop below relies on.
-      if (this.instanced) {
-        this.paintInstanced(tileDabs, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
-      } else {
-        this.paintUniform(tileDabs, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
+      // A single replayed stroke can submit hundreds of millions of shaded
+      // fragments to a mobile GPU. Bound the work in flight, preserving the
+      // original blend order. Ordinary batches keep their single draw.
+      const scale = erasing ? 1 : preset.sizeMultiplier
+      const limit = 16 * 1024 * 1024
+      let start = 0
+      let area = 0
+      for (let i = 0; i < tileDabs.length; i++) {
+        const d = tileDabs[i]
+        area += d.size * d.size * scale * scale * Math.max(1, d.aspectRatio)
+        const end = i + 1
+        if (area < limit && end < tileDabs.length) continue
+        const batch = start === 0 && end === tileDabs.length ? tileDabs : tileDabs.slice(start, end)
+        if (this.instanced) {
+          this.paintInstanced(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
+        } else {
+          this.paintUniform(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
+        }
+        if (area >= limit || start > 0) {
+          // A flush alone still lets the browser queue the entire replay.
+          // Read one pixel of the bound accumulation FBO before continuing.
+          const gl = this.gl
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.completionPixel)
+          if (gl.isContextLost()) break
+        }
+        start = end
+        area = 0
       }
 
       buffer.endDraw()
