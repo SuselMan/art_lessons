@@ -7,7 +7,7 @@ for(const capability of ['filterSmudge147','spray146','cloneProjection149'])it(c
  const brush=filter147();brush.version=capability==='spray146'?146:capability==='cloneProjection149'?149:147
  const binding={target,preset:'medium-round',brush,pressure:{size:true,opacity:true},color:[1,0,0],effectiveErase:false,runtime:{capability}}
  const painter=Object.create(BrushBehaviorPainter.prototype)as BrushBehaviorPainter,paint=vi.fn();Object.assign(painter,{bindings:new Map([[scratch,binding]]),paint})
- const finish=vi.fn((s:BehaviorScratch)=>painter.finish(s)),live={peerId:'u',strokeId:'A',layerId:'L',paintedTotal:3,committedOffset:1,ended:false},host={_flushDeferredSnapshots:vi.fn(),_smudge:{finishSecondary:vi.fn(),finishGesture:vi.fn()},_wcAsyncPeerStreams:new Map(),_peerLiveStrokes:new Map([['live',live]]),_replayRibbonChunks:new Map([['A',{target,scratch}]]),_brush:{finish},_beginCapability:()=>capability}
+ const finish=vi.fn((s:BehaviorScratch)=>painter.finish(s)),live={peerId:'u',strokeId:'A',layerId:'L',paintedTotal:3,committedOffset:1,ended:false},host={_withAlphaLock:PencilEngine.prototype['_withAlphaLock'],_flushDeferredSnapshots:vi.fn(),_smudge:{finishSecondary:vi.fn(),finishGesture:vi.fn()},_wcAsyncPeerStreams:new Map(),_peerLiveStrokes:new Map([['live',live]]),_replayRibbonChunks:new Map([['A',{target,scratch}]]),_brush:{finish},_beginCapability:()=>capability}
  expect(Reflect.apply(PencilEngine.prototype.endPeerLiveStroke,host,['u','A'])).toBe(2)
  expect(finish).not.toHaveBeenCalled();expect(source.release).not.toHaveBeenCalled();expect(temporary.release).not.toHaveBeenCalled();expect(scratch.canonicalSource).toBe(source);expect(live.ended).toBe(true)
  // The durable operation still owns two non-streamed requests. Their carried
