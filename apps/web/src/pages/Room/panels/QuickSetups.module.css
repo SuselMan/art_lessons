@@ -41,12 +41,13 @@
   border-radius: 999px;
 }
 .swatch {
-  bottom: -2px;
-  right: -2px;
-  width: 17px;
-  height: 17px;
+  bottom: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+}
+.swatch[data-checker=true] {
   background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 6px 6px;
-  box-shadow: 0 0 0 1px var(--color-border-strong);
 }
 .paint {
   position: absolute;
@@ -55,18 +56,16 @@
   background-clip: padding-box;
 }
 .size {
-  top: -2px;
-  left: -2px;
-  min-width: 16px;
-  padding: 0 4px;
+  top: 0;
+  left: 0;
+  min-width: 14px;
+  padding: 0 3px;
   background: #5D5D67;
   color: var(--color-on-accent);
-  font: 600 10px/15px var(--font-sans);
+  font: 600 9px/13px var(--font-sans);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.setup[data-swatch-left=true] .swatch { left: -2px; right: auto; }
-.setup[data-swatch-left=true] .size { right: -2px; left: auto; }
 .setup[data-arc] {
   position: absolute;
   top: 50%;

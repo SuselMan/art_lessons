@@ -52,8 +52,10 @@ export function parseSetups(raw: string | null): QuickSetup[] {
 export function setupOffset(slot: number, x: number, y: number, width: number, height: number) {
   const radius = 120
   const side = x > width / 2 ? -1 : 1
+  // Leave room between the fixed top-left size and bottom-right colour badges.
+  const step = 0.47
   const space = Math.min(y, height - y) - 26
-  const tilt = Math.max(0, 0.86 - Math.asin(Math.min(1, Math.max(0, space / radius))))
-  const angle = [0, -1, 1, -2, 2][slot] * 0.43 + (y < height / 2 ? tilt : -tilt)
+  const tilt = Math.max(0, 2 * step - Math.asin(Math.min(1, Math.max(0, space / radius))))
+  const angle = [0, -1, 1, -2, 2][slot] * step + (y < height / 2 ? tilt : -tilt)
   return { x: side * radius * Math.cos(angle), y: radius * Math.sin(angle) }
 }

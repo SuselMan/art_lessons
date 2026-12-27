@@ -42,6 +42,14 @@ test('quick setups restore settings and keep their slots across layouts', async 
     await add.click()
   }
   await expect(panel.locator('[data-arc]')).toHaveCount(5)
+  for (const setup of [first, second, button('Pencil 5')]) {
+    const paint = setup.locator('span[aria-hidden=true]:has(> span)')
+    await expect(paint).toHaveCSS('right', '0px')
+    await expect(paint).toHaveCSS('bottom', '0px')
+    const chip = setup.locator('span[aria-hidden=true]:has(> span) + span')
+    await expect(chip).toHaveCSS('left', '0px')
+    await expect(chip).toHaveCSS('top', '0px')
+  }
   await page.keyboard.press('Tab')
   await first.focus()
   await expect(first).toBeFocused()
@@ -73,6 +81,10 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect(first).toHaveCount(0)
   const savedSize = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.size)
   await expect(second).toHaveAttribute('aria-description', savedSize + ' px')
-  await expect(second.locator('svg circle')).toHaveCount(0)
-  await expect(second.getByText(String(savedSize), { exact: true })).toHaveCSS('font-size', '10px')
+  const swatch = second.locator('span[aria-hidden=true]:has(> span)')
+  await expect(swatch).toHaveCSS('width', '12px')
+  await expect(swatch).toHaveCSS('height', '12px')
+  await expect(swatch).toHaveCSS('box-shadow', 'none')
+  await expect(swatch.locator('span')).toHaveCSS('border-top-width', '0px')
+  await expect(second.getByText(String(savedSize), { exact: true })).toHaveCSS('font-size', '9px')
 })

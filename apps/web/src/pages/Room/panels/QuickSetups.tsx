@@ -25,7 +25,6 @@ function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item:
   const size = preview?.size
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
   return <TooltipButton inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
-    data-swatch-left={offset && (offset.x < 0) !== (offset.y < 0)}
     style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
     aria-label={label} aria-pressed={active} holdTooltip={false}
     tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
@@ -34,7 +33,8 @@ function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item:
     onContextMenu={event => { event.preventDefault(); edit(item) }}
     onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
     <Icon name={face.icon} />
-    {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true">
+    {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true"
+      data-checker={!preview.fill || preview.opacity < 1}>
       <span className={styles.paint} style={{
         backgroundColor: preview.fill ? rgbToHex(preview.fill) : 'transparent',
         border: preview.stroke ? '2px solid ' + rgbToHex(preview.stroke) : undefined,
