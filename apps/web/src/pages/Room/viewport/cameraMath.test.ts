@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampToPage, PAGE_KEEP_ON_SCREEN_PX, worldToScreen, screenToWorld, viewCentreWorld, cameraTransformCss, visibleWorldRect, clientToRoomPoint, rotateViewportAround, pinchViewport, minZoom, backingStoreZoom, deviceNativeZoom, holdAngle, fitZoom, ZOOM_MAX } from './cameraMath'
+import { fitSheetView, clampToPage, PAGE_KEEP_ON_SCREEN_PX, worldToScreen, screenToWorld, viewCentreWorld, cameraTransformCss, visibleWorldRect, clientToRoomPoint, rotateViewportAround, pinchViewport, minZoom, backingStoreZoom, deviceNativeZoom, holdAngle, fitZoom, ZOOM_MAX } from './cameraMath'
 import type { Viewport } from './useViewport'
 
 describe('worldToScreen / screenToWorld', () => {
@@ -428,4 +428,15 @@ describe('viewCentreWorld (#521)', () => {
     expect(b.x).toBeCloseTo(a.x)
     expect(b.y).toBeCloseTo(a.y)
   })
+})
+
+it('centres the edited sheet in original room coordinates, including a rotated mirrored view', () => {
+  for (const mirror of [0, 1, 2, 3]) {
+    const room = { width: 320, height: 320 }
+    const sheet = { w: 220, h: 480 }
+    const vp = fitSheetView({ cx: 500, cy: 400, zoom: 1, angle: 0.6, mirror }, room, sheet, 800, 600)
+    const centre = viewCentreWorld(1000, 800, vp, room.width, room.height)
+    expect(centre.x).toBeCloseTo(110)
+    expect(centre.y).toBeCloseTo(240)
+  }
 })

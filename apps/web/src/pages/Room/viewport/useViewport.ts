@@ -2,7 +2,7 @@ import { useRef, useState, useCallback, useLayoutEffect, useEffect } from 'react
 import type { RefObject, Dispatch, SetStateAction } from 'react'
 import { clamp } from 'lodash-es'
 
-import { ZOOM_MAX, deviceNativeZoom, fitZoom, holdAngle, minZoom, pinchViewport, rotateViewportAround, clampToPage } from './cameraMath'
+import { ZOOM_MAX, deviceNativeZoom, fitSheetView, fitZoom, holdAngle, minZoom, pinchViewport, rotateViewportAround, clampToPage } from './cameraMath'
 import { isBoardObserver } from '../observerMode'
 import { PinchTracker } from './pinchTracker'
 import { diagLog } from '../../../lib/observability/diagLog'
@@ -306,7 +306,7 @@ export function useViewport(
         // A press in a text field (the note editor) belongs to the field: the
         // pointer capture below would take the finger away from it, and with it
         // caret placement, the selection handles and the magnifier.
-        if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable], [data-text-handle]')) return
+        if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable], [data-text-handle], [data-crop-control]')) return
         if (e.pointerType === 'touch') {
           diagLog('vp: down', { id: e.pointerId, ptrsBefore: [...touchPtrs.current.keys()], reserved: reservedTouchId.current, toolActive: toolActive.current })
           if (toolActive.current && reservedTouchId.current === null && touchPtrs.current.size === 0) {
@@ -348,7 +348,9 @@ export function useViewport(
         // The middle button deliberately answers regardless of the selection,
         // and that is what lets the view move during an open transform session
         // now that picking up the hand ends one (#443).
-        const handActive = isHandActive(useRoomStore.getState())
+        const state = useRoomStore.getState()
+        const handActive = e.target instanceof Element && e.target.closest('[data-crop-surface]')
+          ? state.handHeld : isHandActive(state)
         if (e.button !== 1 && !(handActive && e.button === 0)) return
 
         try { el.setPointerCapture(e.pointerId) } catch { /* context loss */ }
@@ -548,12 +550,13 @@ export function useViewport(
     const { left, right, top } = fitBounds(el, false)
     const v = {
       cx: (left + right) / 2, cy: (height + top) / 2, angle,
-      zoom: infinite ? deviceNativeZoom() : fitZoom(right - left, height - top, c, angle),
+      zoom: deviceNativeZoom(),
       mirror: vpState.current.mirror,
     }
-    lastFit.current = v
-    vpState.current = v
-    useRoomStore.getState().setViewport(v)
+    const fitted = infinite ? v : fitSheetView(v, c, useRoomStore.getState().layerState.sheet, right - left, height - top)
+    lastFit.current = fitted
+    vpState.current = fitted
+    useRoomStore.getState().setViewport(fitted)
   }, [infinite, fitBounds])
 
   // Keep the entire page visible after rotation, but leave a hand-positioned

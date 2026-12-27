@@ -99,11 +99,12 @@ import { RestoreFailedOverlay, type RestoreFailureReason } from './status/Restor
 import { notOpenScreen, useOfflineGrace } from './status/notOpenScreen'
 import { RoomNotices } from './status/RoomNotices'
 import { CanvasCatchers } from './editing/CanvasCatchers'
+import { CropOverlay } from './panels/CropOverlay'
 import { RoomHeader } from './panels/RoomHeader'
 import { ToolRail } from './panels/ToolRail'
 import { QuickSettingsBar } from './panels/QuickSettingsBar'
 import { resolveDisplayName } from './participants/displayName'
-import { cameraTransformCss } from './viewport/cameraMath'
+import { cameraTransformCss, fitSheetView } from './viewport/cameraMath'
 import { connectRoomSocket, openRoomSocket } from './net/roomSocket'
 import { useGeneratorRecovery264 } from './net/generatorRecovery264'
 import { useCursor, type ViewportCursor } from './overlays/cursorController'
@@ -247,6 +248,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // restore turned out to be needed — backwards from "preloader first, then
   // ready to draw." A joiner already started blocked the same way, via the
   // mount-engine effect's own replay / handleRoomState's reconnect branch.
+  const [cropping, setCropping] = useState(false)
   const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | null>(null)
   const [textTapState, setTextTapState] = useState<'idle' | 'editing' | 'picking'>('idle')
   const textDefaults = useRef<LayerText | null>(null)
@@ -259,7 +261,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
       action()
     })
   }
-  useEffect(() => { setLayerDialog(null); textDefaults.current = null }, [boardId])
+  useEffect(() => { setCropping(false); setLayerDialog(null); textDefaults.current = null }, [boardId])
   const [roomContentReady, setRoomContentReady] = useState(false)
   // (#429) Mirrored for the socket effect's live-stroke handler, which is
   // wired once per connection and must see the current value rather than
@@ -556,7 +558,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // written, and the interval that turns them into a list. See
   // useDrawingActivity.
   const {
-    markActive, markLayerActive, forget: forgetDrawingActivity, reset: resetDrawingActivity,
+    drawingIds, markActive, markLayerActive, forget: forgetDrawingActivity, reset: resetDrawingActivity,
   } = useDrawingActivity()
   // (#380) Who is knocking. Owner-only (the hook fetches nothing otherwise),
   // read here rather than inside ParticipantsPanel because the SidePanel tab's
@@ -781,7 +783,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // while a second finger landing behind it pans normally. Nothing about the
   // gesture had to be invented, and nothing about it changes anywhere the
   // finger does not draw.
-  toolActiveRef.current = !layerDialog && (eyedropperActive || annotateWithFinger)
+  toolActiveRef.current = !cropping && !layerDialog && (eyedropperActive || annotateWithFinger)
 
   // (#362) Declared before useViewport because it feeds it: the pinch/rotate
   // edges the toast lives by are only observable from inside that hook's own
@@ -792,6 +794,24 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const toolRailRef = useRef<HTMLDivElement>(null)
   const { vp, setVp, vpRef, setVpNode, vpEl, canvasWrapRef, fitCanvas, zoomBy, angleDeg, canvasTransform } =
     useViewport(config, toolActiveRef, config?.infinite ?? false, onPinchPhase, sidePanelRef, toolRailRef)
+
+  // The committed sheet may arrive after the overlay closes. Refit against
+  // its actual dimensions, including on undo, redo and room re-entry.
+  const sheetWidth = layerState.sheet?.w ?? config?.width
+  const sheetHeight = layerState.sheet?.h ?? config?.height
+  const hasSheet = !!layerState.sheet
+  const lastSheet = useRef({ boardId, sheetWidth, sheetHeight, ready: false })
+  useEffect(() => {
+    const prev = lastSheet.current
+    if (cropping) return
+    lastSheet.current = { boardId, sheetWidth, sheetHeight, ready: roomContentReady }
+    if (!roomContentReady || config?.infinite) return
+    if (prev.boardId !== boardId || !prev.ready) {
+      if (!hasSheet) return
+    } else if (prev.sheetWidth === sheetWidth && prev.sheetHeight === sheetHeight) return
+    const frame = requestAnimationFrame(fitCanvas)
+    return () => cancelAnimationFrame(frame)
+  }, [boardId, sheetWidth, sheetHeight, config?.infinite, roomContentReady, cropping, fitCanvas, hasSheet])
 
   // (#493) What "100%" means, the resets, and the drag gestures on the zoom
   // and angle readouts — see useZoomControls.
@@ -842,11 +862,13 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     void finishText.current?.().then(ok => { if (ok) setLayerDialog(null) })
   }, [])
   useCanvasTap(vpEl, finishTextOnTap, !!layerDialog && textTapState === 'editing' && !handHeld)
-  const canvasTapClaimed = layerDialog ? textTapState !== 'idle' : transformActive || (selectionActive && selection !== null)
+  const beforeCrop = useRef(vp)
+  const canvasTapClaimed = cropping || (layerDialog ? textTapState !== 'idle' : transformActive || (selectionActive && selection !== null))
   // (#99, #189, #321, #509) Minimal UI: the tap that hides the chrome, and the
   // annotation gestures' side of it — see useMinimalUi.
-  const { uiHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
+  const { uiHidden: minimalHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
     useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast })
+  const uiHidden = minimalHidden || cropping
 
   // ── require a room id ────────────────────────────────────────────────────────
   // Config itself no longer loads here: the creator's is known synchronously
@@ -1230,7 +1252,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     syncFromLog, transformSessionRef, resetTransformSessionRef,
   })
 
-  useHistoryTap(vpEl, toolActiveRef.current || editingBlocked || !roomContentReady || galleryOpenInClass, handleUndo, handleRedo)
+  useHistoryTap(vpEl, cropping || toolActiveRef.current || editingBlocked || !roomContentReady || galleryOpenInClass, handleUndo, handleRedo)
 
   // (#263/#608) LayerPanel has no direct engine access — the callbacks it
   // needs from the engine and the editor come through this bridge instead.
@@ -1346,7 +1368,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     handleSelectionDown, handleSelectionDoubleClick, handleSelectionHover,
     copySelection, deleteSelectionContents, cutSelection, pasteClipboard, clearSelection, transformSelectionAvailable,
   } = useSelection({
-    roomId: id, vpRef, vpEl, handActive, handActiveRef, engineRef, dispatchOp,
+    roomId: id, vpRef, vpEl: cropping ? null : vpEl, handActive, handActiveRef, engineRef, dispatchOp,
     paintTargetIdRef, paintTargetLockedRef, isOwnerRef, pendingPasteRef, transformTargetIds,
     transformSessionRef, pendingTransformCommitRef, commitTransformSessionRef, resetTransformSessionRef,
   })
@@ -1511,7 +1533,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#493) The routing, and the precedence it encodes, is editorHotkeys.ts.
   const mirrorView = (axis: 1 | 2) => setVp(v => ({ ...v, mirror: (v.mirror ?? 0) ^ axis }))
   useEditorHotkeys({
-    layerEditing: !!layerDialog,
+    layerEditing: cropping || !!layerDialog,
     tool, drawingTool, hotkeys,
     isTransformOpen: () => transformSessionRef.current !== null,
     transformAvailable: transformActive || transformTargetIds.length > 0,
@@ -1596,6 +1618,16 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
       {/* ── Header ── (#493: RoomHeader) */}
       <RoomHeader
+        onCrop={() => afterText(() => {
+          if (!vpEl) return
+          if (shape.frame) shape.commit()
+          if (transformSessionRef.current) commitTransformSessionRef.current(true)
+          beforeCrop.current = vp
+          setCropping(true)
+          const width = vpEl.clientWidth, height = vpEl.clientHeight
+          setVp(v => fitSheetView({ ...v, cx: width / 2, cy: height / 2 }, config, layerState.sheet,
+            Math.max(100, width - 80), Math.max(100, height - 180), 0.9))
+        })}
         gridAvailable={toolOffered('grid')} colorContent={colorContent}
         openLayerDialog={() => openText('newText')}
         dispatchOp={dispatchOp}
@@ -1645,7 +1677,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
             for two nearly empty columns, so the wrapper stacks them into one
             instead. Everywhere else it is `display: contents` and changes
             nothing at all: both bars keep their own absolute positioning. */}
-        <div ref={uiHidden || galleryOpenInClass ? undefined : toolRailRef} hidden={galleryOpenInClass} className={clsx(
+        <div ref={uiHidden || galleryOpenInClass ? undefined : toolRailRef} hidden={galleryOpenInClass || cropping} className={clsx(
           styles.toolRail,
           compact && styles.toolRailCompact,
           // (#512) The wrapper carries the rail's surface in the compact shell,
@@ -1671,7 +1703,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         />
 
         {/* (#493) The quick-settings column — see QuickSettingsBar. */}
-        <QuickSettingsBar
+        {!cropping && <QuickSettingsBar
           uiHidden={uiHidden} compact={compact} onShapeFrameChange={shape.setFrame}
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}
@@ -1679,7 +1711,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           clearSelection={clearSelection} transformSelectionAvailable={transformSelectionAvailable}
           onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
-        />
+        />}
         </div>
 
         {/* ── Viewport ── */}
@@ -1790,7 +1822,13 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />
           )}
-          {!layerDialog && <CanvasCatchers
+          {cropping && isOwner && roomContentReady && <CropOverlay vp={vp} dispatch={dispatchOp}
+            selection={selection} hand={handHeld} close={() => { setCropping(false); setVp(beforeCrop.current) }}
+            shared={participants.some(p => p.userId !== myUserId && (!p.boardId || p.boardId === boardId))}
+            busy={drawingIds.some(id => id !== myUserId)}
+            syncing={!local && (!connected || outboxState.pending > 0)}
+            applied={() => { clearSelection(); setCropping(false); setVp(beforeCrop.current) }} />}
+          {!cropping && !layerDialog && <CanvasCatchers
             eyedropper={eyedropper}
             fill={{ busy: fillBusy, onTap: e => { void handleFillTap(e) } }}
             ruler={{ onDown: handleRulerDown, onHover: handleRulerHover, onEnter: handleRulerEnter }}
@@ -1812,7 +1850,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           isOwner={isOwner} isBlockedByFreeze={isBlockedByFreeze} classView={classView} selectBoard={selectBoard}
           closed={{ busy: closedBusy, onReopen: reopenRoom, onTakeCopy: takeRoomCopy }}
           lostWork={lostWork} onUndoLostWork={undoLostWorkRecovery} onDismissLostWork={() => setLostWork(null)}
-          toast={uiHidden && viewportToastVisible ? { zoomPercent, angleDeg, onReset: resetZoomAndRotation, onFit: fitCanvas } : null}
+          toast={!cropping && uiHidden && viewportToastVisible ? { zoomPercent, angleDeg, onReset: resetZoomAndRotation, onFit: fitCanvas } : null}
           connection={{ connected, everConnected, pending: outboxState.pending, stalled: outboxState.stalled, ...outboxActions }}
         />
 
@@ -1898,7 +1936,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           // from the toolbar and leaves this up has removed nothing at all.
           // Found exactly that way: the toolbar was clean and the panel was
           // still handing out a pencil.
-          hidden={galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)}
+          hidden={cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)}
           layout={floatingPanelLayout}
           onLayoutChange={setFloatingPanelLayout}
           undoHotkeyLabel={formatHotkeyLabel(hotkeys.undo)}

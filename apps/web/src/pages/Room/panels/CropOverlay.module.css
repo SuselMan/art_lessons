@@ -1,0 +1,62 @@
+.root { position: absolute; inset: 0; z-index: 20; overflow: hidden; touch-action: none; user-select: none; }
+.handle, .move {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.handle::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: white;
+  border: 1px solid #0009;
+  box-shadow: var(--shadow-sm);
+}
+.move, .options, .actions {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+.actions span[role=status] { flex-basis: 100%; max-width: 360px; text-align: center; line-height: 1.4; }
+.move span { display: flex; }
+.options, .actions {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  gap: var(--space-8);
+  padding: var(--space-8);
+  font-size: 13px;
+  cursor: default;
+}
+.options { top: max(12px, env(safe-area-inset-top)); }
+.actions { bottom: max(12px, env(safe-area-inset-bottom)); }
+.options input, .options select, .options > button[aria-pressed] {
+  height: 36px;
+  color: inherit;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-8);
+  font: inherit;
+}
+.options input { width: 72px; font-variant-numeric: tabular-nums; }
+.options > button[aria-pressed] { display: grid; place-items: center; cursor: pointer; }
+.options > button[aria-pressed=true] { color: var(--color-accent); }
+.options :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+@media (max-width: 440px) {
+  .options, .actions { gap: var(--space-4); padding: var(--space-4); }
+  .options input { width: 58px; padding: 0 var(--space-4); appearance: textfield; }
+  .options input::-webkit-inner-spin-button { appearance: none; }
+  .actions button { padding-inline: var(--space-8); }
+}

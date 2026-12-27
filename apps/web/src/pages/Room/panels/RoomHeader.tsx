@@ -7,7 +7,6 @@ import slider from '../../../components/SettingsPanel/SoundTab.module.css'
 import { usePopupAnchor } from '../../../lib/input/usePopupAnchor'
 import type { ColorFlyoutContent } from '../../../components/ColorFlyout'
 import { GridDialog } from './GridDialog'
-import { SheetDialog } from './SheetDialog'
 import clsx from 'clsx'
 
 import { openFeedback } from '../../../components/Feedback/openFeedback'
@@ -63,6 +62,7 @@ export interface RoomHeaderProps {
   onZoomDragDown: DragDown
   mirrorView: (axis: 1 | 2) => void
   resetZoom: () => void
+  onCrop: () => void
   fitCanvas: () => void
   historyBlocked: boolean
   undoAtLimit?: boolean
@@ -91,7 +91,7 @@ export interface RoomHeaderProps {
 export function RoomHeader({
   gridAvailable, colorContent,
   openLayerDialog, dispatchOp, engineRef, lessonId, isOwner, uiHidden, narrowHeader, compact, leaveRoom, connected, pending, roomContentReady,
-  angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, mirrorView,
+  angleDeg, onAngleDragDown, setVp, zoomPercent, onZoomDragDown, resetZoom, fitCanvas, onCrop, mirrorView,
   historyBlocked, undoAtLimit, handleUndo, handleRedo,
   toggleAnnotationMode, handleAnnotationPeekDown, handleAnnotationPeekUp, handleAnnotationsToggle,
   knownLessonId, myHandRaised, setHandRaised,
@@ -209,7 +209,6 @@ export function RoomHeader({
   const [gridOpen, setGridOpen] = useState(false)
   const gridShown = useRoomStore(s => !!s.toolSettings.grid.show)
   const setToolSetting = useRoomStore(s => s.setToolSetting)
-  const [sheetOpen, setSheetOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   async function recordDrawing(fps: number) {
     const engine = engineRef.current
@@ -560,7 +559,7 @@ export function RoomHeader({
             ...(!config.infinite && dispatchOp ? [{ label: t('room.textLayer'), icon: 'text_fields' as const, separatorBefore: true, disabled: !roomContentReady,
               onClick: () => openLayerDialog('text') }] : []),
             ...(!config.infinite && isOwner && dispatchOp ? [{ label: t('room.sheet'), icon: 'transform' as const, disabled: !roomContentReady,
-              onClick: () => setSheetOpen(true) }] : []),
+              onClick: onCrop }] : []),
             { label: t('room.export'), icon: 'download', separatorBefore: true, onClick: () => setExportOpen(true) },
             ...(!config.infinite && boards.length > 1 && isOwner ? [{
               label: t('room.saveProject'), icon: 'save' as const, disabled: !roomContentReady || savingProject || offline || !!pending,
@@ -601,8 +600,6 @@ export function RoomHeader({
           </div>}
         </div>
       </Modal>}
-      {sheetOpen && engineRef.current && dispatchOp && <SheetDialog engine={engineRef.current}
-        dispatch={dispatchOp} close={() => setSheetOpen(false)} />}
     </header>
   )
 }

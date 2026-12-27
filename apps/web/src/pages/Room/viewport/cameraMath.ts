@@ -366,3 +366,13 @@ export function clampToPage(
     cy: clamp(vp.cy, keepY - halfH, viewH - keepY + halfH),
   }
 }
+
+// Bounded tools use the original room centre as their origin even after a
+// sheet operation. Fit the live sheet without changing that coordinate space.
+export function fitSheetView(v: Viewport, room: CanvasSize, sheet: { w: number; h: number } | undefined,
+  availableWidth: number, availableHeight: number, margin?: number): Viewport {
+  const width = sheet?.w ?? room.width, height = sheet?.h ?? room.height
+  const zoom = fitZoom(availableWidth, availableHeight, { width, height }, v.angle, margin)
+  const offset = worldToScreen((room.width - width) / 2, (room.height - height) / 2, { ...v, cx: 0, cy: 0, zoom })
+  return { ...v, zoom, cx: v.cx + offset.x, cy: v.cy + offset.y }
+}
