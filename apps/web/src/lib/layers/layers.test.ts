@@ -1429,3 +1429,14 @@ describe('mask placement', () => {
     expect(computeCompositeOrder(stateOf({ m: state.items.m, inner: state.items.inner, a: state.items.a }, ['m', 'inner', 'a'])).map(row => row.clipBase)).toEqual([undefined, 'a', 'a'])
   })
 })
+
+it('allows editable text transforms and composes them in sheet coordinates', () => {
+  const text = { value: 'Привет', color: '#303030', size: 40, x: 21, y: 55 }
+  const state = stateOf({ t: layer('t', { textOnly: true, text }) }, ['t'])
+  const move: Operation = { ...baseOp, type: 'layer_transform', transforms: [{ layerId: 't', matrix: [1,0,0,1,5,8] }] }
+  expect(isLockedAgainst(state, move)).toBe(false)
+  const moved = applyContentOp(state, move)
+  const rotated = applyContentOp(moved, { ...move, transforms: [{ layerId: 't', matrix: [0,1,-1,0,0,0] }] })
+  expect(rotated.items.t).toMatchObject({ textOnly: true, text: { ...text, matrix: [0,1,0,-1,0,0,-8,5,1] } })
+  expect(state.items.t).toEqual(layer('t', { textOnly: true, text }))
+})

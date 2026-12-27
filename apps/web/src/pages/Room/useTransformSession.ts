@@ -115,7 +115,7 @@ export function useTransformSession({
   // No layer comparison: the selection marks a region of the canvas, so it
   // applies to whichever layer is active now (see selectionSlice).
   const target = useRoomStore(s => s.layerState.items[transformTargetIds[0]])
-  const areaSelection = transformTargetIds.length === 1 && !(target?.kind === 'layer' && target.placed) ? selection : null
+  const areaSelection = transformTargetIds.length === 1 && !(target?.kind === 'layer' && (target.placed || target.textOnly)) ? selection : null
   const areaSelectionRef = useRef(areaSelection)
   areaSelectionRef.current = areaSelection
 

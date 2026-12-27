@@ -1,5 +1,6 @@
 import type { LayerFolder, LayerItem, LayerState, Operation, OperationDraft, RasterLayer, LayerMoveOperation } from '@grafetto/shared'
-import { LAYER_BLEND_MODES, assignmentLayerId, BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
+import { composeMatrix } from '../transform/transformMath'
+import { toHomography, LAYER_BLEND_MODES, assignmentLayerId, BACKGROUND_LAYER_ID, operationLayerIds, paintedLayerIds } from '@grafetto/shared'
 
 export function isFolder(item: LayerItem): item is LayerFolder {
   return item.kind === 'folder'
@@ -146,7 +147,7 @@ export function isLockedAgainst(state: LayerState, op: OperationDraft, isOwner =
         !(op.type === 'image_import' && op.placement)) return true
     if (LOCK_EXEMPT_OP_TYPES.has(op.type)) return false
     return isLayerLocked(state, id, isOwner) || (layer?.kind === 'layer' && !!layer.textOnly &&
-      !(op.type === 'image_import' && op.text) && !(op.type === 'layer_transform' && op.sheet))
+      !(op.type === 'image_import' && op.text) && op.type !== 'layer_transform')
   })
 }
 
@@ -714,15 +715,20 @@ export function applyContentOp(state: LayerState, op: Operation): LayerState {
         op.layerId, op.parentId, op.index)
     }
     case 'layer_transform': {
-      if (!op.sheet && !op.transforms.some(t => t.placed)) return state
+      if (!op.sheet && !op.transforms.some(t => {
+        const layer = state.items[t.layerId]
+        return t.placed || (layer?.kind === 'layer' && layer.text)
+      })) return state
       if (op.sheet && ![op.sheet.w, op.sheet.h].every(n => Number.isInteger(n) && n >= 100 && n <= 4096)) return state
       const items = { ...state.items }
       for (const { layerId, matrix, placed } of op.transforms) {
         const item = items[layerId]
         if (item?.kind === 'layer' && placed && item.placed?.sourceId === placed.sourceId) items[layerId] = { ...item, placed }
-        if (op.sheet && item?.kind === 'layer' && item.text) items[layerId] = { ...item, text: {
-          ...item.text, x: item.text.x + matrix[4], y: item.text.y + matrix[5],
-        } }
+        if (item?.kind === 'layer' && item.text) {
+          const delta = toHomography(matrix)
+          const next = item.text.matrix ? composeMatrix(delta, item.text.matrix) : delta
+          items[layerId] = { ...item, text: { ...item.text, matrix: next } }
+        }
       }
       return { ...state, items, sheet: op.sheet ?? state.sheet }
     }

@@ -36,6 +36,8 @@ export type ImageImportOperation = OperationBase & {
   type: 'image_import'
   placement?: HomographyMatrixTuple
   text?: import('./layers.js').LayerText
+  /** Text editor pixels are local. Board file pixels already include the transform. */
+  localTextPixels?: boolean
   alphaLocked?: boolean
   layerId: string
   image: string

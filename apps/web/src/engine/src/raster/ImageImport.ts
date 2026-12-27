@@ -168,7 +168,10 @@ export class ImageImport {
       } finally { source.destroy() }
       return
     }
-    if (op.text) layerBuf.clear()
+    if (op.text) {
+      layerBuf.clear()
+      if (op.localTextPixels && op.text.matrix) wireMatrix = op.text.matrix
+    }
     const texture = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)

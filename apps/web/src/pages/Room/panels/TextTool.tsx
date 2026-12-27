@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { validLayerText, type LayerText } from '@grafetto/shared'
+import { validLayerText, type LayerText, type TextStyle } from '@grafetto/shared'
 import { ColorFlyoutBody, type ColorFlyoutContent } from '../../../components/ColorFlyout'
 import { ColorWell } from '../../../components/ColorWell'
 import { PaletteSwatches } from '../../../components/PaletteBar'
@@ -15,6 +15,9 @@ import { sheetPoint, useExitTool, type LayerToolProps } from './LayerTool'
 import { FontPicker } from './FontPicker'
 import { OptionGroup } from '../../../components/OptionGroup'
 import { Switch } from '../../../components/Switch'
+import { applyMatrix, invertMatrix } from '../../../lib/transform/transformMath'
+import { faceInfo, faceKey, fontCSS, formatRange, replaceValue, runsOf, selectedRuns, emptyRange } from './textRuns'
+import { readSelection, restoreSelection, syncContent } from './textContent'
 import { paintText } from './textLayout'
 import { fontFaces, faceName, fontLabel, rememberFont, resolveFont } from './textFonts'
 import styles from './LayerTool.module.css'
@@ -40,12 +43,44 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
     value: '', width: Math.round(width * .72), x: Math.round(width / 5), y: Math.round(height / 3), color: '#262332',
     size: Math.max(6, Math.min(256, Math.round(width / 12))), font: 'PT Sans', direction: 'auto',
   })
-  const input = useRef<HTMLTextAreaElement>(null)
+  const input = useRef<HTMLDivElement>(null)
+  const composing = useRef(false)
+  const [range, setRange] = useState(emptyRange)
+  const selection = useRef(emptyRange)
+  function select(next: typeof range) {
+    selection.current = next
+    setRange(prev => prev.start === next.start && prev.end === next.end ? prev : next)
+  }
+  useEffect(() => {
+    function track() {
+      const el = input.current
+      if (!el || document.activeElement !== el || composing.current) return
+      const next = readSelection(el)
+      if (next) select(next)
+    }
+    document.addEventListener('selectionchange', track)
+    return () => document.removeEventListener('selectionchange', track)
+  }, [])
+  function updateValue(el: HTMLElement) {
+    const value = el.innerText.replace(/\r/g, '').slice(0, 2048).replace(/[\uD800-\uDBFF]$/, '')
+    const caret = Math.min(value.length, readSelection(el)?.end ?? value.length)
+    const next = replaceValue(text, value, caret, selection.current)
+    select({ start: caret, end: caret })
+    setText(next)
+  }
+  const selected = selectedRuns(text, range)
+  const active = selected[0] ?? text
   const [picking, setPicking] = useState<'font' | 'color' | null>(null)
   const [rgb, setRgb] = useState(() => hexToRgb(text.color))
+  useLayoutEffect(() => {
+    setRgb(prev => rgbToHex(prev).toLowerCase() === active.color.toLowerCase() ? prev : hexToRgb(active.color))
+  }, [active.color])
+  function format(change: (style: TextStyle) => Partial<TextStyle>) {
+    setText(prev => formatRange(prev, range, change))
+  }
   function chooseColor(next: typeof rgb) {
     setRgb(next)
-    setText(prev => ({ ...prev, color: rgbToHex(next) }))
+    format(() => ({ color: rgbToHex(next) }))
   }
   const colorPanel = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -55,48 +90,58 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState(false)
-  const [resolved, setResolved] = useState<{ id: string; family: string }>()
-  const font = text.font ?? ''
-  const faces = fontFaces(font)
-  const face = text.face ?? faces[0]
-  const italic = face.endsWith('i')
-  const bold = parseInt(face) >= 600
-  const italicFace = italic ? face.slice(0, -1) : face + 'i'
-  const boldFace = faces.filter(f => f.endsWith('i') === italic && (parseInt(f) >= 600) !== bold)
-    .sort((a, b) => Math.abs(parseInt(a) - (bold ? 400 : 700)) - Math.abs(parseInt(b) - (bold ? 400 : 700)))[0]
-  const key = JSON.stringify([font, face])
-  const family = !error && resolved?.id === key ? resolved.family : undefined
+  const [resolved, setResolved] = useState<{ id: string; families: Map<string, string> }>()
+  const font = active.font ?? ''
+  const { faces, face } = faceInfo(active)
+  const bold = selected.every(r => faceInfo(r).bold)
+  const italic = selected.every(r => faceInfo(r).italic)
+  const key = JSON.stringify([...new Set(runsOf(text).map(faceKey))].sort())
+  const families = resolved?.id === key && !error ? resolved.families : undefined
+  const family = families?.get(faceKey(active))
+  const base = fontCSS(text, families?.get(faceKey(text)) ?? 'sans-serif')
   const direction = text.direction ?? 'ltr'
   const leading = Math.max(.5, Math.min(4, (text.lineHeight || 125) / 100))
   const spacing = Math.max(-100, Math.min(500, text.tracking || 0))
-  // Google and local files are registered under a unique alias per face.
-  const weight = font.startsWith('google:') ? 400 : parseInt(face)
-  const slant = !font.startsWith('google:') && face.endsWith('i') ? 'italic' : 'normal'
-  const prefix = slant + ' ' + weight + ' '
-  const decoration = [text.underline && 'underline', text.strike && 'line-through'].filter(Boolean).join(' ')
   const [advanced, setAdvanced] = useState(false)
   const offset = useRef<{ x: number; y: number; pointer: number; resize: boolean; moving: boolean; width?: number } | undefined>(undefined)
   useExitTool(() => { if (picking) setPicking(null); else if (!saving) close() })
   useEffect(() => {
     let disposed = false
     setError(false)
-    void resolveFont(font, face).then(async family => {
-      await document.fonts.load(prefix + '24px ' + family, input.current?.value || 'Aa')
-      if (!disposed) setResolved({ id: key, family })
+    const keys: string[] = JSON.parse(key)
+    if (keys.length > 32) { setError(true); return }
+    void Promise.all(keys.map(async id => {
+      const [font, face] = JSON.parse(id) as [string, string]
+      if (!fontFaces(font).includes(face)) throw Error()
+      const name = await resolveFont(font, face)
+      const css = fontCSS({ font, face, size: 24, color: '' }, name)
+      await document.fonts.load([css.fontStyle, css.fontWeight, css.fontSize, name].join(' '), input.current?.textContent || 'Aa')
+      return [id, name] as const
+    })).then(entries => {
+      if (!disposed) setResolved({ id: key, families: new Map(entries) })
     }).catch(() => { if (!disposed) setError(true) })
     return () => { disposed = true }
-  }, [font, revision, face, prefix, key])
+  }, [key, revision])
+  const ready = !!resolved
   useEffect(() => {
-    if (family && editing) hideOriginal(original.id)
+    if (ready && editing) hideOriginal(original.id)
     return () => hideOriginal()
-  }, [family, editing, original.id, hideOriginal])
-  useEffect(() => { if (family && !picking) input.current?.focus({ preventScroll: true }) }, [family, picking])
-
+  }, [ready, editing, original.id, hideOriginal])
+  useLayoutEffect(() => {
+    if (!families || picking || !input.current) return
+    input.current.focus({ preventScroll: true })
+    restoreSelection(input.current, selection.current)
+  }, [families, picking])
+  const m = text.matrix
+  const matrixCSS = m ? ' matrix3d(' + [m[0],m[1],0,m[2],m[3],m[4],0,m[5],0,0,1,0,m[6],m[7],0,m[8]].join(',') + ')' : ''
   function place(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || hand || saving || !family) { offset.current = undefined; return }
-    const p = sheetPoint(e, vp, width, height)
+    const point = sheetPoint(e, vp, width, height)
+    const inverse = m && invertMatrix(m)
+    const local = inverse ? applyMatrix(inverse, point.x, point.y) : point
+    const p = { x: Math.round(local.x), y: Math.round(local.y) }
     if (e.type === 'pointerdown') {
-      if (e.target === input.current || e.button !== 0) return
+      if (input.current?.contains(e.target as Node) || e.button !== 0) return
       const moving = e.target !== e.currentTarget
       if (!moving && (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height)) return
       e.preventDefault()
@@ -127,21 +172,25 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
   const boxWidth = text.width ?? Math.max(size, width - text.x)
   useLayoutEffect(() => {
     const el = input.current
-    if (!el) return
+    if (!el || !families || composing.current) return
+    syncContent(el, text, families, selection.current)
     el.style.height = '0px'
     const h = Math.max(Math.ceil(size * leading), el.scrollHeight)
     el.style.height = h + 'px'
     el.scrollTop = 0
     setBoxHeight(h)
-  }, [text.value, family, boxWidth, size, leading, spacing, text.kerning, weight, slant, direction])
-  const valid = family && faces.includes(face) && validLayerText(text) && !!text.value.trim() && text.x < width && text.y < height
+  }, [text, families, boxWidth, size, leading, spacing, direction])
+  const valid = families && family && faces.includes(face) && validLayerText(text) && !!text.value.trim() && text.x < width && text.y < height
   async function save() {
     if (!valid || saving || changed()) return
     setSaving(true)
     setFailed(false)
     try {
-      const css = prefix + text.size + 'px ' + family
-      await document.fonts.load(css, text.value)
+      const css = [base.fontStyle, base.fontWeight, base.fontSize, base.fontFamily].join(' ')
+      await Promise.all([...families].map(([id, name]) => {
+        const font = fontCSS(runsOf(text).find(run => faceKey(run) === id)!, name)
+        return document.fonts.load([font.fontStyle, font.fontWeight, font.fontSize, name].join(' '), text.value)
+      }))
       if (!input.current || changed()) return
       const canvas = document.createElement('canvas')
       canvas.width = width
@@ -154,28 +203,28 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
       if (!input.current || changed()) return
       const layerId = editing ? original.id : newLayerId()
       if (!editing && !dispatch({ type: 'layer_add', textOnly: true, layerId, name: t('room.textLayer') })) throw Error()
-      if (!dispatch({ type: 'image_import', text, layerId, image, width, height, x: 0, y: 0 })) throw Error()
+      if (!dispatch({ type: 'image_import', text, localTextPixels: !!m, layerId, image, width, height, x: 0, y: 0 })) throw Error()
       useRoomStore.getState().setLayerStateLocal(prev => ({ ...prev, activeId: layerId, selectedIds: [] }))
       rememberFont(font)
-      recentTextColors = [text.color, ...recentTextColors.filter(hex => hex !== text.color)].slice(0, 5)
+      recentTextColors = [...new Set([active.color, ...runsOf(text).map(r => r.color), ...recentTextColors])].slice(0, 5)
       close()
     } catch { setFailed(true) } finally { setSaving(false) }
   }
   return <>
     <div className={styles.surface} style={{ pointerEvents: hand ? 'none' : undefined, cursor: 'text' }}
       onPointerDown={place} onPointerMove={place} onLostPointerCapture={() => { offset.current = undefined }}>
-      <div className={styles.world} style={{ transform, width, height, overflow: 'hidden' }}>
-        <textarea ref={input} dir={direction} wrap={text.width ? "soft" : "off"} placeholder={t('room.enterText')} className={styles.input}
-          aria-label={t('room.textLayer')} maxLength={2048} value={text.value} readOnly={saving || !family}
-          style={{ left: text.x, top: text.y, color: text.color, fontSize: size, fontFamily: family,
-            fontWeight: weight, fontStyle: slant, lineHeight: leading, letterSpacing: spacing,
+      <div className={styles.world} style={{ transform: transform + matrixCSS, width, height, overflow: 'hidden' }}>
+        <div ref={input} dir={direction} role="textbox" aria-multiline="true" data-placeholder={t('room.enterText')}
+          className={styles.input} aria-label={t('room.textLayer')} contentEditable={!saving && family ? 'plaintext-only' : false}
+          style={{ left: text.x, top: text.y, color: text.color, ...base, lineHeight: leading, letterSpacing: spacing,
             fontKerning: text.kerning === false ? 'none' : 'auto', textAlign: text.align ?? 'start',
-            unicodeBidi: direction === 'auto' ? 'plaintext' : 'isolate', textDecorationLine: decoration,
-            textDecorationThickness: Math.max(1, size / 16), textUnderlineOffset: size * .1, textDecorationSkipInk: 'none',
+            unicodeBidi: direction === 'auto' ? 'plaintext' : 'isolate',
             width: boxWidth, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outlineWidth: 1.5 / vp.zoom,
-            outlineStyle: 'solid', visibility: family ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
-          onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void save() } }}
-          onChange={e => setText({ ...text, value: e.target.value })} />
+            outlineStyle: 'solid', visibility: resolved ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
+          onCompositionStart={() => { composing.current = true }}
+          onCompositionEnd={e => { composing.current = false; updateValue(e.currentTarget) }}
+          onInput={e => { if (!composing.current) updateValue(e.currentTarget) }}
+          onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void save() } }} />
         {family && <button className={styles.move} aria-label={t('room.moveText')} style={{ left: text.x, top: text.y * vp.zoom < 40 ? text.y + boxHeight - 40 + 40 / vp.zoom : text.y - 40,
           transform: 'scale(' + 1 / vp.zoom + ')', pointerEvents: hand ? 'none' : 'auto' }}><Icon name="drag_indicator" /></button>}
         {family && <button className={styles.resize} data-resize aria-label={t('room.sheetWidth')}
@@ -193,7 +242,7 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
       </div> : picking === 'font' ? <FontPicker direction={direction} font={font} value={text.value} close={() => setPicking(null)}
         choose={id => {
           setError(false)
-          setText(prev => ({ ...prev, font: id, face: id === font ? prev.face : undefined }))
+          format(prev => ({ font: id, face: id === prev.font ? prev.face : undefined }))
           retry(n => n + 1)
           setPicking(null)
         }} /> : <>
@@ -203,24 +252,27 @@ export function TextTool({ colorContent, engine, dispatch, close, owner, create,
           <Icon name="expand_more" />
         </button>
         {faces.some(f => !['400', '400i', '700', '700i'].includes(f)) && <select aria-label={t('room.face')} disabled={saving} value={face}
-          onChange={e => setText({ ...text, face: e.target.value })}>
+          onChange={e => {
+            const face = e.target.value
+            format(r => faceInfo(r).faces.includes(face) ? { face } : {})
+          }}>
           {faces.map(f => <option key={f} value={f}>{faceName(f)}</option>)}
         </select>}
         <div className={styles.row}>
-          <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={text.size || ''}
-            onChange={e => setText({ ...text, size: Number(e.target.value) })} /></label>
+          <label>{t('room.fontSize')}<input type="number" min={6} max={1024} disabled={saving} value={active.size || ''}
+            onChange={e => { const size = Number(e.target.value); format(() => ({ size })) }} /></label>
           <label>{t('room.textColor')}<ColorWell label={t('room.textColor')} fill={rgb}
             onClick={() => { if (!saving) setPicking('color') }} /></label>
         </div>
         <div className={styles.format}>
-          <button disabled={saving || !boldFace} aria-pressed={bold} aria-label={t('room.bold')} title={t('room.bold')}
-            onClick={() => setText({ ...text, face: boldFace })}><Icon name="format_bold" /></button>
-          <button disabled={saving || !faces.includes(italicFace)} aria-pressed={italic} aria-label={t('room.italic')} title={t('room.italic')}
-            onClick={() => setText({ ...text, face: italicFace })}><Icon name="format_italic" /></button>
+          <button disabled={saving || !selected.some(r => faceInfo(r).bold !== bold ? false : !!faceInfo(r).boldFace)} aria-pressed={bold} aria-label={t('room.bold')} title={t('room.bold')}
+            onClick={() => format(r => { const info = faceInfo(r); return info.bold === bold && info.boldFace ? { face: info.boldFace } : {} })}><Icon name="format_bold" /></button>
+          <button disabled={saving || !selected.some(r => faceInfo(r).italic !== italic ? false : !!faceInfo(r).italicFace)} aria-pressed={italic} aria-label={t('room.italic')} title={t('room.italic')}
+            onClick={() => format(r => { const info = faceInfo(r); return info.italic === italic && info.italicFace ? { face: info.italicFace } : {} })}><Icon name="format_italic" /></button>
           {(['underline', 'strike'] as const).map(prop => <button key={prop} disabled={saving}
             aria-label={t(prop === 'underline' ? 'room.underline' : 'room.strike')}
-            title={t(prop === 'underline' ? 'room.underline' : 'room.strike')} aria-pressed={!!text[prop]}
-            onClick={() => setText({ ...text, [prop]: !text[prop] })}>
+            title={t(prop === 'underline' ? 'room.underline' : 'room.strike')} aria-pressed={selected.every(r => !!r[prop])}
+            onClick={() => format(() => ({ [prop]: !selected.every(r => r[prop]) }))}>
             <Icon name={prop === 'underline' ? 'format_underlined' : 'format_strikethrough'} />
           </button>)}
         </div>

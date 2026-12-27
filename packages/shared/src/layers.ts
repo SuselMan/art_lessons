@@ -25,37 +25,66 @@ export const LAYER_BLEND_GROUPS = {
 export const LAYER_BLEND_MODES = Object.values(LAYER_BLEND_GROUPS).flat()
 export type LayerBlendMode = typeof LAYER_BLEND_MODES[number]
 
-export type LayerText = {
+export type TextStyle = {
+  color: string
+  size: number
+  font?: string
+  face?: string
+  underline?: boolean
+  strike?: boolean
+}
+
+// Runs cover the entire value in order. End offsets use DOM UTF-16 indices.
+export type TextRun = TextStyle & { end: number }
+
+export type LayerText = TextStyle & {
+  runs?: TextRun[]
+  matrix?: import('./layerOperations.js').HomographyMatrixTuple
   value: string
   x: number
   y: number
-  size: number
   width?: number
-  font?: string
-  face?: string
   align?: 'left' | 'center' | 'right'
   direction?: 'auto' | 'ltr' | 'rtl'
-  underline?: boolean
-  strike?: boolean
   kerning?: boolean
   lineHeight?: number // percent
   tracking?: number // px
-  color: string
 }
 
 export function validLayerText(text: LayerText): boolean {
   return !!text && typeof text.value === 'string' && text.value.length <= 2048 &&
     (text.width === undefined || (Number.isInteger(text.width) && text.width > 0 && text.width <= 8192)) &&
-    (text.font === undefined || (typeof text.font === 'string' && text.font.length <= 256 && !/[\x00-\x1f]/.test(text.font))) &&
-    (text.face === undefined || (typeof text.face === 'string' && /^(1|[1-9]00|1000)i?$/.test(text.face))) &&
     (text.align === undefined || ['left', 'center', 'right'].includes(text.align)) &&
     (text.direction === undefined || ['auto', 'ltr', 'rtl'].includes(text.direction)) &&
-    [text.underline, text.strike, text.kerning].every(v => v === undefined || typeof v === 'boolean') &&
+    (text.kerning === undefined || typeof text.kerning === 'boolean') &&
     (text.lineHeight === undefined || (Number.isInteger(text.lineHeight) && text.lineHeight >= 50 && text.lineHeight <= 400)) &&
     (text.tracking === undefined || (Number.isFinite(text.tracking) && text.tracking >= -100 && text.tracking <= 500)) &&
-    Number.isInteger(text.size) && text.size >= 6 && text.size <= 1024 &&
     [text.x, text.y].every(n => Number.isInteger(n) && Math.abs(n) <= 8192) &&
+    (text.matrix === undefined || (Array.isArray(text.matrix) && text.matrix.length === 9 &&
+      text.matrix.every(n => Number.isFinite(n) && Math.abs(n) < 1e8))) &&
+    validTextStyle(text) && validRuns(text)
+}
+
+function validTextStyle(text: TextStyle) {
+  return [text.underline, text.strike].every(v => v === undefined || typeof v === 'boolean') &&
+    (text.font === undefined || (typeof text.font === 'string' && text.font.length <= 256 && !/[\x00-\x1f]/.test(text.font))) &&
+    (text.face === undefined || (typeof text.face === 'string' && /^(1|[1-9]00|1000)i?$/.test(text.face))) &&
+    Number.isInteger(text.size) && text.size >= 6 && text.size <= 1024 &&
     typeof text.color === 'string' && /^#[0-9a-f]{6}$/i.test(text.color)
+}
+
+function validRuns({ runs, value }: LayerText) {
+  if (runs === undefined) return true
+  if (!Array.isArray(runs) || !runs.length || runs.length > value.length) return false
+  let start = 0
+  const fonts = new Set<string>()
+  for (const run of runs) {
+    if (!run || !Number.isInteger(run.end) || run.end <= start || run.end > value.length ||
+      !validTextStyle(run) || /[\uD800-\uDBFF]/.test(value.charAt(run.end - 1))) return false
+    fonts.add(JSON.stringify([run.font, run.face]))
+    start = run.end
+  }
+  return start === value.length && fonts.size <= 32
 }
 
 export interface RasterLayer {
