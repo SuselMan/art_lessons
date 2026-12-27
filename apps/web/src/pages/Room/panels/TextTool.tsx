@@ -24,10 +24,14 @@ import { paintText } from './textLayout'
 import { fontFaces, faceName, fontLabel, rememberFont, resolveFont } from './textFonts'
 import styles from './LayerTool.module.css'
 
+// Same bound as validLayerText, independent of the current sheet.
+const MAX_TEXT_WIDTH = 8192
+
 // Like recent fonts, only remember committed choices for this session.
 let recentTextColors: string[] = []
 
-export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owner, create, defaults, finishRef, captureReview, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+export function TextTool({ onTapState, uiHidden, colorContent, engine, dispatch, close, owner, create, defaults, finishRef, captureReview, editor, vp, transform, hand, hideOriginal }: LayerToolProps & {
+  onTapState: (state: 'idle' | 'editing' | 'picking') => void
   uiHidden: boolean
   colorContent: ColorFlyoutContent
   create: boolean
@@ -147,7 +151,8 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
   const m = text.matrix
   const matrixCSS = m ? ' matrix3d(' + [m[0],m[1],0,m[2],m[3],m[4],0,m[5],0,0,1,0,m[6],m[7],0,m[8]].join(',') + ')' : ''
   function place(e: PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === 'touch') return
+    if (e.pointerType === 'touch' && offset.current?.pointer !== e.pointerId &&
+      !(e.type === 'pointerdown' && (e.target as Element).closest('[data-text-handle]'))) return
     if (!e.isPrimary || hand || saving) { offset.current = undefined; return }
     const point = sheetPoint(e, vp, width, height)
     if (picking) {
@@ -164,16 +169,16 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
     if (down?.pointer === e.pointerId) {
       const inside = down.x >= 0 && down.y >= 0 && down.x < width && down.y < height
       const dragged = Math.abs(point.x - down.x) * vp.zoom >= 6
-      const x = Math.max(0, Math.min(width - 1, down.x, dragged ? point.x : down.x))
+      const x = dragged ? Math.max(down.x - MAX_TEXT_WIDTH, Math.min(down.x, point.x)) : down.x
       const y = Math.max(0, Math.min(height - 1, down.y, dragged ? point.y : down.y))
-      const draft = { ...text, x, y, width: dragged ? Math.max(1, Math.min(width, Math.max(point.x, down.x)) - x) : undefined }
+      const draft = { ...text, x, y, width: dragged ? Math.min(MAX_TEXT_WIDTH, Math.max(1, Math.abs(point.x - down.x))) : undefined }
       if (e.type === 'pointermove') {
         if (!placed && inside) setPreview(dragged ? draft : null)
         return
       }
       start.current = null
       setPreview(null)
-      if (placed) { void finish(); return }
+      if (placed) { void finish().then(ok => { if (ok) close() }); return }
       if (!inside) return
       const store = useRoomStore.getState()
       const hit = !dragged && textAt(state, store.soloIds, owner, down, width, vp.zoom)
@@ -207,13 +212,13 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
     }
     if (offset.current?.pointer !== e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     if (offset.current.resize) {
-      setText({ ...text, width: Math.min(width - text.x, Math.max(Math.min(width, size), p.x - text.x - offset.current.x)) })
+      setText({ ...text, width: Math.min(MAX_TEXT_WIDTH, Math.max(size, p.x - text.x - offset.current.x)) })
       return
     }
     const drag = offset.current
     const minWidth = Math.ceil(drag.width ?? boxWidth)
-    const x = Math.max(0, Math.min(width - minWidth, p.x - drag.x))
-    const y = Math.max(0, Math.min(height - boxHeight, p.y - drag.y))
+    const x = Math.max(1 - minWidth, Math.min(width - 1, p.x - drag.x))
+    const y = Math.max(1 - Math.min(8192, boxHeight), Math.min(height - 1, p.y - drag.y))
     if (x !== text.x || y !== text.y) setText({ ...text, x, y, width: drag.width })
   }
   function changed() {
@@ -239,7 +244,7 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
     observer.observe(el)
     return () => observer.disconnect()
   }, [intrinsic, placed])
-  const boxWidth = text.width ?? (intrinsic ? Math.min(width - text.x, Math.max(size, naturalWidth)) : Math.max(size, width - text.x))
+  const boxWidth = text.width ?? (intrinsic ? Math.max(size, naturalWidth) : Math.min(MAX_TEXT_WIDTH, Math.max(size, width - text.x)))
   useLayoutEffect(() => {
     const el = input.current
     if (!el || !families || composing.current) return
@@ -303,6 +308,10 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
     finishRef.current = finish
     return () => { finishRef.current = null }
   })
+  useLayoutEffect(() => {
+    onTapState(picking ? 'picking' : placed ? 'editing' : 'idle')
+    return () => onTapState('idle')
+  }, [placed, picking, onTapState])
   const valid = families && family && faces.includes(face) && validLayerText(text) && !!text.value.trim() && text.x < width && text.y < height
   async function save() {
     if (!valid || saving || changed()) { setFailed(true); return false }
@@ -341,27 +350,28 @@ export function TextTool({ uiHidden, colorContent, engine, dispatch, close, owne
       <div data-text-sheet className={styles.world} style={{ transform: transform + matrixCSS, width, height }}>
         {preview && <div className={styles.preview} style={{ left: preview.x, top: preview.y,
           width: preview.width, height: size * leading, outlineWidth: 1.5 / vp.zoom }} />}
-        {placed && <><div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+        {placed && <><div style={{ position: 'absolute', inset: 0, overflow: 'clip' }}>
         <div ref={input} dir={direction} role="textbox" aria-multiline="true" data-placeholder={!text.value && !imeActive ? t('room.enterText') : undefined}
           className={styles.input} aria-label={t('room.textLayer')} contentEditable={!saving && family ? 'plaintext-only' : false}
           style={{ left: text.x, top: text.y, color: text.color, ...base, lineHeight: leading, letterSpacing: spacing,
             fontKerning: text.kerning === false ? 'none' : 'auto', textAlign: text.align ?? 'start',
             unicodeBidi: direction === 'auto' ? 'plaintext' : 'isolate',
             width: intrinsic ? 'max-content' : boxWidth,
-            minWidth: intrinsic ? Math.min(width - text.x, size * (text.value || imeActive ? 1 : 6)) : undefined,
-            maxWidth: intrinsic ? width - text.x : undefined, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outlineWidth: 1.5 / vp.zoom,
-            outlineStyle: 'solid', visibility: families ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
+            minWidth: intrinsic ? size * (text.value || imeActive ? 1 : 6) : undefined,
+            maxWidth: intrinsic ? MAX_TEXT_WIDTH : undefined, whiteSpace: text.width ? 'pre-wrap' : 'pre', overflowWrap: 'anywhere', outline: 'none', visibility: families ? 'visible' : 'hidden', pointerEvents: hand ? 'none' : 'auto' }}
           onCompositionStart={() => { composing.current = true; setImeActive(true) }}
           onCompositionEnd={e => { composing.current = false; setImeActive(false); updateValue(e.currentTarget) }}
           onInput={e => { if (!composing.current) updateValue(e.currentTarget) }}
           onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void finish() } }} />
         </div>
-        {family && <button className={styles.move} aria-label={t('room.moveText')}
-          style={{ left: text.x + boxWidth, top: text.y,
-            transformOrigin: 'bottom right',
-            transform: `translate(-100%, -100%) scale(${1 / vp.zoom}) translateY(-6px)`,
+        {families && <div className={styles.preview} style={{ left: text.x, top: text.y,
+          width: boxWidth, height: boxHeight, outlineWidth: 1.5 / vp.zoom }} />}
+        {family && <button data-text-handle className={styles.move} aria-label={t('room.moveText')}
+          style={{ left: text.x, top: text.y,
+            transformOrigin: 'bottom left',
+            transform: `translateY(-100%) scale(${1 / vp.zoom}) translateY(-6px)`,
             pointerEvents: hand ? 'none' : 'auto' }}><Icon name="drag_indicator" /></button>}
-        {family && <button className={styles.resize} data-resize aria-label={t('room.sheetWidth')}
+        {family && <button data-text-handle className={styles.resize} data-resize aria-label={t('room.sheetWidth')}
           style={{ left: text.x + boxWidth, top: text.y + boxHeight / 2, transformOrigin: 'left center', transform: 'translateY(-50%) scale(' + 1 / vp.zoom + ')',
             pointerEvents: hand ? 'none' : 'auto' }} />}
         </>}

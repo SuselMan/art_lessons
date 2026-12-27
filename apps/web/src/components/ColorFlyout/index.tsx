@@ -152,6 +152,7 @@ export function ColorFlyout({ open, onDismiss, anchorRef, placement = 'right', c
     // tall dropped below either of them covers it whole.
     placement,
     triggerRef: anchorRef,
+    followViewport: true,
     dismissOnTouch,
     // The stroke/fill row appears and disappears with the tool, and the
     // palette grows as colours are saved from inside this very popover — both

@@ -8,6 +8,7 @@ import { Button } from '../../components/Button'
 import { RoomBrushGallery } from '../../components/BrushGallery/RoomBrushGallery'
 import { loadBrushPreferences, saveBrushPreferences } from '../../lib/tools/brushPreferences'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useCanvasTap } from './gestures/useCanvasTap'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Socket } from 'socket.io-client'
@@ -247,6 +248,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // ready to draw." A joiner already started blocked the same way, via the
   // mount-engine effect's own replay / handleRoomState's reconnect branch.
   const [layerDialog, setLayerDialog] = useState<'text' | 'newText' | null>(null)
+  const [textTapState, setTextTapState] = useState<'idle' | 'editing' | 'picking'>('idle')
   const textDefaults = useRef<LayerText | null>(null)
   const finishText = useRef<(() => Promise<boolean>) | null>(null)
   function afterText(action: () => void) {
@@ -836,7 +838,11 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // screen to put down (see clearSelectionOnTap). With none, a tap means
   // nothing to that tool, so the chrome toggle keeps it — unlike the gizmo,
   // which is either up or the tool is not in hand at all.
-  const canvasTapClaimed = !layerDialog && (transformActive || (selectionActive && selection !== null))
+  const finishTextOnTap = useCallback(() => {
+    void finishText.current?.().then(ok => { if (ok) setLayerDialog(null) })
+  }, [])
+  useCanvasTap(vpEl, finishTextOnTap, !!layerDialog && textTapState === 'editing' && !handHeld)
+  const canvasTapClaimed = layerDialog ? textTapState !== 'idle' : transformActive || (selectionActive && selection !== null)
   // (#99, #189, #321, #509) Minimal UI: the tap that hides the chrome, and the
   // annotation gestures' side of it — see useMinimalUi.
   const { uiHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
@@ -1765,7 +1771,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           {/* (#405) The surface each press-on-the-canvas tool takes its
               gesture from — see CanvasCatchers. */}
           {layerDialog && roomContentReady && !editingBlocked && engineRef.current && editorRef.current && (
-            <TextTool uiHidden={uiHidden} defaults={textDefaults} finishRef={finishText} captureReview={layerPanelBridge.captureReview}
+            <TextTool onTapState={setTextTapState} uiHidden={uiHidden} defaults={textDefaults} finishRef={finishText} captureReview={layerPanelBridge.captureReview}
                   colorContent={colorContent} create={layerDialog === 'newText'} owner={isOwner} engine={engineRef.current} dispatch={dispatchOp}
                   editor={editorRef.current} vp={vp} transform={canvasTransform} hand={handHeld}
                   hideOriginal={setEditingTextId} close={() => setLayerDialog(null)} />

@@ -10,6 +10,8 @@ const VIEWPORT_MARGIN = 8
 const ANCHOR_GAP = 4
 
 interface PopupAnchorOptions<T extends HTMLElement> {
+  /** Keep input popups anchored while the software keyboard opens or closes. */
+  followViewport?: boolean
   passive?: boolean
   dismissOnTouch?: boolean
   /** Which of the trigger's edges the popup lines up with. Only the preferred
@@ -68,7 +70,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
   open: boolean,
   onDismiss: () => void,
   {
-    passive = false, dismissOnTouch = true, align = 'right', matchTriggerWidth = false, remeasureKey,
+    followViewport = false, passive = false, dismissOnTouch = true, align = 'right', matchTriggerWidth = false, remeasureKey,
     triggerRef: externalTriggerRef, placement = 'below', dismissOnUnrelatedScroll = true,
   }: PopupAnchorOptions<T> = {},
 ): PopupAnchor<T, P> {
@@ -90,32 +92,46 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
     const triggerEl = triggerRef.current
     if (!popupEl || !triggerEl) return
 
-    const rect = triggerEl.getBoundingClientRect()
-    const { width, height } = popupEl.getBoundingClientRect()
-    const m = VIEWPORT_MARGIN
-
-    // The flip-and-clamp itself lives in popupPlacement.ts — everything here
-    // is measurement, and the arithmetic is worth being able to test without a
-    // browser (#542).
-    const { top, left } = placePopup(
-      rect, { width, height },
-      { width: window.innerWidth, height: window.innerHeight },
-      { placement, align, margin: m, gap: ANCHOR_GAP },
-    )
-
-    setPos({
-      top, left,
-      minWidth: matchTriggerWidth ? rect.width : 0,
-      // The popup scrolls only when it genuinely doesn't fit the viewport —
-      // a fixed `max-height: Nvh` in CSS would put a scrollbar on a list that
-      // had room to open whole. Measured before this is applied, so a list
-      // taller than the screen has already been clamped to the top edge above.
-      maxHeight: window.innerHeight - 2 * m,
-    })
-  }, [open, align, matchTriggerWidth, remeasureKey, triggerRef, placement])
+    const visual = followViewport ? window.visualViewport : null
+    const measure = () => {
+      const rect = triggerEl.getBoundingClientRect()
+      const box = popupEl.getBoundingClientRect()
+      const x = visual?.offsetLeft ?? 0
+      const y = visual?.offsetTop ?? 0
+      const viewport = { width: visual?.width ?? window.innerWidth, height: visual?.height ?? window.innerHeight }
+      // Clamp in visual viewport coordinates, then convert back to fixed CSS positions.
+      const { top, left } = placePopup(
+        { left: rect.left - x, right: rect.right - x, top: rect.top - y, bottom: rect.bottom - y,
+          width: rect.width, height: rect.height },
+        { width: box.width, height: followViewport ? Math.max(box.height, popupEl.scrollHeight) : box.height },
+        viewport, { placement, align, margin: VIEWPORT_MARGIN, gap: ANCHOR_GAP },
+      )
+      setPos({ top: top + y, left: left + x, minWidth: matchTriggerWidth ? rect.width : 0,
+        maxHeight: Math.max(0, viewport.height - 2 * VIEWPORT_MARGIN) })
+    }
+    measure()
+    if (!followViewport) return
+    let frame = 0
+    const schedule = (event: Event) => {
+      if (event.target instanceof Node && popupEl.contains(event.target)) return
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', schedule, true)
+    visual?.addEventListener('resize', schedule)
+    visual?.addEventListener('scroll', schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', schedule, true)
+      visual?.removeEventListener('resize', schedule)
+      visual?.removeEventListener('scroll', schedule)
+    }
+  }, [open, align, matchTriggerWidth, remeasureKey, triggerRef, placement, followViewport])
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || followViewport) return
     // Capture phase: the scroll that matters is usually an inner container's
     // (the layer list, the settings panel), and those don't bubble to window.
     // The popup's *own* scroll is the exception — it doesn't move the popup
@@ -137,7 +153,7 @@ export function usePopupAnchor<T extends HTMLElement, P extends HTMLElement>(
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
     }
-  }, [open, dismissOnUnrelatedScroll, triggerRef])
+  }, [open, dismissOnUnrelatedScroll, triggerRef, followViewport])
 
   return {
     triggerRef,

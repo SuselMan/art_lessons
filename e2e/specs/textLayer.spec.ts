@@ -48,7 +48,13 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await expect.poll(placeholder).not.toBe('none')
   await input.fill(value)
   await dialog.getByRole('button', { name: 'Color', exact: true }).click()
-  await page.getByRole('dialog').getByLabel('Hex color').fill('#de2380')
+  const viewport = page.viewportSize()!
+  const hex = page.getByRole('dialog').getByLabel('Hex color')
+  await hex.focus()
+  await page.setViewportSize({ ...viewport, height: 420 })
+  await expect(hex).toBeVisible()
+  await page.setViewportSize(viewport)
+  await hex.fill('#de2380')
   await expect(input).toHaveCSS('color', 'rgb(222, 35, 128)')
   await page.keyboard.press('Escape')
   const font = dialog.getByRole('button', { name: 'Font', exact: true })
@@ -124,6 +130,8 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await page.keyboard.type('!')
   const frame = (await input.boundingBox())!
   const grip = (await page.getByRole('button', { name: 'Move', exact: true }).boundingBox())!
+  expect(Math.abs(grip.x - frame.x)).toBeLessThan(1)
+  expect(frame.y - grip.y - grip.height).toBeCloseTo(6, 0)
   await page.mouse.move(grip.x + 15, grip.y + 15)
   await page.mouse.down()
   await page.mouse.move(grip.x - 5, grip.y + 15, { steps: 5 })
@@ -131,7 +139,6 @@ test('edit Cyrillic and Latin text, undo, redo, join and reopen', async ({ brows
   await expect.poll(async () => Math.abs((await input.boundingBox())!.width - frame.width)).toBeLessThan(2)
   await page.mouse.click(frame.x - 35, frame.y + frame.height + 10)
   await expect(input).toHaveCount(0)
-  await apply()
   await expect(dialog).toBeHidden()
   await expect.poll(async () => (await size(page))[2]).toBeLessThan(before[2])
   const after = await size(page)
