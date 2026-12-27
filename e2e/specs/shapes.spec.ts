@@ -82,6 +82,40 @@ test.describe('shapes', () => {
     expect(shapes[0]).toMatchObject({ layerId: layer, type: 'shape' })
   })
 
+  test('text placement and dragging cannot create another shape', async ({ page }) => {
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const layer = await activeLayerId(page)
+    await useShape(page, 'rectangle')
+    await dragShape(page, [320, 260], [620, 440])
+    await expect(page.locator(GIZMO)).toBeVisible()
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await expect(page.locator(GIZMO)).toHaveCount(0)
+    await waitForOperations(page, 'shape')
+    const shapes = async () => (await operations(page)).filter(op => op.type === 'shape')
+    const initial = await shapes()
+    expect(initial).toHaveLength(1)
+    expect(initial[0]).toMatchObject({ layerId: layer })
+    const sheet = (await page.locator('[data-text-sheet]').boundingBox())!
+    const x = sheet.x + sheet.width * .3, y = sheet.y + sheet.height * .5
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 150, y + 20, { steps: 4 })
+    await page.mouse.up()
+    const input = page.getByRole('textbox', { name: 'Text layer' })
+    await input.fill('Test')
+    const grip = (await page.getByRole('button', { name: 'Move', exact: true }).boundingBox())!
+    await page.mouse.move(grip.x + 15, grip.y + 15)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 55, grip.y + 45, { steps: 4 })
+    await page.mouse.up()
+    await expect(page.locator(GIZMO)).toHaveCount(0)
+    await page.mouse.click(x, y - 70)
+    await expect(input).toHaveCount(0)
+    await waitForOperations(page, 'image_import')
+    expect(await shapes()).toEqual(initial)
+  })
+
   test('a click that never moved records nothing', async ({ page }) => {
     await createRoom(page)
     await waitForRoomReady(page)

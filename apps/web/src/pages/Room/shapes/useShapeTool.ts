@@ -93,7 +93,9 @@ export function useShapeTool({
     paintPreview(next)
   }, [paintPreview, setShapeFrame])
 
+  const detachDrag = useRef<(() => void) | null>(null)
   const cancel = useCallback(() => {
+    detachDrag.current?.()
     if (!frameRef.current) return
     frameRef.current = null
     setShapeFrame(null)
@@ -101,6 +103,7 @@ export function useShapeTool({
   }, [engineRef, setShapeFrame])
 
   const commit = useCallback(() => {
+    detachDrag.current?.()
     const open = frameRef.current
     const wasActive = activeRef.current
     // Cleared before the dispatch, not after: appending the operation makes
@@ -150,6 +153,7 @@ export function useShapeTool({
     // capture alone does not survive the element being unmounted mid-drag —
     // which is exactly what happens when the shape's own gizmo appears.
     const detach = () => {
+      detachDrag.current = null
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
@@ -167,6 +171,8 @@ export function useShapeTool({
       detach()
       cancel()
     }
+    detachDrag.current?.()
+    detachDrag.current = detach
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)

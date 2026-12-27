@@ -1348,7 +1348,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // for the tools next to it: the same paint target, the same lock ref, the
   // same dispatch. What it adds is a frame that stays editable after the pen
   // comes up — see useShapeTool.
-  const shapeActive = isShapeTool(tool)
+  const shapeActive = !layerDialog && isShapeTool(tool)
   const shape = useShapeTool({
     active: shapeActive,
     config,
@@ -1360,6 +1360,13 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     handActiveRef,
     dispatchOp,
   })
+  // Text temporarily owns the viewport without changing the toolbar tool.
+  // Apply the shape while its original paint target and session are still active.
+  function openText(action: 'newText' | 'text') {
+    if (layerDialog) return
+    if (shape.frame) shape.commit()
+    setLayerDialog(action)
+  }
   const shapeFrame = shape.frame
   // Read through a ref by the key handler, which is installed once: it must
   // see the current session, not the one that was open when it was bound.
@@ -1583,7 +1590,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
       {/* ── Header ── (#493: RoomHeader) */}
       <RoomHeader
-        openLayerDialog={() => { if (!layerDialog) setLayerDialog('newText') }}
+        openLayerDialog={() => openText('newText')}
         dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
         uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
@@ -1642,7 +1649,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         {/* (#493) The rail itself — see ToolRail. */}
         <ToolRail
           textActive={!!layerDialog}
-          onText={roomContentReady && !config.infinite && !editingBlocked ? () => { if (!layerDialog) setLayerDialog('newText') } : undefined}
+          onText={roomContentReady && !config.infinite && !editingBlocked ? () => openText('newText') : undefined}
           uiHidden={uiHidden} annotationRail={annotationRail} compact={compact}
           toolOffered={toolOffered} selectTool={next => afterText(() => selectTool(next))}
           railWellRef={railWellRef} well={well} wellLabel={wellLabel}
@@ -1825,7 +1832,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
         {/* ── Side panel (layers, color, …) ── */}
         <RoomSidePanel
-          onLayerAction={roomContentReady && !config.infinite ? setLayerDialog : undefined}
+          onLayerAction={roomContentReady && !config.infinite ? openText : undefined}
           connected={connected} panelRef={sidePanelRef} uiHidden={uiHidden} active={activePanel} onSelect={setActivePanel}
           isOwner={isOwner} dispatchOp={dispatchOp} layerPanelBridge={layerPanelBridge}
           onOpenFilters={setFilterLayerId} colorContent={colorContent} joinQueue={joinQueue}
