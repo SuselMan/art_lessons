@@ -53,3 +53,50 @@ for (const loseConfirmation of [false, true]) {
     await expect.poll(pixels).toEqual(ink)
   })
 }
+
+test('two local Undos precede delivery and a refusal restores only its own stroke', async ({ page }) => {
+  const held = new Map<string, { accept: () => void; refuse: () => void }>()
+  let intercept = true
+  await page.routeWebSocket(/socket\.io/, socket => {
+    const server = socket.connectToServer()
+    socket.onMessage(message => {
+      const match = /^42(\d+)\["operation",/.exec(String(message))
+      if (!intercept || !match || !String(message).includes('"operation_undo"')) {
+        server.send(message)
+        return
+      }
+      const [, op] = JSON.parse(String(message).slice(2 + match[1].length))
+      held.set(op.targetOpId, {
+        accept: () => server.send(message),
+        refuse: () => socket.send('43' + match[1] + '[{"ok":false,"reason":"history_expired"}]'),
+      })
+    })
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const layer = await activeLayerId(page)
+  const pixels = () => inkHashes(page, layer)
+  const saved = page.getByRole('status').filter({ hasText: 'Saved' })
+  await drawStroke(page, [[420, 330], [580, 340]])
+  await waitForOperations(page, 'stroke')
+  await expect(saved).toBeVisible()
+  const first = await pixels()
+  expect(first.length).toBeGreaterThan(0)
+  await drawStroke(page, [[420, 430], [580, 440]])
+  await expect.poll(pixels).not.toEqual(first)
+  await expect(saved).toBeVisible()
+  const ids = await page.evaluate(() => window.__engine!.getOperations().filter(op => op.type === 'stroke').map(op => op.id))
+  expect(ids).toHaveLength(2)
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  await expect.poll(pixels).toEqual([])
+  await expect.poll(() => held.size).toBe(2)
+  intercept = false
+  held.get(ids[1])!.accept()
+  held.get(ids[0])!.refuse()
+  await expect(saved).toBeVisible()
+  await expect.poll(pixels).toEqual(first)
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect.poll(pixels).toEqual(first)
+})

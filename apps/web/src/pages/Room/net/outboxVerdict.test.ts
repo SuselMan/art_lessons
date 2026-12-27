@@ -72,6 +72,7 @@ describe('a rejected operation', () => {
     const op = { id: 'u', userId: 'me', timestamp: 1, type: 'operation_undo' as const, targetOpId: 'old' }
     onSettled(op, { ok: false, reason: 'history_expired' })
     expect(deps.onHistoryExpired).toHaveBeenCalledWith(op)
+    expect(deps.discardOperation).toHaveBeenCalledExactlyOnceWith(op)
     expect(deps.setLostWork).not.toHaveBeenCalled()
   })
 
@@ -161,7 +162,8 @@ it('keeps the original pixels for refused source reads and merge Undo', () => {
   onSettled({ id: 'undo', type: 'operation_undo', userId: 'me', timestamp: 0, targetOpId: 'merge' }, { ok: false, reason: 'peer_work' })
   expect(deps.onSourceRejected.mock.calls).toEqual([['layer_duplicate', 'stale_source'], ['layer_merge', 'layer_owner_locked']])
   expect(deps.onProtectedUndo).toHaveBeenCalledWith('merge', 'peer_work')
-  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.discardOperation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'undo' }))
+  expect(deps.discardOperation).toHaveBeenCalledBefore(deps.onProtectedUndo)
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })
 

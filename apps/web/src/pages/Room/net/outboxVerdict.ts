@@ -68,7 +68,12 @@ export function createOutboxVerdicts({
           onClearRejected?.(result.reason === 'stale_clear')
           return // Server-gated, never applied or recoverable on another layer.
         }
-        if (op.type === 'operation_undo' && onProtectedUndo?.(op.targetOpId, result.reason)) return
+        if (op.type === 'operation_undo') {
+          // Restore a speculative stroke before resolving the protected target.
+          // Server-gated operations have no pending engine entry to discard.
+          discardOperation(op)
+          if (onProtectedUndo?.(op.targetOpId, result.reason)) return
+        }
         const needsNotice = (op.type === 'paper_dry' && result.reason === 'stale_source') ||
           (op.type === 'annotation_delete' && (result.reason === 'stale_source' || result.reason === 'target_gone'))
         if (needsNotice) onReviewRejected?.(op.type)
@@ -91,7 +96,7 @@ export function createOutboxVerdicts({
         // the rest of the lesson — a stroke refused on a locked layer, say.
         // The board queue re-creates the content as a *new* operation, so
         // taking the original back first loses nothing.
-        discardOperation(op)
+        if (op.type !== 'operation_undo') discardOperation(op)
         // Recoverable inputs are already owned by the durable board queue.
         if (result.reason === 'target_gone' && !needsNotice && !isRecoverableContentOp(op)) {
           setLostWork({ layerNames: [], restoredLayerIds: [] })

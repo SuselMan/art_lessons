@@ -876,6 +876,7 @@ export interface PencilEngineAPI {
   // undoTarget/redoTarget it wraps.
   subscribeHistory?(listener: () => void): () => void
   deferStrokeUndo?(resume: () => void): boolean
+  canUndoStrokeLocally(stroke: StrokeOperation): boolean
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
@@ -4533,6 +4534,16 @@ export class PencilEngine implements PencilEngineAPI {
       if (!owner._strokeLayerId && target?.type === 'stroke' && target.strokeId === strokeId) resume()
     })
     return true
+  }
+
+  // The server can supply an older replay base with its confirmation.
+  // Never speculate across a restored snapshot, even if only an earlier
+  // chunk of a multi-layer gesture is baked into it.
+  canUndoStrokeLocally(stroke: StrokeOperation): boolean {
+    return !this._log.entries.some(({ op, serverSeq }) =>
+      op.type === 'stroke' && op.userId === stroke.userId &&
+      (op.id === stroke.id || (stroke.strokeId && op.strokeId === stroke.strokeId)) &&
+      (this._snapshots.isCovered(op.layerId, serverSeq) || this.isSnapshotHistoryRepairPending(op.layerId)))
   }
 
   historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number } | null {

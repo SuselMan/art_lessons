@@ -77,11 +77,30 @@ it.each([
     // Undo the tail, then the head itself. This was stroke-19 (or 99)
     // before the fix even though the snapshot still visibly contained 20/100.
     for (let index = operations.length; index >= head; index--) {
+      const target = reader.historyTarget('undo')?.op
+      if (target?.type !== 'stroke') throw new Error('Expected stroke')
+      expect(reader.canUndoStrokeLocally(target)).toBe(index > head)
       expect(reader.undo()?.id).toBe(`stroke-${index}`)
     }
     expect(reader.redo()?.id).toBe(`stroke-${head}`)
   } finally {
     source.destroy()
     reader.destroy()
+  }
+})
+
+it('waits for the server when an earlier chunk on another layer is in a snapshot', async () => {
+  const { engine } = createTestEngine({ userId: 'author' })
+  try {
+    engine.setBaseLayers(['A', 'B'])
+    await engine.restoreLayerFromSnapshot('A', [], 10)
+    const head = makeStroke('author', 'A', [dab(2, 4)], { strokeId: 'gesture', seq: 10 })
+    const tail = makeStroke('author', 'B', [dab(3, 4)], { strokeId: 'gesture', seq: 11 })
+    engine.absorbHistoricalOperations([head])
+    engine.appendOperation(tail, 'remote')
+    expect(engine.historyTarget('undo')?.op.id).toBe(tail.id)
+    expect(engine.canUndoStrokeLocally(tail)).toBe(false)
+  } finally {
+    engine.destroy()
   }
 })

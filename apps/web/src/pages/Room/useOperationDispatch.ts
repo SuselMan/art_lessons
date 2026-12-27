@@ -208,8 +208,12 @@ export function useOperationDispatch({
     const entry = engineRef.current?.historyTarget(direction)
     if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
     if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
-    // The target stays unchanged until the server confirms the first press.
     if (outbox.hasPendingHistory(entry.op.id)) return true
+    // Fall through to engine.undo(): it flips the whole gesture immediately
+    // and queues the same operation through onLocalOperation. Assignment
+    // views have a separate outbox without the board's rejection rollback.
+    if (direction === 'undo' && connected && !useRoomStore.getState().assignmentCanvasId &&
+        engineRef.current?.canUndoStrokeLocally(entry.op)) return false
     dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
     return true
   }, [connected, dispatchOp, engineRef, atLimit, outbox])
