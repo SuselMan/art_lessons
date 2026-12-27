@@ -554,7 +554,6 @@ export const en = {
   'room.viewportFit': 'Fit',
   'room.viewportReset': 'Reset view',
   'setup.add': 'Save tool setup',
-  'setup.name': 'Setup name',
   'setup.replace': 'Replace with current settings',
   'setup.full': 'Five setups saved. Hold a numbered button to replace or delete it.',
   'setup.unavailable': 'This tool or brush is unavailable here',

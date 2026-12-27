@@ -7,7 +7,6 @@ export interface QuickSetup {
   tool: EditorTool
   slot: number
   values: ToolSettingsValue
-  name: string
 }
 export function annotationSetup(tool: EditorTool) {
   return tool.startsWith('annotate')
@@ -29,8 +28,7 @@ export function parseSetups(raw: string | null): QuickSetup[] {
       // local storage. Validate the precise diameter again at selection time.
       if (item.tool === 'digitalBrush' && String(values.brush).startsWith('imported-') &&
           Number.isFinite(item.values.size) && item.values.size > 0) values.size = item.values.size
-      result.push({ tool: item.tool, slot: item.slot, name: typeof item.name === 'string' ? item.name.slice(0, 40) : '',
-        values })
+      result.push({ tool: item.tool, slot: item.slot, values })
     }
   } catch { return [] }
   return result

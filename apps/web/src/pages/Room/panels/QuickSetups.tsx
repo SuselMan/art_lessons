@@ -14,7 +14,7 @@ function SetupButton({ item, apply, edit, offset }: Actions & { item: QuickSetup
   const t = useT()
   const face = faces[item.tool]
   const number = item.slot + 1
-  const label = item.name || t(face.labelKey) + ' ' + number
+  const label = t(face.labelKey) + ' ' + number
   const current = useRoomStore(s => s.tool === item.tool ? s.toolSettings[item.tool] : null)
   const active = useMemo(() => !!current && Object.entries(item.values).every(([key, value]) =>
     current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))

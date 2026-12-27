@@ -6,10 +6,11 @@ describe('quick setups', () => {
   it('keeps hidden colors and explicit temporary modes after a round trip', () => {
     const defaults = defaultToolSettings()
     const items = [
-      { slot: 2, tool: 'shape', name: 'Line', values: { ...defaults.shape, kind: 'line', fillColor: [0.2, 0.6, 0.7] } },
-      { slot: 1, tool: 'transform', name: '', values: { ...defaults.transform, keepProportions: false } },
+      { slot: 2, tool: 'shape', values: { ...defaults.shape, kind: 'line', fillColor: [0.2, 0.6, 0.7] } },
+      { slot: 1, tool: 'transform', values: { ...defaults.transform, keepProportions: false } },
     ]
     expect(parseSetups(JSON.stringify(items))).toEqual(items)
+    expect(parseSetups(JSON.stringify([{ ...items[0], name: 'Line' }, items[1]]))).toEqual(items)
   })
   it('keeps imported brush diameters until the brush catalog is ready', () => {
     const values = { brush: 'imported-abcdef01', size: 0.6 }

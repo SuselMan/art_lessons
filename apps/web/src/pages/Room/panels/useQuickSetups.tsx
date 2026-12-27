@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../../../components/Button'
 import { Modal } from '../../../components/Modal'
-import { TextInput } from '../../../components/TextInput'
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
 import { TOOL_DISPLAY } from '../../../components/FloatingToolPanel/tools'
@@ -47,7 +46,7 @@ export function useQuickSetups(annotations: boolean, apply: (setup: QuickSetup) 
   function add() {
     const slot = Array.from({ length: SETUP_COUNT }, (_, i) => i).find(i => !items.some(s => s.slot === i))
     if (slot === undefined) { notifyWarning(t('setup.full')); return }
-    save([...all, { tool, values: structuredClone(values), slot, name: '' }])
+    save([...all, { tool, values: structuredClone(values), slot }])
   }
   const enabled = annotationSetup(tool) === annotations && tool !== 'grid'
   return {
@@ -56,19 +55,13 @@ export function useQuickSetups(annotations: boolean, apply: (setup: QuickSetup) 
       disabled={!enabled} onClick={add}><Icon name="add" /></TooltipButton>,
     dialog: editing && <Modal size="sm" title={t(faces[editing.tool].labelKey) + ' ' + (editing.slot + 1)}
       onClose={() => setEditing(null)}>
-      <form className={styles.form} onSubmit={event => {
-        event.preventDefault()
-        const name = String(new FormData(event.currentTarget).get('name')).trim()
-        save(all.map(s => s === editing ? { ...s, name } : s))
-      }}>
-        <TextInput name="name" label={t('setup.name')} maxLength={40} defaultValue={editing.name} />
-        <Button type="submit">{t('common.save')}</Button>
+      <div className={styles.actions}>
         <Button variant="secondary" disabled={!enabled}
           onClick={() => save(all.map(s => s === editing ? { ...s, tool, values: structuredClone(values) } : s))}>
           {t('setup.replace')}
         </Button>
         <Button variant="danger" onClick={() => save(all.filter(s => s !== editing))}>{t('common.delete')}</Button>
-      </form>
+      </div>
     </Modal>,
   }
 }
