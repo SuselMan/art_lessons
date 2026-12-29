@@ -1709,6 +1709,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
         {/* (#493) The quick-settings column — see QuickSettingsBar. */}
         {!cropping && <QuickSettingsBar
+          onSaveSlider={setups.addSlider}
           uiHidden={uiHidden} compact={compact} onShapeFrameChange={shape.setFrame}
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}

@@ -1,5 +1,8 @@
 import { useCallback, useRef, useMemo, useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { SliderPreview } from '../../../components/PrecisionSlider'
+import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
+import { flySlider } from './sliderFlight'
 import { setupDrag } from './setupDrag'
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
@@ -12,7 +15,7 @@ import { setupRings, setupPreview, type SetupBounds, type Shortcut } from '../to
 import styles from './QuickSetups.module.css'
 import { faces, type useQuickSetups } from './useQuickSetups'
 
-type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit' | 'move' | 'remove' | 'replace' | 'currentColor' | 'enabled'> & { collapsed?: boolean }
+type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit' | 'move' | 'remove' | 'replace' | 'currentColor' | 'canReplace'> & { collapsed?: boolean }
 interface ButtonProps extends Actions {
   item: Shortcut
   offset?: PanelPosition
@@ -22,16 +25,20 @@ interface ButtonProps extends Actions {
   turnPage: (direction: number) => void
 }
 
-function SetupButton({ item, apply, edit, offset, collapsed, move, remove, replace, currentColor, enabled,
+function SetupButton({ item, apply, edit, offset, collapsed, move, remove, replace, currentColor, canReplace: replaceAllowed,
   order, offPage, onDrag, turnPage }: ButtonProps) {
   const t = useT()
-  const face = item.tool === 'color' ? null : faces[item.tool]
+  const face = item.tool === 'color' || item.tool === 'slider' ? null : faces[item.tool]
   const hex = item.tool === 'color' ? rgbToHex(item.values.color) : undefined
-  const label = face ? t(face.labelKey) + ' ' + (item.slot + 1) : t('palette.selectColor', { color: hex! })
-  const current = useRoomStore(s => item.tool !== 'color' && s.tool === item.tool ? s.toolSettings[item.tool] : null)
-  const active = useMemo(() => hex ? hex === rgbToHex(currentColor) : !!current && Object.entries(item.values).every(([key, value]) =>
+  const slider = item.tool === 'slider' ? item : null
+  const label = slider ? t(TOOL_SCHEMAS[slider.source][slider.key].nameKey) + ' · ' + slider.values.text
+    : face ? t(face.labelKey) + ' ' + (item.slot + 1) : t('palette.selectColor', { color: hex! })
+  const canReplace = replaceAllowed(item)
+  const current = useRoomStore(s => slider || s.tool === item.tool ? s.toolSettings[s.tool] : null)
+  const active = useMemo(() => slider ? canReplace && current?.[slider.key] === slider.values.value
+    : hex ? hex === rgbToHex(currentColor) : !!current && Object.entries(item.values).every(([key, value]) =>
     current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))
-  ), [current, item, hex, currentColor])
+  ), [current, item, hex, currentColor, slider, canReplace])
   // The same vertical gesture scrolls before the hold and sorts afterwards.
   const pan = useRef<{ y: number; top: number; moved: boolean } | null>(null)
   const [drag, setDrag] = useState<ReturnType<typeof setupDrag>>(null)
@@ -67,12 +74,14 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
     }, 500)
     return () => clearTimeout(timer)
   }, [direction, turnPage])
-  const canReplace = enabled || !!hex
-  const preview = item.tool === 'color' ? null : setupPreview(item)
+  const preview = item.tool === 'color' || item.tool === 'slider' ? null : setupPreview(item)
   const size = preview?.size
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
   const content = <>
-    {face ? <Icon name={face.icon} /> : <span className={styles.color} style={{ backgroundColor: hex }} />}
+    {slider ? <>
+      <SliderPreview position={slider.values.position} onMount={node => flySlider(slider, node)} />
+      <span className={styles.size} aria-hidden="true">{slider.values.text}</span>
+    </> : face ? <Icon name={face.icon} /> : <span className={styles.color} style={{ backgroundColor: hex }} />}
     {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true"
       data-checker={!preview.fill || preview.opacity < 1}>
       <span className={styles.paint} style={{
@@ -84,7 +93,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
     {size && <span className={styles.size} aria-hidden="true">{size}</span>}
   </>
   return <>
-    <TooltipButton data-setup-slot={item.slot} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+    <TooltipButton data-setup-slot={item.slot} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
       style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
       aria-label={label} aria-pressed={active} holdTooltip={false}
       tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}

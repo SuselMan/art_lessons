@@ -20,6 +20,7 @@ interface SettingFieldProps {
    *  'panel': wider horizontal rendering (the "Tool settings" side-panel tab, #197). */
   layout: 'toolbar' | 'panel'
   /** Anchor the colour flyout to the swatch that opened it. */
+  onHoldSlider?: (slider: HTMLElement) => void
   onExpand?: (anchor: HTMLButtonElement) => void
 }
 
@@ -30,7 +31,7 @@ const ENUM_TRACK_HEIGHT = 128
  *  full "Tool settings" panel tab, switching purely on
  *  `descriptor.valueType.kind`. Adding a new tool/setting is a data change in
  *  toolSchemas.ts; this file does not grow per tool. */
-export function SettingField({ descriptor, value, onChange: commitChange, layout, onExpand }: SettingFieldProps) {
+export function SettingField({ descriptor, value, onChange: commitChange, layout, onExpand, onHoldSlider }: SettingFieldProps) {
   const t = useT()
   useRoomStore(s => s.brushLibraryRevision)
   const [loading, setLoading] = useState(false)
@@ -113,6 +114,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
           />
           <div className={styles.toolbarTrack} data-quick-track>
             <PrecisionSlider
+              onHold={onHoldSlider}
               value={numValue}
               min={valueType.min} max={valueType.max} step={valueType.step}
               scale={valueType.scale}
@@ -202,6 +204,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
           <span className={styles.toolbarLabel}>{label}</span>
           <div className={styles.toolbarTrack} style={{ height: ENUM_TRACK_HEIGHT }}>
             <PrecisionSlider
+              onHold={onHoldSlider}
               value={index}
               min={0} max={valueType.options.length - 1} step={1}
               trackSize={ENUM_TRACK_HEIGHT}

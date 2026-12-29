@@ -15,6 +15,7 @@ import { TOOL_SCHEMAS, toolSettingDescriptor, type UiToolId } from '../../../lib
 import styles from '../Room.module.css'
 
 export interface QuickSettingsBarProps {
+  onSaveSlider: (key: string, slider: HTMLElement) => void
   children?: React.ReactNode
   uiHidden: boolean
   /** The phone-sized "annotations only" shell (#512). */
@@ -51,7 +52,7 @@ export interface QuickSettingsBarProps {
  *  Out of Room's render. The tool, its settings, the open shape, the
  *  selection and the clipboard are read from the stores. */
 export function QuickSettingsBar({
-  uiHidden, compact, children, onShapeFrameChange, paintTargetId, paintTargetLocked,
+  uiHidden, compact, children, onSaveSlider, onShapeFrameChange, paintTargetId, paintTargetLocked,
   copySelection, cutSelection, pasteClipboard, deleteSelectionContents, clearSelection,
   transformSelectionAvailable, onWatercolorDry, onCloneSourcePick,
 }: QuickSettingsBarProps): React.JSX.Element {
@@ -99,7 +100,8 @@ export function QuickSettingsBar({
         .filter(([, descriptor]) => !descriptor.visibleWhen || descriptor.visibleWhen(toolSettings[settingsToolId]))
         .map(([key]) => (
           <SettingField
-            key={key}
+            key={settingsToolId + key}
+            onHoldSlider={slider => onSaveSlider(key, slider)}
             descriptor={toolSettingDescriptor(settingsToolId,key,toolSettings[settingsToolId])}
             value={toolSettings[settingsToolId][key]}
             onChange={v => setToolSetting(settingsToolId, key, v)}

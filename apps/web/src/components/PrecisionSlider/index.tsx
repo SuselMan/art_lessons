@@ -3,6 +3,8 @@ import { clamp } from 'lodash-es'
 import clsx from 'clsx'
 import { advancePosition, distanceOutside, roundToStep } from './precisionSlider'
 import { linearScale, type SliderScale } from '../../lib/tools/sliderScale'
+import { useLongPress } from '../../lib/input/useLongPress'
+import { TAP_MOVE_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 import styles from './PrecisionSlider.module.css'
 
 interface PrecisionSliderProps {
@@ -26,6 +28,7 @@ interface PrecisionSliderProps {
    *  The drag math always measures the actual rendered size at drag start,
    *  so this is a styling hint only, never a correctness requirement. */
   trackSize?: number
+  onHold?: (slider: HTMLElement) => void
   onChange: (value: number) => void
   /** Formats the value shown in the touch-drag bubble; defaults to String(value). */
   formatValue?: (value: number) => string
@@ -35,7 +38,7 @@ interface PrecisionSliderProps {
 
 export function PrecisionSlider({
   value, min, max, step = 1, direct = false, orientation = 'vertical', scale = linearScale,
-  trackSize, onChange, formatValue, title, className,
+  trackSize, onChange, onHold, formatValue, title, className,
 }: PrecisionSliderProps) {
   // `position` is the unrounded normalized (0..1) running total the drag
   // accumulates into — see advancePosition for why the drag has to carry
@@ -53,7 +56,17 @@ export function PrecisionSlider({
     setBubble({ x: clientX, y: clientY, text: formatValue ? formatValue(v) : String(v) })
   }, [formatValue])
 
-  const railRef = useRef<HTMLDivElement>(null)
+  const hold = useLongPress({
+    tolerance: TAP_MOVE_THRESHOLD_PX,
+    onLongPress: element => {
+      if (!dragRef.current || !element.isConnected) return
+      dragRef.current = null
+      setBubble(null)
+      onHold?.(element)
+    },
+  })
+
+  const railRef = useRef<HTMLSpanElement>(null)
   const directPointer = useRef<number | null>(null)
   function seek(e: React.PointerEvent<HTMLDivElement>) {
     if (directPointer.current !== e.pointerId) return
@@ -83,7 +96,9 @@ export function PrecisionSlider({
   // tapped position — only real movement (handleMove below) ever changes
   // anything.
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (e.button !== 0 || !e.isPrimary || dragRef.current) return
+    if (onHold) hold.onPointerDown(e)
+    let pending = !!onHold
     const el = e.currentTarget
     // Real-device pen/touch input can reject capture (same "context loss"
     // class PointerInput.ts/useViewport.ts's own setPointerCapture calls
@@ -107,7 +122,11 @@ export function PrecisionSlider({
 
     const handleMove = (ev: PointerEvent) => {
       const drag = dragRef.current
-      if (!drag) return
+      if (!drag || ev.pointerId !== e.pointerId) return
+      if (pending) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < TAP_MOVE_THRESHOLD_PX) return
+        pending = false
+      }
       const along = vertical ? ev.clientY : ev.clientX
       const across = vertical ? ev.clientX : ev.clientY
       // Vertical: drag up (smaller clientY) increases value. Horizontal:
@@ -126,18 +145,21 @@ export function PrecisionSlider({
       onChange(next)
       if (ev.pointerType === 'touch') showBubble(ev.clientX, ev.clientY, next)
     }
-    const handleUp = () => {
+    const handleUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return
       dragRef.current = null
       setBubble(null)
       el.removeEventListener('pointermove', handleMove)
       el.removeEventListener('pointerup', handleUp)
       el.removeEventListener('pointercancel', handleUp)
+      el.removeEventListener('lostpointercapture', handleUp)
       try { el.releasePointerCapture(e.pointerId) } catch { /* already released */ }
     }
     el.addEventListener('pointermove', handleMove)
     el.addEventListener('pointerup', handleUp)
     el.addEventListener('pointercancel', handleUp)
-  }, [value, onChange, min, max, step, orientation, scale, showBubble])
+    el.addEventListener('lostpointercapture', handleUp)
+  }, [value, onChange, min, max, step, orientation, scale, showBubble, hold, onHold])
 
   // Keyboard stays additive in the field's own units on every scale: an arrow
   // key is a numeric increment ("one more px"), not a fixed slice of track
@@ -177,18 +199,7 @@ export function PrecisionSlider({
       } : undefined}
       onKeyDown={onKeyDown}
     >
-      <div ref={railRef} className={styles.rail}>
-        <div
-          className={styles.fill}
-          style={orientation === 'vertical'
-            ? { height: `calc(${proportion * 100}% + 32px)` }
-            : { width: `calc(${proportion * 100}% + 32px)` }}
-        />
-        <div
-          className={styles.thumb}
-          style={orientation === 'vertical' ? { bottom: `${proportion * 100}%` } : { left: `${proportion * 100}%` }}
-        />
-      </div>
+      <SliderRail railRef={railRef} proportion={proportion} orientation={orientation} />
       {bubble && (
         <div className={styles.bubble} style={{ left: bubble.x, top: bubble.y }}>
           {bubble.text}
@@ -196,4 +207,32 @@ export function PrecisionSlider({
       )}
     </div>
   )
+}
+
+// The saved shortcut uses the same rail, without slider semantics or input.
+function SliderRail({ proportion, orientation, railRef }: {
+  proportion: number
+  orientation: 'vertical' | 'horizontal'
+  railRef?: React.Ref<HTMLSpanElement>
+}) {
+  return (
+    <span ref={railRef} className={styles.rail}>
+      <span
+        className={styles.fill}
+        style={orientation === 'vertical'
+          ? { height: `calc(${proportion * 100}% + 32px)` }
+          : { width: `calc(${proportion * 100}% + 32px)` }}
+      />
+      <span
+        className={styles.thumb}
+        style={orientation === 'vertical' ? { bottom: `${proportion * 100}%` } : { left: `${proportion * 100}%` }}
+      />
+    </span>
+  )
+}
+
+export function SliderPreview({ position, onMount }: { position: number; onMount: (element: HTMLElement) => void }) {
+  return <span ref={node => { if (node) onMount(node) }} aria-hidden="true" className={clsx(styles.track, styles.trackVertical, styles.preview)}>
+    <SliderRail orientation="vertical" proportion={position} />
+  </span>
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultToolSettings } from '../../../lib/tools/toolSchemas'
-import { parseSetups, reorder, setupRings, setupPreview } from './quickSetups'
+import { parseSetups, reorder, setupRings, setupPreview, sliderSnapshot, sliderTarget } from './quickSetups'
 
 describe('quick setups', () => {
   it('shows saved paint separately from size, including zero opacity and liner widths', () => {
@@ -62,6 +62,28 @@ describe('quick setups', () => {
     expect(reorder(items, 2, 3, [3, 0, 2]).map(s => [s.slot, s.tool])).toEqual([[3, 'color'], [0, 'hand'], [2, 'pencil']])
     expect(reorder(items, 2, 3, [0, 2, 3]).map(s => [s.slot, s.tool])).toEqual([[0, 'pencil'], [2, 'hand'], [3, 'color']])
     expect(items[1].values.color).toEqual([1, 0, 0])
+  })
+  it('freezes slider positions and applies only compatible values', () => {
+    const defaults = defaultToolSettings()
+    const size = sliderSnapshot('pencil', 'size', { ...defaults.pencil, size: 20 }, 0)!
+    const opacity = sliderSnapshot('pencil', 'opacity', { ...defaults.pencil, opacity: 0 }, 1)!
+    const liner = sliderSnapshot('liner', 'size', defaults.liner, 2)!
+    expect(size.values.position).toBeCloseTo(.5)
+    expect(opacity.values.position).toBe(0)
+    expect(sliderTarget(size, 'eraser', defaults.eraser)).toBe(true)
+    expect(sliderTarget(size, 'liner', defaults.liner)).toBe(false)
+    expect(sliderTarget(liner, 'pencil', defaults.pencil)).toBe(false)
+    expect(sliderTarget(opacity, 'liner', defaults.liner)).toBe(true)
+    expect(sliderSnapshot('pencil', 'grade', defaults.pencil, 3)).toBeUndefined()
+    expect(parseSetups(JSON.stringify([size, opacity, liner]))).toEqual([size, opacity, liner])
+  })
+  it('rejects invalid slider fields, positions and types on reload', () => {
+    const item = sliderSnapshot('pencil', 'opacity', defaultToolSettings().pencil, 0)!
+    expect(parseSetups(JSON.stringify([
+      { ...item, key: 'color' }, { ...item, source: 'other' },
+      { ...item, values: { ...item.values, position: 2 } },
+      { ...item, values: { ...item.values, value: '1' } },
+    ]))).toEqual([])
   })
   it('restores large collections without a slot limit', () => {
     const entries = Array.from({ length: 1000 }, (_, slot) => ({

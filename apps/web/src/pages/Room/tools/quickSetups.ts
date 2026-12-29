@@ -1,4 +1,5 @@
-import { readToolValues, type ToolSettingsValue } from '../../../lib/tools/toolSchemas'
+import { linearScale } from '../../../lib/tools/sliderScale'
+import { TOOL_SCHEMAS, toolSettingDescriptor, readToolValues, type ToolSettingsValue } from '../../../lib/tools/toolSchemas'
 import { DRAWING_TOOLS, NON_DRAWING_TOOLS, type EditorTool } from '../../../stores/slices/toolSlice'
 
 export const SETUP_KEY = 'al_quick_setups_v1'
@@ -13,9 +14,51 @@ export type QuickColor = {
   slot: number
   values: { color: [number, number, number] }
 }
-export type Shortcut = QuickSetup | QuickColor
+export type QuickSlider = {
+  tool: 'slider'
+  source: EditorTool
+  key: string
+  slot: number
+  values: { value: number | string; position: number; text: string }
+}
+export type Shortcut = QuickSetup | QuickColor | QuickSlider
+
+function sliderField(tool: EditorTool, key: string) {
+  const descriptor = TOOL_SCHEMAS[tool]?.[key]
+  if (!descriptor?.quickAccess) return
+  const type = descriptor.valueType
+  if (type.kind === 'numberRange' || (type.kind === 'enumOptions' && descriptor.uiControls[0] === 'slider')) return descriptor
+}
+
+export function sliderSnapshot(source: EditorTool, key: string, settings: ToolSettingsValue, slot: number): QuickSlider | undefined {
+  if (!sliderField(source, key)) return
+  const { valueType: type, visibleWhen } = toolSettingDescriptor(source, key, settings)
+  if (visibleWhen && !visibleWhen(settings)) return
+  const value = settings[key]
+  if (type.kind === 'numberRange' && typeof value === 'number' && Number.isFinite(value)) {
+    const position = (type.scale ?? linearScale).toPosition(value, type.min, type.max)
+    return { tool: 'slider', source, key, slot, values: {
+      value, position: Math.max(0, Math.min(1, position)), text: type.format?.(value) ?? String(value),
+    } }
+  }
+  if (type.kind === 'enumOptions' && typeof value === 'string' && type.options.includes(value)) {
+    const position = type.options.indexOf(value) / Math.max(1, type.options.length - 1)
+    return { tool: 'slider', source, key, slot, values: { value, position, text: value } }
+  }
+}
+
+export function sliderTarget(item: QuickSlider, tool: EditorTool, settings: ToolSettingsValue) {
+  const field = sliderField(tool, item.key)
+  if (!field || field.nameKey !== TOOL_SCHEMAS[item.source][item.key].nameKey ||
+      (field.visibleWhen && !field.visibleWhen(settings))) return false
+  const type = toolSettingDescriptor(tool, item.key, settings).valueType
+  const { value } = item.values
+  if (type.kind === 'enumOptions') return typeof value === 'string' && type.options.includes(value)
+  return type.kind === 'numberRange' && typeof value === 'number' && value >= type.min && value <= type.max
+}
+
 export function isAnnotation(item: Shortcut) {
-  return item.tool === 'color' ? item.annotations : annotationSetup(item.tool)
+  return item.tool === 'color' ? item.annotations : annotationSetup(item.tool === 'slider' ? item.source : item.tool)
 }
 
 export function reorder(items: Shortcut[], from: number, to: number, slots: number[]) {
@@ -54,6 +97,20 @@ export function parseSetups(raw: string | null): Shortcut[] {
     for (const item of items) {
       if (!item || !Number.isSafeInteger(item.slot) || item.slot < 0 ||
           !item.values || typeof item.values !== 'object' || Array.isArray(item.values)) continue
+      if (item.tool === 'slider') {
+        const { source, key, slot } = item
+        if (![...DRAWING_TOOLS, ...NON_DRAWING_TOOLS].includes(source) || typeof key !== 'string') continue
+        const occupied = used[+annotationSetup(source)]
+        const type = sliderField(source, key)?.valueType
+        const { value, position, text } = item.values
+        if (!type || occupied.has(slot) || !Number.isFinite(position) || position < 0 || position > 1 ||
+            typeof text !== 'string' || text.length > 64) continue
+        if (type.kind === 'numberRange' ? !Number.isFinite(value)
+          : type.kind !== 'enumOptions' || !type.options.includes(value)) continue
+        occupied.add(slot)
+        result.push({ tool: 'slider', source, key, slot, values: { value, position, text } })
+        continue
+      }
       if (item.tool === 'color') {
         const { color } = item.values
         if (typeof item.annotations === 'boolean' && Array.isArray(color) && color.length === 3 &&

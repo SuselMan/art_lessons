@@ -149,6 +149,40 @@ test('saved colors share the arc with tools and accept drag actions', async ({ p
 
 test.describe('touch shortcuts', () => {
   test.use({ hasTouch: true })
+  test('slider shortcuts handle touch cancellation, hold and tap on the narrow rail', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(() => {
+      localStorage.setItem('al_floating_panel', 'never')
+      localStorage.setItem('al_compact_layout', 'off')
+    })
+    await createRoom(page)
+    await waitForRoomReady(page)
+    await page.setViewportSize({ width: 540, height: 740 })
+    const size = page.locator('[data-quick-track] > [role=slider]').first()
+    const saved = page.locator('[data-parameter=size]')
+    await expect(size).toBeVisible()
+    const initial = await size.getAttribute('aria-valuenow')
+    const touch = await page.context().newCDPSession(page)
+    const box = (await size.boundingBox())!
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const start = () => touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    await start()
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await page.waitForTimeout(600)
+    await expect(saved).toHaveCount(0)
+    await start()
+    await expect(saved).toBeVisible()
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, y: point.y - 32 }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await touch.detach()
+    await expect(size).toHaveAttribute('aria-valuenow', initial!)
+    await size.press('ArrowUp')
+    await expect(size).not.toHaveAttribute('aria-valuenow', initial!)
+    await saved.tap()
+    await expect(size).toHaveAttribute('aria-valuenow', initial!)
+    await page.screenshot({ path: test.info().outputPath('slider-touch.png') })
+  })
+
   test('a narrow screen keeps both targets off the panel and cancels an interrupted drag', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('al_floating_panel', 'always')
@@ -267,4 +301,67 @@ test('shortcuts fill concentric rings and remain reachable beyond the viewport',
   await page.mouse.move(dest.x + 22, dest.y + 22)
   await page.mouse.up()
   await expect(destination).toHaveAccessibleName(/#000000/)
+})
+
+test('slider shortcuts freeze on hold, fly to the arc and restore one parameter', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('al_floating_panel', 'always')
+    localStorage.setItem('al_locale', 'en')
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const size = page.locator('[data-quick-track] > [role=slider]').first()
+  const opacity = page.locator('[data-quick-track] > [role=slider]').nth(1)
+  const saved = page.locator('[data-parameter=size]')
+  await size.hover()
+  const start = (await size.boundingBox())!
+  const initial = await size.getAttribute('aria-valuenow')
+  await page.mouse.down()
+  await page.mouse.move(start.x + 24, start.y + 16)
+  await expect(size).not.toHaveAttribute('aria-valuenow', initial!)
+  await page.waitForTimeout(600)
+  await page.mouse.up()
+  await expect(saved).toHaveCount(0)
+  const value = await size.getAttribute('aria-valuenow')
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      if (this.parentElement === document.body && this.getAttribute('aria-hidden') === 'true') {
+        document.body.dataset.flight = 'true'
+      }
+      return animate.apply(this, args)
+    }
+  })
+  await size.hover()
+  await page.mouse.down()
+  await expect(saved).toHaveCount(1)
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'true')
+  await page.mouse.move(start.x + 24, start.y + start.height - 4)
+  await page.mouse.up()
+  await expect(size).toHaveAttribute('aria-valuenow', value!)
+  await size.press('Home')
+  await opacity.press('ArrowDown')
+  const alpha = await opacity.getAttribute('aria-valuenow')
+  await saved.click()
+  await expect(size).toHaveAttribute('aria-valuenow', value!)
+  await expect(opacity).toHaveAttribute('aria-valuenow', alpha!)
+  await opacity.click({ delay: 650 })
+  await expect(page.locator('[data-parameter=opacity]')).toBeVisible()
+  await page.mouse.move(400, 400)
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: test.info().outputPath('sliders.png') })
+  await page.reload()
+  await waitForRoomReady(page)
+  await size.press('Home')
+  await saved.click()
+  await expect(size).toHaveAttribute('aria-valuenow', value!)
+  await page.evaluate(() => window.__roomStore!.getState().setTool('liner'))
+  await expect(saved).toHaveAttribute('aria-disabled', 'true')
+  const ladder = page.getByRole('slider', { name: 'Size', exact: true }).first()
+  await ladder.click({ delay: 650 })
+  await expect(saved).toHaveCount(2)
+  const width = await ladder.getAttribute('aria-valuetext')
+  await ladder.press('End')
+  await saved.last().click()
+  await expect(ladder).toHaveAttribute('aria-valuetext', width!)
 })

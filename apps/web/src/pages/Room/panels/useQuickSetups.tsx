@@ -7,7 +7,9 @@ import { TOOL_DISPLAY } from '../../../components/FloatingToolPanel/tools'
 import { useT } from '../../../i18n'
 import { useRoomStore } from '../../../stores/roomStore'
 import { notifyWarning } from '../../../stores/noticeStore'
-import { annotationSetup, isAnnotation, reorder, type Shortcut, parseSetups, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
+import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
+import { rememberSlider } from './sliderFlight'
+import { sliderSnapshot, sliderTarget, annotationSetup, isAnnotation, reorder, type Shortcut, parseSetups, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
 import { rgbToHex } from '../../../lib/browser/color'
 import type { ColorFlyoutContent } from '../../../components/ColorFlyout'
 import styles from './QuickSetups.module.css'
@@ -45,34 +47,53 @@ export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutCont
     setAll(next)
     setEditing(null)
   }
-  function add(rgb?: [number, number, number]) {
+  function nextSlot() {
     let slot = 0
     for (const item of items) {
       if (item.slot !== slot) break
       slot++
     }
+    return slot
+  }
+  function addSlider(key: string, slider: HTMLElement) {
+    const item = sliderSnapshot(tool, key, values, nextSlot())
+    if (!item || isAnnotation(item) !== annotations) return
+    rememberSlider(item, slider)
+    save([...all, item])
+  }
+  function add(rgb?: [number, number, number]) {
+    const slot = nextSlot()
     save([...all, rgb ? { tool: 'color', annotations, slot, values: { color: rgb } } : { tool, values: structuredClone(values), slot }])
   }
   function remove(item: Shortcut) { save(all.filter(s => s !== item)) }
   function replace(item: Shortcut) {
-    const next = item.tool === 'color' ? { ...item, values: { color: color.value } }
+    const next = item.tool === 'slider' ? sliderSnapshot(tool, item.key, values, item.slot)
+      : item.tool === 'color' ? { ...item, values: { color: color.value } }
       : { ...item, tool, values: structuredClone(values) }
-    save(all.map(s => s === item ? next : s))
+    if (next) save(all.map(s => s === item ? next : s))
   }
   const enabled = annotationSetup(tool) === annotations && tool !== 'grid'
+  function apply(item: Shortcut) {
+    if (item.tool === 'color') return color.onChange(item.values.color)
+    if (item.tool !== 'slider') return applySetup(item)
+    if (sliderTarget(item, tool, values)) useRoomStore.getState().setToolSetting(tool, item.key, item.values.value)
+  }
+  const canReplace = (item: Shortcut) => item.tool === 'slider'
+    ? sliderTarget(item, tool, values) : item.tool === 'color' || enabled
   return {
-    items, edit: setEditing, currentColor: color.value, enabled,
-    apply: (item: Shortcut) => item.tool === 'color' ? color.onChange(item.values.color) : applySetup(item),
+    items, edit: setEditing, currentColor: color.value, canReplace, apply, addSlider,
     addColor: (rgb: [number, number, number]) => add(rgb),
     replace, remove,
     move: (from: number, to: number, order: number[]) =>
       save([...all.filter(s => isAnnotation(s) !== annotations), ...reorder(items, from, to, order)]),
     addButton: <TooltipButton className={room.toolIconBtn} title={t('setup.add')} aria-label={t('setup.add')}
       disabled={!enabled} onClick={() => add()}><Icon name="add" /></TooltipButton>,
-    dialog: editing && <Modal size="sm" title={editing.tool === 'color' ? rgbToHex(editing.values.color) : t(faces[editing.tool].labelKey) + ' ' + (editing.slot + 1)}
+    dialog: editing && <Modal size="sm" title={editing.tool === 'slider'
+      ? t(TOOL_SCHEMAS[editing.source][editing.key].nameKey) + ' · ' + editing.values.text
+      : editing.tool === 'color' ? rgbToHex(editing.values.color) : t(faces[editing.tool].labelKey) + ' ' + (editing.slot + 1)}
       onClose={() => setEditing(null)}>
       <div className={styles.actions}>
-        <Button variant="secondary" disabled={editing.tool !== 'color' && !enabled}
+        <Button variant="secondary" disabled={!canReplace(editing)}
           onClick={() => replace(editing)}>
           {t('setup.replace')}
         </Button>

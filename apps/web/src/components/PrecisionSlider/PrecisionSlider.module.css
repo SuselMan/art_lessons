@@ -109,3 +109,12 @@
   z-index: 300;
   white-space: nowrap;
 }
+
+.preview {
+  position: absolute;
+  height: 112px;
+  left: 50%;
+  top: calc(50% + 3px);
+  transform: translate(-50%, -50%) scale(.25);
+  pointer-events: none;
+}
