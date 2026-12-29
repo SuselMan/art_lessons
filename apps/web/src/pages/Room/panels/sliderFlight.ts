@@ -14,8 +14,13 @@ export function flySlider(item: QuickSlider, preview: HTMLElement) {
   origins.delete(item)
   const button = preview.closest('button')
   if (!button) return
-  const list = button.closest('[data-setup-list]')
-  if (list) button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  // The rail lays out its circular positions in the parent's layout effect.
+  if (button.closest('[data-setup-list]')) {
+    requestAnimationFrame(() => { if (button.isConnected) animateFlight(button, preview, from) })
+  } else animateFlight(button, preview, from)
+}
+
+function animateFlight(button: HTMLElement, preview: HTMLElement, from: DOMRect) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   // End the ordinary arc entrance first, so the flight lands on the final point.
   button.getAnimations().forEach(animation => animation.finish())

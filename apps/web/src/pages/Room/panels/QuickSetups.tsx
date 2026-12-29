@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { SliderPreview } from '../../../components/PrecisionSlider'
 import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
 import { flySlider } from './sliderFlight'
+import { scrollRail, useSetupRail } from './setupRail'
 import { setupDrag } from './setupDrag'
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
@@ -40,7 +41,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
     current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))
   ), [current, item, hex, currentColor, slider, canReplace])
   // The same vertical gesture scrolls before the hold and sorts afterwards.
-  const pan = useRef<{ y: number; top: number; moved: boolean } | null>(null)
+  const pan = useRef<{ pointerId: number; y: number; suppressClick: boolean } | null>(null)
   const [drag, setDrag] = useState<ReturnType<typeof setupDrag>>(null)
   const press = useLongPress({ onLongPress: (element, down) => {
     if (!element.isConnected || element.inert) return
@@ -93,7 +94,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
     {size && <span className={styles.size} aria-hidden="true">{size}</span>}
   </>
   return <>
-    <TooltipButton data-setup-slot={item.slot} data-configuration={face ? '' : undefined} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+    <TooltipButton data-setup-slot={item.slot} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
       style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
       aria-label={label} aria-pressed={active} holdTooltip={false}
       tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
@@ -101,24 +102,36 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
       onPointerDown={event => {
         event.stopPropagation()
         if (!event.isPrimary || event.button !== 0) return
-        const list = event.currentTarget.closest('[data-setup-list]')
-        pan.current = list ? { y: event.clientY, top: list.scrollTop, moved: false } : null
+        const list = event.currentTarget.closest<HTMLElement>('[data-setup-list][data-loop]')
+        pan.current = list ? { pointerId: event.pointerId, y: event.clientY, suppressClick: false } : null
+        if (list) event.currentTarget.setPointerCapture(event.pointerId)
         press.onPointerDown(event)
       }}
       onPointerMove={event => {
-        if (pan.current && event.isPrimary && event.buttons) {
+        if (pan.current?.pointerId === event.pointerId && event.buttons) {
           const delta = event.clientY - pan.current.y
-          if (Math.abs(delta) >= 10) pan.current.moved = true
-          const list = event.currentTarget.closest('[data-setup-list]')
-          if (list && pan.current.moved) list.scrollTop = pan.current.top - delta
+          if (Math.abs(delta) >= 10) pan.current.suppressClick = true
+          const list = event.currentTarget.closest<HTMLElement>('[data-setup-list][data-loop]')
+          if (list && pan.current.suppressClick) {
+            scrollRail(list, -delta)
+            pan.current.y = event.clientY
+          }
         }
         if (drag?.pointerId !== event.pointerId) return
         const point = { x: event.clientX, y: event.clientY }
         setDrag({ ...drag, ...drag.preview(point) })
       }}
       onLostPointerCapture={() => { if (drag) { setDrag(null); onDrag(null) } }}
-      onPointerCancel={() => { setDrag(null); onDrag(null) }}
+      onPointerCancel={() => { pan.current = null; setDrag(null); onDrag(null) }}
       onPointerUp={event => {
+        // After a swipe Chromium can deliver a touch release without a click.
+        // Consume a stationary tap here and ignore any subsequent synthetic click.
+        const tap = pan.current
+        if (event.pointerType === 'touch' && tap?.pointerId === event.pointerId && !tap.suppressClick) {
+          tap.suppressClick = true
+          apply(item)
+          return
+        }
         if (drag?.pointerId !== event.pointerId) return
         const target = drag.hit({ x: event.clientX, y: event.clientY })
         setDrag(null)
@@ -127,7 +140,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
         if (target === 'replace' && canReplace) replace(item)
         if (typeof target === 'number' && target !== item.slot) move(item.slot, target, order)
       }}
-      onClick={event => { if (!event.detail || !pan.current?.moved) apply(item) }}
+      onClick={event => { if (!event.detail || !pan.current?.suppressClick) apply(item) }}
       onContextMenu={event => { event.preventDefault(); if (!drag && event.button === 2) edit(item) }}
       onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
       {content}
@@ -141,7 +154,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
           width: drag.zones.radius * 2, height: drag.zones.radius * 2 }}>
         <Icon name={action === 'replace' ? 'swap_horiz' : 'delete'} />
       </div>)}
-      <div aria-hidden="true" data-configuration={face ? '' : undefined} data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}
+      <div aria-hidden="true" data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}
         style={{ left: drag.point.x, top: drag.point.y }}>{content}</div>
     </>, document.body)}
   </>
@@ -153,6 +166,7 @@ interface Props extends Actions {
 }
 export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
   const [bounds, setBounds] = useState<SetupBounds>()
+  const rail = useSetupRail(items, !!panel)
   const ref = panel?.containerRef
   const position = panel?.position
   useEffect(() => {
@@ -205,7 +219,7 @@ export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
     return <SetupButton key={item.slot} collapsed={collapsed} item={item} {...actions}
       order={order} offset={offset} offPage={offPage} onDrag={setDragged} turnPage={turnPage} />
   })
-  if (!panel) return <div data-setup-list className={styles.list}>{buttons}</div>
+  if (!panel) return <div ref={rail} data-setup-list className={styles.list}>{buttons}</div>
   return <>{buttons}{paged && [-1, 1].map((direction, index) => {
     const point = points[capacity + index]
     const label = t(direction < 0 ? 'setup.previous' : 'setup.next')
