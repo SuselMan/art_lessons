@@ -80,7 +80,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
   const content = <>
     {slider ? <>
       <SliderPreview position={slider.values.position} onMount={node => flySlider(slider, node)} />
-      <span className={styles.size} aria-hidden="true">{slider.values.text}</span>
+      <span className={styles.size} data-slider-value aria-hidden="true">{slider.values.text}</span>
     </> : face ? <Icon name={face.icon} /> : <span className={styles.color} style={{ backgroundColor: hex }} />}
     {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true"
       data-checker={!preview.fill || preview.opacity < 1}>

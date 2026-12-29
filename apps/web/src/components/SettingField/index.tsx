@@ -19,8 +19,8 @@ interface SettingFieldProps {
   /** 'toolbar': narrow vertical quick-access rendering (left toolbar).
    *  'panel': wider horizontal rendering (the "Tool settings" side-panel tab, #197). */
   layout: 'toolbar' | 'panel'
-  /** Anchor the colour flyout to the swatch that opened it. */
   onHoldSlider?: (slider: HTMLElement) => void
+  /** Anchor the colour flyout to the swatch that opened it. */
   onExpand?: (anchor: HTMLButtonElement) => void
 }
 

@@ -129,7 +129,7 @@
 .zone[data-action=delete][data-active=true] { background: var(--color-error-fill); }
 .setup[data-off-page=true] { opacity: 0; pointer-events: none; }
 .setup[data-setup-page]:disabled { opacity: .45; cursor: default; }
-.setup[data-parameter] .size {
+.size[data-slider-value] {
   top: -4px;
   left: 50%;
   transform: translateX(-50%);
