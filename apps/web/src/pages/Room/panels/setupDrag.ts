@@ -3,6 +3,63 @@ import { PANEL_DOM_ID } from '../../../components/FloatingToolPanel/panelPositio
 type Point = { x: number; y: number }
 type Target = number | 'replace' | 'delete' | null
 
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+// Prefer a pair about one hand span from the grab, towards the screen centre.
+// On crowded screens allow separate targets before reducing their diameter.
+export function setupZones(start: Point, panel: DOMRect, slots: Point[], width: number, height: number) {
+  const centre = { x: width / 2, y: height / 2 }
+  for (const radius of [40, 34, 27]) {
+    const gap = radius * 2 + 20
+    const padding = radius === 27 ? 2 : 8
+    const margin = radius + padding
+    const clearance = margin + 24
+    // Each column only needs to check shortcuts within one target's reach.
+    const columns = new Map<number, Point[]>()
+    function clearOfSlots(p: Point) {
+      let column = columns.get(p.x)
+      if (!column) {
+        column = slots.filter(s => Math.abs(s.x - p.x) < clearance)
+        columns.set(p.x, column)
+      }
+      return column.every(s => (s.x - p.x) ** 2 + (s.y - p.y) ** 2 >= clearance ** 2)
+    }
+    const clear = (p: Point) => p.x <= width - margin && p.y <= height - margin &&
+      Math.hypot(Math.max(panel.left - p.x, 0, p.x - panel.right),
+        Math.max(panel.top - p.y, 0, p.y - panel.bottom)) >= margin &&
+      clearOfSlots(p)
+    const points: Point[] = []
+    let best: { replace: Point; delete: Point; radius: number } | undefined
+    let score = Infinity
+    function consider(a: Point, b: Point) {
+      const da = distance(start, a), db = distance(start, b)
+      const near = Math.min(da, db), far = Math.max(da, db)
+      const cost = Math.abs(near - 260) * 2 + Math.max(0, 210 - near) * 5 +
+        (far - near) + distance(centre, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }) * .35
+      if (cost < score) {
+        score = cost
+        best = { replace: a, delete: b, radius }
+      }
+    }
+    const step = radius === 27 ? 5 : Math.max(16, Math.ceil(Math.max(width, height) / 90))
+    for (let x = margin; x <= width - margin; x += step) {
+      for (let y = margin; y <= height - margin; y += step) {
+        const a = { x, y }
+        if (!clear(a)) continue
+        points.push(a)
+        for (const b of [{ x: x + gap, y }, { x, y: y + gap }]) {
+          if (clear(b)) consider(a, b)
+        }
+      }
+    }
+    if (best) return best
+    for (const a of points) {
+      for (const b of points) if (distance(a, b) >= gap - 12) consider(a, b)
+    }
+    if (best) return best
+  }
+}
+
 export function setupDrag(element: HTMLElement, down: PointerEvent) {
   const panel = element.closest('#' + PANEL_DOM_ID)
   const container = panel ?? element.closest<HTMLElement>('[data-setup-list]')
@@ -15,51 +72,16 @@ export function setupDrag(element: HTMLElement, down: PointerEvent) {
     return { button, slot: Number(button.dataset.setupSlot), x: box.left + box.width / 2, y: box.top + box.height / 2 }
   })
   let slots = measure()
-  // Try the roomier end first. A tilted arc can occupy that space, so check
-  // both targets against every shortcut before falling back to a side.
-  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2
-  const clamp = (v: number, limit: number) => Math.max(30, Math.min(v, limit - 30))
-  const candidates = [
-    { x: cx, y: rect.bottom + 40, dx: 32, dy: 0, space: innerHeight - rect.bottom },
-    { x: cx, y: rect.top - 40, dx: 32, dy: 0, space: rect.top },
-    { x: rect.right + 40, y: cy, dx: 0, dy: 32, space: innerWidth - rect.right },
-    { x: rect.left - 40, y: cy, dx: 0, dy: 32, space: rect.left },
-  ].sort((a, b) => b.space - a.space)
-  const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-  const pairs = candidates.flatMap(({ x, y, dx, dy, space }) => {
-    if (space < 58) return []
-    return [0, -28, 28, -56, 56, -112, 112].map(shift => {
-      const px = clamp(x + (dx ? shift : 0) - dx, innerWidth - 2 * dx) + dx
-      const py = clamp(y + (dy ? shift : 0) - dy, innerHeight - 2 * dy) + dy
-      return { replace: { x: px - dx, y: py - dy }, delete: { x: px + dx, y: py + dy } }
-    })
-  })
-  const clear = (point: Point) => slots.every(s => distance(s, point) >= 54)
-  function findZones() {
-    const pair = pairs.find(pair => clear(pair.delete) && clear(pair.replace))
-    if (pair) return pair
-    // In a narrow corner, split the pair across remaining free positions.
-    const free = candidates.flatMap(({ x, y, dx, dy, space }) => {
-      if (space < 58) return []
-      return [-2, 0, 2].flatMap(shift => [28, 86].map(gap => ({
-        x: clamp(dx ? x + dx * shift : cx + Math.sign(x - cx) * (rect.width / 2 + gap), innerWidth),
-        y: clamp(dy ? y + dy * shift : cy + Math.sign(y - cy) * (rect.height / 2 + gap), innerHeight),
-      })))
-    }).filter(clear)
-    for (const replace of free) {
-      const del = free.find(point => distance(replace, point) >= 56)
-      if (del) return { replace, delete: del }
-    }
-  }
-  const available = findZones()
-  if (!available) return null
-  const zones = available
+  const cx = rect.left + rect.width / 2
   const start = { x: down.clientX, y: down.clientY }
+  const zones = setupZones(start, rect, slots, innerWidth, innerHeight)
+  if (!zones) return null
+  const { radius, replace, delete: trash } = zones
   function hit(p: Point): Target {
     if (panel && (!slots[0].button.isConnected || slots[0].button.dataset.offPage === 'true')) slots = measure()
     if (element.dataset.offPage !== 'true' && distance(p, start) < 8) return null
-    if (distance(p, zones.replace) <= 27) return 'replace'
-    if (distance(p, zones.delete) <= 27) return 'delete'
+    if (distance(p, replace) <= radius) return 'replace'
+    if (distance(p, trash) <= radius) return 'delete'
     if (!panel && (p.y < rect.top || p.y > rect.bottom)) return null
     const local = { x: p.x, y: p.y + host.scrollTop - initialScroll }
     const closest = slots.reduce((a, b) => distance(local, a) < distance(local, b) ? a : b)

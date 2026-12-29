@@ -137,7 +137,8 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
         data-action={action} data-active={drag.target === action}
         aria-disabled={action === 'replace' && !canReplace}
         role="img" aria-label={t(action === 'replace' ? 'setup.replace' : 'common.delete')}
-        style={{ left: drag.zones[action].x, top: drag.zones[action].y }}>
+        style={{ left: drag.zones[action].x, top: drag.zones[action].y,
+          width: drag.zones.radius * 2, height: drag.zones.radius * 2 }}>
         <Icon name={action === 'replace' ? 'swap_horiz' : 'delete'} />
       </div>)}
       <div aria-hidden="true" data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}

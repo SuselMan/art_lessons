@@ -217,6 +217,9 @@ test.describe('touch shortcuts', () => {
     const rect = (await panel.boundingBox())!
     for (const zone of await page.locator('[data-action=delete], [data-action=replace]').all()) {
       const box = (await zone.boundingBox())!
+      expect(box.width).toBe(80)
+      const origin = (await saved.boundingBox())!
+      expect(Math.hypot(box.x + 40 - origin.x - 22, box.y + 40 - origin.y - 22)).toBeGreaterThan(180)
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 740).toBe(true)
       expect(box.x >= rect.x + rect.width || box.x + box.width <= rect.x ||
         box.y >= rect.y + rect.height || box.y + box.height <= rect.y).toBe(true)
@@ -319,10 +322,9 @@ test('slider shortcuts freeze on hold, fly to the arc and restore one parameter'
   await page.mouse.down()
   await page.mouse.move(start.x + 24, start.y + 16)
   await expect(size).not.toHaveAttribute('aria-valuenow', initial!)
-  await page.waitForTimeout(600)
   await page.mouse.up()
+  await page.waitForTimeout(600)
   await expect(saved).toHaveCount(0)
-  const value = await size.getAttribute('aria-valuenow')
   await page.evaluate(() => {
     const animate = Element.prototype.animate
     Element.prototype.animate = function (...args) {
@@ -334,6 +336,13 @@ test('slider shortcuts freeze on hold, fly to the arc and restore one parameter'
   })
   await size.hover()
   await page.mouse.down()
+  await page.mouse.move(start.x + 24, start.y + start.height - 18)
+  const value = await size.getAttribute('aria-valuenow')
+  // Horizontal motion leaves the value unchanged, so the hold keeps counting.
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(start.x + 24 + i * 7, start.y + start.height - 18)
+    await page.waitForTimeout(100)
+  }
   await expect(saved).toHaveCount(1)
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'true')
   await page.mouse.move(start.x + 24, start.y + start.height - 4)

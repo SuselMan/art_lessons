@@ -6,7 +6,7 @@ import { CLICK_MOVE_THRESHOLD_PX } from './tapThreshold'
  *  Same 500 ms the layer panel's own long-press (multi-select mode, #414)
  *  uses — a gesture that means the same thing in two places should not feel
  *  like two different gestures. */
-const LONG_PRESS_MS = 500
+export const LONG_PRESS_MS = 500
 
 interface LongPressOptions {
   onLongPress: (element: HTMLElement, down: PointerEvent) => void

@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { clamp } from 'lodash-es'
 import clsx from 'clsx'
 import { advancePosition, distanceOutside, roundToStep } from './precisionSlider'
 import { linearScale, type SliderScale } from '../../lib/tools/sliderScale'
-import { useLongPress } from '../../lib/input/useLongPress'
+import { LONG_PRESS_MS } from '../../lib/input/useLongPress'
 import { TAP_MOVE_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 import styles from './PrecisionSlider.module.css'
 
@@ -56,15 +56,21 @@ export function PrecisionSlider({
     setBubble({ x: clientX, y: clientY, text: formatValue ? formatValue(v) : String(v) })
   }, [formatValue])
 
-  const hold = useLongPress({
-    tolerance: TAP_MOVE_THRESHOLD_PX,
-    onLongPress: element => {
-      if (!dragRef.current || !element.isConnected) return
-      dragRef.current = null
-      setBubble(null)
-      onHold?.(element)
-    },
+  // A pause after adjusting counts too. Track the committed value so jitter
+  // within a step or motion along a clamped end does not restart the clock.
+  const [held, setHeld] = useState<HTMLElement | null>(null)
+  const save = useEffectEvent((element: HTMLElement) => {
+    if (!dragRef.current || !element.isConnected) return
+    dragRef.current = null
+    setHeld(null)
+    setBubble(null)
+    onHold?.(element)
   })
+  useLayoutEffect(() => {
+    if (!held) return
+    const timer = window.setTimeout(() => save(held), LONG_PRESS_MS)
+    return () => window.clearTimeout(timer)
+  }, [held, value])
 
   const railRef = useRef<HTMLSpanElement>(null)
   const directPointer = useRef<number | null>(null)
@@ -97,7 +103,7 @@ export function PrecisionSlider({
   // anything.
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary || dragRef.current) return
-    if (onHold) hold.onPointerDown(e)
+    if (onHold) setHeld(e.currentTarget)
     let pending = !!onHold
     const el = e.currentTarget
     // Real-device pen/touch input can reject capture (same "context loss"
@@ -148,18 +154,19 @@ export function PrecisionSlider({
     const handleUp = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return
       dragRef.current = null
+      setHeld(null)
       setBubble(null)
       el.removeEventListener('pointermove', handleMove)
-      el.removeEventListener('pointerup', handleUp)
-      el.removeEventListener('pointercancel', handleUp)
+      window.removeEventListener('pointerup', handleUp, true)
+      window.removeEventListener('pointercancel', handleUp, true)
       el.removeEventListener('lostpointercapture', handleUp)
       try { el.releasePointerCapture(e.pointerId) } catch { /* already released */ }
     }
     el.addEventListener('pointermove', handleMove)
-    el.addEventListener('pointerup', handleUp)
-    el.addEventListener('pointercancel', handleUp)
+    window.addEventListener('pointerup', handleUp, true)
+    window.addEventListener('pointercancel', handleUp, true)
     el.addEventListener('lostpointercapture', handleUp)
-  }, [value, onChange, min, max, step, orientation, scale, showBubble, hold, onHold])
+  }, [value, onChange, min, max, step, orientation, scale, showBubble, onHold])
 
   // Keyboard stays additive in the field's own units on every scale: an arrow
   // key is a numeric increment ("one more px"), not a fixed slice of track
