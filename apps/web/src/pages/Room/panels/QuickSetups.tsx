@@ -93,7 +93,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
     {size && <span className={styles.size} aria-hidden="true">{size}</span>}
   </>
   return <>
-    <TooltipButton data-setup-slot={item.slot} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+    <TooltipButton data-setup-slot={item.slot} data-configuration={face ? '' : undefined} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
       style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
       aria-label={label} aria-pressed={active} holdTooltip={false}
       tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
@@ -141,7 +141,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
           width: drag.zones.radius * 2, height: drag.zones.radius * 2 }}>
         <Icon name={action === 'replace' ? 'swap_horiz' : 'delete'} />
       </div>)}
-      <div aria-hidden="true" data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}
+      <div aria-hidden="true" data-configuration={face ? '' : undefined} data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}
         style={{ left: drag.point.x, top: drag.point.y }}>{content}</div>
     </>, document.body)}
   </>
