@@ -140,6 +140,7 @@ interface Props {
   pair?: ColorPairControls
   /** Room palette (#190) — the flyout shows up to COLOR_FLYOUT_MAX of these. */
   palette: string[]
+  onSaveColor?: (rgb?: [number, number, number]) => void
   onSelectColor: (rgb: [number, number, number]) => void
   /** Tapping the flyout's picker button: show full UI + open the Color tab,
    *  same escape hatch as before this fan existed, for anything beyond the
@@ -229,7 +230,7 @@ interface Props {
 export function FloatingToolPanel({
   tool, groups, onSelectGroupMember, onSetTool, undoAtLimit, onUndo, onRedo, layout, onLayoutChange,
   wellFill, wellStroke, wellHighlight, wellLabel, wellRef, pair,
-  palette, onSelectColor, onOpenColorPicker,
+  palette, onSaveColor, onSelectColor, onOpenColorPicker,
   roomId, position, onPositionChange, containerRef, hidden, flyout, onFlyoutChange,
   undoHotkeyLabel, redoHotkeyLabel, enabledTools, children,
 }: Props) {
@@ -260,6 +261,14 @@ export function FloatingToolPanel({
     })
     historyRepeatTimer.current = window.setTimeout(stopHistoryRepeat, HISTORY_REPEAT_WINDOW_MS)
   }, [stopHistoryRepeat])
+  const saveColor = useLongPress({
+    tolerance: BUTTON_DRAG_THRESHOLD_PX,
+    onLongPress: element => {
+      const hex = element.dataset.color
+      onSaveColor?.(hex ? hexToRgb(hex) : undefined)
+      onFlyoutChange(null)
+    },
+  })
   const togglePalette = useCallback(
     () => {
       stopHistoryRepeat()
@@ -605,6 +614,7 @@ export function FloatingToolPanel({
             44 leaves 18px of air. */}
         <ColorWell
           ref={wellRef}
+          onPointerDown={onSaveColor && saveColor.onPointerDown}
           className={styles.colorDot}
           fill={wellFill}
           stroke={wellStroke}
@@ -701,6 +711,8 @@ export function FloatingToolPanel({
               item.color ? (
                 <button
                   key={item.color}
+                  data-color={item.color}
+                  onPointerDown={onSaveColor && saveColor.onPointerDown}
                   className={styles.flyoutSwatch}
                   style={{ background: item.color, transform: itemTransform(item) }}
                   title={item.color}

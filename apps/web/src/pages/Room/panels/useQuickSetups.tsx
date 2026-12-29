@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../../components/Button'
 import { Modal } from '../../../components/Modal'
 import { Icon } from '../../../components/Icon'
@@ -7,7 +7,9 @@ import { TOOL_DISPLAY } from '../../../components/FloatingToolPanel/tools'
 import { useT } from '../../../i18n'
 import { useRoomStore } from '../../../stores/roomStore'
 import { notifyWarning } from '../../../stores/noticeStore'
-import { annotationSetup, parseSetups, SETUP_COUNT, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
+import { annotationSetup, isAnnotation, reorder, type Shortcut, parseSetups, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
+import { rgbToHex } from '../../../lib/browser/color'
+import type { ColorFlyoutContent } from '../../../components/ColorFlyout'
 import styles from './QuickSetups.module.css'
 import room from '../Room.module.css'
 
@@ -23,13 +25,13 @@ function read() {
   catch { return [] }
 }
 
-export function useQuickSetups(annotations: boolean, apply: (setup: QuickSetup) => void) {
+export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutContent, 'value' | 'onChange'>, applySetup: (setup: QuickSetup) => void) {
   const t = useT()
   const [all, setAll] = useState(read)
-  const [editing, setEditing] = useState<QuickSetup | null>(null)
+  const [editing, setEditing] = useState<Shortcut | null>(null)
   const tool = useRoomStore(s => s.tool)
   const values = useRoomStore(s => s.toolSettings[tool])
-  const items = all.filter(s => annotationSetup(s.tool) === annotations).sort((a, b) => a.slot - b.slot)
+  const items = useMemo(() => all.filter(s => isAnnotation(s) === annotations).sort((a, b) => a.slot - b.slot), [all, annotations])
   useEffect(() => {
     function refresh(event: StorageEvent) {
       if (!event.key || event.key === SETUP_KEY) { setAll(read()); setEditing(null) }
@@ -37,30 +39,44 @@ export function useQuickSetups(annotations: boolean, apply: (setup: QuickSetup) 
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
   }, [])
-  function save(next: QuickSetup[]) {
+  function save(next: Shortcut[]) {
     try { localStorage.setItem(SETUP_KEY, JSON.stringify(next)) }
     catch { notifyWarning(t('setup.storage')); return }
     setAll(next)
     setEditing(null)
   }
-  function add() {
-    const slot = Array.from({ length: SETUP_COUNT }, (_, i) => i).find(i => !items.some(s => s.slot === i))
-    if (slot === undefined) { notifyWarning(t('setup.full')); return }
-    save([...all, { tool, values: structuredClone(values), slot }])
+  function add(rgb?: [number, number, number]) {
+    let slot = 0
+    for (const item of items) {
+      if (item.slot !== slot) break
+      slot++
+    }
+    save([...all, rgb ? { tool: 'color', annotations, slot, values: { color: rgb } } : { tool, values: structuredClone(values), slot }])
+  }
+  function remove(item: Shortcut) { save(all.filter(s => s !== item)) }
+  function replace(item: Shortcut) {
+    const next = item.tool === 'color' ? { ...item, values: { color: color.value } }
+      : { ...item, tool, values: structuredClone(values) }
+    save(all.map(s => s === item ? next : s))
   }
   const enabled = annotationSetup(tool) === annotations && tool !== 'grid'
   return {
-    items, apply, edit: setEditing,
+    items, edit: setEditing, currentColor: color.value, enabled,
+    apply: (item: Shortcut) => item.tool === 'color' ? color.onChange(item.values.color) : applySetup(item),
+    addColor: (rgb = color.value) => add(rgb),
+    replace, remove,
+    move: (from: number, to: number, order: number[]) =>
+      save([...all.filter(s => isAnnotation(s) !== annotations), ...reorder(items, from, to, order)]),
     addButton: <TooltipButton className={room.toolIconBtn} title={t('setup.add')} aria-label={t('setup.add')}
-      disabled={!enabled} onClick={add}><Icon name="add" /></TooltipButton>,
-    dialog: editing && <Modal size="sm" title={t(faces[editing.tool].labelKey) + ' ' + (editing.slot + 1)}
+      disabled={!enabled} onClick={() => add()}><Icon name="add" /></TooltipButton>,
+    dialog: editing && <Modal size="sm" title={editing.tool === 'color' ? rgbToHex(editing.values.color) : t(faces[editing.tool].labelKey) + ' ' + (editing.slot + 1)}
       onClose={() => setEditing(null)}>
       <div className={styles.actions}>
-        <Button variant="secondary" disabled={!enabled}
-          onClick={() => save(all.map(s => s === editing ? { ...s, tool, values: structuredClone(values) } : s))}>
+        <Button variant="secondary" disabled={editing.tool !== 'color' && !enabled}
+          onClick={() => replace(editing)}>
           {t('setup.replace')}
         </Button>
-        <Button variant="danger" onClick={() => save(all.filter(s => s !== editing))}>{t('common.delete')}</Button>
+        <Button variant="danger" onClick={() => remove(editing)}>{t('common.delete')}</Button>
       </div>
     </Modal>,
   }

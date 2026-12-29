@@ -871,7 +871,6 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const { uiHidden: minimalHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
     useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast })
   const uiHidden = minimalHidden || cropping
-  const setups = useQuickSetups(annotationRail, setup => afterText(() => selectSetup(setup.tool, setup.values)))
   const panelHidden = cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)
   const railSetups = panelHidden || (uiHidden && toolSettings[tool].nib === 'chisel' && typeof toolSettings[tool].angle === 'number')
 
@@ -1168,6 +1167,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     colorContent, colorFlyoutAt, openPanelColorSurface, railWellRef, panelWellRef, closeColorFlyout,
     openRailColorSurface, expandColorField,
   } = useToolColor({ engineRef, engineEpoch, socketRef })
+  const setups = useQuickSetups(annotationRail, colorContent, setup => afterText(() => selectSetup(setup.tool, setup.values)))
   // Outside touches leave the picker open. A different tool (including text
   // and a different member of the same tool group) ends that colour edit.
   const activePreset = tool === 'shape' ? shapeKind : tool === 'eraser' ? eraserGroupValue
@@ -1927,6 +1927,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           wellHighlight={well.highlight}
           wellLabel={wellLabel}
           palette={palette}
+          onSaveColor={setups.addColor}
           onSelectColor={v => applyToolColor(colorTool, v)}
           // Anchor on the panel when the rail is hidden.
           onOpenColorPicker={openPanelColorSurface}

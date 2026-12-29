@@ -9,7 +9,7 @@ import { CLICK_MOVE_THRESHOLD_PX } from './tapThreshold'
 const LONG_PRESS_MS = 500
 
 interface LongPressOptions {
-  onLongPress: () => void
+  onLongPress: (element: HTMLElement, down: PointerEvent) => void
   /** Overrides LONG_PRESS_MS for a press that should arm faster/slower. */
   delay?: number
   /** Movement past this cancels the pending press. Defaults to
@@ -65,32 +65,42 @@ export function useLongPress({
     const startX = e.clientX, startY = e.clientY
     let fired = false
 
-    const suppressClick = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation() }
+    const suppressClick = (ev: MouseEvent) => {
+      if (ev.detail === 0) return // keyboard activation
+      ev.preventDefault()
+      ev.stopPropagation()
+    }
 
     const timer = window.setTimeout(() => {
       fired = true
       el.addEventListener('click', suppressClick, { capture: true, once: true })
-      onLongPress()
+      onLongPress(el, e.nativeEvent)
     }, delay)
 
-    const endPress = () => {
+    const endPress = (ev?: PointerEvent) => {
+      if (ev && ev.pointerId !== e.pointerId) return
       window.clearTimeout(timer)
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', endPress)
       window.removeEventListener('pointercancel', endPress)
       endPressRef.current = null
-      // Deferred, not immediate, so a click that really is coming (dispatched
-      // synchronously with this same pointerup, as a mouse does) still gets
-      // suppressed first; this only matters for the gestures where no click
-      // was ever going to arrive.
-      if (fired) setTimeout(() => el.removeEventListener('click', suppressClick, { capture: true }), 0)
+      // A synthesized touch click can arrive in a later task. Never carry
+      // suppression over to the next physical press on the same button.
+      if (fired) {
+        const clear = () => {
+          el.removeEventListener('click', suppressClick, true)
+          el.removeEventListener('pointerdown', clear, true)
+        }
+        el.addEventListener('pointerdown', clear, { capture: true, once: true })
+        window.setTimeout(clear, e.pointerType === 'mouse' ? 0 : 750)
+      }
     }
 
     // Once the press has fired there is nothing left to cancel — the pointer
     // is free to go on and mean something else (dragging the panel this
     // button sits on, say) without retracting the chooser it just opened.
     const handleMove = (ev: PointerEvent) => {
-      if (fired) return
+      if (fired || ev.pointerId !== e.pointerId) return
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < tolerance) return
       endPress()
     }

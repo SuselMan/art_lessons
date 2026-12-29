@@ -43,6 +43,7 @@ interface ColorWellProps {
   label: string
   title?: string
   className?: string
+  onPointerDown?: React.PointerEventHandler<HTMLButtonElement>
   onClick?: (side?: 'stroke' | 'fill') => void
   /** Marks the glyph as controlling an open surface, for the trigger case. */
   expanded?: boolean
@@ -55,7 +56,7 @@ interface ColorWellProps {
 const RING_RATIO = 0.18
 
 export const ColorWell = forwardRef<HTMLButtonElement, ColorWellProps>(function ColorWell({
-  fill, stroke, highlight = null, size = 40, label, title, className, onClick, expanded,
+  fill, stroke, highlight = null, size = 40, label, title, className, onClick, onPointerDown, expanded,
 }, ref) {
   // `undefined` (a one-colour tool) and `null` (a ring switched off) are
   // different states and only the first collapses the band.
@@ -78,6 +79,7 @@ export const ColorWell = forwardRef<HTMLButtonElement, ColorWellProps>(function 
       title={title ?? label}
       aria-label={label}
       aria-expanded={expanded}
+      onPointerDown={onPointerDown}
       onClick={event => {
         if (!twoColour || event.detail === 0) { onClick?.(); return }
         const rect = event.currentTarget.getBoundingClientRect()

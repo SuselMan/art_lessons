@@ -55,15 +55,15 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect(first).toBeFocused()
   await page.mouse.move(400, 400)
   await expect(first).toHaveCSS('outline-style', 'solid')
-  await second.click({ delay: 800 })
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('textbox')).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-  await expect(button('Replace with current settings')).toBeVisible()
-  await expect(button('Delete')).toBeVisible()
+  await second.hover()
+  await page.mouse.down()
+  await expect(page.locator('[data-action=delete]')).toBeVisible()
+  await expect(page.locator('[data-action=replace]')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('wide.png') })
   await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator('[data-action=delete]')).toHaveCount(0)
+  await expect(slider).not.toHaveAttribute('aria-valuenow', changed!)
   await page.reload()
   await waitForRoomReady(page)
   await expect(panel.locator('[data-arc]')).toHaveCount(5)
@@ -87,4 +87,171 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect(swatch).toHaveCSS('box-shadow', 'none')
   await expect(swatch.locator('span')).toHaveCSS('border-top-width', '0px')
   await expect(second.getByText(String(savedSize), { exact: true })).toHaveCSS('font-size', '9px')
+})
+
+test('saved colors share the arc with tools and accept drag actions', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('al_floating_panel', 'always')
+    localStorage.setItem('al_locale', 'en')
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const panel = page.locator('#floating-tool-panel')
+  const well = panel.getByRole('button', { name: 'Open palette' })
+  const slot = (n: number) => panel.locator('[data-setup-slot="' + n + '"]')
+  await page.getByRole('button', { name: 'Save tool setup' }).click()
+  await well.click({ delay: 650 })
+  await expect(slot(1)).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => window.__roomStore!.getState().setPalette(['#ff0088']))
+  await well.click()
+  await panel.locator('[data-color="#ff0088"]').click({ delay: 650 })
+  await expect(slot(2)).toHaveAttribute('aria-pressed', 'false')
+  await slot(2).click()
+  await expect(slot(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(slot(1)).toHaveAttribute('aria-pressed', 'false')
+  async function drag(from: number, to: number | 'replace' | 'delete') {
+    await slot(from).hover()
+    await page.mouse.down()
+    await expect(page.locator('[data-action=delete]')).toBeVisible()
+    const target = typeof to === 'number' ? slot(to) : page.locator('[data-action=' + to + ']')
+    const box = (await target.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 })
+    if (typeof to === 'string') await expect(target).toHaveAttribute('data-active', 'true')
+    await page.mouse.up()
+    await expect(page.locator('[data-action=delete]')).toHaveCount(0)
+  }
+  await drag(2, 1)
+  await expect(slot(1)).toHaveAccessibleName(/#ff0088/)
+  await expect(slot(2)).toHaveAccessibleName('Pencil 3')
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect(slot(1)).toHaveAccessibleName(/#ff0088/)
+  await slot(1).click()
+  await drag(0, 'replace')
+  await expect(slot(0)).toHaveAccessibleName(/#ff0088/)
+  await drag(1, 'delete')
+  await expect(slot(1)).toHaveCount(0)
+  await expect(slot(2)).toHaveAccessibleName('Pencil 3')
+})
+
+test.describe('touch shortcuts', () => {
+  test.use({ hasTouch: true })
+  test('a narrow screen keeps both targets off the panel and cancels an interrupted drag', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('al_floating_panel', 'always')
+      localStorage.setItem('al_locale', 'en')
+      localStorage.setItem('al_compact_layout', 'off')
+    })
+    await createRoom(page)
+    await waitForRoomReady(page)
+    await page.setViewportSize({ width: 390, height: 740 })
+    const panel = page.locator('#floating-tool-panel')
+    const touch = await page.context().newCDPSession(page)
+    const hold = async (selector: string) => {
+      const button = panel.locator(selector)
+      await expect(button).toBeVisible()
+      const box = (await button.boundingBox())!
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      })
+    }
+    await hold('[aria-label="Open palette"]')
+    const saved = panel.locator('[data-setup-slot]')
+    await expect(saved).toHaveCount(1)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(saved).toBeVisible()
+    await panel.getByRole('button', { name: 'Open palette' }).tap()
+    await expect(saved).toHaveAttribute('inert', '')
+    await panel.getByRole('button', { name: 'Close palette' }).tap()
+    await saved.hover()
+    await hold('[data-setup-slot]')
+    const trash = page.locator('[data-action=delete]')
+    await expect(trash).toBeVisible()
+    const rect = (await panel.boundingBox())!
+    for (const zone of await page.locator('[data-action=delete], [data-action=replace]').all()) {
+      const box = (await zone.boundingBox())!
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 740).toBe(true)
+      expect(box.x >= rect.x + rect.width || box.x + box.width <= rect.x ||
+        box.y >= rect.y + rect.height || box.y + box.height <= rect.y).toBe(true)
+    }
+    await page.screenshot({ path: test.info().outputPath('narrow.png') })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(trash).toHaveCount(0)
+    await expect(saved).toHaveCount(1)
+    await hold('[data-setup-slot]')
+    await expect(trash).toBeVisible()
+    const box = (await trash.boundingBox())!
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    })
+    await expect(trash).toHaveAttribute('data-active', 'true')
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(saved).toHaveCount(0)
+    await touch.detach()
+  })
+})
+
+test('shortcuts fill concentric rings and remain reachable beyond the viewport', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('al_floating_panel', 'always')
+    localStorage.setItem('al_locale', 'en')
+    if (localStorage.getItem('al_quick_setups_v1')) return
+    const entries = Array.from({ length: 12 }, (_, slot) => ({
+      slot, tool: 'color', annotations: false, values: { color: [slot / 12, 0, 0] },
+    }))
+    localStorage.setItem('al_quick_setups_v1', JSON.stringify(entries))
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const panel = page.locator('#floating-tool-panel')
+  const slot = (n: number) => panel.locator('[data-setup-slot="' + n + '"]')
+  await page.getByRole('button', { name: 'Save tool setup' }).click()
+  await expect(slot(12)).toBeVisible()
+  await slot(12).hover()
+  const radii = await panel.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return Array.from(el.querySelectorAll('[data-setup-slot]'), node => {
+      const box = node.getBoundingClientRect()
+      return Math.round(Math.hypot(box.x + 22 - rect.x - 92, box.y + 22 - rect.y - 92))
+    })
+  })
+  expect(radii).toEqual([...Array(5).fill(120), ...Array(7).fill(176), 233])
+  await page.mouse.down()
+  await expect(page.locator('[data-action=delete]')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('rings.png') })
+  const box = (await slot(0).boundingBox())!
+  await page.mouse.move(box.x + 22, box.y + 22)
+  await page.mouse.up()
+  await expect(slot(0)).toHaveAccessibleName('Pencil 1')
+  await page.reload()
+  await waitForRoomReady(page)
+  await expect(slot(0)).toHaveAccessibleName('Pencil 1')
+  await expect(slot(12)).toBeVisible()
+  await page.evaluate(() => {
+    const key = 'al_quick_setups_v1'
+    const entries = Array.from({ length: 600 }, (_, slot) => ({
+      slot, tool: 'color', annotations: false, values: { color: [0, slot / 600, 0] },
+    }))
+    localStorage.setItem(key, JSON.stringify(entries))
+  })
+  await page.reload()
+  await waitForRoomReady(page)
+  await panel.locator('[data-setup-page="1"]').click()
+  await expect(slot(0)).toHaveCount(0)
+  await panel.locator('[data-setup-page="-1"]').click()
+  await expect(slot(0)).toBeVisible()
+  await slot(0).hover()
+  await page.mouse.down()
+  await expect(page.locator('[data-action=delete]')).toBeVisible()
+  const next = (await panel.locator('[data-setup-page="1"]').boundingBox())!
+  await page.mouse.move(next.x + 22, next.y + 22)
+  await expect(slot(0)).toHaveAttribute('data-off-page', 'true')
+  const destination = panel.locator('[data-setup-slot][data-off-page=false]').first()
+  await destination.evaluate(async element => {
+    await Promise.all(element.getAnimations().map(animation => animation.finished))
+  })
+  const dest = (await destination.boundingBox())!
+  await page.mouse.move(dest.x + 22, dest.y + 22)
+  await page.mouse.up()
+  await expect(destination).toHaveAccessibleName(/#000000/)
 })

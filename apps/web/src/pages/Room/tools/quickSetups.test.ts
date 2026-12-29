@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultToolSettings } from '../../../lib/tools/toolSchemas'
-import { parseSetups, SETUP_COUNT, setupOffset, setupPreview } from './quickSetups'
+import { parseSetups, reorder, setupRings, setupPreview } from './quickSetups'
 
 describe('quick setups', () => {
   it('shows saved paint separately from size, including zero opacity and liner widths', () => {
@@ -42,12 +42,48 @@ describe('quick setups', () => {
     const item = { slot: 1, tool: 'pencil', values: {} }
     expect(parseSetups('{')).toEqual([])
     expect(parseSetups(JSON.stringify([
-      null, { ...item, tool: 'unknown' }, { ...item, slot: 5 }, item, item, { ...item, tool: 'annotatePen' },
+      null, { ...item, tool: 'unknown' }, { ...item, slot: -1 }, item, item, { ...item, tool: 'annotatePen' },
     ])).map(s => s.tool)).toEqual(['pencil', 'annotatePen'])
+  })
+  it('validates colors and shares slots only across different modes', () => {
+    const color = { slot: 1, tool: 'color', values: { color: [0, .35, 1] }, annotations: false }
+    const annotation = { ...color, annotations: true }
+    expect(parseSetups(JSON.stringify([
+      { ...color, values: { color: [0, -1, 0] } }, { ...color, values: { color: [1, 1] } },
+      color, { slot: 1, tool: 'pencil', values: {} }, annotation, color,
+    ]))).toEqual([color, annotation])
+  })
+  it('inserts in visual order and keeps gaps and settings intact', () => {
+    const items = parseSetups(JSON.stringify([
+      { slot: 0, tool: 'pencil', values: {} },
+      { slot: 2, tool: 'color', values: { color: [1, 0, 0] }, annotations: false },
+      { slot: 3, tool: 'hand', values: {} },
+    ]))
+    expect(reorder(items, 2, 3, [3, 0, 2]).map(s => [s.slot, s.tool])).toEqual([[3, 'color'], [0, 'hand'], [2, 'pencil']])
+    expect(reorder(items, 2, 3, [0, 2, 3]).map(s => [s.slot, s.tool])).toEqual([[0, 'pencil'], [2, 'hand'], [3, 'color']])
+    expect(items[1].values.color).toEqual([1, 0, 0])
+  })
+  it('restores large collections without a slot limit', () => {
+    const entries = Array.from({ length: 1000 }, (_, slot) => ({
+      tool: 'color', slot, annotations: false, values: { color: [slot / 1000, 0, 0] },
+    }))
+    expect(parseSetups(JSON.stringify(entries))).toEqual(entries)
+  })
+  it('decreases the angular step to keep the same spacing between rings and neighbours', () => {
+    const points = setupRings({ x: 600, y: 600, width: 1200, height: 1200 }, 21)
+    for (const ring of [0, 1, 2]) {
+      const layer = points.filter(p => p.ring === ring).sort((a, b) => a.angle - b.angle)
+      expect(layer).toHaveLength(5 + 2 * ring)
+      for (const [i, p] of layer.entries()) {
+        expect(Math.hypot(p.x, p.y)).toBeCloseTo(120 + 56.4 * ring)
+        if (i) expect(Math.hypot(p.x - layer[i - 1].x, p.y - layer[i - 1].y)).toBeCloseTo(56, 0)
+      }
+    }
   })
   it('keeps five separate touch targets in bounds at every corner', () => {
     for (const x of [92, 160, 228]) for (const y of [92, 240, 388]) {
-      const points = Array.from({ length: SETUP_COUNT }, (_, i) => setupOffset(i, x, y, 320, 480))
+      const points = setupRings({ x, y, width: 320, height: 480 }, 5)
+      expect(points).toHaveLength(5)
       points.forEach((point, index) => {
         expect(Math.abs(x + point.x - 160)).toBeLessThanOrEqual(136)
         expect(Math.abs(y + point.y - 240)).toBeLessThanOrEqual(216)

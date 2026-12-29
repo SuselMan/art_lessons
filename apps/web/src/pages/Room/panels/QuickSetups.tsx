@@ -1,4 +1,6 @@
-import { useMemo, useEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { useCallback, useRef, useMemo, useEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { setupDrag } from './setupDrag'
 import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
 import { measureFloatingPanelCenter, type PanelPosition } from '../../../components/FloatingToolPanel/panelPosition'
@@ -6,33 +8,71 @@ import { rgbToHex } from '../../../lib/browser/color'
 import { useLongPress } from '../../../lib/input/useLongPress'
 import { useT } from '../../../i18n'
 import { useRoomStore } from '../../../stores/roomStore'
-import { setupOffset, setupPreview, type QuickSetup } from '../tools/quickSetups'
+import { setupRings, setupPreview, type SetupBounds, type Shortcut } from '../tools/quickSetups'
 import styles from './QuickSetups.module.css'
 import { faces, type useQuickSetups } from './useQuickSetups'
 
-type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit'> & { collapsed?: boolean }
-function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item: QuickSetup; offset?: PanelPosition }) {
+type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit' | 'move' | 'remove' | 'replace' | 'currentColor' | 'enabled'> & { collapsed?: boolean }
+interface ButtonProps extends Actions {
+  item: Shortcut
+  offset?: PanelPosition
+  order: number[]
+  offPage?: boolean
+  onDrag: (slot: number | null) => void
+  turnPage: (direction: number) => void
+}
+
+function SetupButton({ item, apply, edit, offset, collapsed, move, remove, replace, currentColor, enabled,
+  order, offPage, onDrag, turnPage }: ButtonProps) {
   const t = useT()
-  const face = faces[item.tool]
-  const number = item.slot + 1
-  const label = t(face.labelKey) + ' ' + number
-  const current = useRoomStore(s => s.tool === item.tool ? s.toolSettings[item.tool] : null)
-  const active = useMemo(() => !!current && Object.entries(item.values).every(([key, value]) =>
+  const face = item.tool === 'color' ? null : faces[item.tool]
+  const hex = item.tool === 'color' ? rgbToHex(item.values.color) : undefined
+  const label = face ? t(face.labelKey) + ' ' + (item.slot + 1) : t('palette.selectColor', { color: hex! })
+  const current = useRoomStore(s => item.tool !== 'color' && s.tool === item.tool ? s.toolSettings[item.tool] : null)
+  const active = useMemo(() => hex ? hex === rgbToHex(currentColor) : !!current && Object.entries(item.values).every(([key, value]) =>
     current[key] === value || (Array.isArray(value) && JSON.stringify(current[key]) === JSON.stringify(value))
-  ), [current, item])
-  const press = useLongPress({ onLongPress: () => edit(item) })
-  const preview = setupPreview(item)
+  ), [current, item, hex, currentColor])
+  // The same vertical gesture scrolls before the hold and sorts afterwards.
+  const pan = useRef<{ y: number; top: number; moved: boolean } | null>(null)
+  const [drag, setDrag] = useState<ReturnType<typeof setupDrag>>(null)
+  const press = useLongPress({ onLongPress: (element, down) => {
+    if (!element.isConnected || element.inert) return
+    const next = setupDrag(element, down)
+    if (!next) return
+    try { element.setPointerCapture(down.pointerId) } catch { return }
+    pan.current = null
+    onDrag(item.slot)
+    setDrag(next)
+  } })
+  const dragging = !!drag
+  useEffect(() => {
+    if (!dragging) return
+    const cancel = () => { setDrag(null); onDrag(null) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') cancel() }
+    window.addEventListener('keydown', escape, true)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('resize', cancel)
+    return () => {
+      window.removeEventListener('keydown', escape, true)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('resize', cancel)
+    }
+  }, [dragging, onDrag])
+  const direction = drag?.direction
+  useEffect(() => {
+    if (!direction) return
+    const timer = window.setTimeout(() => {
+      turnPage(direction)
+      setDrag(current => current && { ...current, direction: 0 })
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [direction, turnPage])
+  const canReplace = enabled || !!hex
+  const preview = item.tool === 'color' ? null : setupPreview(item)
   const size = preview?.size
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
-  return <TooltipButton inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
-    style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
-    aria-label={label} aria-pressed={active} holdTooltip={false}
-    tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
-    aria-description={description} title={description ? label + ' · ' + description : label}
-    {...press} onClick={() => apply(item)}
-    onContextMenu={event => { event.preventDefault(); edit(item) }}
-    onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
-    <Icon name={face.icon} />
+  const content = <>
+    {face ? <Icon name={face.icon} /> : <span className={styles.color} style={{ backgroundColor: hex }} />}
     {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true"
       data-checker={!preview.fill || preview.opacity < 1}>
       <span className={styles.paint} style={{
@@ -42,15 +82,67 @@ function SetupButton({ item, apply, edit, offset, collapsed }: Actions & { item:
       }} />
     </span>}
     {size && <span className={styles.size} aria-hidden="true">{size}</span>}
-  </TooltipButton>
+  </>
+  return <>
+    <TooltipButton data-setup-slot={item.slot} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
+      style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
+      aria-label={label} aria-pressed={active} holdTooltip={false}
+      tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
+      aria-description={description} title={description ? label + ' · ' + description : label}
+      onPointerDown={event => {
+        event.stopPropagation()
+        if (!event.isPrimary || event.button !== 0) return
+        const list = event.currentTarget.closest('[data-setup-list]')
+        pan.current = list ? { y: event.clientY, top: list.scrollTop, moved: false } : null
+        press.onPointerDown(event)
+      }}
+      onPointerMove={event => {
+        if (pan.current && event.isPrimary && event.buttons) {
+          const delta = event.clientY - pan.current.y
+          if (Math.abs(delta) >= 10) pan.current.moved = true
+          const list = event.currentTarget.closest('[data-setup-list]')
+          if (list && pan.current.moved) list.scrollTop = pan.current.top - delta
+        }
+        if (drag?.pointerId !== event.pointerId) return
+        const point = { x: event.clientX, y: event.clientY }
+        setDrag({ ...drag, ...drag.preview(point) })
+      }}
+      onLostPointerCapture={() => { if (drag) { setDrag(null); onDrag(null) } }}
+      onPointerCancel={() => { setDrag(null); onDrag(null) }}
+      onPointerUp={event => {
+        if (drag?.pointerId !== event.pointerId) return
+        const target = drag.hit({ x: event.clientX, y: event.clientY })
+        setDrag(null)
+        onDrag(null)
+        if (target === 'delete') remove(item)
+        if (target === 'replace' && canReplace) replace(item)
+        if (typeof target === 'number' && target !== item.slot) move(item.slot, target, order)
+      }}
+      onClick={event => { if (!event.detail || !pan.current?.moved) apply(item) }}
+      onContextMenu={event => { event.preventDefault(); if (!drag && event.button === 2) edit(item) }}
+      onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
+      {content}
+    </TooltipButton>
+    {drag && createPortal(<>
+      {(['replace', 'delete'] as const).map(action => <div key={action} className={styles.zone}
+        data-action={action} data-active={drag.target === action}
+        aria-disabled={action === 'replace' && !canReplace}
+        role="img" aria-label={t(action === 'replace' ? 'setup.replace' : 'common.delete')}
+        style={{ left: drag.zones[action].x, top: drag.zones[action].y }}>
+        <Icon name={action === 'replace' ? 'swap_horiz' : 'delete'} />
+      </div>)}
+      <div aria-hidden="true" data-snap={typeof drag.target === 'number'} className={styles.setup + ' ' + styles.ghost}
+        style={{ left: drag.point.x, top: drag.point.y }}>{content}</div>
+    </>, document.body)}
+  </>
 }
 
 interface Props extends Actions {
-  items: QuickSetup[]
+  items: Shortcut[]
   panel?: { position: PanelPosition | null; containerRef: RefObject<HTMLElement | null> }
 }
-export function QuickSetups({ items, apply, edit, panel, collapsed }: Props) {
-  const [bounds, setBounds] = useState<{ x: number; y: number; width: number; height: number }>()
+export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
+  const [bounds, setBounds] = useState<SetupBounds>()
   const ref = panel?.containerRef
   const position = panel?.position
   useEffect(() => {
@@ -66,8 +158,53 @@ export function QuickSetups({ items, apply, edit, panel, collapsed }: Props) {
     observer.observe(container)
     return () => observer.disconnect()
   }, [ref, position])
-  if (!items.length || (panel && !bounds)) return null
-  const buttons = items.map(item => <SetupButton key={item.slot} collapsed={collapsed} item={item} apply={apply} edit={edit}
-    offset={panel && bounds ? setupOffset(item.slot, bounds.x, bounds.y, bounds.width, bounds.height) : undefined} />)
-  return panel ? <>{buttons}</> : <div className={styles.list}>{buttons}</div>
+  const t = useT()
+  const [page, setPage] = useState(0)
+  const [dragged, setDragged] = useState<number | null>(null)
+  const points = useMemo(() => bounds && setupRings(bounds, Math.max(items.length, 5)), [bounds, items.length])
+  const paged = panel && points && items.length > points.length && points.length >= 3
+  const capacity = paged ? points.length - 2 : Math.max(1, items.length)
+  const last = Math.ceil(items.length / capacity) - 1
+  const current = Math.max(0, Math.min(page, last))
+  const turnPage = useCallback((direction: number) => setPage(p => Math.max(0, Math.min(p + direction, last))), [last])
+  const previous = useRef(items)
+  useEffect(() => {
+    if (items.length > previous.current.length) {
+      const known = new Set(previous.current.map(s => s.slot))
+      const added = items.findIndex(s => !known.has(s.slot))
+      if (added >= 0) setPage(Math.floor(added / capacity))
+    } else setPage(current)
+    previous.current = items
+  }, [items, capacity, current])
+  if (!items.length || (panel && !points)) return null
+  const start = current * capacity
+  const positionOf = (item: Shortcut, index: number) =>
+    items[items.length - 1].slot < 5 ? item.slot : index % capacity
+  const layout = items.map((item, index) => ({
+    item, index, offset: panel && points ? points[positionOf(item, index)] : undefined,
+  }))
+  const order = [...layout].sort((a, b) => {
+    if (!a.offset || !b.offset) return a.index - b.index
+    return Math.floor(a.index / capacity) - Math.floor(b.index / capacity) ||
+      a.offset.ring - b.offset.ring || a.offset.angle - b.offset.angle
+  }).map(entry => entry.item.slot)
+  // Keep the source mounted across page changes so it retains pointer capture.
+  const buttons = layout.map(({ item, index, offset }) => {
+    const offPage = index < start || index >= start + capacity
+    if (offPage && dragged !== item.slot) return null
+    return <SetupButton key={item.slot} collapsed={collapsed} item={item} {...actions}
+      order={order} offset={offset} offPage={offPage} onDrag={setDragged} turnPage={turnPage} />
+  })
+  if (!panel) return <div data-setup-list className={styles.list}>{buttons}</div>
+  return <>{buttons}{paged && [-1, 1].map((direction, index) => {
+    const point = points[capacity + index]
+    const label = t(direction < 0 ? 'setup.previous' : 'setup.next')
+    return <TooltipButton key={direction} data-setup-page={direction} inert={collapsed}
+      className={styles.setup} data-arc={point.x < 0 ? 'left' : 'right'}
+      style={{ '--x': point.x + 'px', '--y': point.y + 'px' } as CSSProperties}
+      title={label} aria-label={label} disabled={direction < 0 ? current === 0 : current === last}
+      onPointerDown={event => event.stopPropagation()} onClick={() => turnPage(direction)}>
+      <Icon name={direction < 0 ? 'chevron_left' : 'chevron_right'} />
+    </TooltipButton>
+  })}</>
 }
