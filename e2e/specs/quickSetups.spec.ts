@@ -132,6 +132,19 @@ test('saved colors share the arc with tools and accept drag actions', async ({ p
   await drag(1, 'delete')
   await expect(slot(1)).toHaveCount(0)
   await expect(slot(2)).toHaveAccessibleName('Pencil 3')
+  await page.evaluate(() => {
+    const state = window.__roomStore!.getState()
+    state.setTool('shape')
+    state.setToolSetting('shape', 'kind', 'rectangle')
+    state.setToolSetting('shape', 'fillOn', true)
+    state.setToolSetting('shape', 'strokeOn', true)
+    state.setToolSetting('shape', 'fillColor', [1, 0, 0])
+    state.setToolSetting('shape', 'strokeColor', [0, 0, 1])
+  })
+  await well.click({ delay: 650, position: { x: 22, y: 22 } })
+  await expect(slot(1)).toHaveAccessibleName(/#ff0000/)
+  await well.click({ delay: 650, position: { x: 4, y: 22 } })
+  await expect(slot(3)).toHaveAccessibleName(/#0000ff/)
 })
 
 test.describe('touch shortcuts', () => {

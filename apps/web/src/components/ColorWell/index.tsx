@@ -1,5 +1,7 @@
 import { forwardRef } from 'react'
 import clsx from 'clsx'
+import { useLongPress } from '../../lib/input/useLongPress'
+import { BUTTON_DRAG_THRESHOLD_PX } from '../../lib/input/tapThreshold'
 
 import { rgbToHex } from '../../lib/browser/color'
 import styles from './ColorWell.module.css'
@@ -43,7 +45,7 @@ interface ColorWellProps {
   label: string
   title?: string
   className?: string
-  onPointerDown?: React.PointerEventHandler<HTMLButtonElement>
+  onHoldColor?: (color: [number, number, number]) => void
   onClick?: (side?: 'stroke' | 'fill') => void
   /** Marks the glyph as controlling an open surface, for the trigger case. */
   expanded?: boolean
@@ -56,12 +58,26 @@ interface ColorWellProps {
 const RING_RATIO = 0.18
 
 export const ColorWell = forwardRef<HTMLButtonElement, ColorWellProps>(function ColorWell({
-  fill, stroke, highlight = null, size = 40, label, title, className, onClick, onPointerDown, expanded,
+  fill, stroke, highlight = null, size = 40, label, title, className, onClick, onHoldColor, expanded,
 }, ref) {
   // `undefined` (a one-colour tool) and `null` (a ring switched off) are
   // different states and only the first collapses the band.
   const twoColour = stroke !== undefined
   const ring = twoColour ? Math.round(size * RING_RATIO) : 0
+
+  function sideAt(element: HTMLElement, event: MouseEvent) {
+    const rect = element.getBoundingClientRect()
+    const x = (event.clientX - rect.left) / rect.width - 0.5
+    const y = (event.clientY - rect.top) / rect.height - 0.5
+    return Math.hypot(x, y) < 0.5 - ring / size ? 'fill' : 'stroke'
+  }
+  const hold = useLongPress({
+    tolerance: BUTTON_DRAG_THRESHOLD_PX,
+    onLongPress: (element, down) => {
+      const color = twoColour && sideAt(element, down) === 'stroke' ? stroke : fill
+      if (color) onHoldColor?.(color)
+    },
+  })
 
   return (
     <button
@@ -79,13 +95,10 @@ export const ColorWell = forwardRef<HTMLButtonElement, ColorWellProps>(function 
       title={title ?? label}
       aria-label={label}
       aria-expanded={expanded}
-      onPointerDown={onPointerDown}
+      onPointerDown={onHoldColor && hold.onPointerDown}
       onClick={event => {
         if (!twoColour || event.detail === 0) { onClick?.(); return }
-        const rect = event.currentTarget.getBoundingClientRect()
-        const x = (event.clientX - rect.left) / rect.width - 0.5
-        const y = (event.clientY - rect.top) / rect.height - 0.5
-        onClick?.(Math.hypot(x, y) < 0.5 - ring / size ? 'fill' : 'stroke')
+        onClick?.(sideAt(event.currentTarget, event.nativeEvent))
       }}
     >
       {/* Drawn before the core and covered by it, so what survives is two

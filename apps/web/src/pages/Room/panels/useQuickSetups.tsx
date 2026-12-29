@@ -63,7 +63,7 @@ export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutCont
   return {
     items, edit: setEditing, currentColor: color.value, enabled,
     apply: (item: Shortcut) => item.tool === 'color' ? color.onChange(item.values.color) : applySetup(item),
-    addColor: (rgb = color.value) => add(rgb),
+    addColor: (rgb: [number, number, number]) => add(rgb),
     replace, remove,
     move: (from: number, to: number, order: number[]) =>
       save([...all.filter(s => isAnnotation(s) !== annotations), ...reorder(items, from, to, order)]),
