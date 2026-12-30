@@ -807,17 +807,39 @@ export const LayerPanel = memo(function LayerPanel({
   }, [])
 
   const dragReview = useRef<(() => number | undefined) | undefined>(undefined)
+  const dragListeners = useRef<AbortController | null>(null)
+  const resetDrag = useCallback(() => {
+    dragListeners.current?.abort()
+    dragListeners.current = null
+    setDragId(null)
+    setDragOverFolderId(null)
+  }, [])
+  useEffect(() => () => dragListeners.current?.abort(), [])
+
   const onDragStart = useCallback((e: DragStartEvent) => {
     dragReview.current = captureReview?.()
     cancelPress()
     setDragId(String(e.active.id))
     setDragOverFolderId(null)
-  }, [cancelPress, captureReview])
 
-  const resetDrag = useCallback(() => {
-    setDragId(null)
-    setDragOverFolderId(null)
-  }, [])
+    // A quick flick can end before dnd-kit commits its active sensor context.
+    // In that frame it skips onDragEnd/onDragCancel. Clear the row styling
+    // directly on release, leaving actual reordering to onDragEnd.
+    const controller = new AbortController()
+    dragListeners.current = controller
+    const { signal } = controller
+    const { pointerId, pointerType } = e.activatorEvent as PointerEvent
+    const finish = (event: PointerEvent) => {
+      if (event.pointerId === pointerId) resetDrag()
+    }
+    window.addEventListener('pointerup', finish, { capture: true, signal })
+    window.addEventListener('pointercancel', finish, { capture: true, signal })
+    // When the OS takes focus there may be no release. Cancel the document
+    // sensor too, so it cannot move the layer on the next gesture.
+    window.addEventListener('blur', () => {
+      document.dispatchEvent(new PointerEvent('pointercancel', { pointerId, pointerType }))
+    }, { signal })
+  }, [cancelPress, captureReview, resetDrag])
 
   // Build the contiguous block of ids that moves together with `id`. For a
   // folder this is everything from its header to its own sentinel inclusive;

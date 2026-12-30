@@ -101,6 +101,42 @@ test('new folders group selections in stacking order and preserve selected subtr
 test.describe('touch layer editing', () => {
   test.use({ hasTouch: true })
 
+  test('a drag released in its first frame leaves no dimmed row', async ({ page }) => {
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const grip = page.locator('[data-layer-drag-grip]').first()
+    await grip.evaluate(el => {
+      const { x, y } = el.getBoundingClientRect()
+      for (const [type, dy] of [['pointerdown', 0], ['pointermove', 20], ['pointerup', 20]] as const) {
+        el.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, isPrimary: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y + dy,
+        }))
+      }
+    })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await expect(grip.locator('..')).toHaveCSS('opacity', '1', { timeout: 3000 })
+  })
+
+  test('losing focus cancels a layer drag and restores the row', async ({ page }) => {
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const grip = page.locator('[data-layer-drag-grip]').first()
+    const row = grip.locator('..')
+    const box = (await grip.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 20 }] })
+    await expect(row).toHaveCSS('opacity', '0.4')
+    // An OS interruption can take focus without delivering pointerup.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect(row).toHaveCSS('opacity', '1', { timeout: 3000 })
+    await expect(page.locator('[class*="dragPreviewName"]')).toHaveCount(0)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+  })
+
   test('touch dragging the grip immediately reorders a layer', async ({ page }) => {
     await createRoom(page)
     await waitForRoomReady(page)
