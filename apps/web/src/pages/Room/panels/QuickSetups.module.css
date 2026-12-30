@@ -19,17 +19,26 @@
 .list[data-loop] {
   touch-action: none;
   isolation: isolate;
-  border-radius: 50% / 11%;
-  background: linear-gradient(var(--color-border), transparent 16% 84%, var(--color-border));
+  background:
+    linear-gradient(transparent 20%, var(--color-surface-raised) 37%, transparent 54%),
+    color-mix(in srgb, var(--color-border) 28%, transparent);
 }
+/* A stationary reflection across the drum while the shortcuts turn beneath it. */
 .list[data-loop]::after {
   content: '';
   position: absolute;
-  inset: 1px 5px auto;
-  height: 16%;
-  border-radius: 50%;
-  border-top: 1px solid rgb(255 255 255 / 45%);
+  inset: 0;
+  z-index: 1;
   pointer-events: none;
+  background: linear-gradient(
+    rgb(0 0 0 / 13%),
+    transparent 23%,
+    rgb(255 255 255 / 5%) 31%,
+    rgb(255 255 255 / 13%) 37%,
+    transparent 50%,
+    rgb(0 0 0 / 3%) 72%,
+    rgb(0 0 0 / 16%)
+  );
 }
 .wheelFace { display: contents; }
 .list[data-loop] .setup {
