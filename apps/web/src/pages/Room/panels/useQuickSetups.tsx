@@ -5,6 +5,7 @@ import { Icon } from '../../../components/Icon'
 import { TooltipButton } from '../../../components/Tooltip'
 import { TOOL_DISPLAY } from '../../../components/FloatingToolPanel/tools'
 import { useT } from '../../../i18n'
+import { useSettingsStore } from '../../../stores/settingsStore'
 import { useRoomStore } from '../../../stores/roomStore'
 import { notifyWarning } from '../../../stores/noticeStore'
 import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
@@ -27,12 +28,15 @@ function read() {
   catch { return [] }
 }
 
-export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutContent, 'value' | 'onChange'>, applySetup: (setup: QuickSetup) => void) {
+export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutContent, 'value' | 'onChange'>, uiHidden: boolean, applySetup: (setup: QuickSetup) => void) {
   const t = useT()
   const [all, setAll] = useState(read)
   const [editing, setEditing] = useState<Shortcut | null>(null)
   const tool = useRoomStore(s => s.tool)
   const values = useRoomStore(s => s.toolSettings[tool])
+  const visibility = useSettingsStore(s => s.quickActions)
+  const actionsEnabled = visibility !== 'off'
+  const dialVisible = uiHidden && values.nib === 'chisel' && typeof values.angle === 'number'
   const items = useMemo(() => all.filter(s => isAnnotation(s) === annotations).sort((a, b) => a.slot - b.slot), [all, annotations])
   useEffect(() => {
     function refresh(event: StorageEvent) {
@@ -84,12 +88,15 @@ export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutCont
   const canReplace = (item: Shortcut) => item.tool === 'slider'
     ? sliderTarget(item, tool, values) : item.tool === 'color' || enabled
   return {
-    items, edit: setEditing, currentColor: color.value, canReplace, apply, addSlider,
-    addColor: (rgb: [number, number, number]) => add(rgb),
+    items, edit: setEditing, currentColor: color.value, canReplace, apply,
+    showRail: visibility === 'everywhere',
+    showArc: actionsEnabled && !dialVisible,
+    addSlider: actionsEnabled ? addSlider : undefined,
+    addColor: actionsEnabled ? add : undefined,
     replace, remove,
     move: (from: number, to: number, order?: number[]) =>
       save([...all.filter(s => isAnnotation(s) !== annotations), ...reorder(items, from, to, order)]),
-    addButton: <TooltipButton className={room.toolIconBtn} title={t('setup.add')} aria-label={t('setup.add')}
+    addButton: actionsEnabled && <TooltipButton className={room.toolIconBtn} title={t('setup.add')} aria-label={t('setup.add')}
       disabled={!enabled} onClick={() => add()}><Icon name="add" /></TooltipButton>,
     dialog: editing && <Modal size="sm" title={editing.tool === 'slider'
       ? t(TOOL_SCHEMAS[editing.source][editing.key].nameKey) + ' · ' + editing.values.text
