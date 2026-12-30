@@ -414,6 +414,8 @@ test('Minimal UI hides the top menu by default and remembers keeping it visible'
   await waitForRoomReady(page)
   await page.keyboard.press('Tab')
   await expect(layers).toHaveCSS('opacity', '0')
+  const quick = page.locator('aside[class*="quickSettingsBar"]').first()
+  await expect.poll(() => quick.evaluate(el => el.getBoundingClientRect().top)).toBe(await header.evaluate(el => el.getBoundingClientRect().bottom))
   await expect(header).toHaveCSS('opacity', '1')
   await settings(page)
   await expect(hideHeader).toHaveAttribute('aria-checked', 'false')

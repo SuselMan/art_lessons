@@ -502,16 +502,14 @@
    colour, and what can be done with a selection (#446). Hiding it meant
    leaving minimal UI and coming back for every size change, which is the one
    adjustment made mid-drawing more often than any other.
-   It moves rather than just staying put: with .header and .toolbar gone there
-   is nothing to its left or above it, and a column floating 62px in from the
-   edge with a strip of canvas behind it reads as a stray panel, not as the
-   edge of the chrome. Position, not transform — `bottom: 0` anchors the far
-   end, so translating would drag the bottom edge off-screen along with the
-   top; and a compositor layer is exactly what this page must not create more
-   of on a tablet (see .canvasWrap, #423). */
+   Move to the edge vacated by the toolbar. Keep the header offset
+   unless the header is hidden too. */
 .quickSettingsBarMinimal {
-  top: 0;
   left: 0;
+}
+
+.header.uiHidden ~ .body .quickSettingsBarMinimal {
+  top: 0;
 }
 
 .toolSection {
