@@ -20,14 +20,17 @@ type Actions = Pick<ReturnType<typeof useQuickSetups>, 'apply' | 'edit' | 'move'
 interface ButtonProps extends Actions {
   item: Shortcut
   offset?: PanelPosition
-  order: number[]
+  order?: number[]
+  shift?: PanelPosition
+  sorting: boolean
+  onTarget: (slot: number | null) => void
   offPage?: boolean
   onDrag: (slot: number | null) => void
   turnPage: (direction: number) => void
 }
 
 function SetupButton({ item, apply, edit, offset, collapsed, move, remove, replace, currentColor, canReplace: replaceAllowed,
-  order, offPage, onDrag, turnPage }: ButtonProps) {
+  order, shift, sorting, onTarget, offPage, onDrag, turnPage }: ButtonProps) {
   const t = useT()
   const face = item.tool === 'color' || item.tool === 'slider' ? null : faces[item.tool]
   const hex = item.tool === 'color' ? rgbToHex(item.values.color) : undefined
@@ -95,7 +98,9 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
   </>
   return <>
     <TooltipButton data-setup-slot={item.slot} data-parameter={slider?.key} aria-disabled={slider && !canReplace || undefined} data-off-page={offPage} data-dragging={!!drag} inert={collapsed} className={styles.setup} data-arc={offset && (offset.x < 0 ? 'left' : 'right')}
-      style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px' } as CSSProperties}
+      data-sorting={sorting || undefined}
+      style={offset && { '--x': offset.x + 'px', '--y': offset.y + 'px',
+        translate: shift && shift.x + 'px ' + shift.y + 'px' } as CSSProperties}
       aria-label={label} aria-pressed={active} holdTooltip={false}
       tooltipPlacement={offset && offset.x < 0 ? 'left' : 'right'}
       aria-description={description} title={description ? label + ' · ' + description : label}
@@ -119,7 +124,9 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
         }
         if (drag?.pointerId !== event.pointerId) return
         const point = { x: event.clientX, y: event.clientY }
-        setDrag({ ...drag, ...drag.preview(point) })
+        const next = drag.preview(point)
+        if (offset && next.target !== drag.target) onTarget(typeof next.target === 'number' ? next.target : null)
+        setDrag({ ...drag, ...next })
       }}
       onLostPointerCapture={() => { if (drag) { setDrag(null); onDrag(null) } }}
       onPointerCancel={() => { pan.current = null; setDrag(null); onDrag(null) }}
@@ -185,6 +192,11 @@ export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
   const t = useT()
   const [page, setPage] = useState(0)
   const [dragged, setDragged] = useState<number | null>(null)
+  const [target, setTarget] = useState<number | null>(null)
+  const onDrag = useCallback((slot: number | null) => {
+    setDragged(slot)
+    setTarget(null)
+  }, [])
   const points = useMemo(() => bounds && setupRings(bounds, Math.max(items.length, 5)), [bounds, items.length])
   const paged = panel && points && items.length > points.length && points.length >= 3
   const capacity = paged ? points.length - 2 : Math.max(1, items.length)
@@ -207,17 +219,19 @@ export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
   const layout = items.map((item, index) => ({
     item, index, offset: panel && points ? points[positionOf(item, index)] : undefined,
   }))
-  const order = [...layout].sort((a, b) => {
-    if (!a.offset || !b.offset) return a.index - b.index
-    return Math.floor(a.index / capacity) - Math.floor(b.index / capacity) ||
-      a.offset.ring - b.offset.ring || a.offset.angle - b.offset.angle
-  }).map(entry => entry.item.slot)
+  const order = panel ? undefined : items.map(item => item.slot)
+  const source = layout.find(entry => entry.item.slot === dragged)
+  const origin = source && source.index >= start && source.index < start + capacity ? source.offset : undefined
   // Keep the source mounted across page changes so it retains pointer capture.
   const buttons = layout.map(({ item, index, offset }) => {
     const offPage = index < start || index >= start + capacity
     if (offPage && dragged !== item.slot) return null
+    // Keep the measured hit zones fixed while the target glides into the source slot.
+    const shift = origin && offset && target === item.slot && dragged !== target
+      ? { x: origin.x - offset.x, y: origin.y - offset.y } : undefined
     return <SetupButton key={item.slot} collapsed={collapsed} item={item} {...actions}
-      order={order} offset={offset} offPage={offPage} onDrag={setDragged} turnPage={turnPage} />
+      order={order} offset={offset} offPage={offPage} onDrag={onDrag} turnPage={turnPage}
+      shift={shift} sorting={!!panel && dragged !== null} onTarget={setTarget} />
   })
   if (!panel) return <div ref={rail} data-setup-list className={styles.list}>{buttons}</div>
   return <>{buttons}{paged && [-1, 1].map((direction, index) => {

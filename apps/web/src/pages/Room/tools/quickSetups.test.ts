@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultToolSettings } from '../../../lib/tools/toolSchemas'
-import { parseSetups, reorder, setupRings, setupPreview, sliderSnapshot, sliderTarget } from './quickSetups'
+import { parseSetups, reorder, sameShortcut, setupRings, setupPreview, sliderSnapshot, sliderTarget } from './quickSetups'
 
 describe('quick setups', () => {
   it('shows saved paint separately from size, including zero opacity and liner widths', () => {
@@ -59,9 +59,19 @@ describe('quick setups', () => {
       { slot: 2, tool: 'color', values: { color: [1, 0, 0] }, annotations: false },
       { slot: 3, tool: 'hand', values: {} },
     ]))
+    expect(reorder(items, 0, 3).map(s => [s.slot, s.tool])).toEqual([[3, 'pencil'], [2, 'color'], [0, 'hand']])
     expect(reorder(items, 2, 3, [3, 0, 2]).map(s => [s.slot, s.tool])).toEqual([[3, 'color'], [0, 'hand'], [2, 'pencil']])
     expect(reorder(items, 2, 3, [0, 2, 3]).map(s => [s.slot, s.tool])).toEqual([[0, 'pencil'], [2, 'hand'], [3, 'color']])
     expect(items[1].values.color).toEqual([1, 0, 0])
+  })
+  it('ignores slot and key order, but compares the complete shortcut', () => {
+    const a = { tool: 'pencil' as const, slot: 1, values: { size: 12, color: [0, 0, 0] as [number, number, number] } }
+    expect(sameShortcut(a, { ...a, slot: 2, values: { color: [0, 0, 0], size: 12 } })).toBe(true)
+    expect(sameShortcut(a, { ...a, values: { ...a.values, opacity: 0.5 } })).toBe(false)
+    const slider = sliderSnapshot('pencil', 'size', { ...defaultToolSettings().pencil, size: 12 }, 0)!
+    expect(sameShortcut(slider, { ...slider, slot: 4 })).toBe(true)
+    expect(sameShortcut(slider, { ...slider, values: { ...slider.values, value: 13 } })).toBe(false)
+    expect(sameShortcut(slider, a)).toBe(false)
   })
   it('freezes slider positions and applies only compatible values', () => {
     const defaults = defaultToolSettings()

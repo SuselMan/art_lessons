@@ -18,6 +18,10 @@ export const FLOATING_PANEL_MODES: readonly FloatingPanelMode[] = ['always', 'mi
  *  settings behaves exactly as it did. */
 export const DEFAULT_FLOATING_PANEL_MODE: FloatingPanelMode = 'minimal'
 
+export const QUICK_ACTION_MODES = ['everywhere', 'floating', 'off'] as const
+export type QuickActionMode = typeof QUICK_ACTION_MODES[number]
+export const DEFAULT_QUICK_ACTION_MODE: QuickActionMode = 'floating'
+
 export const DEFAULT_SOUND_VOLUME = 0.7
 
 export function isFloatingPanelMode(value: unknown): value is FloatingPanelMode {

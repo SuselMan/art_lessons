@@ -3,6 +3,7 @@ import { createRoom, waitForRoomReady } from '../support/room'
 
 test('quick setups restore settings and keep their slots across layouts', async ({ page }) => {
   await page.addInitScript(() => {
+    if (sessionStorage.getItem('rail')) localStorage.setItem('al_quick_actions', 'everywhere')
     localStorage.setItem('al_floating_panel', sessionStorage.getItem('rail') ? 'never' : 'always')
     localStorage.setItem('al_locale', 'en')
   })
@@ -14,6 +15,8 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect(slider).toBeVisible()
   const initial = await slider.getAttribute('aria-valuenow')
   await add.click()
+  await add.click()
+  await expect(page.locator('#floating-tool-panel [data-setup-slot]')).toHaveCount(1)
   const first = button('Pencil 1')
   await expect(first).toHaveAttribute('aria-pressed', 'true')
   await slider.press('ArrowUp')
@@ -92,13 +95,14 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect.poll(async () => (await last.boundingBox())!.y).toBe(y)
   await page.mouse.move(400, 400)
   await page.screenshot({ path: test.info().outputPath('loop.png') })
+  await slider.press('ArrowUp')
   await last.click({ button: 'right' })
   await button('Replace with current settings').click()
   await expect(button('Pencil 5')).toHaveAttribute('aria-pressed', 'true')
   await first.click({ button: 'right' })
   await button('Delete').click()
   await expect(first).toHaveCount(0)
-  const savedSize = await page.evaluate(() => window.__roomStore!.getState().toolSettings.pencil.size)
+  const savedSize = changed
   await expect(second).toHaveAttribute('aria-description', savedSize + ' px')
   const swatch = second.locator('span[aria-hidden=true]:has(> span)')
   await expect(swatch).toHaveCSS('width', '12px')
@@ -121,6 +125,8 @@ test('saved colors share the arc with tools and accept drag actions', async ({ p
   await page.getByRole('button', { name: 'Save tool setup' }).click()
   await well.click({ delay: 650 })
   await expect(slot(1)).toHaveAttribute('aria-pressed', 'true')
+  await well.click({ delay: 650 })
+  await expect(slot(2)).toHaveCount(0)
   await page.evaluate(() => window.__roomStore!.getState().setPalette(['#ff0088']))
   await well.click()
   await panel.locator('[data-color="#ff0088"]').click({ delay: 650 })
@@ -141,16 +147,16 @@ test('saved colors share the arc with tools and accept drag actions', async ({ p
   }
   await drag(2, 1)
   await expect(slot(1)).toHaveAccessibleName(/#ff0088/)
-  await expect(slot(2)).toHaveAccessibleName('Pencil 3')
+  await expect(slot(0)).toHaveAccessibleName('Pencil 1')
   await page.reload()
   await waitForRoomReady(page)
   await expect(slot(1)).toHaveAccessibleName(/#ff0088/)
   await slot(1).click()
-  await drag(0, 'replace')
-  await expect(slot(0)).toHaveAccessibleName(/#ff0088/)
+  await drag(2, 'replace')
+  await expect(slot(2)).not.toHaveAccessibleName(/#ff0088/)
   await drag(1, 'delete')
   await expect(slot(1)).toHaveCount(0)
-  await expect(slot(2)).toHaveAccessibleName('Pencil 3')
+  await expect(slot(0)).toHaveAccessibleName('Pencil 1')
   await page.evaluate(() => {
     const state = window.__roomStore!.getState()
     state.setTool('shape')
@@ -171,6 +177,7 @@ test.describe('touch shortcuts', () => {
   test('slider shortcuts handle touch cancellation, hold and tap on the narrow rail', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(() => {
+      localStorage.setItem('al_quick_actions', 'everywhere')
       localStorage.setItem('al_floating_panel', 'never')
       localStorage.setItem('al_compact_layout', 'off')
       localStorage.setItem('al_locale', 'en')
@@ -203,7 +210,10 @@ test.describe('touch shortcuts', () => {
     const rail = page.locator('[data-setup-list]')
     await expect(rail).not.toHaveAttribute('data-loop', '')
     await size.press('ArrowUp')
-    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Save tool setup' }).click()
+    for (let i = 0; i < 5; i++) {
+      await size.press('ArrowUp')
+      await page.getByRole('button', { name: 'Save tool setup' }).click()
+    }
     await expect(rail).toHaveAttribute('data-loop', '')
     const last = (await rail.locator('[data-setup-slot="5"]').boundingBox())!
     const finger = { x: last.x + 22, y: last.y + 22 }
@@ -303,14 +313,27 @@ test('shortcuts fill concentric rings and remain reachable beyond the viewport',
   await page.mouse.down()
   await expect(page.locator('[data-action=delete]')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('rings.png') })
+  const source = (await slot(12).boundingBox())!
   const box = (await slot(0).boundingBox())!
+  const other = (await slot(1).boundingBox())!
+  const at = async (n: number, pos: typeof source) => {
+    await expect.poll(async () => {
+      const current = (await slot(n).boundingBox())!
+      return Math.hypot(current.x - pos.x, current.y - pos.y)
+    }).toBeLessThan(0.5)
+  }
+  await page.mouse.move(other.x + 22, other.y + 22)
+  await at(1, source)
   await page.mouse.move(box.x + 22, box.y + 22)
+  await at(1, other)
+  await at(0, source)
+  await expect(slot(0)).toHaveAccessibleName(/#000000/)
   await page.mouse.up()
   await expect(slot(0)).toHaveAccessibleName('Pencil 1')
   await page.reload()
   await waitForRoomReady(page)
   await expect(slot(0)).toHaveAccessibleName('Pencil 1')
-  await expect(slot(12)).toBeVisible()
+  await expect(slot(12)).toHaveAccessibleName(/#000000/)
   await page.evaluate(() => {
     const key = 'al_quick_setups_v1'
     const entries = Array.from({ length: 600 }, (_, slot) => ({

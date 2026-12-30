@@ -6,6 +6,7 @@ import { Switch } from '../Switch'
 import { Tooltip } from '../Tooltip'
 import { OptionGroup } from '../OptionGroup'
 import {
+  QUICK_ACTION_MODES, DEFAULT_QUICK_ACTION_MODE,
   HANDEDNESS_OPTIONS, MINIMAL_UI_TAP_MODES, FLOATING_PANEL_MODES, minimalUiAvailable,
   type FloatingPanelMode, type MinimalUiTapMode,
 } from '../../lib/browser/uiPreferences'
@@ -36,6 +37,8 @@ export function GeneralTab() {
   const setMinimalUi = useSettingsStore(s => s.setMinimalUi)
   const minimalUiTapMode = useSettingsStore(s => s.minimalUiTapMode)
   const setMinimalUiTapMode = useSettingsStore(s => s.setMinimalUiTapMode)
+  const quickActions = useSettingsStore(s => s.quickActions)
+  const setQuickActions = useSettingsStore(s => s.setQuickActions)
   const floatingPanel = useSettingsStore(s => s.floatingPanel)
   const setFloatingPanel = useSettingsStore(s => s.setFloatingPanel)
 
@@ -81,8 +84,18 @@ export function GeneralTab() {
         </div>
       </div>
 
+      <div className={general.row}>
+        <span className={general.label}>{t('editorSettings.quickActions')}</span>
+        <div className={general.control}>
+          <OptionGroup variant="segmented"
+            options={QUICK_ACTION_MODES.map(mode => ({ id: mode, label: t(`editorSettings.quickActions.${mode}`) }))}
+            active={quickActions} onSelect={setQuickActions} ariaLabel={t('editorSettings.quickActions')} />
+        </div>
+      </div>
+
       <ResetDefaultsFooter onClick={() => {
         const settings = useSettingsStore.getState()
+        settings.setQuickActions(DEFAULT_QUICK_ACTION_MODE)
         settings.setHistoryTaps(false)
         settings.setMinimalUi(true); settings.setMinimalUiTapMode('double')
         settings.setFloatingPanel('minimal'); settings.setHandedness('right')

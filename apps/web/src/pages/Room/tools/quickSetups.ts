@@ -61,9 +61,26 @@ export function isAnnotation(item: Shortcut) {
   return item.tool === 'color' ? item.annotations : annotationSetup(item.tool === 'slider' ? item.source : item.tool)
 }
 
-export function reorder(items: Shortcut[], from: number, to: number, slots: number[]) {
+export function sameShortcut(a: Shortcut, b: Shortcut) {
+  if (a.tool !== b.tool || isAnnotation(a) !== isAnnotation(b)) return false
+  if (a.tool === 'slider' && b.tool === 'slider') {
+    return a.source === b.source && a.key === b.key && a.values.value === b.values.value
+  }
+  const left: Record<string, unknown> = a.values
+  const right: Record<string, unknown> = b.values
+  return Object.keys(left).length === Object.keys(right).length && Object.entries(left).every(([key, value]) =>
+    value === right[key] || (Array.isArray(value) && JSON.stringify(value) === JSON.stringify(right[key])))
+}
+
+// The wheel inserts in sequence. Floating shortcuts exchange just two slots.
+export function reorder(items: Shortcut[], from: number, to: number, slots?: number[]) {
   const bySlot = new Map(items.map(item => [item.slot, item]))
   if (!bySlot.has(from) || !bySlot.has(to)) return items
+  if (!slots) return items.map(item => {
+    if (item.slot === from) return { ...item, slot: to }
+    if (item.slot === to) return { ...item, slot: from }
+    return item
+  })
   const ordered = slots.map(slot => bySlot.get(slot)!)
   const [moving] = ordered.splice(slots.indexOf(from), 1)
   ordered.splice(slots.indexOf(to), 0, moving)
@@ -137,11 +154,21 @@ export function parseSetups(raw: string | null): Shortcut[] {
 
 export interface SetupBounds { x: number; y: number; width: number; height: number }
 
+// Use the panel centre, never the grabbed shortcut, to pick one of two docks.
+export function setupZones(panelY: number, width: number, height: number) {
+  const radius = Math.max(27, Math.min(40, Math.floor((height - 212) / 4)))
+  const inset = radius + Math.min(24, Math.max(10, height / 2 - 96 - 2 * radius))
+  const y = panelY < height / 2 ? height - inset : inset
+  const gap = radius + 12
+  return { replace: { x: width / 2 - gap, y }, delete: { x: width / 2 + gap, y }, radius }
+}
+
 // Fill each ring from its centre outwards. Constant arc length keeps the
 // density of the original five buttons even as the angular step shrinks.
 export function setupRings({ x, y, width, height }: SetupBounds, count: number) {
   const points: { x: number; y: number; ring: number; angle: number }[] = []
   const side = x > width / 2 ? -1 : 1
+  const zones = setupZones(y, width, height)
   const pitch = 120 * .47
   const limit = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
   for (let ring = 0; points.length < count; ring++) {
@@ -157,6 +184,9 @@ export function setupRings({ x, y, width, height }: SetupBounds, count: number) 
       if (Math.abs(angle) > Math.PI / 2) continue
       const dx = side * radius * Math.cos(angle), dy = radius * Math.sin(angle)
       if (x + dx < 25 || x + dx > width - 25 || y + dy < 25 || y + dy > height - 25) continue
+      // Reserve the two targets even before a drag, so a full ring stays sortable.
+      if (Math.hypot(Math.min(Math.abs(x + dx - zones.replace.x), Math.abs(x + dx - zones.delete.x)),
+        y + dy - zones.replace.y) < zones.radius + 26) continue
       points.push({ x: dx, y: dy, ring, angle })
     }
   }

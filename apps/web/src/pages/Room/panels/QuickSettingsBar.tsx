@@ -15,7 +15,7 @@ import { TOOL_SCHEMAS, toolSettingDescriptor, type UiToolId } from '../../../lib
 import styles from '../Room.module.css'
 
 export interface QuickSettingsBarProps {
-  onSaveSlider: (key: string, slider: HTMLElement) => void
+  onSaveSlider?: (key: string, slider: HTMLElement) => void
   children?: React.ReactNode
   uiHidden: boolean
   /** The phone-sized "annotations only" shell (#512). */
@@ -101,7 +101,7 @@ export function QuickSettingsBar({
         .map(([key]) => (
           <SettingField
             key={settingsToolId + key}
-            onHoldSlider={slider => onSaveSlider(key, slider)}
+            onHoldSlider={onSaveSlider && (slider => onSaveSlider(key, slider))}
             descriptor={toolSettingDescriptor(settingsToolId,key,toolSettings[settingsToolId])}
             value={toolSettings[settingsToolId][key]}
             onChange={v => setToolSetting(settingsToolId, key, v)}

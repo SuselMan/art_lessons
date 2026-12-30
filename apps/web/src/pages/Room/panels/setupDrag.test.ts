@@ -1,14 +1,22 @@
 import { expect, it } from 'vitest'
-import { setupRings } from '../tools/quickSetups'
-import { setupZones } from './setupDrag'
+import { setupRings, setupZones } from '../tools/quickSetups'
+
+it('uses only two fixed positions, with replace always on the left', () => {
+  const top = setupZones(700, 1024, 800)
+  const bottom = setupZones(100, 1024, 800)
+  expect(setupZones(401, 1024, 800)).toEqual(top)
+  expect(setupZones(399, 1024, 800)).toEqual(bottom)
+  expect(top.replace.x).toBeLessThan(top.delete.x)
+  expect(top.replace.y).toBe(800 - bottom.replace.y)
+  expect(top.replace.y).toBeLessThan(100)
+})
 
 it('keeps drop targets reachable beside full rings in a narrow landscape viewport', () => {
   const width = 568, height = 320
   for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
     const x = 92 + i * (width - 184) / 6, y = 92 + j * (height - 184) / 6
-    const panel = { left: x - 92, top: y - 92, right: x + 92, bottom: y + 92 } as DOMRect
     const slots = setupRings({ x, y, width, height }, Infinity).map(p => ({ x: x + p.x, y: y + p.y }))
-    const zones = setupZones(slots[0], panel, slots, width, height)!
+    const zones = setupZones(y, width, height)
     expect(zones).toBeDefined()
     const { replace, delete: trash, radius } = zones
     expect(Math.hypot(replace.x - trash.x, replace.y - trash.y)).toBeGreaterThan(2 * radius)

@@ -21,6 +21,7 @@ import {
 } from '../lib/browser/deviceType'
 import { getHotkeyBindings, setHotkeyBindings, type HotkeyBinding } from '../lib/input/hotkeys'
 import {
+  DEFAULT_QUICK_ACTION_MODE, QUICK_ACTION_MODES, type QuickActionMode,
   DEFAULT_FLOATING_PANEL_MODE, DEFAULT_MINIMAL_UI_TAP_MODE, DEFAULT_SOUND_VOLUME, clampSoundVolume,
   isFloatingPanelMode, isHandedness, isMinimalUiTapMode, type Handedness, type FloatingPanelMode, type MinimalUiTapMode,
 } from '../lib/browser/uiPreferences'
@@ -48,6 +49,7 @@ const SOUND_ENABLED_STORAGE_KEY = 'al_sound_enabled'
 const SOUND_VOLUME_STORAGE_KEY = 'al_sound_volume'
 const MINIMAL_UI_STORAGE_KEY = 'al_minimal_ui'
 const MINIMAL_UI_TAP_STORAGE_KEY = 'al_minimal_ui_tap'
+const QUICK_ACTIONS_STORAGE_KEY = 'al_quick_actions'
 const FLOATING_PANEL_STORAGE_KEY = 'al_floating_panel'
 const FLOATING_PANEL_LAYOUT_STORAGE_KEY = 'al_floating_panel_layout'
 const HANDEDNESS_STORAGE_KEY = 'al_handedness'
@@ -262,6 +264,8 @@ export interface SettingsStore {
    *  Two by default — see MinimalUiTapMode for what a single tap costs. */
   minimalUiTapMode: MinimalUiTapMode
   setMinimalUiTapMode: (mode: MinimalUiTapMode) => void
+  quickActions: QuickActionMode
+  setQuickActions: (mode: QuickActionMode) => void
   floatingPanel: FloatingPanelMode
   setFloatingPanel: (mode: FloatingPanelMode) => void
   /** The floating panel's own slot layout. See initialFloatingPanelLayout
@@ -366,6 +370,12 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
   setMinimalUiTapMode: mode => {
     localStorage.setItem(MINIMAL_UI_TAP_STORAGE_KEY, mode)
     set({ minimalUiTapMode: mode })
+  },
+  quickActions: QUICK_ACTION_MODES.find(mode => typeof window !== 'undefined' &&
+    mode === localStorage.getItem(QUICK_ACTIONS_STORAGE_KEY)) ?? DEFAULT_QUICK_ACTION_MODE,
+  setQuickActions: mode => {
+    localStorage.setItem(QUICK_ACTIONS_STORAGE_KEY, mode)
+    set({ quickActions: mode })
   },
   floatingPanel: initialFloatingPanel(),
   setFloatingPanel: mode => {

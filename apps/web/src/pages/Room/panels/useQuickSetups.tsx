@@ -9,7 +9,7 @@ import { useRoomStore } from '../../../stores/roomStore'
 import { notifyWarning } from '../../../stores/noticeStore'
 import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
 import { rememberSlider } from './sliderFlight'
-import { sliderSnapshot, sliderTarget, annotationSetup, isAnnotation, reorder, type Shortcut, parseSetups, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
+import { sliderSnapshot, sliderTarget, annotationSetup, isAnnotation, reorder, sameShortcut, type Shortcut, parseSetups, SETUP_KEY, type QuickSetup } from '../tools/quickSetups'
 import { rgbToHex } from '../../../lib/browser/color'
 import type { ColorFlyoutContent } from '../../../components/ColorFlyout'
 import styles from './QuickSetups.module.css'
@@ -55,21 +55,24 @@ export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutCont
     }
     return slot
   }
+  const alreadySaved = (next: Shortcut) => items.some(item => sameShortcut(item, next))
   function addSlider(key: string, slider: HTMLElement) {
     const item = sliderSnapshot(tool, key, values, nextSlot())
-    if (!item || isAnnotation(item) !== annotations) return
+    if (!item || isAnnotation(item) !== annotations || alreadySaved(item)) return
     rememberSlider(item, slider)
     save([...all, item])
   }
   function add(rgb?: [number, number, number]) {
     const slot = nextSlot()
-    save([...all, rgb ? { tool: 'color', annotations, slot, values: { color: rgb } } : { tool, values: structuredClone(values), slot }])
+    const item: Shortcut = rgb ? { tool: 'color', annotations, slot, values: { color: rgb } } : { tool, values: structuredClone(values), slot }
+    if (!alreadySaved(item)) save([...all, item])
   }
   function remove(item: Shortcut) { save(all.filter(s => s !== item)) }
   function replace(item: Shortcut) {
     const next = item.tool === 'slider' ? sliderSnapshot(tool, item.key, values, item.slot)
       : item.tool === 'color' ? { ...item, values: { color: color.value } }
       : { ...item, tool, values: structuredClone(values) }
+    if (next && alreadySaved(next)) return setEditing(null)
     if (next) save(all.map(s => s === item ? next : s))
   }
   const enabled = annotationSetup(tool) === annotations && tool !== 'grid'
@@ -84,7 +87,7 @@ export function useQuickSetups(annotations: boolean, color: Pick<ColorFlyoutCont
     items, edit: setEditing, currentColor: color.value, canReplace, apply, addSlider,
     addColor: (rgb: [number, number, number]) => add(rgb),
     replace, remove,
-    move: (from: number, to: number, order: number[]) =>
+    move: (from: number, to: number, order?: number[]) =>
       save([...all.filter(s => isAnnotation(s) !== annotations), ...reorder(items, from, to, order)]),
     addButton: <TooltipButton className={room.toolIconBtn} title={t('setup.add')} aria-label={t('setup.add')}
       disabled={!enabled} onClick={() => add()}><Icon name="add" /></TooltipButton>,

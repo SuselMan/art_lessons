@@ -304,6 +304,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
   // (#157/#321) Where the floating tool cluster is allowed to appear, and the
   // device it is judged for.
+  const quickActions = useSettingsStore(s => s.quickActions)
   const floatingPanelMode = useSettingsStore(s => s.floatingPanel)
   const handedness = useSettingsStore(s => s.handedness)
 
@@ -872,7 +873,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast })
   const uiHidden = minimalHidden || cropping
   const panelHidden = cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)
-  const railSetups = panelHidden || (uiHidden && toolSettings[tool].nib === 'chisel' && typeof toolSettings[tool].angle === 'number')
+  const actionsEnabled = quickActions !== 'off'
+  const showArc = actionsEnabled && !panelHidden && !(uiHidden && toolSettings[tool].nib === 'chisel' && typeof toolSettings[tool].angle === 'number')
 
   // ── require a room id ────────────────────────────────────────────────────────
   // Config itself no longer loads here: the creator's is known synchronously
@@ -1709,7 +1711,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
         {/* (#493) The quick-settings column — see QuickSettingsBar. */}
         {!cropping && <QuickSettingsBar
-          onSaveSlider={setups.addSlider}
+          onSaveSlider={actionsEnabled ? setups.addSlider : undefined}
           uiHidden={uiHidden} compact={compact} onShapeFrameChange={shape.setFrame}
           paintTargetId={paintTargetId} paintTargetLocked={paintTargetLocked}
           copySelection={() => { void copySelection() }} cutSelection={() => { void cutSelection() }}
@@ -1718,8 +1720,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           onCloneSourcePick={keepLayer => engineRef.current?.requestCloneSourcePick(keepLayer)}
           onWatercolorDry={() => { dispatchOp({ type: 'paper_dry' }) }}
         >
-          <div>{setups.addButton}</div>
-          {railSetups && <QuickSetups {...setups} />}
+          {actionsEnabled && <div>{setups.addButton}</div>}
+          {quickActions === 'everywhere' && <QuickSetups {...setups} />}
         </QuickSettingsBar>}
         </div>
         {setups.dialog}
@@ -1928,7 +1930,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           wellHighlight={well.highlight}
           wellLabel={wellLabel}
           palette={palette}
-          onSaveColor={setups.addColor}
+          onSaveColor={actionsEnabled ? setups.addColor : undefined}
           onSelectColor={v => applyToolColor(colorTool, v)}
           // Anchor on the panel when the rail is hidden.
           onOpenColorPicker={openPanelColorSurface}
@@ -1950,7 +1952,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           flyout={panelFlyout}
           onFlyoutChange={setPanelFlyout}
         >
-          {!railSetups && setups.items.length > 0 &&
+          {showArc && setups.items.length > 0 &&
             <QuickSetups {...setups} collapsed={!!panelFlyout || !!colorFlyoutAt} panel={{ position: panelPosition, containerRef: editorRef }} />}
         </FloatingToolPanel>
 
