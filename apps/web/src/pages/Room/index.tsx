@@ -868,7 +868,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const canvasTapClaimed = cropping || (layerDialog ? textTapState !== 'idle' : transformActive || (selectionActive && selection !== null))
   // (#99, #189, #321, #509) Minimal UI: the tap that hides the chrome, and the
   // annotation gestures' side of it — see useMinimalUi.
-  const { uiHidden: minimalHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
+  const { uiHidden: minimalHidden, headerHidden, toggleUI, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef } =
     useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast })
   const uiHidden = minimalHidden || cropping
   const panelHidden = cropping || galleryOpenInClass || compact || !floatingPanelVisible(floatingPanelMode, uiHidden)
@@ -1636,7 +1636,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         openLayerDialog={() => openText('newText')}
         dispatchOp={dispatchOp}
         roomContentReady={roomContentReady} engineRef={engineRef} lessonId={lessonId} isOwner={isOwner}
-        uiHidden={uiHidden} narrowHeader={narrowHeader} compact={compact}
+        uiHidden={cropping || headerHidden} narrowHeader={narrowHeader} compact={compact}
         leaveRoom={leaveRoom} connected={connected} pending={outboxState.pending}
         angleDeg={angleDeg} onAngleDragDown={onAngleDragDown} turnAngle={turnAngle} mirrorView={mirrorView}
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}

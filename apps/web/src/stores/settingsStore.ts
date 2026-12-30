@@ -48,6 +48,7 @@ const LAST_PAPER_TYPE_STORAGE_KEY = 'al_last_paper_type'
 const SOUND_ENABLED_STORAGE_KEY = 'al_sound_enabled'
 const SOUND_VOLUME_STORAGE_KEY = 'al_sound_volume'
 const MINIMAL_UI_STORAGE_KEY = 'al_minimal_ui'
+const MINIMAL_UI_HIDE_HEADER_KEY = 'al_minimal_ui_hide_header'
 const MINIMAL_UI_TAP_STORAGE_KEY = 'al_minimal_ui_tap'
 const QUICK_ACTIONS_STORAGE_KEY = 'al_quick_actions'
 const FLOATING_PANEL_STORAGE_KEY = 'al_floating_panel'
@@ -260,6 +261,8 @@ export interface SettingsStore {
   setHistoryTaps: (enabled: boolean) => void
   minimalUi: boolean
   setMinimalUi: (enabled: boolean) => void
+  minimalUiHideHeader: boolean
+  setMinimalUiHideHeader: (enabled: boolean) => void
   /** (#189) Whether one tap on the canvas toggles minimal UI or it takes two.
    *  Two by default — see MinimalUiTapMode for what a single tap costs. */
   minimalUiTapMode: MinimalUiTapMode
@@ -365,6 +368,11 @@ export const useSettingsStore = create<SettingsStore>()(set => ({
   setMinimalUi: enabled => {
     localStorage.setItem(MINIMAL_UI_STORAGE_KEY, String(enabled))
     set({ minimalUi: enabled })
+  },
+  minimalUiHideHeader: readStoredBoolean(MINIMAL_UI_HIDE_HEADER_KEY, true),
+  setMinimalUiHideHeader: enabled => {
+    localStorage.setItem(MINIMAL_UI_HIDE_HEADER_KEY, String(enabled))
+    set({ minimalUiHideHeader: enabled })
   },
   minimalUiTapMode: initialMinimalUiTapMode(),
   setMinimalUiTapMode: mode => {

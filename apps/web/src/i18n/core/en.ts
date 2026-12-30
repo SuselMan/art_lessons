@@ -1442,6 +1442,7 @@ export const en = {
   'editorSettings.interfaceSection': 'Interface',
   'editorSettings.minimalUi': 'Minimal UI',
   'editorSettings.minimalUiHint': 'A tap on the canvas hides the panels so only the drawing is left; tap again to bring them back. A stylus stroke never triggers it.',
+  'editorSettings.minimalUiHideHeader': 'Hide top menu in Minimal UI',
   'editorSettings.minimalUiTap': 'Hide panels',
   'editorSettings.minimalUiTapHint': 'A double tap is much harder to trigger by accident with the hand resting on the tablet.',
   'editorSettings.minimalUiTap.single': 'Single tap',

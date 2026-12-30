@@ -1277,6 +1277,7 @@ export const ru: Dictionary = {
   'editorSettings.interfaceSection': 'Интерфейс',
   'editorSettings.minimalUi': 'Минимальный интерфейс',
   'editorSettings.minimalUiHint': 'Тап по холсту убирает панели — остаётся только рисунок; тап ещё раз возвращает их. Штрих пером режим не переключает.',
+  'editorSettings.minimalUiHideHeader': 'Скрывать верхнее меню в минимальном интерфейсе',
   'editorSettings.minimalUiTap': 'Скрывать панели',
   'editorSettings.minimalUiTapHint': 'Двойной тап почти невозможно задеть случайно рукой, лежащей на планшете.',
   'editorSettings.minimalUiTap.single': 'Одиночный тап',

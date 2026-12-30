@@ -35,6 +35,8 @@ export function GeneralTab() {
   const setHistoryTaps = useSettingsStore(s => s.setHistoryTaps)
   const minimalUi = useSettingsStore(s => s.minimalUi)
   const setMinimalUi = useSettingsStore(s => s.setMinimalUi)
+  const hideHeader = useSettingsStore(s => s.minimalUiHideHeader)
+  const setHideHeader = useSettingsStore(s => s.setMinimalUiHideHeader)
   const minimalUiTapMode = useSettingsStore(s => s.minimalUiTapMode)
   const setMinimalUiTapMode = useSettingsStore(s => s.setMinimalUiTapMode)
   const quickActions = useSettingsStore(s => s.quickActions)
@@ -70,6 +72,8 @@ export function GeneralTab() {
         </>
       )}
 
+      <Switch label={t('editorSettings.minimalUiHideHeader')} checked={hideHeader} onChange={setHideHeader} />
+
       <div className={general.row}>
         <div className={general.heading}>
           <span className={general.label}>{t('editorSettings.floatingPanel')}</span>
@@ -98,6 +102,7 @@ export function GeneralTab() {
         settings.setQuickActions(DEFAULT_QUICK_ACTION_MODE)
         settings.setHistoryTaps(false)
         settings.setMinimalUi(true); settings.setMinimalUiTapMode('double')
+        settings.setMinimalUiHideHeader(true)
         settings.setFloatingPanel('minimal'); settings.setHandedness('right')
       }}>{t('common.resetDefaults')}</ResetDefaultsFooter>
     </div>

@@ -32,6 +32,7 @@ export interface MinimalUiDeps {
  *  (#493) Out of Room. The two refs that come back are the annotation
  *  gestures' side of the same tap — see useAnnotations. */
 export function useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewportToast }: MinimalUiDeps) {
+  const hideHeader = useSettingsStore(s => s.minimalUiHideHeader)
   const minimalUiSetting = useSettingsStore(s => s.minimalUi)
   const deviceType = useSettingsStore(s => s.deviceType)
   const tapToHideEnabled = minimalUiActive(minimalUiSetting, deviceType)
@@ -122,5 +123,5 @@ export function useMinimalUi({ vpEl, canvasTapClaimed, debugEnabled, hideViewpor
   doubleTapArmedRef.current = tapToHideEnabled && !canvasTapClaimed
     && minimalUiTapsRequired(minimalUiTapMode) > 1
 
-  return { uiHidden, toggleUI, tapToHideEnabled, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef }
+  return { uiHidden, headerHidden: uiHidden && hideHeader, toggleUI, tapToHideEnabled, tapDebug, tapDebugEnabled, doubleTapArmedRef, pendingNoteRef }
 }
