@@ -75,11 +75,17 @@ test('quick setups restore settings and keep their slots across layouts', async 
   await expect(slider).toHaveAttribute('aria-valuenow', changed!)
   const rail = page.locator('[data-setup-list][data-loop]')
   await expect(rail).toBeVisible()
+  // The face turns away at the rim, but the touch target stays full size.
+  const faceHeight = (slot: typeof first) => slot.evaluate(el => el.firstElementChild!.getBoundingClientRect().height)
+  const rim = await faceHeight(button('Pencil 5'))
+  expect(rim).toBeLessThan(await faceHeight(first))
+  await expect(button('Pencil 5')).toHaveCSS('height', '44px')
   const y = (await first.boundingBox())!.y
   const last = button('Pencil 5')
   await first.hover()
   await page.mouse.wheel(0, -52)
   await expect.poll(async () => (await last.boundingBox())!.y).toBe(y)
+  expect(await faceHeight(last)).toBeGreaterThan(rim)
   await page.mouse.wheel(0, 52)
   await expect.poll(async () => (await first.boundingBox())!.y).toBe(y)
   await page.mouse.wheel(0, -52 * 6)

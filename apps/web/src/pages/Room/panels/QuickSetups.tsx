@@ -143,7 +143,7 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
       onClick={event => { if (!event.detail || !pan.current?.suppressClick) apply(item) }}
       onContextMenu={event => { event.preventDefault(); if (!drag && event.button === 2) edit(item) }}
       onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); edit(item) } }}>
-      {content}
+      {offset ? content : <span className={styles.wheelFace}>{content}</span>}
     </TooltipButton>
     {drag && createPortal(<>
       {(['replace', 'delete'] as const).map(action => <div key={action} className={styles.zone}

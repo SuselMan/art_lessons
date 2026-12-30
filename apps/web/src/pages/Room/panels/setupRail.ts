@@ -13,14 +13,26 @@ function centre(list: HTMLElement) {
 function render(list: HTMLElement, offset: number) {
   const buttons = list.querySelectorAll<HTMLElement>('[data-setup-slot]')
   const period = buttons.length * step
-  const loop = period > list.clientHeight
+  const height = list.clientHeight
+  const loop = period > height
   list.toggleAttribute('data-loop', loop)
   const position = loop ? ((offset % period) + period) % period : 0
   offsets.set(list, position)
+  const radius = (height + step) / Math.PI
   buttons.forEach((button, i) => {
     const top = i * step
     const wrap = Math.floor((top - position + step * 1.5) / period)
-    button.style.translate = loop ? '0 ' + (step / 2 - position - wrap * period) + 'px' : ''
+    const shift = step / 2 - position - wrap * period
+    button.style.translate = loop ? '0 ' + shift + 'px' : ''
+    // Project the artwork onto the drum, keeping the hit targets evenly spaced.
+    const distance = top + shift + step / 2 - height / 2
+    const angle = Math.min(Math.PI / 2, Math.abs(distance) / radius)
+    const facing = Math.cos(angle)
+    button.style.setProperty('--wheel-opacity', String(Math.min(1, facing * 1.35)))
+    const bend = (Math.sign(distance) * radius * Math.sin(angle) - distance) * .32
+    button.style.setProperty('--wheel-face', loop
+      ? 'translateY(' + bend + 'px) scale(' + (.88 + facing * .12) + ', ' + (facing ** .55) + ')'
+      : 'none')
   })
 }
 
