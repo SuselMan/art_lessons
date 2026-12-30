@@ -19,7 +19,7 @@ interface SettingFieldProps {
   /** 'toolbar': narrow vertical quick-access rendering (left toolbar).
    *  'panel': wider horizontal rendering (the "Tool settings" side-panel tab, #197). */
   layout: 'toolbar' | 'panel'
-  onHoldSlider?: (slider: HTMLElement) => void
+  onHoldValue?: (slider: HTMLElement) => void
   /** Anchor the colour flyout to the swatch that opened it. */
   onExpand?: (anchor: HTMLButtonElement) => void
 }
@@ -31,7 +31,7 @@ const ENUM_TRACK_HEIGHT = 128
  *  full "Tool settings" panel tab, switching purely on
  *  `descriptor.valueType.kind`. Adding a new tool/setting is a data change in
  *  toolSchemas.ts; this file does not grow per tool. */
-export function SettingField({ descriptor, value, onChange: commitChange, layout, onExpand, onHoldSlider }: SettingFieldProps) {
+export function SettingField({ descriptor, value, onChange: commitChange, layout, onExpand, onHoldValue }: SettingFieldProps) {
   const t = useT()
   useRoomStore(s => s.brushLibraryRevision)
   const [loading, setLoading] = useState(false)
@@ -114,7 +114,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
           />
           <div className={styles.toolbarTrack} data-quick-track>
             <PrecisionSlider
-              onHold={onHoldSlider}
+              onHold={onHoldValue}
               value={numValue}
               min={valueType.min} max={valueType.max} step={valueType.step}
               scale={valueType.scale}
@@ -179,7 +179,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
         // the current value spelled out under it — the preview alone says
         // "darker than the last one", not "2B".
         <div className={styles.toolbarBlock} title={label}>
-          <OptionButton options={options} value={strValue} onChange={onChange} label={label} />
+          <OptionButton onHold={descriptor.nameKey === 'tool.field.grade' ? onHoldValue : undefined} options={options} value={strValue} onChange={onChange} label={label} />
           <span className={styles.toolbarValue}>{optionLabel(strValue)}</span>
         </div>
       ) : (
@@ -204,7 +204,7 @@ export function SettingField({ descriptor, value, onChange: commitChange, layout
           <span className={styles.toolbarLabel}>{label}</span>
           <div className={styles.toolbarTrack} style={{ height: ENUM_TRACK_HEIGHT }}>
             <PrecisionSlider
-              onHold={onHoldSlider}
+              onHold={onHoldValue}
               value={index}
               min={0} max={valueType.options.length - 1} step={1}
               trackSize={ENUM_TRACK_HEIGHT}

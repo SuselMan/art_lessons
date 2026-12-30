@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { useLongPress } from '../../lib/input/useLongPress'
+import groupStyles from '../ToolGroupButton/ToolGroupButton.module.css'
 import { usePopupAnchor } from '../../lib/input/usePopupAnchor'
 import { OptionPopup } from './OptionPopup'
 import { OptionPreview } from './OptionPreview'
@@ -10,6 +12,7 @@ interface OptionButtonProps {
   options: readonly PickerOption[]
   value: string
   onChange: (value: string) => void
+  onHold?: (button: HTMLElement) => void
   label: string
 }
 
@@ -23,11 +26,12 @@ interface OptionButtonProps {
  *  the current value's own preview, and it opens sideways out of a narrow
  *  column pinned to the screen edge, where a full-width select row could not
  *  fit at all. */
-export function OptionButton({ options, value, onChange, label }: OptionButtonProps) {
+export function OptionButton({ options, value, onChange, label, onHold }: OptionButtonProps) {
   const [open, setOpen] = useState(false)
   const { triggerRef, popupRef, style } = usePopupAnchor<HTMLButtonElement, HTMLDivElement>(
     open, () => setOpen(false), { align: 'left', remeasureKey: options.length },
   )
+  const press = useLongPress({ onLongPress: element => onHold?.(element) })
   const selected = options.find(o => o.value === value)
 
   return (
@@ -35,7 +39,8 @@ export function OptionButton({ options, value, onChange, label }: OptionButtonPr
       <button
         ref={triggerRef}
         type="button"
-        className={styles.quickButton}
+        className={`${styles.quickButton} ${groupStyles.group}`}
+        onPointerDown={onHold ? press.onPointerDown : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
@@ -46,6 +51,7 @@ export function OptionButton({ options, value, onChange, label }: OptionButtonPr
         onClick={() => setOpen(o => !o)}
       >
         {selected && <OptionPreview option={selected} shape="dot" />}
+        <span className={groupStyles.groupMark} aria-hidden="true" />
       </button>
       {open && (
         <OptionPopup

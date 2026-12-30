@@ -84,7 +84,11 @@ describe('quick setups', () => {
     expect(sliderTarget(size, 'liner', defaults.liner)).toBe(false)
     expect(sliderTarget(liner, 'pencil', defaults.pencil)).toBe(false)
     expect(sliderTarget(opacity, 'liner', defaults.liner)).toBe(true)
-    expect(sliderSnapshot('pencil', 'grade', defaults.pencil, 3)).toBeUndefined()
+    const grade = sliderSnapshot('pencil', 'grade', { ...defaults.pencil, grade: '2B' }, 3)!
+    expect(grade.values.text).toBe('2B')
+    expect(sliderTarget(grade, 'colorPencil', defaults.colorPencil)).toBe(true)
+    expect(sliderTarget(grade, 'eraser', defaults.eraser)).toBe(false)
+    expect(parseSetups(JSON.stringify([grade]))).toEqual([grade])
     expect(parseSetups(JSON.stringify([size, opacity, liner]))).toEqual([size, opacity, liner])
   })
   it('rejects invalid slider fields, positions and types on reload', () => {
@@ -102,20 +106,21 @@ describe('quick setups', () => {
     expect(parseSetups(JSON.stringify(entries))).toEqual(entries)
   })
   it('decreases the angular step to keep the same spacing between rings and neighbours', () => {
-    const points = setupRings({ x: 600, y: 600, width: 1200, height: 1200 }, 21)
+    const points = setupRings({ x: 600, y: 600, width: 1200, height: 1200 }, 27)
     for (const ring of [0, 1, 2]) {
       const layer = points.filter(p => p.ring === ring).sort((a, b) => a.angle - b.angle)
-      expect(layer).toHaveLength(5 + 2 * ring)
+      expect(layer).toHaveLength(7 + 2 * ring)
       for (const [i, p] of layer.entries()) {
-        expect(Math.hypot(p.x, p.y)).toBeCloseTo(120 + 56.4 * ring)
-        if (i) expect(Math.hypot(p.x - layer[i - 1].x, p.y - layer[i - 1].y)).toBeCloseTo(56, 0)
+        expect(Math.hypot(p.x, p.y)).toBeCloseTo(120 + 49 * ring)
+        if (i) expect(Math.hypot(p.x - layer[i - 1].x, p.y - layer[i - 1].y)).toBeCloseTo(49, 0)
       }
     }
   })
-  it('keeps five separate touch targets in bounds at every corner', () => {
+  it('keeps seven separate touch targets in bounds at every corner', () => {
     for (const x of [92, 160, 228]) for (const y of [92, 240, 388]) {
-      const points = setupRings({ x, y, width: 320, height: 480 }, 5)
-      expect(points).toHaveLength(5)
+      const points = setupRings({ x, y, width: 320, height: 480 }, 7)
+      expect(points).toHaveLength(7)
+      expect(points.every(p => p.ring === 0)).toBe(true)
       points.forEach((point, index) => {
         expect(Math.abs(x + point.x - 160)).toBeLessThanOrEqual(136)
         expect(Math.abs(y + point.y - 240)).toBeLessThanOrEqual(216)

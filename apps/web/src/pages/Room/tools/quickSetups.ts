@@ -27,7 +27,7 @@ function sliderField(tool: EditorTool, key: string) {
   const descriptor = TOOL_SCHEMAS[tool]?.[key]
   if (!descriptor?.quickAccess) return
   const type = descriptor.valueType
-  if (type.kind === 'numberRange' || (type.kind === 'enumOptions' && descriptor.uiControls[0] === 'slider')) return descriptor
+  if (type.kind === 'numberRange' || (type.kind === 'enumOptions' && (descriptor.uiControls[0] === 'slider' || key === 'grade'))) return descriptor
 }
 
 export function sliderSnapshot(source: EditorTool, key: string, settings: ToolSettingsValue, slot: number): QuickSlider | undefined {
@@ -163,25 +163,30 @@ export function setupZones(panelY: number, width: number, height: number) {
   return { replace: { x: width / 2 - gap, y }, delete: { x: width / 2 + gap, y }, radius }
 }
 
-// Fill each ring from its centre outwards. Constant arc length keeps the
-// density of the original five buttons even as the angular step shrinks.
+export const FIRST_RING_SIZE = 7
+
+// Keep 44px circles separated by ~5px, even when the arc wraps around a corner.
 export function setupRings({ x, y, width, height }: SetupBounds, count: number) {
   const points: { x: number; y: number; ring: number; angle: number }[] = []
   const side = x > width / 2 ? -1 : 1
   const zones = setupZones(y, width, height)
-  const pitch = 120 * .47
+  const pitch = 49
   const limit = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
   for (let ring = 0; points.length < count; ring++) {
     const radius = 120 + ring * pitch
     if (radius > limit) break
     const step = pitch / radius
-    const half = Math.floor(1.175 / step)
+    const half = (FIRST_RING_SIZE - 1) / 2 + ring
     const space = Math.max(0, Math.min(y, height - y) - 26)
-    const tilt = Math.max(0, half * step - Math.asin(Math.min(1, space / radius)))
+    const edgeTilt = Math.max(0, half * step - Math.asin(Math.min(1, space / radius)))
+    // Near the middle of short screens, tip the first ring away from the drop zones.
+    const dockSpace = Math.max(0, Math.abs(y - zones.replace.y) - zones.radius - 26)
+    const dockTilt = Math.max(0, half * step - Math.asin(Math.min(1, dockSpace / radius)))
+    const tilt = ring === 0 && !edgeTilt ? -dockTilt : edgeTilt
     for (let i = 0; i <= 2 * half; i++) {
       const ray = i % 2 ? -(i + 1) / 2 : i / 2
       const angle = ray * step + (y < height / 2 ? tilt : -tilt)
-      if (Math.abs(angle) > Math.PI / 2) continue
+      // At a corner the last button can pass the vertical while still fitting.
       const dx = side * radius * Math.cos(angle), dy = radius * Math.sin(angle)
       if (x + dx < 25 || x + dx > width - 25 || y + dy < 25 || y + dy > height - 25) continue
       // Reserve the two targets even before a drag, so a full ring stays sortable.

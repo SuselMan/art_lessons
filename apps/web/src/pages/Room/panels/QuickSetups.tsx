@@ -1,5 +1,6 @@
 import { useCallback, useRef, useMemo, useEffect, useState, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { OptionPreview } from '../../../components/OptionPicker/OptionPreview'
 import { SliderPreview } from '../../../components/PrecisionSlider'
 import { TOOL_SCHEMAS } from '../../../lib/tools/toolSchemas'
 import { flySlider } from './sliderFlight'
@@ -12,7 +13,7 @@ import { rgbToHex } from '../../../lib/browser/color'
 import { useLongPress } from '../../../lib/input/useLongPress'
 import { useT } from '../../../i18n'
 import { useRoomStore } from '../../../stores/roomStore'
-import { setupRings, setupPreview, type SetupBounds, type Shortcut } from '../tools/quickSetups'
+import { FIRST_RING_SIZE, setupRings, setupPreview, type SetupBounds, type Shortcut } from '../tools/quickSetups'
 import styles from './QuickSetups.module.css'
 import { faces, type useQuickSetups } from './useQuickSetups'
 
@@ -83,7 +84,12 @@ function SetupButton({ item, apply, edit, offset, collapsed, move, remove, repla
   const description = size ? size + (item.tool === 'liner' ? ' mm' : ' px') : undefined
   const content = <>
     {slider ? <>
-      <SliderPreview position={slider.values.position} onMount={node => flySlider(slider, node)} />
+      {slider.key === 'grade' ? (
+        <span aria-hidden="true" className={styles.grade} ref={node => { if (node) flySlider(slider, node) }}>
+          <OptionPreview shape="dot" option={{ value: slider.values.text, label: slider.values.text,
+            image: TOOL_SCHEMAS[slider.source].grade.optionImages?.[slider.values.text] }} />
+        </span>
+      ) : <SliderPreview position={slider.values.position} onMount={node => flySlider(slider, node)} />}
       <span className={styles.size} data-slider-value aria-hidden="true">{slider.values.text}</span>
     </> : face ? <Icon name={face.icon} /> : <span className={styles.color} style={{ backgroundColor: hex }} />}
     {preview && (preview.fill || preview.stroke) && <span className={styles.swatch} aria-hidden="true"
@@ -197,7 +203,7 @@ export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
     setDragged(slot)
     setTarget(null)
   }, [])
-  const points = useMemo(() => bounds && setupRings(bounds, Math.max(items.length, 5)), [bounds, items.length])
+  const points = useMemo(() => bounds && setupRings(bounds, Math.max(items.length, FIRST_RING_SIZE)), [bounds, items.length])
   const paged = panel && points && items.length > points.length && points.length >= 3
   const capacity = paged ? points.length - 2 : Math.max(1, items.length)
   const last = Math.ceil(items.length / capacity) - 1
@@ -214,8 +220,8 @@ export function QuickSetups({ items, panel, collapsed, ...actions }: Props) {
   }, [items, capacity, current])
   if (!items.length || (panel && !points)) return null
   const start = current * capacity
-  const positionOf = (item: Shortcut, index: number) =>
-    items[items.length - 1].slot < 5 ? item.slot : index % capacity
+  const keepSlots = items[items.length - 1].slot < Math.min(FIRST_RING_SIZE, points?.length ?? 0)
+  const positionOf = (item: Shortcut, index: number) => keepSlots ? item.slot : index % capacity
   const layout = items.map((item, index) => ({
     item, index, offset: panel && points ? points[positionOf(item, index)] : undefined,
   }))

@@ -174,6 +174,53 @@ test('saved colors share the arc with tools and accept drag actions', async ({ p
 
 test.describe('touch shortcuts', () => {
   test.use({ hasTouch: true })
+
+  test('holding the grade saves just the selected pencil grade', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('al_floating_panel', 'always')
+      localStorage.setItem('al_compact_layout', 'off')
+      localStorage.setItem('al_locale', 'en')
+    })
+    await createRoom(page)
+    await waitForRoomReady(page)
+    const grade = page.getByRole('button', { name: 'Grade', exact: true })
+    const saved = page.getByRole('button', { name: 'Grade · 2B' })
+    const size = page.locator('[data-quick-track] > [role=slider]').first()
+    await grade.tap()
+    await page.getByRole('option', { name: '2B', exact: true }).click()
+    const touch = await page.context().newCDPSession(page)
+    const box = (await grade.boundingBox())!
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    })
+    await expect(saved).toBeVisible()
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await touch.detach()
+    await expect(grade).toHaveAttribute('aria-expanded', 'false')
+    await expect(saved).toHaveAttribute('aria-pressed', 'true')
+    await grade.click({ delay: 650 })
+    await expect(saved).toHaveCount(1)
+    await page.reload()
+    await waitForRoomReady(page)
+    await grade.tap()
+    await page.getByRole('option', { name: 'HB', exact: true }).click()
+    await size.press('ArrowUp')
+    const changed = await size.getAttribute('aria-valuenow')
+    await expect(saved).toHaveAttribute('aria-pressed', 'false')
+    await saved.tap()
+    await expect(grade).toHaveAttribute('title', 'Grade: 2B')
+    await expect(size).toHaveAttribute('aria-valuenow', changed!)
+    await page.keyboard.press('Tab')
+    await grade.focus()
+    await page.screenshot({ path: test.info().outputPath('grade.png') })
+    await page.getByRole('button', { name: 'Collapse Layers', exact: true }).click()
+    await page.setViewportSize({ width: 390, height: 740 })
+    await expect(saved).toBeInViewport()
+    await grade.tap()
+    await expect(page.getByRole('option', { name: '2B', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Escape')
+    await page.screenshot({ path: test.info().outputPath('grade-narrow.png') })
+  })
   test('slider shortcuts handle touch cancellation, hold and tap on the narrow rail', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(() => {
@@ -309,7 +356,7 @@ test('shortcuts fill concentric rings and remain reachable beyond the viewport',
       return Math.round(Math.hypot(box.x + 22 - rect.x - 92, box.y + 22 - rect.y - 92))
     })
   })
-  expect(radii).toEqual([...Array(5).fill(120), ...Array(7).fill(176), 233])
+  expect(radii).toEqual([...Array(7).fill(120), ...Array(6).fill(169)])
   await page.mouse.down()
   await expect(page.locator('[data-action=delete]')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('rings.png') })

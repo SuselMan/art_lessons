@@ -101,7 +101,7 @@ export function QuickSettingsBar({
         .map(([key]) => (
           <SettingField
             key={settingsToolId + key}
-            onHoldSlider={onSaveSlider && (slider => onSaveSlider(key, slider))}
+            onHoldValue={onSaveSlider && (slider => onSaveSlider(key, slider))}
             descriptor={toolSettingDescriptor(settingsToolId,key,toolSettings[settingsToolId])}
             value={toolSettings[settingsToolId][key]}
             onChange={v => setToolSetting(settingsToolId, key, v)}
