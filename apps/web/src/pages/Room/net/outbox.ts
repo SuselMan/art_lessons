@@ -32,7 +32,7 @@ function shouldRetain(op: Operation, reason: RejectReason): boolean {
 }
 
 export interface OutboxDeps {
-  onReviewHeld?: (ops: Operation[]) => void
+  onReviewHeld?: (ops: Operation[], reason: RejectReason) => void
   retainRejected?: boolean
   visibleSeq?: () => number
   recovery?: Recovery
@@ -707,7 +707,7 @@ export class Outbox {
       this.reviews.delete(change.op.id)
       this.stalled.add(change.op.id)
     }
-    this.onReviewHeld?.(held.map(e => e.op))
+    this.onReviewHeld?.(held.map(e => e.op), reason)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     this.settleIdleWaiters()
   }

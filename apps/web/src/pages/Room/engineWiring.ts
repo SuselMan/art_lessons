@@ -132,16 +132,20 @@ export function releaseOnPageHide(engine: PencilEngineAPI): () => void {
 export function retireEngine(
   engine: PencilEngineAPI, boardId: string, replayIncompleteRef: RefObject<boolean>,
   /** (§17.73) releaseOnPageHide's cleanup: the room is going, not the page. */
-  unhookPageHide?: () => void,
-  localAuthorId?: string | null,
+  unhookPageHide: () => void,
+  { ready, joined, pending }: { ready: RefObject<boolean>; joined: RefObject<boolean>; pending: number },
 ): void {
-  unhookPageHide?.()
+  const state = useRoomStore.getState()
+  const skipUpload = replayIncompleteRef.current || !joined.current || !!pending
+  const local = ready.current && !state.assignmentCanvasId && !replayIncompleteRef.current && (skipUpload || !navigator.onLine)
+  const localAuthorId = local ? state.userId : undefined
+  unhookPageHide()
   const destroy = (): void => {
     try { engine.destroy() } finally { brushResourceLeases.get(engine)?.(); brushResourceLeases.delete(engine) }
   }
   if (!isBoardObserver() && localAuthorId) {
     void bakeLocalThumbnail(engine, localAuthorId, boardId).finally(destroy)
-  } else if (!isBoardObserver() && !replayIncompleteRef.current) {
+  } else if (!isBoardObserver() && !skipUpload && !local) {
     void uploadThumbnail(boardId, engine)
       .then(uploaded => {
         // (#567) The board strip shows each board's own thumbnail, and this

@@ -21,6 +21,12 @@ export async function reconnectPair(
       log.push({ ...op, seq })
       return { ok: true, seq }
     },
+    // A conflicting offline edit can be parked for a fork instead of
+    // settling. Observe that verdict only after the durable handoff.
+    onReviewHeld: (ops, reason) => {
+      expect(ops.map(op => op.id)).toEqual([second.id])
+      responses.push(reason)
+    },
     onSettled: (_, result) => responses.push(result.ok ? null : result.reason),
   })
   try {
@@ -38,6 +44,9 @@ export async function reconnectPair(
     await queue.resendAll()
     await vi.waitFor(() => expect(responses).toHaveLength(1), { interval: 2 })
   } finally { queue.dispose() }
-  const retained = (await storage.getAll('room')).some(e => e.op.id === second.id && e.recovery === 'source')
+  const saved = (await storage.getAll('room')).find(e => e.op.id === second.id)
+  const parked = saved?.recovery === 'blocked' && saved.offlineBase !== undefined &&
+    !!saved.heldReason && saved.heldReason === responses[0]
+  const retained = saved?.recovery === 'source' || parked
   return { reason: responses[0], log, retained }
 }

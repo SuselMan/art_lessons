@@ -476,18 +476,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   //    committed, so there is no undo entry to leave behind — discarding *is*
   //    the whole of the undo.
   const resetTransformSessionRef = useRef<() => void>(() => {})
-  // (#395/#399) A committed transform session whose operation hasn't reached
-  // the layer yet, and the teardown that's waiting on it.
-  //
-  // Offline edits and transforms of unconfirmed layers apply locally.
-  // For a shared layer with a live connection, the
-  // op is sent and only lands when operation_confirmed comes back, a full
-  // server round trip later. Dropping the gizmo preview at pointerup
-  // therefore left the content sitting at its pre-drag position for that
-  // whole trip, which is exactly what "слой прыгает на исходную позицию"
-  // was. The preview is now held until the transform is genuinely resolved:
-  // applied (applyRemoteOp), refused by the server (Outbox onSettled), or
-  // given up on by the queue (onStalled) — whichever happens first.
+  // (#395/#399) Offline transforms apply immediately. On a shared layer
+  // online, keep the gizmo preview until confirmation, rejection or stall
+  // so the layer cannot jump back during the server round trip.
   const pendingTransformCommitRef = useRef<{ opId: string; finish: () => void } | null>(null)
   const resolveTransformCommit = useCallback((opId: string) => {
     const pending = pendingTransformCommitRef.current
@@ -1139,20 +1130,14 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         }),
       })
 
-      const thumbnailState = () => {
-        const state = useRoomStore.getState()
-        const skip = replayIncompleteRef.current || !hasJoinedRef.current || !!binding.outbox.pendingCount
-        const offline = roomContentReadyRef.current && !state.assignmentCanvasId && !replayIncompleteRef.current
-          && (!hasJoinedRef.current || !!binding.outbox.pendingCount || !navigator.onLine)
-        return { skip: skip || offline, author: offline ? state.userId : undefined }
-      }
       const unhookPageHide = releaseOnPageHide(engine) // (§17.73)
       return () => {
         engineRef.current = null
         engineNetworkBinding.current = null
         // (#493) Final thumbnail, then destroy: `engine`, not the nulled ref.
-        const { skip, author } = thumbnailState()
-        retireEngine(engine, binding.boardId, { current: skip }, unhookPageHide, author)
+        retireEngine(engine, binding.boardId, replayIncompleteRef, unhookPageHide, {
+          ready: roomContentReadyRef, joined: hasJoinedRef, pending: binding.outbox.pendingCount,
+        })
       }
     })
   }, [
