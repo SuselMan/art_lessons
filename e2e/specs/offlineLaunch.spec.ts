@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { interruptTransport } from '../support/network'
 import { createRoom } from '../support/room'
 
 test.skip(process.env.E2E_OFFLINE_BUILD !== '1', 'Requires the production service worker and vite preview')
@@ -18,6 +19,7 @@ function records(page: Page, db: string, store: string) {
   }), [db, store])
 }
 const pending = (page: Page) => records(page, 'pencil-outbox', 'pending-operations')
+const offlineNotice = (page: Page) => page.getByRole('status').filter({ hasText: /No connection[. —]/ })
 const confirmed = (page: Page) => records(page, 'grafetto-local-boards', 'operations')
 
 async function ready(page: Page) {
@@ -53,6 +55,7 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   const blank = await ink(draft)
   await draw(draft, 400)
   await expect.poll(() => pending(draft)).toHaveLength(1)
+  await expect(offlineNotice(draft)).toHaveCount(0)
   const drawn = await ink(draft)
   expect(drawn.equals(blank)).toBe(false)
   const first = (await pending(draft) as { op: { id: string } }[])[0].op.id
@@ -68,6 +71,7 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   await expect.poll(async () => (await ink(restored)).equals(drawn)).toBe(true)
   await draw(restored, 450)
   await expect.poll(() => pending(restored)).toHaveLength(2)
+  await expect(offlineNotice(restored)).toHaveCount(0)
   const second = (await pending(restored) as { op: { id: string } }[]).find(e => e.op.id !== first)!.op.id
   await context.setOffline(false)
   await expect.poll(() => pending(restored), { timeout: 35000 }).toHaveLength(0)
@@ -393,4 +397,50 @@ test('cold online draft publication keeps Undo before subsequent strokes', async
   await expect.poll(async () => (await restored.screenshot({
     clip: { x: 610, y: 380, width: 175, height: 110 },
   })).equals(expected)).toBe(true)
+})
+
+test('offline notice can be dismissed across strokes and reconnects in the tab', async ({ context, page }, info) => {
+  test.setTimeout(180_000)
+  const transport = await interruptTransport(page)
+  await createRoom(page)
+  await ready(page)
+  const header = page.getByRole('banner').getByRole('status')
+  const notice = offlineNotice(page)
+  const disconnect = async () => {
+    await context.setOffline(true)
+    await transport.cut()
+    await expect(header.filter({ hasText: 'No connection' })).toBeVisible()
+  }
+  await disconnect()
+  await expect(notice).toBeVisible()
+  await draw(page, 400)
+  await expect(notice).toContainText('1 change')
+  const dismiss = notice.getByRole('button', { name: 'Dismiss' })
+  for (const width of [1400, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await notice.getByRole('button').first().focus()
+    await page.keyboard.press('Tab')
+    await expect(dismiss).toBeFocused()
+    await expect(dismiss).toHaveCSS('outline-style', 'solid')
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    await notice.screenshot({ path: info.outputPath('notice-' + width + '.png') })
+  }
+  await dismiss.click()
+  await expect(notice).toHaveCount(0)
+  await page.setViewportSize({ width: 1400, height: 900 })
+  if (await page.getByRole('button', { name: 'Hand', exact: true, pressed: true }).count()) {
+    await page.getByRole('button', { name: 'Drawing tool', exact: true }).first().click()
+  }
+  await draw(page, 450)
+  await expect.poll(() => pending(page)).toHaveLength(2)
+  await expect(notice).toHaveCount(0)
+  transport.restore()
+  await context.setOffline(false)
+  await expect.poll(() => pending(page), { timeout: 35000 }).toHaveLength(0)
+  await page.reload()
+  await ready(page)
+  await expect(header.filter({ hasText: 'Saved' })).toBeVisible()
+  await expect.poll(() => confirmed(page), { timeout: 35000 }).toHaveLength(2)
+  await disconnect()
+  await expect(notice).toHaveCount(0)
 })

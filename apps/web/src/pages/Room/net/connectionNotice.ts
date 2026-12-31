@@ -5,7 +5,7 @@ export interface ConnectionNoticeInput {
   /** Socket is connected right now. */
   connected: boolean
   /** The socket has completed a connection at least once on this mount.
-   *  False only during a room's very first handshake. */
+   *  Stays false for an offline draft until it actually connects. */
   everConnected: boolean
   /** Operations queued but not yet confirmed by the server. */
   pending: number
@@ -34,21 +34,8 @@ export function connectionNotice(
   // retrying — neither of which resolves itself in a moment.
   if (connected && stalled === 0) return null
 
-  // A socket that has not connected *yet* is not a socket that has dropped.
-  // `connected` starts false on every room mount, so without this the room's
-  // own opening sequence announced "No connection — reconnecting…" for the
-  // length of the handshake, on top of the loading preloader, every single
-  // time a room was opened — the alarm firing hardest at the one moment
-  // nothing is actually wrong.
-  //
-  // Only the empty-queue case goes quiet. Work carried over from a previous
-  // visit (hydrated from IndexedDB before any connection exists — see #313)
-  // is still reported immediately, because that message is about the work,
-  // not about the socket. And a room that genuinely cannot connect is not
-  // left unexplained: OfflineRoomOverlay takes the whole screen once the
-  // grace period passes with no socket (see showOfflineOverlay in
-  // Room/index.tsx).
-  if (!connected && !everConnected && pending === 0) return null
+  // Local edits, including a restored queue, do not imply a dropped connection.
+  if (!connected && !everConnected) return null
 
   if (!connected) {
     return pending > 0

@@ -7,3 +7,23 @@
   flex-basis: 75%;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 520px) {
+  .offline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    box-sizing: border-box;
+    width: calc(100vw - 32px);
+  }
+
+  .offline > button:first-of-type {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .offline > button:last-of-type {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

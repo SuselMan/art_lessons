@@ -21,11 +21,8 @@ describe('connectionNotice', () => {
     expect(connectionNotice(state({ connected: false, everConnected: false }))).toBeNull()
   })
 
-  it('reports queued work during that first handshake anyway', () => {
-    // Hydrated from IndexedDB before any connection exists (#313) — this
-    // message is about the work, not about the socket.
-    expect(connectionNotice(state({ connected: false, everConnected: false, pending: 3 })))
-      .toEqual({ key: 'room.connection.offlineWithPending', n: 3 })
+  it('stays silent when drawing or restoring a draft before the first connection', () => {
+    expect(connectionNotice(state({ connected: false, everConnected: false, pending: 3 }))).toBeNull()
   })
 
   it('reports a drop after the socket had been up, even with nothing queued', () => {

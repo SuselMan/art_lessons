@@ -528,7 +528,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   const [initialConnectFailed, setInitialConnectFailed] = useState(false)
   // Latch the first connection so the offline banner distinguishes a drop
   // from a socket that is still opening.
-  const [everConnected, setEverConnected] = useState(!!local)
+  const [everConnected, setEverConnected] = useState(false)
   // (#346) Same shape, same reason: `requestFullResync` is defined inside the
   // socket-wiring effect (it needs that effect's own `socket`), and the paper
   // retry below — a UI callback with no socket of its own — is what has to
@@ -889,7 +889,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
   // (#313, #346, #533) Which screen covers a room that has not opened — see
   // notOpenScreen for the order and why.
-  const offlineGraceElapsed = useOfflineGrace(!connected && (everConnected || initialConnectFailed))
+  const offlineGraceElapsed = useOfflineGrace(!connected && (!!local || everConnected || initialConnectFailed))
   const reviewImage = useReviewImage(engineRef, roomContentReady, connected, vpEl, setVp)
   const folderTiles = classView.gridTiles.length ? classView.gridTiles
     : classView.barTiles.length ? classView.barTiles : classView.activeTiles
