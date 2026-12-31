@@ -112,6 +112,11 @@ export class Outbox {
   private readonly schedule: (fn: () => void, delayMs: number) => void
   // Ids waiting for a send slot, oldest first — see MAX_CONCURRENT_SENDS.
   private readonly waiting: string[] = []
+  // The server checks Undo/Redo asynchronously against the current head.
+  // Advancing it during that check forces a retry and moves history behind
+  // newer strokes. Keep the command exclusive, including its retry delay.
+  private historyInFlight?: string
+  private readonly retries = new Map<string, () => void>()
   // Ids that hit MAX_ATTEMPTS and stopped retrying until the next resendAll.
   private readonly stalled = new Set<string>()
   private readonly generatorHistoryInstalled = new Set<string>()
@@ -325,6 +330,7 @@ export class Outbox {
     this.successors.clear()
     this.waitingGestures.clear()
     this.waitingHistory.clear()
+    this.retries.clear()
     this.waiting.length = 0
     this.pending.clear()
     this.stalled.clear()
@@ -488,6 +494,7 @@ export class Outbox {
       // An edit made after hydration may already be waiting. Replay the
       // older persisted edits first, including any layer it depends on.
       this.waiting.length = 0
+      this.retries.clear()
     }
     for (const opId of [...this.pending.keys()]) this.attempt(opId)
   }
@@ -535,7 +542,11 @@ export class Outbox {
   private pump(): void {
     if (this.disposed || this.disconnectedAt !== undefined) return
     while (this.inFlight.size < MAX_CONCURRENT_SENDS && this.waiting.length > 0) {
-      if (this.canSend && !this.canSend()) return
+      if (this.historyInFlight || (this.canSend && !this.canSend())) return
+      const next = this.pending.get(this.waiting[0]!)?.op
+      const history = next?.type === 'operation_undo' || next?.type === 'operation_redo'
+      if (history && (this.inFlight.size || this.retries.has(next.targetOpId))) return
+      if (next && this.retries.has(next.id)) return
       const opId = this.waiting.shift()!
       const entry = this.pending.get(opId)
       if (!entry || this.inFlight.has(opId) || this.stalled.has(opId)) continue
@@ -579,6 +590,7 @@ export class Outbox {
           continue
         }
       }
+      if (history) this.historyInFlight = opId
       this.inFlight.add(opId)
       void this.runAttempt(opId)
     }
@@ -747,9 +759,20 @@ export class Outbox {
         }
         const delay = Math.min(INITIAL_BACKOFF_MS * 2 ** (entry.attempts - 1), MAX_BACKOFF_MS)
         entry.nextRetryAt = this.now() + delay
-        this.schedule(() => this.attempt(opId), delay)
+        // A retry of the target must precede its waiting Undo. A retry of
+        // Undo itself keeps its slot. Rejoining invalidates old timers.
+        if (this.historyInFlight === opId) this.waiting.unshift(opId)
+        const retry = () => {
+          if (this.disposed || this.retries.get(opId) !== retry) return
+          this.retries.delete(opId)
+          if (!this.waiting.includes(opId)) this.waiting.unshift(opId)
+          this.pump()
+        }
+        this.retries.set(opId, retry)
+        this.schedule(retry, delay)
       }
     } finally {
+      if (this.historyInFlight === opId) this.historyInFlight = undefined
       this.inFlight.delete(opId)
       this.pump()
     }

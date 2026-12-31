@@ -26,6 +26,72 @@ function setup() {
 }
 
 describe('durable recovery', () => {
+  it('keeps restored Undo and Redo ahead of later strokes during publication', async () => {
+    const { storage, open, send } = setup()
+    const undo = { id: 'u', type: 'operation_undo', targetOpId: 's', userId: 'A', timestamp: 2 } as const
+    const ops = [stroke, undo, { ...undo, id: 'r', type: 'operation_redo' as const, timestamp: 3 },
+      { ...stroke, id: 'later', timestamp: 4 }]
+    for (const op of ops) await storage.put({ op, roomId: 'room', attempts: 0, nextRetryAt: 0 })
+    send.mockResolvedValue(ok)
+    const queue = open()
+    await queue.resendAll()
+    await flush()
+    expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'u', 'r', 'later'])
+    expect(queue.pendingCount).toBe(0)
+    queue.dispose()
+  })
+
+  it('does not age an offline Undo out of server history while drawing continues', async () => {
+    const { storage, open, send } = setup()
+    const undo = { id: 'u', type: 'operation_undo' as const, targetOpId: 's', userId: 'A', timestamp: 2 }
+    const backlog = Array.from({ length: 250 }, (_, i) => ({ ...stroke, id: String(i), timestamp: i + 3 }))
+    for (const op of [stroke, undo, ...backlog]) {
+      await storage.put({ op, roomId: 'room', attempts: 0, nextRetryAt: 0 })
+    }
+    let release!: () => void
+    const ack = new Promise<void>(resolve => { release = resolve })
+    send.mockImplementation(async op => {
+      if (op.id === 's') await ack
+      return ok
+    })
+    const queue = open()
+    await queue.resendAll()
+    await queue.enqueue({ ...stroke, id: 'live', timestamp: 300 })
+    await flush()
+    expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s'])
+    release()
+    await queue.whenIdle(2000)
+    expect(send.mock.calls.map(([op]) => op.id)).toEqual(['s', 'u', ...backlog.map(op => op.id), 'live'])
+    expect(queue.pendingCount).toBe(0)
+    queue.dispose()
+  })
+
+  it.each(['s', 'u'])('preserves the history boundary when %s needs a retry', async slow => {
+    const { storage, recovery, send } = setup()
+    const retries: Array<() => void> = []
+    const queue = new Outbox({ storage, roomId: 'room', recovery, send, schedule: fn => retries.push(fn) })
+    let failed = false
+    send.mockImplementation(async op => {
+      if (!failed && op.id === slow) {
+        failed = true
+        return { ok: false, reason: 'server_error' }
+      }
+      return ok
+    })
+    for (const op of [stroke, { id: 'u', type: 'operation_undo' as const, targetOpId: 's', userId: 'A', timestamp: 2 },
+      { ...stroke, id: 'later', timestamp: 3 }]) {
+      await storage.put({ op, roomId: 'room', attempts: 0, nextRetryAt: 0 })
+    }
+    await queue.resendAll()
+    await flush()
+    expect(send.mock.calls.map(([op]) => op.id)).toEqual(slow === 's' ? ['s'] : ['s', 'u'])
+    retries[0]!()
+    await flush()
+    expect(send.mock.calls.map(([op]) => op.id)).toEqual(slow === 's' ? ['s', 's', 'u', 'later'] : ['s', 'u', 'u', 'later'])
+    expect(queue.pendingCount).toBe(0)
+    queue.dispose()
+  })
+
   it.each(['first', 'last'])('keeps an undone gesture together when the %s part is slow', async slow => {
     vi.useFakeTimers()
     try {
