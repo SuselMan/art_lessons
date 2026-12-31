@@ -1,3 +1,4 @@
+import { bakeLocalThumbnail } from './useOfflineThumbnail'
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { hexToRgb } from '../../lib/browser/color'
 import { isBoardObserver } from './observerMode'
@@ -132,12 +133,15 @@ export function retireEngine(
   engine: PencilEngineAPI, boardId: string, replayIncompleteRef: RefObject<boolean>,
   /** (§17.73) releaseOnPageHide's cleanup: the room is going, not the page. */
   unhookPageHide?: () => void,
+  localAuthorId?: string | null,
 ): void {
   unhookPageHide?.()
   const destroy = (): void => {
     try { engine.destroy() } finally { brushResourceLeases.get(engine)?.(); brushResourceLeases.delete(engine) }
   }
-  if (!isBoardObserver() && !replayIncompleteRef.current) {
+  if (!isBoardObserver() && localAuthorId) {
+    void bakeLocalThumbnail(engine, localAuthorId, boardId).finally(destroy)
+  } else if (!isBoardObserver() && !replayIncompleteRef.current) {
     void uploadThumbnail(boardId, engine)
       .then(uploaded => {
         // (#567) The board strip shows each board's own thumbnail, and this

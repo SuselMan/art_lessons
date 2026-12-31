@@ -1,3 +1,4 @@
+import { useOfflineThumbnail } from './useOfflineThumbnail'
 import { isDrawingTool } from '../../stores/slices/toolSlice'
 import { useConfirmDialog } from '../../components/ConfirmDialog/useConfirmDialog'
 import { RoomEntry } from './RoomEntry'
@@ -761,6 +762,9 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     },
   })
   useStorageRecovery(outbox, boardId, storageBlocked)
+  useOfflineThumbnail(engineRef, boardId, myUserId,
+    roomContentReady && !connected && shownAssignment === null,
+    outboxState.pending, replayIncompleteRef)
   canPublishRef.current = () => !!socketRef.current?.connected && hasJoinedRef.current && !outboxRef.current.pendingCount
   useEffect(() => {
     if (local && local.id === boardId && !local.draft) outbox.noteDisconnect(local.updated)
@@ -1136,13 +1140,20 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         }),
       })
 
-      const skipThumbnail = () => replayIncompleteRef.current || !hasJoinedRef.current || !!binding.outbox.pendingCount
+      const thumbnailState = () => {
+        const state = useRoomStore.getState()
+        const skip = replayIncompleteRef.current || !hasJoinedRef.current || !!binding.outbox.pendingCount
+        const offline = roomContentReadyRef.current && !state.assignmentCanvasId && !replayIncompleteRef.current
+          && (!hasJoinedRef.current || !!binding.outbox.pendingCount || !navigator.onLine)
+        return { skip: skip || offline, author: offline ? state.userId : undefined }
+      }
       const unhookPageHide = releaseOnPageHide(engine) // (§17.73)
       return () => {
         engineRef.current = null
         engineNetworkBinding.current = null
         // (#493) Final thumbnail, then destroy: `engine`, not the nulled ref.
-        retireEngine(engine, binding.boardId, { current: skipThumbnail() }, unhookPageHide)
+        const { skip, author } = thumbnailState()
+        retireEngine(engine, binding.boardId, { current: skip }, unhookPageHide, author)
       }
     })
   }, [

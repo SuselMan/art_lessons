@@ -1,3 +1,4 @@
+import { useBoardThumbnail } from '../../lib/browser/useBoardThumbnail'
 import { api } from '../../lib/api/api'
 import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { useAuth } from '../../lib/api/authState'
@@ -591,6 +592,7 @@ export function CreateRoom() {
           <summary>{t('create.savedRooms')} ({saved.length})</summary>
           {saved.map(b => <button key={b.id} type="button" className={styles.summaryRow}
             onClick={() => navigate('/room/' + b.id)}>
+            <SavedThumbnail author={b.author} boardId={b.id} />
             <span className={styles.summaryValue}>{b.room.name}</span>
           </button>)}
         </details>}
@@ -638,4 +640,9 @@ export function CreateRoom() {
       <LegalFooter />
     </div>
   )
+}
+
+function SavedThumbnail({ author, boardId }: { author: string; boardId: string }) {
+  const src = useBoardThumbnail(author, boardId, true)
+  return src ? <img src={src} className={styles.savedThumbnail} alt="" draggable={false} /> : null
 }

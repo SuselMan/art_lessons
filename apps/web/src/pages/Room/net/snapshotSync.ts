@@ -1,3 +1,5 @@
+import { saveBoardThumbnail } from '../../../lib/browser/boardThumbnail'
+import { useRoomStore } from '../../../stores/roomStore'
 import { isBoardObserver } from '../observerMode'
 import type { LayerState, RouteResponse } from '@grafetto/shared'
 import { SNAPSHOT_SEQ_INTERVAL } from '@grafetto/shared'
@@ -122,8 +124,10 @@ async function uploadSnapshot(
 export async function uploadThumbnail(roomId: string, engine: PencilEngineAPI): Promise<boolean> {
   if (isBoardObserver()) return false
   try {
+    const author = useRoomStore.getState().userId
     const preview = await engine.bakePreview(BOARD_PREVIEW_MAX_SIDE)
     if (!preview) return false
+    if (author) void saveBoardThumbnail(author, roomId, preview, true)
     const bytes = new Uint8Array(await preview.arrayBuffer())
     await api('POST /api/rooms/:roomId/thumbnail', { params: { roomId }, body: { data: await snapshotBase64(bytes) } })
     // (#176) Reported back so the board strip can refresh the picture of the

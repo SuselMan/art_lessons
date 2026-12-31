@@ -59,6 +59,8 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   const drawn = await ink(draft)
   expect(drawn.equals(blank)).toBe(false)
   const first = (await pending(draft) as { op: { id: string } }[])[0].op.id
+  await expect.poll(() => draft.evaluate(async board =>
+    !!await caches.match('/__board-preview/' + board + '/local'), id)).toBe(true)
   await draft.close()
   const restored = await context.newPage()
   await restored.goto('/create')
@@ -66,7 +68,9 @@ test('cold start, offline creation, draft recovery and reconnect', async ({ cont
   await summary.focus()
   await expect(summary).toBeFocused()
   await summary.press('Enter')
-  await restored.getByRole('button', { name: 'Offline sketch' }).click()
+  const saved = restored.getByRole('button', { name: 'Offline sketch' })
+  await expect(saved.locator('img')).toBeVisible()
+  await saved.click()
   await ready(restored)
   await expect.poll(async () => (await ink(restored)).equals(drawn)).toBe(true)
   await draw(restored, 450)
@@ -249,13 +253,25 @@ test('offline project list distinguishes unavailable projects and opens a local 
       JSON.stringify({ rooms: [{ id: 'remote', name: 'Cloud only', createdAt: new Date().toISOString() }] }))
   })
   await context.setOffline(true)
-  await createRoom(page, 'My local draft')
+  const board = await createRoom(page, 'My local draft')
   await ready(page)
+  const preview = () => page.evaluate(async id => {
+    const saved = await caches.match('/__board-preview/' + id + '/local')
+    return saved ? Array.from(new Uint8Array(await saved.arrayBuffer())) : []
+  }, board)
+  await draw(page, 400)
+  await expect.poll(() => pending(page)).toHaveLength(1)
+  await expect.poll(async () => (await preview()).length).toBeGreaterThan(100)
+  const firstPreview = await preview()
+  await draw(page, 480)
+  await expect.poll(() => pending(page)).toHaveLength(2)
+  await expect.poll(async () => (await preview()).join(',') !== firstPreview.join(',')).toBe(true)
   await page.close()
   const list = await context.newPage()
   await list.goto('/')
   const link = list.getByRole('link', { name: /My local draft/ })
   await expect(link).toBeVisible()
+  await expect.poll(() => link.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(list.getByText('Cloud only').locator('..').locator('..')).toHaveAttribute('aria-disabled', 'true')
   await expect(list.getByText(/Unavailable without internet|Недоступно без интернета/)).toBeVisible()
   await expect(list.getByRole('searchbox')).toBeDisabled()
@@ -443,4 +459,33 @@ test('offline notice can be dismissed across strokes and reconnects in the tab',
   await expect.poll(() => confirmed(page), { timeout: 35000 }).toHaveLength(2)
   await disconnect()
   await expect(notice).toHaveCount(0)
+})
+
+test('room list retains a loaded remote picture offline without HTTP cache', async ({ context, page }) => {
+  const me = await (await page.request.get('/api/me')).json()
+  await page.route('**/api/me', route => route.fulfill({ json: { ...me, email: 'preview@example.test' } }))
+  const room = {
+    id: 'preview-project', activeBoardId: 'other-board', name: 'Cloud picture', ownerId: me.userId,
+    paper: 'fine', infinite: false, canvasWidth: 800, canvasHeight: 600, hasPassword: false,
+    accessMode: 'anyone_with_link', createdAt: new Date().toISOString(),
+  }
+  await page.route('**/api/rooms', route => route.fulfill({ json: { folders: [], rooms: [room] } }))
+  await page.route('**/api/rooms/other-board/thumbnail*', route => route.fulfill({
+    contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' },
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="red"/></svg>',
+  }))
+  await page.goto('/my-lessons')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  const picture = page.getByRole('link', { name: /Cloud picture/ }).locator('img')
+  await expect.poll(() => picture.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(160)
+  await expect.poll(() => page.evaluate(async () =>
+    !!await caches.match('/__board-preview/other-board/server'))).toBe(true)
+  await page.close()
+  await context.setOffline(true)
+  const offline = await context.newPage()
+  await offline.goto('/my-lessons')
+  const card = offline.getByText('Cloud picture').locator('..').locator('..')
+  await expect(card).toHaveAttribute('aria-disabled', 'true')
+  await expect.poll(() => card.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(160)
+  await expect(card.locator('img')).toHaveAttribute('src', /^blob:/)
 })

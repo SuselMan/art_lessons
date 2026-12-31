@@ -1,3 +1,5 @@
+import { rememberThumbnail } from '../../lib/browser/boardThumbnail'
+import { useBoardThumbnail } from '../../lib/browser/useBoardThumbnail'
 import { useOnlineStatus } from '../../lib/browser/useOnlineStatus'
 import { Spinner } from '../../components/Spinner'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -137,6 +139,8 @@ type ItemRef = { kind: 'room' | 'folder'; id: string }
 type MoveTarget = ItemRef & { parentFolderId: string | null }
 
 interface RoomCardProps {
+  author: string
+  pending: boolean
   t: TFunction
   locale: string
   view: LessonsView
@@ -169,23 +173,23 @@ interface RoomCardProps {
  *  lesson's, which the boards route does not advance; the thumbnail response
  *  itself is cached for five minutes at most, so a stale preview is bounded by
  *  that rather than by the key. */
-function CardThumbnail({ room }: { room: Room }) {
+function CardThumbnail({ room, author, pending }: Pick<RoomCardProps, 'room' | 'author' | 'pending'>) {
   const boardId = room.activeBoardId ?? room.id
   const onOwnBoard = boardId === room.id
   const version = room.thumbnailUpdatedAt ?? room.createdAt
   const wantsPicture = !onOwnBoard || room.thumbnailUpdatedAt !== undefined
-  return <ThumbnailImage boardId={boardId} version={version} enabled={wantsPicture} />
+  return <ThumbnailImage author={author} boardId={boardId} version={version} enabled={wantsPicture} pending={pending} />
 }
 
-/** The picture itself, shared with the offline cards.
- *
- *  Same URL, same `v=` cache-busting key — so a card that was seen online
- *  asks for the very same address offline and the browser may serve it from
- *  its own cache. When it cannot (never baked, or the bytes are gone), the
- *  placeholder is the honest answer. */
-function ThumbnailImage({ boardId, version, enabled = true }: { boardId: string; version: string; enabled?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  if (!enabled || failed) {
+function ThumbnailImage({ author, boardId, version, enabled, offline = false, pending }: {
+  author: string | null; boardId: string; version: string; enabled: boolean; offline?: boolean; pending: boolean
+}) {
+  const remote = enabled ? apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: boardId }, query: { v: version } }) : undefined
+  const [failed, setFailed] = useState<string>()
+  const cached = useBoardThumbnail(offline || pending || !remote || failed === remote ? author : null, boardId, pending)
+  const preferred = (offline || pending) && cached
+  const src = preferred || (remote !== failed && remote) || cached
+  if (!src || src === failed) {
     return (
       <div className={styles.cardThumbnailPlaceholder}>
         <Icon name="image_not_supported" />
@@ -195,11 +199,14 @@ function ThumbnailImage({ boardId, version, enabled = true }: { boardId: string;
   return (
     <img
       className={styles.cardThumbnail}
-      src={apiPath('GET /api/rooms/:roomId/thumbnail', { params: { roomId: boardId }, query: { v: version } })}
+      src={src}
       alt=""
       loading="lazy"
       draggable={false}
-      onError={() => setFailed(true)}
+      onLoad={event => {
+        if (author && src === remote && !offline) rememberThumbnail(author, boardId, event.currentTarget)
+      }}
+      onError={() => setFailed(src)}
     />
   )
 }
@@ -226,7 +233,7 @@ function PreparingRoomCard({ name, view, t }: { name: string; view: LessonsView;
 type PendingCopy = { key: string; id: string; name: string; folderId: string | undefined; search: string | null; open?: boolean }
 
 function RoomCard({
-  t, locale, view, room, isOwnRoom, renaming, renameText, onRenameTextChange, onRenameSubmit,
+  t, locale, view, room, author, pending, isOwnRoom, renaming, renameText, onRenameTextChange, onRenameSubmit,
   onRenameCancel, busy, onShareClick, onRenameClick, onMoveClick, onForkClick, onForkAndOpenClick, onAccessClick,
   onToggleClosedClick, onDeleteOrLeaveClick,
 }: RoomCardProps) {
@@ -296,7 +303,7 @@ function RoomCard({
       <Link className={styles.cardLink} to={`/room/${room.id}`} draggable={false}>
         {/* (#176) Keyed so a change of active board gets a fresh attempt at
             the image rather than a placeholder left over from a 404. */}
-        <CardThumbnail key={room.activeBoardId ?? room.id} room={room} />
+        <CardThumbnail author={author} pending={pending} key={room.activeBoardId ?? room.id} room={room} />
         {/* Name+meta share a wrapper so the two layouts differ by one axis
             flip: in 'grid' this column sits *under* the hero thumbnail, in
             'list' it sits *beside* a small one. Without it, a row-direction
@@ -492,11 +499,11 @@ function OfflineRoomCard({ t, locale, view, card }: {
   view: LessonsView
   card: OfflineLessonCard
 }) {
-  const boardId = card.activeBoardId ?? card.id
+  const boardId = card.pending ? card.id : card.activeBoardId ?? card.id
   const version = card.thumbnailUpdatedAt ?? card.createdAt
   const body = (
     <>
-      <ThumbnailImage boardId={boardId} version={version} enabled={card.thumbnailUpdatedAt !== undefined} />
+      <ThumbnailImage author={localAuthor()} boardId={boardId} version={version} enabled={boardId !== card.id || card.thumbnailUpdatedAt !== undefined} offline pending={card.pending} />
       <div className={styles.cardText}>
         <div className={styles.cardName}>{card.name}</div>
         <div className={clsx(styles.cardMeta, styles.offlineMeta)}>
@@ -964,6 +971,7 @@ export function MyLessons() {
   const isSearchEmpty = visibleCopies.length === 0 && searchData !== undefined && searchData.rooms.length === 0
   const confirmBusy = deleteMutation.isPending || leaveMutation.isPending
 
+  const pendingBoards = new Set(localCards.filter(card => card.pending).map(card => card.id))
   function renderRoomCard(room: Room) {
     return (
       <RoomCard
@@ -972,6 +980,8 @@ export function MyLessons() {
         locale={locale}
         view={view}
         room={room}
+        author={me?.userId ?? ''}
+        pending={pendingBoards.has(room.activeBoardId ?? room.id)}
         isOwnRoom={room.ownerId === me?.userId}
         busy={confirmBusy}
         renaming={renamingItem?.kind === 'room' && renamingItem.id === room.id}
