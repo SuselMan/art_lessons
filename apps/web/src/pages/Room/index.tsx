@@ -479,9 +479,8 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#395/#399) A committed transform session whose operation hasn't reached
   // the layer yet, and the teardown that's waiting on it.
   //
-  // Only the optimistic dispatch path paints a layer_transform locally, and
-  // it covers just this client's own not-yet-confirmed layers (see
-  // isLocalIslandSafe). For every other layer — i.e. any real drawing — the
+  // Offline edits and transforms of unconfirmed layers apply locally.
+  // For a shared layer with a live connection, the
   // op is sent and only lands when operation_confirmed comes back, a full
   // server round trip later. Dropping the gizmo preview at pointerup
   // therefore left the content sitting at its pre-drag position for that

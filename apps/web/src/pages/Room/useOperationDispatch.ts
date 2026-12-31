@@ -52,12 +52,8 @@ export interface OperationDispatchDeps {
 /** (#493) How an operation leaves this client, and how one is taken back.
  *
  *  `dispatchOp` is the one door every locally made operation goes through —
- *  strokes excepted, which the engine emits itself: applied optimistically when
- *  it only touches this client's own unconfirmed ids, sent through the outbox
- *  to wait for the server otherwise, and refused outright when the room is not
- *  ready, editing is blocked, the layer is locked, or it needs the server and
- *  there is none. Undo and redo sit with it because they share every one of
- *  those gates.
+ *  except for engine-emitted strokes. Offline edits apply to the local log
+ *  and are reviewed against the original board version when reconnecting.
  *
  *  The refs that come in are named in the dependency lists: as parameters the
  *  lint rule no longer recognises them as refs, and a ref object never changes
@@ -73,7 +69,7 @@ export function useOperationDispatch({
   const historyBlockedRef = useRef(historyBlocked)
   historyBlockedRef.current = historyBlocked
   const t = useT()
-  const { confirm, alert: showAlert } = useConfirmDialog()
+  const { confirm } = useConfirmDialog()
 
   // (syncFromLog stays in Room, alongside markActive, since the mount-engine
   // effect needs it too — see the pending-snapshot replay there.)
@@ -155,23 +151,10 @@ export function useOperationDispatch({
       return { op, applied: false }
     }
 
-    if (!waitForServer && isLocalIslandSafe(op, pendingIdsRef.current)) {
+    if (!connectedRef.current || (!waitForServer && isLocalIslandSafe(op, pendingIdsRef.current))) {
       engineRef.current?.appendOperation(op) // source defaults to 'local' → broadcast via onLocalOperation
       syncFromLog()
       return { op, applied: true }
-    }
-
-    // (#289 §17) The same operation offline: it can only be resolved by the
-    // server (that's what made it non-optimistic in the first place), and
-    // queueing it would let it land minutes later against a room that has
-    // since moved on. Refuse it up front, visibly, rather than appearing to
-    // accept it. Operations confined to this client's own local island are
-    // unaffected — they took the optimistic branch above and work offline.
-    if (!connectedRef.current) {
-      // Fire-and-forget (#310): nothing here waits on the dismissal, the
-      // operation is refused either way.
-      void showAlert({ message: t('room.offlineSharedAction') })
-      return null
     }
 
     // (#289 §2/§4) References at least one id this client didn't itself
@@ -186,7 +169,7 @@ export function useOperationDispatch({
     // `onSettled` handles the verdict either way.
     void outbox.enqueue(op)
     return { op, applied: false }
-  }, [syncFromLog, roomContentReady, editingBlocked, outbox, connected, t, showAlert,
+  }, [syncFromLog, roomContentReady, editingBlocked, outbox, connected, t,
       engineRef, pendingIdsRef, isOwnerRef])
 
   // Server-only constraints (e.g. missing pre-gesture pixels) can expire
@@ -215,7 +198,7 @@ export function useOperationDispatch({
 
   const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
     const entry = engineRef.current?.historyTarget(direction)
-    if (entry?.op.type !== 'stroke' || (!connected && entry.pending)) return false
+    if (!connected || entry?.op.type !== 'stroke') return false
     if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
     if (direction === 'redo' && entry.awaitingUndo && connected) {
       const engine = engineRef.current
@@ -281,7 +264,7 @@ export function useOperationDispatch({
       if (engineRef.current === engine) void latestUndo.current()
     })) return
     const target = engine?.historyTarget('undo')?.op
-    if (target && (target.type === 'layer_move' || target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
+    if (connectedRef.current && target && (target.type === 'layer_move' || target.type === 'layer_merge' || target.type === 'layer_duplicate' ||
       target.type === 'layer_add' || target.type === 'folder_add' || target.type === 'annotation_add')) {
       if (outbox.hasPendingHistory(target.id)) return
       // Only a server verdict may hide a shared layer. Do not offer a
@@ -320,7 +303,7 @@ export function useOperationDispatch({
     }
     if (!roomContentReady || editingBlocked) return
     const target = engineRef.current?.historyTarget('redo')?.op
-    if (target?.type === 'annotation_delete' || target?.type === 'layer_move' || target?.type === 'layer_delete' || target?.type === 'layer_merge') {
+    if (connectedRef.current && (target?.type === 'annotation_delete' || target?.type === 'layer_move' || target?.type === 'layer_delete' || target?.type === 'layer_merge')) {
       if (!outbox.hasPendingHistory(target.id)) dispatchOp({ type: 'operation_redo', targetOpId: target.id }, true)
       return
     }

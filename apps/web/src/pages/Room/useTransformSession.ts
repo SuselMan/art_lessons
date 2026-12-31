@@ -319,7 +319,7 @@ export function useTransformSession({
     // previewLayerTransform's lockstep note against _bakeTransform), so
     // holding it across the commit shows no seam.
     //
-    // Refused outright (room not ready, editing blocked, offline — see
+    // Refused outright (room not ready, editing blocked — see
     // dispatchOp) or already painted by the optimistic path: either way
     // nothing is in flight, so finish right here.
     if (!dispatched || dispatched.applied) { finish(); return }

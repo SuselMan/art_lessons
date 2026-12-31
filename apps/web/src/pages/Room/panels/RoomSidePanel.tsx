@@ -231,7 +231,7 @@ export function RoomSidePanel({
             id: 'layers', icon: 'layers', title: t('room.panel.layers'),
             content: (
               <LayerPanel
-                key={boardId} offline={!connected}
+                key={boardId}
                 initialBackgroundColor={room?.paperColor ?? DEFAULT_PAPER_COLORS[room?.paper ?? 'flat']}
                 layerState={layerState} onChange={setLayerStateLocal} onOp={dispatchOp}
                 isOwner={isOwner} {...layerPanelBridge}

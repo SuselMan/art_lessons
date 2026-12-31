@@ -61,7 +61,6 @@ export interface LayerPanelProps {
   // owner-lock toggle (toolbar button + LayerRow's own badge). Everyone
   // still *sees* an owner-locked layer's indicator; only the owner can
   // flip it.
-  offline?: boolean
   isOwner:    boolean
   // (#263) Engine-backed read-only check — does this layer currently have
   // any painted content? Gates handleDelete's confirm() the same way
@@ -106,7 +105,7 @@ const TOUCH_HOLD_MS = 400
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  layerPreview, initialBackgroundColor, layerState, onChange, onOp, isOwner, offline = false, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
+  layerPreview, initialBackgroundColor, layerState, onChange, onOp, isOwner, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -1131,7 +1130,7 @@ export const LayerPanel = memo(function LayerPanel({
             </TooltipButton>
             <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
-              disabled={offline || !canMergeSelected}
+              disabled={!canMergeSelected}
               onClick={handleMergeSelected}
               title={t('layers.mergeSelected')}
               aria-label={t('layers.mergeSelected')}>
@@ -1140,7 +1139,7 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, styles.toolbarBtnDanger)}
               onClick={() => void handleDelete()}
-              disabled={offline || !canDelete}
+              disabled={!canDelete}
               title={t('layers.deleteSelected')}
               aria-label={t('layers.deleteSelected')}>
               <Icon name="delete" />
@@ -1158,7 +1157,7 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddLayer} title={t('layers.addLayer')} aria-label={t('layers.addLayer')}>
               <Icon name="add" />
             </TooltipButton>
-            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={offline && selectedIds.length > 0} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
+            <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} onClick={handleAddFolder} title={t('layers.addFolder')} aria-label={t('layers.addFolder')}>
               <Icon name="create_new_folder" />
             </TooltipButton>
             <TooltipButton tooltipPlacement="left" className={styles.toolbarBtn} disabled={importing} onClick={handleImportImageClick} title={t('layers.importImage')} aria-label={t('layers.importImage')}>
@@ -1192,7 +1191,7 @@ export const LayerPanel = memo(function LayerPanel({
             </TooltipButton>
             <TooltipButton tooltipPlacement="left"
               className={styles.toolbarBtn}
-              disabled={offline || !canMerge}
+              disabled={!canMerge}
               onClick={() => canMergeSelected ? handleMergeSelected() : handleMergeDown()}
               title={t(canMergeSelected ? 'layers.mergeSelected' : 'layers.mergeDown')}
               aria-label={t(canMergeSelected ? 'layers.mergeSelected' : 'layers.mergeDown')}>
@@ -1201,7 +1200,7 @@ export const LayerPanel = memo(function LayerPanel({
             <TooltipButton tooltipPlacement="left"
               className={clsx(styles.toolbarBtn, styles.toolbarBtnDanger)}
               onClick={() => void handleDelete()}
-              disabled={offline || !canDelete}
+              disabled={!canDelete}
               title={t(selectedIds.length > 0 ? 'layers.deleteSelected' : 'layers.deleteLayer')}
               aria-label={t(selectedIds.length > 0 ? 'layers.deleteSelected' : 'layers.deleteLayer')}>
               <Icon name="delete" />
@@ -1256,7 +1255,6 @@ export const LayerPanel = memo(function LayerPanel({
                   isSelected={selectedIds.includes(entry.id)}
                   isDragOverFolder={dragOverFolderId === entry.id}
                   isTravelling={draggingIds.has(entry.id)}
-                  offline={offline}
                   isOwner={isOwner}
                   lockedByFolder={isLockedByAncestor(layerState, entry.id, isOwner)}
                   soloTarget={soloIds.includes(entry.id)}

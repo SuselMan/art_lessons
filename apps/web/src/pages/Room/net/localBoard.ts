@@ -1,3 +1,4 @@
+import { inCreationOrder } from './offlineReview'
 import { ifInactive, withSpace } from './storagePressure'
 import type { LocalSnapshot } from './snapshotRestore'
 import type { Operation, Participant, ServerToClientEvents } from '@grafetto/shared'
@@ -223,7 +224,7 @@ export function replayLocal(author: string, head: number, confirmed: Operation[]
   const known = new Set(confirmed.map(op => op.id))
   const pending = entries.filter(e => e.op.userId === author && !known.has(e.op.id) &&
     !e.heldReason && !e.recovery && !e.generatorHistoryPending && e.generatorTerminalReject === undefined)
-    .sort((a, b) => a.op.timestamp - b.op.timestamp).map(e => e.op)
+    .sort(inCreationOrder).map(e => e.op)
   return { operations: [...confirmed, ...pending], pending: pending.map(op => op.id) }
 }
 

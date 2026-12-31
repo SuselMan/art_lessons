@@ -1,3 +1,4 @@
+import { atReview, inCreationOrder, offlineReviewBase } from './offlineReview'
 import { isWashStroke, isTransientReject, paintedLayerIds } from '@grafetto/shared'
 import type { Operation, RejectReason, SendResult } from '@grafetto/shared'
 import { isRecoverableContentOp } from './lostWork'
@@ -31,6 +32,7 @@ function shouldRetain(op: Operation, reason: RejectReason): boolean {
 }
 
 export interface OutboxDeps {
+  onReviewHeld?: (ops: Operation[]) => void
   retainRejected?: boolean
   visibleSeq?: () => number
   recovery?: Recovery
@@ -95,6 +97,7 @@ export interface OutboxDeps {
  *  duplicate send just comes back `{ ok: true, duplicate: true }` instead
  *  of needing its own client-side guard. */
 export class Outbox {
+  private readonly onReviewHeld?: OutboxDeps['onReviewHeld']
   private readonly retainRejected: boolean
   private readonly visibleSeq?: () => number
   private disconnectedAt?: number
@@ -115,7 +118,9 @@ export class Outbox {
   // The server checks Undo/Redo asynchronously against the current head.
   // Advancing it during that check forces a retry and moves history behind
   // newer strokes. Keep the command exclusive, including its retry delay.
-  private historyInFlight?: string
+  private exclusiveInFlight?: string
+  private order = 0
+  private readonly reviews = new Set<string>()
   private readonly retries = new Map<string, () => void>()
   // Ids that hit MAX_ATTEMPTS and stopped retrying until the next resendAll.
   private readonly stalled = new Set<string>()
@@ -154,6 +159,7 @@ export class Outbox {
   constructor(deps: OutboxDeps) {
     this.onStorageBlocked = deps.onStorageBlocked
     this.retainRejected = !!deps.recovery || !!deps.retainRejected
+    this.onReviewHeld = deps.onReviewHeld
     this.visibleSeq = deps.visibleSeq
     this.storage = deps.storage
     this.recovery = deps.recovery
@@ -205,6 +211,17 @@ export class Outbox {
     const author = this.recovery?.author()
     const entries = [...this.stalled].map(id => this.pending.get(id))
       .filter((e): e is OutboxEntry => !!e?.heldReason && !!author && e.op.userId === author)
+    const forkPoint = entries[0]?.offlineBase
+    if (forkPoint !== undefined && entries.length === this.pending.size &&
+        entries.every(e => e.recovery === 'blocked' && e.offlineBase === forkPoint)) {
+      // Seed operations in a cloned room have a new author and new IDs.
+      // Keep the original queue intact if history reaches into that seed.
+      const edits = entries.flatMap(e => [...(e.forkPrefix ?? []), e.op])
+      const ids = new Set(edits.map(op => op.id))
+      const portable = edits.every(op => (op.type !== 'operation_undo' && op.type !== 'operation_redo') ||
+        ids.has(op.targetOpId))
+      return { entries, history: [], visible: [], canSeparate: false, forkBase: portable ? forkPoint : undefined, ordered: true }
+    }
     const canSeparate = entries.length > 0 && entries.every(({ op, heldReason }) =>
       heldReason === 'stale_source' && op.longReconnect && isRecoverableContentOp(op) &&
       (op.type !== 'stroke' || (!['eraser', 'smudge'].includes(op.tool) && !isWashStroke(op))))
@@ -220,7 +237,7 @@ export class Outbox {
   private forking = false
 
   async forkHeldChanges(create: (id: string, throughSeq: number) => Promise<string>) {
-    const { entries, history, visible, forkBase } = this.heldChanges()
+    const { entries, history, visible, forkBase, ordered } = this.heldChanges()
     const sources = [...entries, ...history]
     const active = () => !this.disposed && this.canSend?.() !== false && this.disconnectedAt === undefined
     if (this.forking || !active() || forkBase === undefined) return
@@ -231,6 +248,22 @@ export class Outbox {
       if (!active() || this.heldChanges().forkBase !== forkBase ||
           sources.length !== this.pending.size || sources.some(e => this.pending.get(e.op.id) !== e)) return
       const next: OutboxEntry[] = []
+      if (ordered) {
+        // A peer may have edited the source before some of our own edits
+        // were accepted. Those edits are absent from the cloned prefix.
+        const edits = sources.sort(inCreationOrder).flatMap(e => [...(e.forkPrefix ?? []), e.op])
+        const ids = new Map(edits.map(op => [op.id, crypto.randomUUID()]))
+        for (const edit of edits) {
+          const op = atReview(edit, forkBase)
+          op.id = ids.get(edit.id)!
+          if (op.type === 'operation_undo' || op.type === 'operation_redo') {
+            op.targetOpId = ids.get(op.targetOpId)!
+          }
+          delete op.longReconnect
+          next.push({ op, roomId, attempts: 0, nextRetryAt: 0, order: next.length + 1,
+            disconnectedAt: this.now(), offlineBase: offlineReviewBase(op) })
+        }
+      }
       for (const op of visible.sort((a, b) => a.timestamp - b.timestamp)) {
         const copy = { ...op, id: crypto.randomUUID() }
         delete copy.longReconnect
@@ -346,7 +379,8 @@ export class Outbox {
     const now = this.now()
     const disconnectedAt = this.disconnectedAt ?? (this.canSend && !this.canSend() ? now : undefined)
     const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: now,
-      ...(disconnectedAt === undefined ? {} : { disconnectedAt }) }
+      ...(disconnectedAt === undefined ? {} : { disconnectedAt, offlineBase: offlineReviewBase(op), order: ++this.order }) }
+    if (entry.offlineBase !== undefined) this.reviews.add(op.id)
     this.pending.set(op.id, entry)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
     await this.persist(entry)
@@ -449,8 +483,9 @@ export class Outbox {
       // to be opened again, which is the only place it can legally go.
       const persisted = await this.storage.getAll(this.roomId)
       if (this.disposed) return
-      for (const entry of persisted.sort((a, b) => a.op.timestamp - b.op.timestamp)) {
+      for (const entry of persisted.sort(inCreationOrder)) {
         if (!this.pending.has(entry.op.id) && !this.durableWrites.has(entry.op.id)) {
+          this.order = Math.max(this.order, entry.order ?? 0)
           this.pending.set(entry.op.id, entry)
           if (entry.heldReason || entry.recovery === 'blocked' || entry.generatorTerminalReject !== undefined || (entry.generatorHistoryPending && !this.generatorHistoryInstalled.has(entry.op.id))) this.stalled.add(entry.op.id)
         }
@@ -477,9 +512,11 @@ export class Outbox {
     // Re-arms anything that gave up: a reconnect (or a completed join) is
     // exactly the change of circumstances that could make it succeed now.
     this.stalled.clear()
+    this.reviews.clear()
     const rejoined = !this.canSend || this.canSend()
     const now = this.now()
     for (const entry of this.pending.values()) {
+      if (!entry.recovery && entry.offlineBase !== undefined) this.reviews.add(entry.op.id)
       const since = entry.disconnectedAt ?? this.disconnectedAt
       if (rejoined && since !== undefined && now - since > 60_000 && !entry.recovery &&
           isRecoverableContentOp(entry.op)) {
@@ -542,10 +579,13 @@ export class Outbox {
   private pump(): void {
     if (this.disposed || this.disconnectedAt !== undefined) return
     while (this.inFlight.size < MAX_CONCURRENT_SENDS && this.waiting.length > 0) {
-      if (this.historyInFlight || (this.canSend && !this.canSend())) return
+      if (this.exclusiveInFlight || (this.canSend && !this.canSend())) return
       const next = this.pending.get(this.waiting[0]!)?.op
       const history = next?.type === 'operation_undo' || next?.type === 'operation_redo'
       if (history && (this.inFlight.size || this.retries.has(next.targetOpId))) return
+      // Serialize the prefix leading up to a reviewed edit. Only our own
+      // contiguous ACKs are evidence that its review cursor can advance.
+      if (this.reviews.size && (this.inFlight.size || this.retries.size)) return
       if (next && this.retries.has(next.id)) return
       const opId = this.waiting.shift()!
       const entry = this.pending.get(opId)
@@ -590,7 +630,7 @@ export class Outbox {
           continue
         }
       }
-      if (history) this.historyInFlight = opId
+      if (history || this.reviews.size) this.exclusiveInFlight = opId
       this.inFlight.add(opId)
       void this.runAttempt(opId)
     }
@@ -636,6 +676,42 @@ export class Outbox {
     }
   }
 
+  private async checkpoint(entry: OutboxEntry, seq: number) {
+    const ids = this.reviews.values()
+    let nextId = ids.next().value
+    if (nextId === entry.op.id) nextId = ids.next().value
+    const next = nextId && this.pending.get(nextId)
+    if (!next || next.offlineBase === undefined || next.op.userId !== entry.op.userId) return false
+    const base = Math.max(next.offlineBase, entry.offlineBase ?? 0)
+    if (seq <= base) return false
+    const advanced = seq === base + 1
+      ? { ...next, offlineBase: seq, op: atReview(next.op, seq) }
+      : { ...next, offlineBase: base, op: atReview(next.op, base),
+          forkPrefix: [...(next.forkPrefix ?? []), ...(entry.forkPrefix ?? []), entry.op] }
+    // A restart must see either the predecessor (safe to resend by ID)
+    // or its proof, never a later destructive edit with an unproved head.
+    if (!await this.storage.replace([entry, next], [advanced])) return false
+    if (!this.disposed) this.pending.set(next.op.id, advanced)
+    return true
+  }
+
+  private async holdReview(entry: OutboxEntry, reason: RejectReason) {
+    const pending = [...this.pending.values()]
+    const entries = pending.slice(pending.indexOf(entry))
+      .filter(e => e.op.userId === entry.op.userId && !e.recovery && !e.generatorHistoryPending && !e.generatorTerminalReject)
+    const held = entries.map(e => ({ ...e, recovery: 'blocked' as const, heldReason: reason, offlineBase: entry.offlineBase ?? entry.op.reviewedSeq }))
+    if (!await this.storage.replace(entries, held)) throw new Error('Review queue changed')
+    if (this.disposed) return
+    for (const change of held) {
+      this.pending.set(change.op.id, change)
+      this.reviews.delete(change.op.id)
+      this.stalled.add(change.op.id)
+    }
+    this.onReviewHeld?.(held.map(e => e.op))
+    this.onPendingChange?.(this.pending.size, this.stalled.size)
+    this.settleIdleWaiters()
+  }
+
   private async runAttempt(opId: string): Promise<void> {
     // `inFlight` must stay set for this entry's *entire* duration — getAll,
     // the (potentially slow) send, and settling — not just the initial
@@ -667,6 +743,12 @@ export class Outbox {
         // is how the next transient reason gets silently treated as final and
         // costs somebody a stroke.
         if (!result.ok && isTransientReject(result.reason)) throw new Error(result.reason)
+        if (!result.ok && !entry.recovery && (entry.offlineBase !== undefined ||
+            (this.reviews.size && result.reason === 'stale_source' && entry.disconnectedAt !== undefined &&
+             entry.op.reviewedSeq !== undefined))) {
+          await this.holdReview(entry, result.reason)
+          return
+        }
         if (!result.ok && entry.op.type === 'stroke' && entry.op.generatorInput264 !== undefined) {
           // Persist the verdict before reporting it. Never discard the source
           // events: the experimental replay path may need manual recovery.
@@ -709,6 +791,9 @@ export class Outbox {
           }
           return
         }
+        const replaced = result.ok && this.reviews.size > 0 && await this.checkpoint(entry, result.seq)
+        if (this.disposed) return
+        this.reviews.delete(opId)
         this.pending.delete(opId)
         this.markStored(opId)
         if (this.batch && entry.op.type === 'stroke' && entry.op.strokeId && !entry.recovery &&
@@ -733,7 +818,7 @@ export class Outbox {
           this.settleIdleWaiters()
         }
         try {
-          await this.storage.delete(opId)
+          if (!replaced) await this.storage.delete(opId)
         } catch (err) {
           // Worst case a settled operation is re-sent after a reload and the
           // server dedups it by id — see the class doc comment.
@@ -761,7 +846,7 @@ export class Outbox {
         entry.nextRetryAt = this.now() + delay
         // A retry of the target must precede its waiting Undo. A retry of
         // Undo itself keeps its slot. Rejoining invalidates old timers.
-        if (this.historyInFlight === opId) this.waiting.unshift(opId)
+        if (this.exclusiveInFlight === opId) this.waiting.unshift(opId)
         const retry = () => {
           if (this.disposed || this.retries.get(opId) !== retry) return
           this.retries.delete(opId)
@@ -772,7 +857,7 @@ export class Outbox {
         this.schedule(retry, delay)
       }
     } finally {
-      if (this.historyInFlight === opId) this.historyInFlight = undefined
+      if (this.exclusiveInFlight === opId) this.exclusiveInFlight = undefined
       this.inFlight.delete(opId)
       this.pump()
     }

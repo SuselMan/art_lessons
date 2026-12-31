@@ -804,7 +804,6 @@ export const en = {
   'room.staleClear': 'Layer not cleared. Check the latest drawing and choose “Clear layer” again.',
   'room.clearDenied': 'Cannot clear this layer. Check access and whether the layer still exists.',
   'room.historyExpired': 'This stroke is too old to undo or redo.',
-  'room.offlineSharedAction': 'No connection to the project — this action affects shared layers and becomes available again once you reconnect.',
   // The one-line reason shown on every network action disabled while the room
   // is offline (menu items, buttons, panels) — tooltips and notices, not a
   // banner: the connection banner already says "no connection"; this says why

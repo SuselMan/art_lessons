@@ -28,7 +28,6 @@ export interface LayerRowProps {
   // whether the owner-lock badge below is an interactive toggle or a
   // read-only indicator. Not the same thing as `item.ownerLocked` (the
   // layer's own state, visible to everyone once true).
-  offline?: boolean
   isOwner: boolean
   onActivate: (id: string, e: React.MouseEvent) => void
   onChooseBackgroundColor: () => void
@@ -163,7 +162,7 @@ function LayerRowImpl({
   lockedByFolder = false, soloTarget = false, soloHidden = false, onSolo,
   onChooseBackgroundColor, onActivate, onToggleVisible, onToggleLock, onToggleOwnerLock, onRename,
   editing = false, onStartEditing, onStopEditing,
-  offline = false, onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, maskLinked, canClip, canvasTools,
+  onToggleCollapse, onMergeDown, onDuplicate, onClear, onFilters, onDelete, onAppearance, maskLinked, canClip, canvasTools,
   onPointerDown,
   selectionMode = false, onToggleSelected, drawerColors,
 }: LayerRowProps) {
@@ -195,7 +194,7 @@ function LayerRowImpl({
   const blocked = showsLocked || (isOwnerLocked && !isOwner)
   if (item.kind === 'layer' && !item.maskFor && !isBackground) {
     if (item.placed) {
-      appearance.push({ label: t('layers.replaceImage'), icon: 'add_photo_alternate', disabled: blocked || offline, onClick: () => onAppearance(item.id, 'replaceImage') })
+      appearance.push({ label: t('layers.replaceImage'), icon: 'add_photo_alternate', disabled: blocked, onClick: () => onAppearance(item.id, 'replaceImage') })
       appearance.push({ label: t('layers.resetImage'), icon: 'transform', disabled: blocked, onClick: () => onAppearance(item.id, 'resetImage') })
       appearance.push({ label: t('room.rasterize'), icon: 'grid_on', disabled: blocked, onClick: () => onAppearance(item.id, 'rasterize') })
     } else if (canvasTools && item.textOnly) {
@@ -205,7 +204,7 @@ function LayerRowImpl({
     }
   }
   if (!isBackground && (item.kind === 'folder' || !item.maskFor)) {
-    appearance.push({ label: t('layers.addMask'), icon: 'circle', disabled: blocked || offline, separatorBefore: true,
+    appearance.push({ label: t('layers.addMask'), icon: 'circle', disabled: blocked, separatorBefore: true,
       onClick: () => onAppearance(item.id, 'mask') })
   }
   if (item.kind === 'layer' && !item.maskFor && !isBackground) {
@@ -225,7 +224,7 @@ function LayerRowImpl({
     setNodeRef,
     transform,
     transition,
-  } = useSortable({ id: item.id, disabled: isBackground || offline })
+  } = useSortable({ id: item.id, disabled: isBackground })
 
   const commit = () => {
     const v = nameRef.current?.value.trim()
@@ -250,7 +249,7 @@ function LayerRowImpl({
         isBackground && styles.rowBackground,
         isDragOverFolder && styles.rowDragTarget,
       )}
-      {...(!isBackground && !offline && attributes)}
+      {...(!isBackground && attributes)}
       onClick={e => onActivate(item.id, e)}
       onPointerDownCapture={e => {
         // Buttons retain their own taps and holds. Motion can start on them too.
@@ -267,7 +266,7 @@ function LayerRowImpl({
         />
       )}
       <span className={styles.previewSlot}
-        data-layer-drag-grip={!isBackground && !offline ? '' : undefined}>
+        data-layer-drag-grip={!isBackground ? '' : undefined}>
         {!isFolderItem && item.clipped && <span className={styles.clip} role="img" aria-label={t('layers.clip')} title={t('layers.clip')}><Icon name="turn_left" /></span>}
         {isFolderItem ? (
           <TooltipButton tooltipPlacement="left" holdTooltip={false}
@@ -463,8 +462,8 @@ function LayerRowImpl({
             // reversible half of this menu and the one reached most often of
             // the two, while everything from Merge down onward destroys or
             // consumes something.
-            { label: t('layers.duplicate'),  icon: 'content_copy',    onClick: () => onDuplicate?.(item.id), disabled: offline },
-            { label: t('layers.mergeDown'),  icon: 'vertical_align_bottom', onClick: () => onMergeDown?.(item.id), disabled: offline || isFolderItem },
+            { label: t('layers.duplicate'),  icon: 'content_copy',    onClick: () => onDuplicate?.(item.id) },
+            { label: t('layers.mergeDown'),  icon: 'vertical_align_bottom', onClick: () => onMergeDown?.(item.id), disabled: isFolderItem },
             // (#329) A folder holds no pixels of its own — clearing one would
             // have to mean clearing its children, which is a different action
             // nobody asked for.
@@ -477,8 +476,8 @@ function LayerRowImpl({
               onClick: () => onFilters(item.id),
               disabled: isFolderItem || showsLocked || (isOwnerLocked && !isOwner),
             }] : []),
-            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: offline || isFolderItem || !!item.textOnly || !!item.placed },
-            { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), disabled: offline, danger: true },
+            { label: t('layers.clearLayer'), icon: 'delete_forever',  onClick: () => onClear?.(item.id), disabled: isFolderItem || !!item.textOnly || !!item.placed },
+            { label: t('common.delete'),     icon: 'delete',          onClick: () => onDelete?.(item.id), danger: true },
           ]}
         />
       )}

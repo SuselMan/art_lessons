@@ -63,7 +63,10 @@ export function createOutboxVerdicts({
           onDeleteRejected?.(result.reason === 'stale_delete')
           return
         }
-        if (op.type === 'operation_redo' && onProtectedRedo?.(op.targetOpId, result.reason)) return
+        if (op.type === 'operation_redo' && onProtectedRedo?.(op.targetOpId, result.reason)) {
+          discardOperation(op)
+          return
+        }
         if (op.type === 'layer_clear') {
           onClearRejected?.(result.reason === 'stale_clear')
           return // Server-gated, never applied or recoverable on another layer.

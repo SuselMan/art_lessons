@@ -15,6 +15,12 @@ export interface OutboxEntry {
   // everyone there.
   roomId: string
   disconnectedAt?: number
+  /** Last contiguous position proved by this queue for an offline edit. */
+  offlineBase?: number
+  /** Own edits accepted beyond a peer gap, absent from a fork at offlineBase. */
+  forkPrefix?: Operation[]
+  /** Stable order for multiple edits emitted in one millisecond. */
+  order?: number
   attempts: number
   nextRetryAt: number
   // Experimental generator input must remain recoverable after a final reject.
@@ -46,7 +52,8 @@ export interface OutboxStorage {
 
 function matches(actual: OutboxEntry | undefined, expected: OutboxEntry): boolean {
   return actual?.roomId === expected.roomId && actual.op.userId === expected.op.userId &&
-    actual.recovery === expected.recovery
+    actual.recovery === expected.recovery && actual.offlineBase === expected.offlineBase &&
+    actual.forkPrefix?.length === expected.forkPrefix?.length
 }
 
 const DB_NAME = 'pencil-outbox' + (import.meta.env.VITE_SCOPED_PREVIEW === '1' ? import.meta.env.BASE_URL : '')

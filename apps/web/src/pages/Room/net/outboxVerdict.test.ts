@@ -147,7 +147,7 @@ it('keeps the reviewed layer in place on rejected deletion and protected Redo', 
   onSettled({ ...common, id: 'redo', type: 'operation_redo', targetOpId: 'remove' }, { ok: false, reason: 'peer_work' })
   expect(deps.onDeleteRejected).toHaveBeenCalledWith(true)
   expect(deps.onProtectedRedo).toHaveBeenCalledWith('remove', 'peer_work')
-  expect(deps.discardOperation).not.toHaveBeenCalled()
+  expect(deps.discardOperation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'redo' }))
   expect(deps.setLostWork).not.toHaveBeenCalled()
 })
 

@@ -80,6 +80,13 @@ export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, so
     recovery,
     onStorageBlocked,
     visibleSeq: () => visibleBoardSeq(stream),
+    onReviewHeld: ops => {
+      for (const op of ops.reverse()) {
+        if (op.type === 'layer_add' || op.type === 'folder_add') pendingIdsRef.current.delete(op.layerId)
+        discardOperation(op)
+        resolveTransformCommit(op.id)
+      }
+    },
     storage: createIndexedDbOutboxStorage(evictOldest),
     // (#358) Binds this queue to this board, in storage as well as in memory.
     // `boardId` is in the dep list below for the same reason: a queue holding
