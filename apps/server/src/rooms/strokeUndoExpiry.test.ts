@@ -283,6 +283,21 @@ describe('delayed checkpoint recovery', () => {
     return { prefix, change: { ...undo, targetOpId: target.id } }
   }
 
+  it('reuses only the complete older prefix while rechecking the live window', async () => {
+    const { prefix, change } = mount(1629, 105)
+    db.operations.mockClear()
+    db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
+    expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([bitmap(105)])
+    const record = db.rooms.get('delayed')
+    record.operations.push({ ...change, seq: record.nextSeq++ })
+    db.snapshots.mockResolvedValueOnce([bitmap(1629), bitmap(1628)]).mockResolvedValueOnce([bitmap(105)])
+    db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ data: record.operations[0] }])
+    const next = { ...change, id: 'next', targetOpId: record.operations[196].id }
+    expect(await checkStrokeUndoExpiry('delayed', next)).toEqual([bitmap(105)])
+    expect(db.operations).not.toHaveBeenCalled()
+    expect(db.raw.mock.calls[4].slice(1)).toEqual(['delayed', 1429, 1430])
+  })
+
   it('uses the pre-burst bitmap without extending gesture eligibility', async () => {
     const { prefix, change } = mount(1629, 105)
     db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
@@ -308,8 +323,7 @@ describe('delayed checkpoint recovery', () => {
     const { change, prefix } = mount(629, 105)
     const old = Array.from({ length: 105 }, (_, i) => ({ data: { ...stroke(i + 1), strokeId: 'ink-' + i } }))
     const control = { ...undo, seq: 106, targetOpId: old[99].data.id }
-    db.operations.mockResolvedValueOnce(db.rooms.get('delayed').operations.map((data: Operation) => ({ data })))
-      .mockResolvedValueOnce([old[99]])
+    db.operations.mockResolvedValueOnce([old[99]])
     db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ data: control }, ...prefix.slice(1)])
       .mockResolvedValueOnce([old[99]]).mockResolvedValueOnce(old)
     expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([])

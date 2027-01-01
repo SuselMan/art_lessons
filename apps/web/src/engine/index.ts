@@ -5883,7 +5883,15 @@ export class PencilEngine implements PencilEngineAPI {
       // OperationLog.gestureLayerIds — which answers `[op.layerId]` for every
       // other stroke, so this is the same single rebuild it always was.
       case 'stroke':
-        for (const layerId of this._log.gestureLayerIds(op)) this._rebuildLayerOrDefer(layerId)
+        for (const layerId of this._log.gestureLayerIds(op)) {
+          // A burst can remove the tail faster than it can be painted.
+          // The scheduled step validates its checkpoint and applied prefix
+          // against the latest log before doing any work or swapping.
+          const pencilUndo = op.tool === 'pencil' && cause?.type === 'operation_undo' && !historicalCause
+          const job = this._rebuildJobs.get(layerId)
+          if (pencilUndo && job?.timer && !job.gridBlocked && !this._displaySuspendDepth) continue
+          this._rebuildLayerOrDefer(layerId, pencilUndo)
+        }
         break
       case 'layer_clear':
       // (#447) Imports paint pixels too: flipping their journal state is
@@ -5948,9 +5956,9 @@ export class PencilEngine implements PencilEngineAPI {
    *  which is exactly what suspendDisplay already promises about the composite,
    *  and why _takeCheckpoint refuses to run against a layer with a rebuild
    *  still pending. */
-  private _rebuildLayerOrDefer(layerId: string): void {
+  private _rebuildLayerOrDefer(layerId: string, pencilUndo = false): void {
     if (this._snapshotIO.historyRepairPending(layerId)) return
-    if (this._displaySuspendDepth === 0) { this._rebuildLayer(layerId); return }
+    if (this._displaySuspendDepth === 0) { this._rebuildLayer(layerId, false, pencilUndo); return }
     this._pendingRebuilds.add(layerId)
   }
 
@@ -6037,7 +6045,7 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   /** Restore the layer from its nearest checkpoint and remaining operations. */
-  private _rebuildLayer(layerId: string, previewRecovery = false): void {
+  private _rebuildLayer(layerId: string, previewRecovery = false, pencilUndo = false): void {
     if (this._snapshotIO.historyRepairPending(layerId) || this._snapshotDependentLayers.has(layerId)) return
     // Unrecorded physical ink has no replayable operation yet. Keep it visible
     // and settle only after its owning gesture commits or is cancelled.
@@ -6050,7 +6058,7 @@ export class PencilEngine implements PencilEngineAPI {
     // (an undo is everyone's operation). Sliced instead, into a fresh buffer.
     this._clearWatercolorProofRegions?.()
     const ops = this._log.layerPixelOps(layerId)
-    if (this._rebuildWantsSlicing(layerId, ops)) { this._startRebuildJob(layerId, previewRecovery); return }
+    if (this._rebuildWantsSlicing(layerId, ops, pencilUndo)) { this._startRebuildJob(layerId, previewRecovery); return }
     this._cancelRebuildJob(layerId)
     if(ops.some(op=>this._isCanonicalBeginOperation(op))){this._startRebuildJob(layerId);return}
     this._replayInto(buf, layerId, ops)
@@ -6087,13 +6095,17 @@ export class PencilEngine implements PencilEngineAPI {
    *  no instanceof branch needed, unlike the old bounded-only fast path. */
   /** (§17.53) Check only the replay tail. Expensive stamp brushes can block
    *  a live socket handler as long as a watercolour wash. */
-  private _rebuildWantsSlicing(layerId: string, ops: PixelOperation[]): boolean {
+  private _rebuildWantsSlicing(layerId: string, ops: PixelOperation[], pencilUndo = false): boolean {
     if (this._preparingDrawingFolder) return false
     if (typeof setTimeout !== 'function' || this._destroyed) return false
+    let pencils = 0
     const best = this._checkpoints.best(layerId, ops)
     for (let i = best?.start ?? 0; i < ops.length; i++) {
       const op = ops[i]
       if (op.type !== 'stroke' || best?.cp.covered?.has(op.id)) continue
+      // More than a checkpoint interval means the nearest local
+      // checkpoint was evicted or invalidated. Yield between strokes.
+      if (pencilUndo && op.tool === 'pencil' && ++pencils > CHECKPOINT_INTERVAL) return true
       if (op.tool === 'digitalBrush') {
         const brush = digitalBrushFromPreset(op.preset)
         if ((brush.watercolor?.water ?? 0) > 0 || stampReplayBatchSize(brush)) return true

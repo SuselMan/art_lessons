@@ -22,6 +22,24 @@ export function historyHeaders(roomId: string, oldestBase: number, head: number)
   `
 }
 
+// Only cache complete immutable ranges of the append-only operation log.
+// Snapshot validity, peer reads and the current head are checked on every Undo.
+// Keep at most one bounded prefix per live room, never the stroke payloads.
+const prefixes = new WeakMap<object, { after: number; end: number; bytes: number; rows: { data: Operation }[] }>()
+
+async function replayHeaders(record: object, roomId: string, after: number, end: number) {
+  const prior = prefixes.get(record)
+  const cached = prior && prior.after === after && prior.end <= end ? prior : undefined
+  if (cached?.end === end) return cached.rows
+  const delta = await historyHeaders(roomId, cached?.end ?? after, end)
+  const rows = cached ? cached.rows.concat(delta) : delta
+  if (rows.length === end - after && rows.length <= 25000) {
+    const bytes = (cached?.bytes ?? 0) + Buffer.byteLength(JSON.stringify(delta))
+    if (bytes <= 8_000_000) prefixes.set(record, { after, end, rows, bytes })
+  }
+  return rows
+}
+
 export function selectStrokeUndoBases(
   snapshots: readonly StoredCandidate[], recent: readonly Operation[],
   gesture: readonly Stroke[], change: HistoryChange, head: number,
@@ -110,8 +128,10 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   const windowHead = reservation ? reservation.seq - 1 : head
   const oldestBase = Math.max(0, windowHead - MAX_STROKE_HISTORY_OPS)
   if ((target.seq ?? 0) <= oldestBase) return 'history_expired'
+  const tail = record.operations.slice(-(head - oldestBase))
+  const completeTail = tail.length === head - oldestBase && tail.every((op, i) => op.seq === oldestBase + i + 1)
   const [rows, snapshots, earlier] = await Promise.all([
-    reservation && head - oldestBase > MAX_STROKE_HISTORY_OPS
+    completeTail ? [] : reservation && head - oldestBase > MAX_STROKE_HISTORY_OPS
       ? historyHeaders(roomId, oldestBase, head)
       : prisma.operation.findMany({
         where: { roomId, seq: { gt: oldestBase, lte: head } }, select: { data: true },
@@ -146,7 +166,8 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   if (oldestBase > 0) {
     const usable = eligible.filter(snapshot => snapshot.verification !== 'disputed')
     const floor = usable.length ? Math.min(structuralSeq ?? Infinity, ...usable.map(s => s.seq)) : 0
-    await historyTargetResolver(roomId, recentById, head, floor).resolveHistoryTargets()
+    // The full interval above oldestBase is already present, including all gesture chunks.
+    await historyTargetResolver(roomId, recentById, oldestBase, floor).resolveHistoryTargets()
   }
   let bases = selectStrokeUndoBases(eligible, [...recentById.values()], gesture, change, head, record.aliveIds, structuralSeq, oldestBase)
   if (bases === null && oldestBase > 0) {
@@ -161,10 +182,10 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
     let after = oldestBase
     if (older.some(s => s.layerId === target.layerId)) {
       after = Math.min(...older.map(s => s.seq))
-      for (const { data } of await historyHeaders(roomId, after, oldestBase)) complete.set(data.id, data)
+      for (const { data } of await replayHeaders(record, roomId, after, oldestBase)) complete.set(data.id, data)
       if (complete.size !== head - after) return 'server_error'
       const resolved = new Map(complete)
-      await historyTargetResolver(roomId, resolved, head, after).resolveHistoryTargets()
+      await historyTargetResolver(roomId, resolved, after, after).resolveHistoryTargets()
       bases = selectStrokeUndoBases(candidates, [...resolved.values()], gesture, change, head, record.aliveIds, structuralSeq, after)
     }
     // A legacy room can have no surviving usable anchor. Only a complete
@@ -173,7 +194,7 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
       const independent = (op: Operation) => op.type === 'operation_undo' || op.type === 'operation_redo' ||
         (op.type === 'stroke' && op.layerId === target.layerId && !operationReadLayerIds(op).length)
       if ([...complete.values()].every(independent)) {
-        const prefix = await historyHeaders(roomId, 0, after)
+        const prefix = await replayHeaders(record, roomId, 0, after)
         if (prefix.length !== after) return 'server_error'
         if (prefix.every(({ data }) => independent(data))) {
           bases = selectStrokeUndoBases(candidates, [...prefix.map(row => row.data), ...complete.values()],

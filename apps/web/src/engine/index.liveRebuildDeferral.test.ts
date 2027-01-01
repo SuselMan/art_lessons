@@ -108,3 +108,21 @@ it.each(['commit', 'cancel'] as const)('a ready replay waits for newly arrived l
     expect(Array.from(readTilePixels(engine, 'L', 0, 0, 32, 32)!)).toEqual(Array.from(replay))
   } finally { engine.destroy(); vi.useRealTimers() }
 })
+
+it('coalesces a pencil Undo burst after checkpoint eviction and swaps only the final pixels', async () => {
+  const { engine } = fixture()
+  try {
+    for (let i = 0; i < 40; i++) {
+      engine.appendOperation(makeStroke('A', 'L', [dab(i % 30, 12, { size: 2 })]))
+    }
+    engine['_checkpoints'].clear()
+    engine.undo()
+    const first = engine['_rebuildJobs'].get('L')
+    expect(first).toBeDefined()
+    for (let i = 0; i < 15; i++) engine.undo()
+    expect(engine['_rebuildJobs'].get('L')).toBe(first)
+    await vi.waitFor(() => expect(engine['_rebuildJobs'].size).toBe(0))
+    const replay = decodeLayerTiles(engine.bakeLayerByFullReplay('L')!, 0).tiles[0].pixels
+    expect(readTilePixels(engine, 'L', 0, 0, 32, 32)).toEqual(replay)
+  } finally { engine.destroy() }
+})

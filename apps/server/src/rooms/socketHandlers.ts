@@ -963,7 +963,10 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
         if (op.type === 'operation_undo' || op.type === 'operation_redo') {
           const record = rooms.get(roomId)
           const nextSeq = record?.nextSeq
+          const started = performance.now()
           const history = await checkStrokeUndoExpiry(roomId, op)
+          const durationMs = Math.round(performance.now() - started)
+          if (durationMs >= 250) log.warn({ roomId, opType: op.type, nextSeq, durationMs }, 'slow history admission')
           if (!socket.connected || socket.data.roomId !== roomId || socket.data.userId !== userId) {
             ack?.({ ok: false, reason: 'not_joined' })
             return
