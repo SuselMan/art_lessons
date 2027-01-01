@@ -198,8 +198,10 @@ export function useOperationDispatch({
 
   const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
     const entry = engineRef.current?.historyTarget(direction)
-    if (!connected || entry?.op.type !== 'stroke') return false
-    if (direction === 'undo' && atLimit(entry)) return true
+    if (entry?.op.type !== 'stroke') return false
+    // Keyboard and stylus shortcuts bypass the disabled toolbar button.
+    if (direction === 'undo' && atLimit(entry) && (connected || !useRoomStore.getState().assignmentCanvasId)) return true
+    if (!connected) return false
     // A replayable gesture moves immediately in either direction. The
     // outbox serializes history and a refusal rolls back its own event.
     // Keep server-gated requests exclusive when there is no local flip.

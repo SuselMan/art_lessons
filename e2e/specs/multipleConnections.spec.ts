@@ -1,10 +1,11 @@
+import { slow } from '../support/pace'
 import { watchSnapshotClaims } from '../support/snapshotClaims'
 import { expect, test, type Page } from '@playwright/test'
 import { activeLayerId, createRoom, drawStroke, joinRoom, operations, waitForOperations, waitForRoomReady } from '../support/room'
 
 for (const order of ['latest', 'old'] as const) {
   test(`owner remains present and can draw in a frozen room after the ${order} same-identity tab closes`, async ({ page, browser }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(slow(180_000))
     const errors: string[] = []
     const claims: ReturnType<typeof watchSnapshotClaims>[] = []
     const watch = (target: Page) => {
