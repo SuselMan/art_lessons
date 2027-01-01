@@ -440,6 +440,18 @@ export class OperationLog {
       e.state === state && e.op.type === 'stroke' && e.op.userId === op.userId && e.op.strokeId === strokeId)
   }
 
+  // The server checks age when the FIFO reaches the Undo. Every queued
+  // operation before it consumes a sequence, including earlier Undos.
+  queuedAfter(target: LogEntry): number {
+    let count = 0
+    const start = target.pending ? (target.op.seq ?? -1) + 1 : this._confirmedCount
+    for (let i = Math.max(start, this._confirmedCount); i < this._entries.length; i++) {
+      const entry = this._entries[i]
+      if (entry.pending && entry.goneReason !== 'reject') count++
+    }
+    return count
+  }
+
   // Undo targets the last chunk, Redo the first. Compare the whole gesture.
   hasPendingUndo(target: LogEntry): boolean {
     if (this._confirmedCount === this._entries.length) return false

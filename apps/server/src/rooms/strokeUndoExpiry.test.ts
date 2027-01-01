@@ -319,6 +319,19 @@ describe('delayed checkpoint recovery', () => {
     }
   })
 
+  it('can replay an isolated pencil layer beside unrelated edits, but never across a read edge', async () => {
+    for (const readsPaint of [false, true]) {
+      const { prefix, change } = mount(629)
+      const other = stroke(1, 'other')
+      if (readsPaint) other.brushSource = { version: 1, projection: [{ id: 'paint', opacity: 1 }] }
+      prefix[0].data = other
+      const record = db.rooms.get('delayed')
+      record.operations[0] = { ...stroke(430, 'other'), strokeId: 'peer' }
+      db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
+      expect(await checkStrokeUndoExpiry('delayed', change)).toEqual(readsPaint ? 'history_expired' : [])
+    }
+  })
+
   it('does not mistake the last physical snapshot for a usable one', async () => {
     const { change, prefix } = mount(629, 105)
     const old = Array.from({ length: 105 }, (_, i) => ({ data: { ...stroke(i + 1), strokeId: 'ink-' + i } }))

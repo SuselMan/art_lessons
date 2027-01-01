@@ -174,8 +174,8 @@ export function useOperationDispatch({
 
   // Server-only constraints (e.g. missing pre-gesture pixels) can expire
   // a target earlier. The refusal belongs to that ID, never to the next edit.
-  const atLimit = useCallback(({ op, serverSeq }: NonNullable<ReturnType<PencilEngineAPI['historyTarget']>>) => op.id === expiredUndoId
-    || (serverSeq !== undefined && serverSeq <= latestKnownSeqRef.current - 2 * SNAPSHOT_SEQ_INTERVAL),
+  const atLimit = useCallback(({ op, serverSeq, queuedAfter = 0 }: NonNullable<ReturnType<PencilEngineAPI['historyTarget']>>) => op.id === expiredUndoId
+    || queuedAfter + (serverSeq === undefined ? 0 : latestKnownSeqRef.current - serverSeq) >= 2 * SNAPSHOT_SEQ_INTERVAL,
   [expiredUndoId, latestKnownSeqRef])
   const subscribe = useCallback((notify: () => void) =>
     (roomContentReady && engineRef.current?.subscribeHistory?.(notify)) || (() => {}),
@@ -184,7 +184,7 @@ export function useOperationDispatch({
     if (!roomContentReady || useRoomStore.getState().assignmentCanvasId
       || (transformSessionRef.current && !isIdentityMatrix(transformSessionRef.current.matrix))) return false
     const target = engineRef.current?.historyTarget('undo')
-    return target === null || (target?.op.type === 'stroke' && !target.pending && atLimit(target))
+    return target === null || (target?.op.type === 'stroke' && atLimit(target))
   })
 
   // A local Undo is visible before the server has reserved its Redo.
@@ -199,7 +199,13 @@ export function useOperationDispatch({
   const requestStrokeHistory = useCallback((direction: 'undo' | 'redo'): boolean => {
     const entry = engineRef.current?.historyTarget(direction)
     if (!connected || entry?.op.type !== 'stroke') return false
-    if (direction === 'undo' && !entry.pending && atLimit(entry)) return true
+    if (direction === 'undo' && atLimit(entry)) return true
+    // A replayable gesture moves immediately in either direction. The
+    // outbox serializes history and a refusal rolls back its own event.
+    // Keep server-gated requests exclusive when there is no local flip.
+    if (!useRoomStore.getState().assignmentCanvasId &&
+        engineRef.current?.canUndoStrokeLocally(entry.op) &&
+        (entry.awaitingUndo || !outbox.hasPendingHistory(entry.op.id))) return false
     if (direction === 'redo' && entry.awaitingUndo && connected) {
       const engine = engineRef.current
       cancelDeferredRedo()
@@ -215,11 +221,6 @@ export function useOperationDispatch({
       return true
     }
     if (outbox.hasPendingHistory(entry.op.id)) return true
-    // Fall through to engine.undo(): it flips the whole gesture immediately
-    // and queues the same operation through onLocalOperation. Assignment
-    // views have a separate outbox without the board's rejection rollback.
-    if (direction === 'undo' && connected && !useRoomStore.getState().assignmentCanvasId &&
-        engineRef.current?.canUndoStrokeLocally(entry.op)) return false
     dispatchOp({ type: direction === 'undo' ? 'operation_undo' : 'operation_redo', targetOpId: entry.op.id }, true)
     return true
   }, [connected, dispatchOp, engineRef, atLimit, outbox, cancelDeferredRedo])

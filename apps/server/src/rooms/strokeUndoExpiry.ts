@@ -191,8 +191,15 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
     // A legacy room can have no surviving usable anchor. Only a complete
     // independent ink log can safely start from an empty layer here.
     if (bases === null && !candidates.some(s => s.verification === 'disputed')) {
-      const independent = (op: Operation) => op.type === 'operation_undo' || op.type === 'operation_redo' ||
-        (op.type === 'stroke' && op.layerId === target.layerId && !operationReadLayerIds(op).length)
+      // Other layers can have their own history. Require isolation in both
+      // directions, including merges, projections and multi-layer transforms.
+      const independent = (op: Operation) => {
+        if (operationReadLayerIds(op).includes(target.layerId)) return false
+        if (op.type === 'layer_delete') return !op.layerIds.includes(target.layerId)
+        if (op.type === 'layer_transform') return !paintedLayerIds(op).includes(target.layerId)
+        if (!('layerId' in op) || op.layerId !== target.layerId) return true
+        return op.type === 'layer_add' || (op.type === 'stroke' && !operationReadLayerIds(op).length)
+      }
       if ([...complete.values()].every(independent)) {
         const prefix = await replayHeaders(record, roomId, 0, after)
         if (prefix.length !== after) return 'server_error'

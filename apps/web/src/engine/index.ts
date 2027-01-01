@@ -877,7 +877,7 @@ export interface PencilEngineAPI {
   subscribeHistory?(listener: () => void): () => void
   deferStrokeUndo?(resume: () => void): boolean
   canUndoStrokeLocally(stroke: StrokeOperation): boolean
-  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number; awaitingUndo?: boolean } | null
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number; queuedAfter?: number; awaitingUndo?: boolean } | null
   peekUndo(): StructuralUndoRedoPeek | null
   peekRedo(): StructuralUndoRedoPeek | null
   // Skip a protected target for this session without changing its history state.
@@ -4546,13 +4546,14 @@ export class PencilEngine implements PencilEngineAPI {
       (this._snapshots.isCovered(op.layerId, serverSeq) || this.isSnapshotHistoryRepairPending(op.layerId)))
   }
 
-  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number; awaitingUndo?: boolean } | null {
+  historyTarget(direction: 'undo' | 'redo'): { op: Operation; pending: boolean; serverSeq?: number; queuedAfter?: number; awaitingUndo?: boolean } | null {
     if (this._wcAsyncFinish && this._strokeLayerId) return null
     const op = direction === 'undo' ? this._log.undoTarget(this._userId) : this._log.redoTarget(this._userId)
     if (!op) return null
     // op.seq is the zero-based local slot, renumbered on history backfill.
     const entry = op.seq === undefined ? undefined : this._log.entries[op.seq]
     return { op, pending: this._log.isPending(op.id), serverSeq: entry?.serverSeq,
+      queuedAfter: direction === 'undo' && entry ? this._log.queuedAfter(entry) : 0,
       awaitingUndo: direction === 'redo' && op.type === 'stroke' && !!entry && this._log.hasPendingUndo(entry) }
   }
 
