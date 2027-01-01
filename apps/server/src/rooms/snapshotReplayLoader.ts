@@ -1,3 +1,4 @@
+import { SnapshotHistoryBusy } from './snapshotHistoryBusy.js'
 import { IMPLICIT_LAYER_IDS, type Operation } from '@grafetto/shared'
 
 import { snapshotDemand } from './snapshotDemand.js'
@@ -81,11 +82,24 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
   for (let attempt = 0; attempt < 3; attempt++) {
     await flushRoomWrites(roomId)
     const record = rooms.get(roomId)
-    const watermark = (record?.nextSeq ?? 1) - 1
+    let watermark = (record?.nextSeq ?? 1) - 1
     const [stored, rows] = await Promise.all([
       prisma.roomLayerState.findUnique({ where: { roomId }, select: { seq: true, state: true } }),
       prisma.roomLayerSnapshot.findMany({ where: { roomId }, orderBy: { seq: 'desc' }, select: { layerId: true, seq: true, hash: true, verification: true } }),
     ])
+    // The resident tail is copied below, after the metadata reads. A burst
+    // of ink/history may have advanced the head meanwhile. Include it only
+    // when the entire suffix is still resident and no structure changed.
+    // The final head check still guards every asynchronous dependency read.
+    if (rooms.get(roomId) !== record) continue
+    if (record && record.nextSeq - 1 !== watermark) {
+      const count = record.nextSeq - 1 - watermark
+      if (count <= 0 || count > record.operations.length) continue
+      const suffix = record.operations.slice(-count)
+      if (!suffix.every((op, i) => op.seq === watermark + i + 1 &&
+        (op.type === 'stroke' || op.type === 'operation_undo' || op.type === 'operation_redo'))) continue
+      watermark += count
+    }
     // Physical rows are a different authority from safe replay selection.
     // First nonboundary upload admission uses physical coverage even when
     // history/source dependencies force restoring an earlier/no bitmap.
@@ -185,5 +199,5 @@ export async function prepareSnapshotReplay(roomId: string): Promise<PreparedSna
     return { ...plan, index: stored ? { seq: stored.seq, layerState: stored.state, layers: plan.snapshots, storedCoverage, refreshLayerIds: [...snapshotDemand(watermark, latestStored, plan, rows)], ...(plan.replayStructure ? { replayStructure: true as const, historyLayers: [...plan.historyLayers] } : {}) } : null,
       operations: [...byId.values()].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)), historicalIds, watermark }
   }
-  throw new Error('Snapshot history changed during join preparation')
+  throw new SnapshotHistoryBusy()
 }

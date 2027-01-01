@@ -1,3 +1,4 @@
+import { SnapshotHistoryBusy } from '../rooms/snapshotHistoryBusy.js'
 import { registerAssignmentSnapshots } from './assignmentSnapshotRoutes.js'
 import { InvalidSnapshot } from '../rooms/snapshotTiles.js'
 import type { FastifyInstance } from 'fastify'
@@ -91,7 +92,13 @@ export function registerSnapshotRoutes(app: FastifyInstance): void {
     if (!await mayReadBoardContent(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })
 
     reply.header('Cache-Control', 'no-store')
-    const index = await getSnapshotIndex(roomId)
+    let index
+    try {
+      index = await getSnapshotIndex(roomId)
+    } catch (error) {
+      if (error instanceof SnapshotHistoryBusy) return reply.code(409).send({ error: 'snapshot_busy' })
+      throw error
+    }
     const client = request.headers['x-snapshot-client']
     if (typeof client === 'string') {
       if (!await mayPublishBoardBrushResource(roomId, request.userId)) return reply.code(403).send({ error: 'forbidden' })

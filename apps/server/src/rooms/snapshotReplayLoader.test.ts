@@ -237,3 +237,21 @@ describe('structural dependencies discovered after pixel-history expansion', () 
   })
 
 })
+
+it('includes a complete resident burst arriving during the index read', async () => {
+  const room = mocks.rooms.get('room')
+  mocks.state.mockImplementationOnce(async () => {
+    room.operations.push(stroke('last', room.nextSeq++))
+    return { seq: 5, state: { items: { L: { id: 'L' }, safe: { id: 'safe' } } } }
+  })
+  const plan = await prepareSnapshotReplay('room')
+  expect(plan.watermark).toBe(7)
+  expect(plan.operations.at(-1)?.id).toBe('last')
+  expect(mocks.state).toHaveBeenCalledTimes(1)
+})
+
+it('never advances across a missing resident suffix', async () => {
+  const room = mocks.rooms.get('room')
+  mocks.state.mockImplementation(async () => { room.nextSeq++; return null })
+  await expect(prepareSnapshotReplay('room')).rejects.toThrow('Snapshot history changed')
+})

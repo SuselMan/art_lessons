@@ -1,3 +1,4 @@
+import { SnapshotHistoryBusy } from '../rooms/snapshotHistoryBusy.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify, { type FastifyInstance } from 'fastify'
 
@@ -248,4 +249,15 @@ it('GET index exposes physical first-upload coverage without adding unsafe resto
   expect(res.json().layers).toEqual([{ layerId: 'safe', seq: 200, hash: HASH }])
   expect(res.json().storedCoverage).toEqual([{ layerId: 'safe', seq: 200 }, { layerId: 'history-fallback', seq: 200 }])
   expect(res.headers['cache-control']).toBe('no-store')
+})
+
+it('returns a retryable snapshot conflict only for a moving head', async () => {
+  const app = buildApp()
+  const url = '/api/rooms/room-1/snapshots/index'
+  mockRooms.getSnapshotIndex.mockRejectedValueOnce(new SnapshotHistoryBusy())
+  const busy = await app.inject({ method: 'GET', url })
+  expect(busy.statusCode).toBe(409)
+  expect(busy.json()).toEqual({ error: 'snapshot_busy' })
+  mockRooms.getSnapshotIndex.mockRejectedValueOnce(new Error('storage failed'))
+  expect((await app.inject({ method: 'GET', url })).statusCode).toBe(500)
 })
