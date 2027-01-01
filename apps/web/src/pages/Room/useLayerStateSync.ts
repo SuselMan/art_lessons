@@ -1,6 +1,7 @@
 import { BACKGROUND_LAYER_ID } from '@grafetto/shared'
 import { hexToRgb } from '../../lib/browser/color'
-import { useEffect, type RefObject } from 'react'
+import type { Outbox } from './net/outbox'
+import { useLayoutEffect, type RefObject } from 'react'
 
 import { computeCompositeOrder, isLayerLocked, isVisibleUnderSolo, soloKeepSet } from '../../lib/layers/layers'
 import type { PencilEngineAPI } from '../../engine'
@@ -32,15 +33,25 @@ import { isDrawingTool } from '../../stores/slices/toolSlice'
  *  `setLocked` only gates `PencilEngine._onStart`; it never touches layerState,
  *  so none of this shows the layer as locked in the panel. It is purely "do not
  *  start a stroke right now". */
-export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, isOwner: boolean, brushResourcesReady = true, editingTextId?: string): void {
+export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, outbox: Outbox, isOwner: boolean, brushResourcesReady = true, editingTextId?: string): void {
   const layerState = useRoomStore(s => s.layerState)
   const tool = useRoomStore(s => s.tool)
   const soloIds = useRoomStore(s => s.soloIds)
   const setSoloIds = useRoomStore(s => s.setSoloIds)
 
-  useEffect(() => {
+  const retiring = outbox.isUndoingLayer(layerState.activeId)
+  useLayoutEffect(() => {
     const engine = engineRef.current
     if (!engine) return
+    // Keep the shared layer visible until admission, but never queue ink
+    // behind an Undo that will remove its destination.
+    if (retiring) {
+      const activeId = layerState.rootOrder.find(id => id !== BACKGROUND_LAYER_ID &&
+        layerState.items[id]?.kind === 'layer' && !outbox.isUndoingLayer(id)) ?? BACKGROUND_LAYER_ID
+      engine.setActiveLayer(activeId)
+      useRoomStore.getState().setLayerStateLocal({ ...layerState, activeId, selectedIds: [] })
+      return
+    }
     engine.setActiveLayer(layerState.activeId)
     const active = layerState.items[layerState.activeId]
     engine.setLocked(
@@ -74,5 +85,5 @@ export function useLayerStateSync(engineRef: RefObject<PencilEngineAPI | null>, 
     // different matter: the engine is created by a later effect than this one
     // first runs, so depending on it would re-run this on the engine's
     // arrival, and it is read at call time precisely so that never matters.
-  }, [editingTextId, brushResourcesReady, engineRef, layerState, tool, isOwner, soloIds, setSoloIds])
+  }, [outbox, retiring, editingTextId, brushResourcesReady, engineRef, layerState, tool, isOwner, soloIds, setSoloIds])
 }

@@ -5,6 +5,8 @@ import type { Operation } from '@grafetto/shared'
 // client has sent but not yet gotten a definitive SendResult for.
 export interface OutboxEntry {
   op: Operation
+  undoLayerId?: string
+  reviewedIds?: string[]
   // (#358) Which room this operation was drawn in. An `Operation` says nothing
   // about that — the server records one against whatever room the sending
   // socket has joined — so without it a queue shared by every room in one

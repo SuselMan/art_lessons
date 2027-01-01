@@ -356,3 +356,27 @@ describe('offline layer reviews', () => {
     restored.dispose()
   })
 })
+
+describe('reviewing a deletion behind a burst of local undos', () => {
+  it.each([
+    { undoSeq: 4, visible: true, expected: 5 },
+    { undoSeq: 5, visible: true, expected: 3 },
+    { undoSeq: 4, visible: false, expected: 4 },
+  ])('advances only across contiguous applied edits ($undoSeq, $visible)', async ({ undoSeq, visible, expected }) => {
+    const { open, send } = setup()
+    const queue = open()
+    let release!: () => void
+    send.mockImplementationOnce(() => new Promise(resolve => {
+      release = () => resolve({ ok: true, seq: undoSeq })
+    })).mockResolvedValueOnce({ ok: true, seq: undoSeq + 1 })
+    await queue.enqueue({ id: 'u', type: 'operation_undo', targetOpId: 'earlier', userId: 'A', timestamp: 2 })
+    await queue.enqueue({ ...stroke, id: 'paint' })
+    const reviewedIds = queue.captureApplied(new Set(visible ? ['u', 'paint'] : ['u']))
+    await queue.enqueue({ type: 'layer_delete', layerIds: ['old'], visibleSeq: 3,
+      userId: 'A', id: 'delete', timestamp: 3 }, { reviewedIds })
+    expect(send).toHaveBeenCalledTimes(1)
+    release()
+    await flush()
+    expect(send.mock.calls[2][0]).toMatchObject({ type: 'layer_delete', visibleSeq: expected })
+  })
+})

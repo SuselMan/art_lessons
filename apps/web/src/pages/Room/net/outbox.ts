@@ -370,16 +370,37 @@ export class Outbox {
     this.settleIdleWaiters()
   }
 
+  private readonly accepted = new Map<number, string>()
+
+  isUndoingLayer(id: string) {
+    for (const entry of this.pending.values()) if (entry.undoLayerId === id) return true
+    return false
+  }
+
+  captureApplied(applied: ReadonlySet<string>) {
+    return [...this.pending.keys()].filter(id => applied.has(id))
+  }
+
+  private reviewedOperation({ op, reviewedIds }: OutboxEntry) {
+    if (op.type !== 'layer_delete' || op.visibleSeq === undefined || !reviewedIds?.length) return op
+    // Only traverse the contiguous ACKs of optimistic edits already visible
+    // when the dialog opened. A peer or a different tab leaves a gap.
+    const seen = new Set(reviewedIds)
+    let seq = op.visibleSeq
+    while (this.accepted.has(seq + 1) && seen.has(this.accepted.get(seq + 1)!)) seq++
+    return seq === op.visibleSeq ? op : atReview(op, seq)
+  }
+
   /** Queues `op` and makes the first send attempt immediately. Persisting it
    *  is best-effort and never gates the send (#296). */
-  async enqueue(op: Operation): Promise<void> {
+  async enqueue(op: Operation, context?: Pick<OutboxEntry, 'undoLayerId' | 'reviewedIds'>): Promise<void> {
     if (this.disposed) return
     if (this.durableWrites.has(op.id)) throw new Error('outbox: durable operation already being written')
     if (this.visibleSeq && op.reviewedSeq === undefined) op = { ...op, reviewedSeq: this.visibleSeq() }
     const now = this.now()
     const disconnectedAt = this.disconnectedAt ?? (this.canSend && !this.canSend() ? now : undefined)
     const entry: OutboxEntry = { op, roomId: this.roomId, attempts: 0, nextRetryAt: now,
-      ...(disconnectedAt === undefined ? {} : { disconnectedAt, offlineBase: offlineReviewBase(op), order: ++this.order }) }
+      ...(disconnectedAt === undefined ? context : { disconnectedAt, offlineBase: offlineReviewBase(op), order: ++this.order }) }
     if (entry.offlineBase !== undefined) this.reviews.add(op.id)
     this.pending.set(op.id, entry)
     this.onPendingChange?.(this.pending.size, this.stalled.size)
@@ -580,7 +601,9 @@ export class Outbox {
     if (this.disposed || this.disconnectedAt !== undefined) return
     while (this.inFlight.size < MAX_CONCURRENT_SENDS && this.waiting.length > 0) {
       if (this.exclusiveInFlight || (this.canSend && !this.canSend())) return
-      const next = this.pending.get(this.waiting[0]!)?.op
+      const first = this.pending.get(this.waiting[0]!)
+      if (first?.reviewedIds?.length && this.inFlight.size) return
+      const next = first?.op
       const history = next?.type === 'operation_undo' || next?.type === 'operation_redo'
       if (history && (this.inFlight.size || this.retries.has(next.targetOpId))) return
       // Serialize the prefix leading up to a reviewed edit. Only our own
@@ -725,7 +748,7 @@ export class Outbox {
       try {
         const result: SendResult = entry.op.type === 'layer_clear' && entry.recovery
           ? { ok: false, reason: 'stale_clear' }
-          : await this.send(entry.op)
+          : await this.send(this.reviewedOperation(entry))
         // (#358) The room was left while this was on the wire. Whatever the
         // server made of it, this queue no longer speaks for anybody: don't
         // clear the durable copy and don't report a settlement to a UI that
@@ -790,6 +813,10 @@ export class Outbox {
             this.settleIdleWaiters()
           }
           return
+        }
+        if (result.ok && !entry.recovery) {
+          this.accepted.set(result.seq, opId)
+          if (this.accepted.size > 512) this.accepted.delete(this.accepted.keys().next().value!)
         }
         const replaced = result.ok && this.reviews.size > 0 && await this.checkpoint(entry, result.seq)
         if (this.disposed) return

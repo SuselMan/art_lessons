@@ -86,7 +86,7 @@ export function useOperationDispatch({
   // closed for editing (#222), so without this the sender could still see
   // their own stroke/undo/redo apply locally before silently failing to ever
   // reach anyone else — "drawing into the void" (see its own doc comment).
-  const dispatchOp = useCallback((draft: OperationDraft, waitForServer = false): DispatchedOp | null => {
+  const dispatchOp = useCallback((draft: OperationDraft, waitForServer = false, context?: Parameters<Outbox['enqueue']>[1]): DispatchedOp | null => {
     const review = useRoomStore.getState().reviewAnnotationHistory
     const earlyAnnotation = !roomContentReady && review !== null && isReviewAnnotationDraft(draft, review)
     if ((!roomContentReady && !earlyAnnotation) || editingBlocked) return null
@@ -167,7 +167,7 @@ export function useOperationDispatch({
     // exactly like a peer's own op. Still goes through the Outbox (#289 §9)
     // so a dropped packet is retried rather than silently swallowed — its
     // `onSettled` handles the verdict either way.
-    void outbox.enqueue(op)
+    void outbox.enqueue(op, context)
     return { op, applied: false }
   }, [syncFromLog, roomContentReady, editingBlocked, outbox, connected, t,
       engineRef, pendingIdsRef, isOwnerRef])
@@ -269,7 +269,8 @@ export function useOperationDispatch({
       if (outbox.hasPendingHistory(target.id)) return
       // Only a server verdict may hide a shared layer. Do not offer a
       // confirmation dialog that promises a way around peer protection.
-      dispatchOp({ type: 'operation_undo', targetOpId: target.id }, true)
+      const creating = target.type === 'layer_add' || target.type === 'layer_duplicate' || target.type === 'folder_add'
+      dispatchOp({ type: 'operation_undo', targetOpId: target.id }, true, creating ? { undoLayerId: target.layerId } : undefined)
       return
     }
     const peek = engineRef.current?.peekUndo()

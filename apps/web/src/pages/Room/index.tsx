@@ -1203,7 +1203,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // whether a stroke may start at all — see useLayerStateSync.
   const brushPreparing = brushSelectionPending || !brushResourcesReady
   const [editingTextId, setEditingTextId] = useState<string>()
-  useLayerStateSync(engineRef, isOwner, !brushPreparing, editingTextId)
+  useLayerStateSync(engineRef, assignmentRuntime.current?.outbox() ?? outbox, isOwner, !brushPreparing, editingTextId)
   useEffect(() => { if (editingBlocked) setLayerDialog(null) }, [editingBlocked])
 
   // (#520) Which layers the eraser goes through, when it is set to go through
@@ -1246,7 +1246,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
     expiredUndoId, latestKnownSeqRef,
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
       hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id, appliedOpIdsRef.current),
-      enqueue: op => assignmentRuntime.current?.outbox()?.enqueue(op) ?? outbox.enqueue(op),
+      enqueue: (op, context) => (assignmentRuntime.current?.outbox() ?? outbox).enqueue(op, context),
     }, engineRef, pendingIdsRef, isOwnerRef,
     syncFromLog, transformSessionRef, resetTransformSessionRef,
   })
@@ -1255,7 +1255,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
 
   // (#263/#608) LayerPanel has no direct engine access — the callbacks it
   // needs from the engine and the editor come through this bridge instead.
-  const layerPanelBridge = useLayerPanelBridge(engineRef, stream, assignmentRuntime, replayIncompleteRef)
+  const layerPanelBridge = useLayerPanelBridge(engineRef, stream, assignmentRuntime, replayIncompleteRef, outbox)
 
   // (#312) The banner's "undo" — drops the replacement layers again, for
   // when the deletion was right and the recovered strokes aren't wanted.

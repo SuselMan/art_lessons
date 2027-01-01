@@ -56,7 +56,8 @@ export interface LayerPanelProps {
   /** Local per-user view state only: selection, collapse, local lock. */
   onChange:   Dispatch<SetStateAction<LayerState>>
   /** Shared content changes go through the operation log (ADR 002). */
-  onOp:       (draft: OperationDraft) => void
+  onOp:       (draft: OperationDraft, waitForServer?: false, context?: { reviewedIds: string[] }) => void
+  capturePending?: () => string[]
   // (#254/#260) Whether the current viewer is this room's owner — gates the
   // owner-lock toggle (toolbar button + LayerRow's own badge). Everyone
   // still *sees* an owner-locked layer's indicator; only the owner can
@@ -105,7 +106,7 @@ const TOUCH_HOLD_MS = 400
 // engineRef.current with an empty dependency array, stable for the same
 // reason.
 export const LayerPanel = memo(function LayerPanel({
-  layerPreview, initialBackgroundColor, layerState, onChange, onOp, isOwner, captureReview, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
+  layerPreview, initialBackgroundColor, layerState, onChange, onOp, isOwner, captureReview, capturePending, hasLayerContent, soloIds, onSoloChange, onLayerAction, onOpenFilters,
   drawerColors, preloadImage, onImageImported,
 }: LayerPanelProps) {
   const t = useT()
@@ -659,6 +660,7 @@ export const LayerPanel = memo(function LayerPanel({
     }
 
     const reviewed = captureReview?.()
+    const reviewedIds = capturePending?.()
     // (#263) Mirrors Clear-layer's own confirm (#171): only prompt when
     // there's actually something to lose — an empty layer/selection still
     // deletes silently, same as today.
@@ -671,9 +673,11 @@ export const LayerPanel = memo(function LayerPanel({
 
     const visibleSeq = reviewed?.()
     if (reviewed && visibleSeq === undefined) return
-    onOp({ type: 'layer_delete', layerIds: [...idSet], visibleSeq })
+    const draft = { type: 'layer_delete' as const, layerIds: [...idSet], visibleSeq }
+    if (reviewedIds?.length) onOp(draft, false, { reviewedIds })
+    else onOp(draft)
     onChange(p => ({ ...p, selectedIds: [] }))
-  }, [activeId, selectedIds, layerState, onChange, onOp, hasLayerContent, captureReview, t, confirm])
+  }, [activeId, selectedIds, layerState, onChange, onOp, hasLayerContent, captureReview, capturePending, t, confirm])
 
   // ── duplicate (#449) ─────────────────────────────────────────────────────────
 

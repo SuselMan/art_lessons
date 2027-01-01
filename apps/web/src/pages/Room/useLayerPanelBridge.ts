@@ -2,6 +2,7 @@ import { useCallback, type RefObject } from 'react'
 
 import { isToolEnabledInRoom } from '@grafetto/shared'
 import type { PencilEngineAPI } from '../../engine'
+import type { Outbox } from './net/outbox'
 import type { BoardStream } from './useBoardStream'
 import type { useAssignmentCanvases } from './useAssignmentCanvases'
 import { useRoomStore } from '../../stores/roomStore'
@@ -11,7 +12,9 @@ import { useRoomStore } from '../../stores/roomStore'
  *  store at call time), which is what keeps the memo'd panel from re-rendering
  *  with the Room — see LayerPanel's own note on #127. */
 export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>, stream: BoardStream,
-  assignment: ReturnType<typeof useAssignmentCanvases>['runtime'], incomplete: RefObject<boolean>) {
+  assignment: ReturnType<typeof useAssignmentCanvases>['runtime'], incomplete: RefObject<boolean>, outbox: Outbox) {
+  const capturePending = useCallback(() => useRoomStore.getState().assignmentCanvasId
+    ? [] : outbox.captureApplied(stream.appliedOpIdsRef.current), [outbox, stream])
   const captureReview = useCallback(() => {
     const { boardId, assignmentCanvasId, userId } = useRoomStore.getState()
     const engine = engineRef.current
@@ -57,7 +60,7 @@ export function useLayerPanelBridge(engineRef: RefObject<PencilEngineAPI | null>
     }
   }, [engineRef])
 
-  return { captureReview, hasLayerContent, preloadImage, onImageImported, layerPreview }
+  return { capturePending, captureReview, hasLayerContent, preloadImage, onImageImported, layerPreview }
 }
 
 // An ACK can run ahead of the ordered stream. A received stroke can still
