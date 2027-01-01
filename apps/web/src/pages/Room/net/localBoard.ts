@@ -1,3 +1,4 @@
+import { localPalette } from './localPalette'
 import { inCreationOrder } from './offlineReview'
 import { ifInactive, withSpace } from './storagePressure'
 import type { LocalSnapshot } from './snapshotRestore'
@@ -243,5 +244,6 @@ export async function loadLocalBoard(id: string, draftsOnly: boolean): Promise<L
   const visit = db.transaction('boards', 'readwrite').objectStore('boards')
   const latest = visit.get([author, id])
   latest.onsuccess = () => { if (latest.result) visit.put({ ...latest.result, visited: Date.now() }) }
-  return { ...board, snapshot, ...replay }
+  const palette = localPalette(author, board.lessonId ?? id, board.palette, !!board.draft)
+  return { ...board, palette, snapshot, ...replay }
 }

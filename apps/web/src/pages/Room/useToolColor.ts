@@ -1,3 +1,4 @@
+import { editPalette } from './net/localPalette'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Socket } from 'socket.io-client'
 
@@ -17,7 +18,6 @@ export interface ToolColorDeps {
   engineRef: RefObject<PencilEngineAPI | null>
   /** Bumped when a new engine exists to sync to — see engineEpoch in Room. */
   engineEpoch: number
-  /** The palette's add/remove requests go to the server; it is the only writer. */
   socketRef: RefObject<Socket<ServerToClientEvents, ClientToServerEvents> | null>
 }
 
@@ -144,18 +144,17 @@ export function useToolColor({ engineRef, engineEpoch, socketRef }: ToolColorDep
     onToggleActive: toggleActiveShapeSwatch,
   } : undefined
 
-  // (#190 epic) Room palette — see roomSlice's own doc comment for why this
-  // is a plain setter, not a reducer. Add/remove requests round-trip through
-  // the server (dedup lives there, see rooms.ts's addPaletteColor) rather
-  // than being applied optimistically here — palette_updated is the only
-  // thing that ever actually writes this store field.
   const palette = useRoomStore(s => s.palette)
-  const addPaletteColor = useCallback((color: string) => {
-    socketRef.current?.emit('palette_add_color', { color })
+  const changePalette = useCallback((color: string, add: boolean) => {
+    const { userId, lessonId, palette, setPalette } = useRoomStore.getState()
+    const socket = socketRef.current
+    if (lessonId && userId !== 'local') {
+      setPalette(editPalette(userId, lessonId, palette, { color, add }, !!socket?.connected))
+    }
+    if (socket?.connected) socket.emit(add ? 'palette_add_color' : 'palette_remove_color', { color })
   }, [socketRef])
-  const removePaletteColor = useCallback((color: string) => {
-    socketRef.current?.emit('palette_remove_color', { color })
-  }, [socketRef])
+  const addPaletteColor = useCallback((color: string) => changePalette(color, true), [changePalette])
+  const removePaletteColor = useCallback((color: string) => changePalette(color, false), [changePalette])
 
   // Everything the colour surface needs, built once and handed to whichever
   // presentation is up — the popover, or the same body pinned in the panel.

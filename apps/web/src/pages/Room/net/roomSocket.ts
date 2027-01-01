@@ -1,3 +1,4 @@
+import { receivePalette } from './localPalette'
 import { cacheRoom, cacheOperations } from './localBoard'
 import { ME_QUERY_KEY } from '../../../lib/api/authState'
 import type { Me } from '@grafetto/shared'
@@ -239,7 +240,13 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   let partialOperation = ''
   const dispatchRoomState = ordered(async (state: Parameters<ServerToClientEvents['room_state']>[0]) => {
     if (deps.shownAssignmentCanvas?.()) await deps.beforeTransportRestore?.()
-    if (author) cacheRoom(state, author)
+    if (author) {
+      cacheRoom(state, author)
+      const palette = receivePalette(author, state.lesson.id, state.palette, ({ color, add }) => {
+        if (socket.connected) socket.emit(add ? 'palette_add_color' : 'palette_remove_color', { color })
+      })
+      return handleRoomState({ ...state, palette })
+    }
     return handleRoomState(state)
   }, state => {
     if (brushBoardScope !== state.room.id) {
@@ -276,7 +283,10 @@ export function connectRoomSocket(deps: RoomSocketDeps): () => void {
   socket.on('peer_left',                  ordered(peer.peer_left))
   socket.on('peer_stroke_live',           ordered(data => { if (!deps.shownAssignmentCanvas?.()) peer.peer_stroke_live(data) }, data => [data.preset],data=>[data.brushSource]))
   socket.on('peer_stroke_live_end',       ordered(data => { if (!deps.shownAssignmentCanvas?.()) peer.peer_stroke_live_end(data) }))
-  socket.on('palette_updated',            ordered(control.palette_updated))
+  socket.on('palette_updated', ordered(({ palette }) => {
+    const lesson = useRoomStore.getState().lessonId
+    control.palette_updated({ palette: author && lesson ? receivePalette(author, lesson, palette) : palette })
+  }))
   socket.on('room_frozen_changed',        ordered(control.room_frozen_changed))
   socket.on('room_brush_selection_changed', () => { void refreshBrushLibrary().catch(error => console.warn('Brush selection refresh failed', error)) })
   socket.on('room_voice_enabled',         ordered(control.room_voice_enabled))

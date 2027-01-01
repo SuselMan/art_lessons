@@ -1303,13 +1303,8 @@ export function registerRoomHandlers(io: AppServer, log: FastifyBaseLogger): voi
       socket.to(roomId).emit('peer_cursor', { ...data, userId })
     })
 
-    // (#190 epic) Palette changes broadcast to the *whole* room via `io.to`,
-    // not `socket.to` like every other event above — unlike an operation or
-    // cursor move, the participant who triggered this must also see the
-    // resulting palette (it's not something their own client already
-    // applied optimistically), so the sender needs the same `palette_updated`
-    // every other peer gets, not to be excluded from it.
-    //
+    // Include the sender so optimistic palette edits can be acknowledged
+    // even when a replayed add or removal was already applied.
     // (#176) One palette per lesson, so the lesson channel — the colours a
     // class mixed on page one are the colours it wants on page two.
     socket.on('palette_add_color', ({ color }) => {
