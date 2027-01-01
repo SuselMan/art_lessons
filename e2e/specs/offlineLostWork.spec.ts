@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { slow } from '../support/pace'
 
 import { interruptTransport } from '../support/network'
 import { activeLayerId, createRoom, hasLayerContent, joinRoom, operations, waitForOperations, waitForRoomReady } from '../support/room'
@@ -7,7 +8,7 @@ import { activeLayerId, createRoom, hasLayerContent, joinRoom, operations, waitF
  * target layer. The student's new content must come back on a fresh layer. */
 for (const kind of ['shape', 'area_fill', 'area_paste'] as const) {
   test(`offline ${kind} is recovered when its layer was deleted by another participant`, { tag: '@two-browsers' }, async ({ page, browser }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(slow(90_000))
     const roomId = await createRoom(page, 'QA lost offline content')
     await waitForRoomReady(page)
     const layer = await activeLayerId(page)

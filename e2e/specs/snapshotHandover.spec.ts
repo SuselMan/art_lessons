@@ -1,3 +1,4 @@
+import { watchSnapshotClaims } from '../support/snapshotClaims'
 import { expect, test, type Page } from '@playwright/test'
 import { activeLayerId, createRoom, drawStroke, joinRoom, setBrushSize, waitForOperations, waitForRoomReady } from '../support/room'
 
@@ -12,18 +13,7 @@ declare global { interface Window { __handover?: Handover } }
 
 function watchErrors(page: Page) {
   const errors: string[] = []
-  // Two writers can compete for the same lease. Validate the server's
-  // refusal before allowing its matching browser console message.
-  const claims = new Map<string, Promise<boolean>[]>()
-  page.on('response', response => {
-    const url = response.url()
-    if (response.status() !== 409 || !url.endsWith('/snapshots/index')
-      || !response.request().headers()['x-snapshot-client']) return
-    const queue = claims.get(url) ?? []
-    queue.push(response.json().then(body => body?.error === 'snapshot_busy', () => false))
-    claims.set(url, queue)
-  })
-  const checks: Promise<void>[] = []
+  const claims = watchSnapshotClaims(page, errors)
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     if (message.type() !== 'error') return
@@ -33,13 +23,10 @@ function watchErrors(page: Page) {
     if (/\/api\/rooms\/[^/]+\/thumbnail$/.test(message.location().url) && /status of 429/.test(message.text())) {
       test.info().annotations.push({ type: 'expected-thumbnail-rate-limit', description: message.location().url })
     } else if (/status of 409/.test(message.text())) {
-      const claim = claims.get(message.location().url)?.shift()
-      checks.push(Promise.resolve(claim).then(valid => {
-        if (!valid) errors.push(message.text())
-      }))
+      claims.check(message.location().url, message.text())
     } else errors.push(message.text())
   })
-  return async () => { await Promise.all(checks); return errors }
+  return async () => { await claims.finish(); return errors }
 }
 
 async function screen(page: Page, rect: [number, number, number, number]) {
