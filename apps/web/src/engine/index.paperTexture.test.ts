@@ -71,6 +71,19 @@ describe('paper texture: world-space grain sampling (#141)', () => {
     })
   })
 
+  it.each([
+    { infinite: false, height: 700, y: 540, expected: -324 },
+    { infinite: false, height: 1600, y: 540, expected: 0 },
+    { infinite: true, height: 64, y: -50, expected: 1024 },
+  ])('keeps the original paper frame on 512 tiles at y=$y, height=$height (#1019)', ({ infinite, height, y, expected }) => {
+    const { engine } = createTestEngine({ userId: 'user-a', infinite }, { width: 800, height })
+    Object.assign(engine, { _tileSize: () => ({ w: 512, h: 512 }) })
+    engine.appendOperation(makeLayerAdd('user-a', 'L'))
+    engine.appendOperation(makeStroke('user-a', 'L', [dab(550, y, { size: 4 })]))
+    // Legacy attachment height minus physical height minus the tile's world Y.
+    expect(lastPaperDabUniform(engine, 'u_paperOrigin')).toEqual([512, expected])
+  })
+
   describe('bounded rooms: unchanged from before', () => {
     it('a dab always gets paper origin (0,0) — reduces to the old screen-UV formula exactly', () => {
       const { engine } = createTestEngine({ userId: 'user-a' }, { width: 40, height: 30 })
