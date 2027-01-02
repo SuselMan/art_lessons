@@ -114,18 +114,15 @@ test.describe('a connection that drops mid-lesson', () => {
     }
   })
 
-  // (#289 §17, #493) The one thing a dropped connection is allowed to refuse.
-  // The shared layer menu disables deletion as soon as the connection drops.
-  test('deleting a shared layer offline is refused, visibly, and nothing is queued', async ({ page, context }) => {
+  test('offline deletion of a confirmed layer can be undone through reconnect', async ({ page, context }) => {
+    test.setTimeout(slow(120_000))
     const transport = await interruptTransport(page)
     await createRoom(page)
     await waitForRoomReady(page)
     await page.getByRole('button', { name: 'Add layer' }).click()
     await waitForOperations(page, 'layer_add', 1)
     const upper = await activeLayerId(page)
-    // Confirmed by the server first — a layer still waiting on its own
-    // layer_add is this client's local island, and deleting that works offline
-    // on purpose.
+    // Exercise a shared layer, not a local layer awaiting its own add.
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
 
     await context.setOffline(true)
@@ -139,15 +136,27 @@ test.describe('a connection that drops mid-lesson', () => {
       .filter({ has: page.getByRole('button', { name: 'More' }) })
       .last()
     await row.getByRole('button', { name: 'More' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled()
-    await page.keyboard.press('Escape')
-    expect((await operations(page)).filter(op => op.type === 'layer_delete')).toHaveLength(0)
-    expect(await page.evaluate(id => !!window.__roomStore!.getState().layerState.items[id], upper)).toBe(true)
+    const present = () => page.evaluate(id => !!window.__roomStore!.getState().layerState.items[id], upper)
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await waitForOperations(page, 'layer_delete')
+    await expect.poll(present).toBe(false)
+    const deletion = (await operations(page)).find(op => op.type === 'layer_delete')!
+    await page.keyboard.press('Control+z')
+    await waitForOperations(page, 'operation_undo')
+    expect((await operations(page)).find(op => op.type === 'operation_undo')).toMatchObject({ targetOpId: deletion.id })
+    await expect.poll(present).toBe(true)
 
     transport.restore()
     await context.setOffline(false)
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-    expect(await page.evaluate(id => !!window.__roomStore!.getState().layerState.items[id], upper)).toBe(true)
+    await page.reload()
+    await waitForRoomReady(page)
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    await expect.poll(present).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.__engine!.historyTarget('redo')?.op.id)).toBe(deletion.id)
+    await page.keyboard.press('Control+Shift+z')
+    await waitForOperations(page, 'operation_redo')
+    await expect.poll(present).toBe(false)
   })
 })
 
