@@ -2,9 +2,17 @@ import { expect, test } from '@playwright/test'
 import type { StrokeOperation } from '../../packages/shared/src/index'
 import { slow } from '../support/pace'
 
+// Keep the app's speculative paper preload out of these engine-only tests.
+// Use the Vite origin for real modules, paper textures and worker requests.
+test.beforeEach(async ({ page }) => {
+  await page.route('/tile-history-test', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><body></body>',
+  }))
+  await page.goto('/tile-history-test')
+})
+
 test('6H replay, selective undo and snapshot migration across storage grids (#1019)', async ({ page }) => {
   test.setTimeout(slow(180_000))
-  await page.goto('/')
   const reports = await page.evaluate(async () => {
     const path = '/src/engine/index.ts', codec = '/src/engine/snapshots.ts'
     const { PencilEngine } = await import(path) as typeof import('../../apps/web/src/engine')
@@ -104,7 +112,6 @@ test('6H replay, selective undo and snapshot migration across storage grids (#10
 
 test('fractional zoom and rotation leave no gaps between opaque tiles (#1019)', async ({ page }) => {
   test.setTimeout(slow(90_000))
-  await page.goto('/')
   await page.evaluate(async () => {
     const path = '/src/engine/index.ts'
     const { PencilEngine } = await import(path) as typeof import('../../apps/web/src/engine')
