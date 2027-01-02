@@ -90,9 +90,12 @@ test('two local Undos precede delivery and a refusal restores only its own strok
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+z')
   await expect.poll(pixels).toEqual([])
-  await expect.poll(() => held.size).toBe(2)
-  intercept = false
+  // Outbox serializes history. Both local effects must already be visible
+  // while the first acknowledgement is held, before the second send.
+  await expect.poll(() => [...held.keys()]).toEqual([ids[1]])
   held.get(ids[1])!.accept()
+  await expect.poll(() => [...held.keys()]).toEqual([ids[1], ids[0]])
+  intercept = false
   held.get(ids[0])!.refuse()
   await expect(saved).toBeVisible()
   await expect.poll(pixels).toEqual(first)
@@ -101,7 +104,7 @@ test('two local Undos precede delivery and a refusal restores only its own strok
   await expect.poll(pixels).toEqual(first)
 })
 
-test('Redo waits for optimistic Undo to reach the server', async ({ page }) => {
+test('Redo renders locally but waits for Undo acknowledgement before delivery', async ({ page }) => {
   let release: (() => void) | undefined
   let redos = 0
   await page.routeWebSocket(/socket\.io/, socket => {
@@ -129,9 +132,11 @@ test('Redo waits for optimistic Undo to reach the server', async ({ page }) => {
   await expect.poll(pixels).toEqual([])
   await page.keyboard.press('Control+Shift+z')
   await page.keyboard.press('Control+Shift+z')
+  await expect.poll(pixels).toEqual(ink)
   expect(redos).toBe(0)
   release?.()
-  await expect.poll(pixels).toEqual(ink)
+  await expect.poll(() => redos).toBe(1)
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
   expect(redos).toBe(1)
   await page.reload()
   await waitForRoomReady(page)
