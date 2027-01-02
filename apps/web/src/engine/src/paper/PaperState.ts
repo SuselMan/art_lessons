@@ -50,7 +50,7 @@ export interface PaperSampling {
 }
 
 /** What a stamp pass needs: the grain plus the sheet it clamps to. */
-export type PaperRead = PaperSampling & PaperSheet
+export type PaperRead = PaperSampling & PaperSheet & { initialSize(): Size }
 
 export interface PaperStateOptions {
   readonly gl: WebGLRenderingContext

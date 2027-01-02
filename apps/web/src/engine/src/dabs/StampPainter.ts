@@ -238,7 +238,14 @@ export class StampPainter {
       ? [{ buffer: target, originX: 0, originY: 0, contentRect: null }]
       : target.resolveForPaint(worldBounds)
 
+    // #1019: old strokes sampled paper at min(pageHeight, 1024) - worldY.
+    // gl_FragCoord.y starts at the *bottom* of the current attachment.
+    // Keep that historical phase independent of the storage grid. Standalone
+    // scratch buffers have their own local frame and must not be shifted.
+    const paperHeight = target instanceof AccumulationBuffer ? target.height
+      : this.ctx.infinite ? 1024 : Math.min(1024, this.ctx.paper.initialSize().h)
     for (const { buffer, originX, originY } of targets) {
+      const paperY = paperHeight - buffer.height - originY
       // A stroke's dab batch is resolved against every tile its *union*
       // bounding box overlaps (resolveForPaint), but an individual dab
       // rarely overlaps every one of those tiles itself — e.g. an infinite
@@ -278,9 +285,9 @@ export class StampPainter {
         if (area < limit && end < tileDabs.length) continue
         const batch = start === 0 && end === tileDabs.length ? tileDabs : tileDabs.slice(start, end)
         if (this.instanced) {
-          this.paintInstanced(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
+          this.paintInstanced(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, paperY, wicking)
         } else {
-          this.paintUniform(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, wicking)
+          this.paintUniform(batch, erasing, inkMode, charcoal, broadAspect, preset, color, buffer.width, buffer.height, originX, originY, paperY, wicking)
         }
         if (area >= limit || start > 0) {
           // A flush alone still lets the browser queue the entire replay.
@@ -353,7 +360,7 @@ export class StampPainter {
   private paintUniform(
     dabs: Dab[], erasing: boolean, inkMode: number, charcoal: CharcoalPreset | null,
     broadAspect: number, preset: PencilPreset, color: [number, number, number],
-    resW: number, resH: number, originX: number, originY: number, wicking: boolean,
+    resW: number, resH: number, originX: number, originY: number, paperY: number, wicking: boolean,
   ): void {
     const { gl } = this
     gl.useProgram(this.dabProg)
@@ -363,18 +370,9 @@ export class StampPainter {
     gl.uniform2f(u.u_resolution, resW, resH)
     const paper = this.ctx.paper
     gl.uniform2f(u.u_paperScale, paper.scale, paper.scale)
-    // #141: world-space paper sampling — see DAB_FRAG's own comment. Y is
-    // negated (defensively normalized away from -0 with `|| 0`, since
-    // JSON/toEqual-style equality checks — see this fix's own tests — can
-    // otherwise trip on -0 !== 0): DAB_VERT's own clip.y flip means a
-    // dab-buffer's local gl_FragCoord.y runs opposite to the tile origin's
-    // top-down world-Y convention, so origin must be *subtracted* (not
-    // added) there for the two to agree at every shared tile edge — see
-    // this fix's own tests for the boundary derivation. originX/Y are
-    // always (0,0) for a bounded room, so this is (0,0) there regardless.
     const { w: paperTexW, h: paperTexH } = paper.worldSize()
     gl.uniform2f(u.u_paperTexSize, paperTexW, paperTexH)
-    gl.uniform2f(u.u_paperOrigin, originX, -originY || 0)
+    gl.uniform2f(u.u_paperOrigin, originX, paperY || 0)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, (preset.nativeFinePaper ? paper.nativeTexture : undefined) ?? paper.texture)
     gl.uniform1i(u.u_paperHeightMap, 0)
@@ -449,7 +447,7 @@ export class StampPainter {
   private paintInstanced(
     dabs: Dab[], erasing: boolean, inkMode: number, charcoal: CharcoalPreset | null,
     broadAspect: number, preset: PencilPreset, color: [number, number, number],
-    resW: number, resH: number, originX: number, originY: number, wicking: boolean,
+    resW: number, resH: number, originX: number, originY: number, paperY: number, wicking: boolean,
   ): void {
     const { gl } = this
     const ext = this.instanced
@@ -461,11 +459,9 @@ export class StampPainter {
     gl.uniform2f(u.u_resolution, resW, resH)
     const paper = this.ctx.paper
     gl.uniform2f(u.u_paperScale, paper.scale, paper.scale)
-    // #141: see paintUniform's own comment for the world-space-paper /
-    // origin-sign reasoning — identical here, just for the batched path.
     const { w: paperTexW, h: paperTexH } = paper.worldSize()
     gl.uniform2f(u.u_paperTexSize, paperTexW, paperTexH)
-    gl.uniform2f(u.u_paperOrigin, originX, -originY || 0)
+    gl.uniform2f(u.u_paperOrigin, originX, paperY || 0)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, (preset.nativeFinePaper ? paper.nativeTexture : undefined) ?? paper.texture)
     gl.uniform1i(u.u_paperHeightMap, 0)
