@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import { activeLayerId, createRoom, drawStroke, operations, waitForOperations, waitForRoomReady } from '../support/room'
+import { slow } from '../support/pace'
 import { DB_CONTAINER, DB_NAME, DB_USER } from '../support/stack'
 
 // The creator already has a saved identity and enters directly.
@@ -98,7 +99,7 @@ test('cold join undoes covered early chunks when Undo names a later chunk, then 
 })
 
 test('fresh undo survives older history while two covering snapshots expire a gesture', async ({ page }) => {
-  test.setTimeout(480_000)
+  test.setTimeout(slow(480_000))
   const source = await createRoom(page)
   await waitForRoomReady(page)
   const layer = await activeLayerId(page)

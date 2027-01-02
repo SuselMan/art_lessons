@@ -423,7 +423,8 @@ export class StampPainter {
     gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0)
 
     for (const dab of dabs) {
-      gl.uniform2f(u.u_dabCenter, dab.x - originX, dab.y - originY)
+      // Match packDabs before subtracting the tile origin, as in the instanced path.
+      gl.uniform2f(u.u_dabCenter, Math.fround(dab.x) - originX, Math.fround(dab.y) - originY)
       gl.uniform1f(u.u_dabRadius, dab.size * 0.5 * (erasing ? 1.0 : preset.sizeMultiplier))
       gl.uniform1f(u.u_angle,      dab.angle)
       gl.uniform1f(u.u_aspectRatio, dab.aspectRatio)
@@ -527,8 +528,10 @@ export class StampPainter {
     for (let i = 0; i < dabs.length; i++) {
       const d = dabs[i]
       const o = i * STRIDE
-      data[o + 0] = d.x - originX
-      data[o + 1] = d.y - originY
+      // Replay receives Float32 world coordinates. Rounding only after translation
+      // changes translucent pencil edges outside the first tile.
+      data[o + 0] = Math.fround(d.x) - originX
+      data[o + 1] = Math.fround(d.y) - originY
       data[o + 2] = d.size * 0.5 * (erasing ? 1.0 : preset.sizeMultiplier)
       data[o + 3] = d.angle
       data[o + 4] = d.aspectRatio

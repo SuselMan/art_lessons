@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { library135 } from '../../../../packages/shared/src/bristleWash135.testFixture'
 import { installBrushLibrary } from './brushLibrary'
-import { createTestEngine, dab, makeLayerAdd, makeStroke, paperReady } from './testing/engineTestUtils'
+import { createTestEngine, dab, lastPaperDabUniform, makeLayerAdd, makeStroke, paperReady } from './testing/engineTestUtils'
 
 it('yields during a bristle replay, coalesces peer settles and discards a partially undone stroke', async () => {
   installBrushLibrary(library135())
@@ -48,4 +48,18 @@ it('yields during a bristle replay, coalesces peer settles and discards a partia
     vi.restoreAllMocks()
     engine.destroy()
   }
+})
+
+it.each([true, false])('uses recorded pencil coordinates beyond tile zero (instancing %s)', async instanced => {
+  const { engine } = createTestEngine({ userId: 'local', pageWidth: 1536, pageHeight: 1536 })
+  try {
+    await paperReady(engine)
+    engine.setBaseLayers(['L'])
+    const painter = engine['_stamps']
+    if (!instanced) painter['instanced'] = null
+    const point = dab(1118.37261, 1143.68736, { size: 18 })
+    engine.appendOperation(makeStroke('peer', 'L', [point], { seq: 1, tool: 'pencil', preset: 'HB' }), 'remote')
+    const center = instanced ? Array.from(painter['instScratch'].slice(0, 2)) : lastPaperDabUniform(engine, 'u_dabCenter')
+    expect(center).toEqual([Math.fround(point.x) - 1024, Math.fround(point.y) - 1024])
+  } finally { engine.destroy() }
 })
