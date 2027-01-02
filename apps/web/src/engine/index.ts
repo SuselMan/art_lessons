@@ -4294,9 +4294,8 @@ export class PencilEngine implements PencilEngineAPI {
           this._paperWet.forgetLayer(target.layerId)
           this._wetTexAt = -Infinity
         }
-        const paintedSibling = target?.type === 'stroke' && target.strokeId && this._log.entries.some(entry =>
-          entry.op.type === 'stroke' && entry.op.userId === target.userId && entry.op.strokeId === target.strokeId
-          && entry.state === 'undone' && !this._skippedInBatch.has(entry.op.id))
+        const paintedSibling = target?.type === 'stroke' && target.strokeId && this._log.gestureEntries(target).some(entry =>
+          entry.state === 'undone' && !this._skippedInBatch.has(entry.op.id))
         if (target && (!this._skippedInBatch.has(target.id) || paintedSibling)) this._applyHistoryChange(target, op)
         break
       }
@@ -4546,7 +4545,7 @@ export class PencilEngine implements PencilEngineAPI {
   // Never speculate across a restored snapshot, even if only an earlier
   // chunk of a multi-layer gesture is baked into it.
   canUndoStrokeLocally(stroke: StrokeOperation): boolean {
-    return !this._log.entries.some(({ op, serverSeq }) =>
+    return !this._log.gestureEntries(stroke).some(({ op, serverSeq }) =>
       op.type === 'stroke' && op.userId === stroke.userId &&
       (op.id === stroke.id || (stroke.strokeId && op.strokeId === stroke.strokeId)) &&
       (this._snapshots.isCovered(op.layerId, serverSeq) || this.isSnapshotHistoryRepairPending(op.layerId)))
@@ -5891,7 +5890,7 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     this._noteSnapshotHistoryMutation(op, cause, historicalCause)
-    const roots=op.type==='stroke'&&op.strokeId ? this._log.entries.map(entry=>entry.op).filter(candidate=>candidate.type==='stroke'&&candidate.userId===op.userId&&candidate.strokeId===op.strokeId) : [op]
+    const roots = op.type === 'stroke' && op.strokeId ? this._log.gestureEntries(op).map(e => e.op) : [op]
     // The log numbers entries by position. Read edges can only point
     // forward, so older operations cannot depend on this gesture.
     const entries = this._log.entries
@@ -7816,18 +7815,17 @@ export class PencilEngine implements PencilEngineAPI {
       }
     }
     this._wakeGridResources()
-    const entries = this._log.entries
-    const targetEntry = entries.find(entry => entry.op.id === op.id)
-    const causeEntry = cause ? entries.find(entry => entry.op.id === cause.id) : undefined
+    const targetEntry = this._log.entryById(op.id)
+    const causeEntry = cause ? this._log.entryById(cause.id) : undefined
     const grouped = op.type === 'stroke' && !!op.strokeId && (cause
       ? cause.type === 'operation_undo' || cause.type === 'operation_redo' : targetEntry?.state !== 'gone')
-    const targets = grouped && op.type === 'stroke' ? entries.filter(entry => entry.op.type === 'stroke'
-      && entry.op.userId === op.userId && entry.op.strokeId === op.strokeId
-      && (entry.op.seq ?? 0) < (causeEntry?.op.seq ?? Infinity)).map(entry => entry.op) : [op]
+    const targets = grouped ? this._log.gestureEntries(op)
+      .filter(entry => (entry.op.seq ?? 0) < (causeEntry?.op.seq ?? Infinity)).map(entry => entry.op) : [op]
     const mutation = causeEntry?.serverSeq !== undefined && !causeEntry.pending
       ? { serverSeq: causeEntry.serverSeq, historical: historicalCause } : undefined
+    const layerIds = this._log.gestureLayerIds(op)
     for (const target of targets) {
-      this._snapshotIO.invalidateCoveredHistory(this._log.gestureLayerIds(target), target.id, mutation)
+      this._snapshotIO.invalidateCoveredHistory(layerIds, target.id, mutation)
     }
     this._resolveSnapshotHistoryRepairs()
     if (this.pendingSnapshotHistoryRepairs().length) queueMicrotask(() => {

@@ -56,20 +56,27 @@ for (const loseConfirmation of [false, true]) {
 
 test('two local Undos precede delivery and a refusal restores only its own stroke', async ({ page }) => {
   const held = new Map<string, { accept: () => void; refuse: () => void }>()
-  let intercept = true
+  // The outbox retries after 5 s. A slow GPU can outlive that deadline
+  // while checking pixels. Apply each decision to every retry of that ID.
+  const decisions = new Map<string, 'accept' | 'refuse'>()
   await page.routeWebSocket(/socket\.io/, socket => {
     const server = socket.connectToServer()
     socket.onMessage(message => {
       const match = /^42(\d+)\["operation",/.exec(String(message))
-      if (!intercept || !match || !String(message).includes('"operation_undo"')) {
+      if (!match || !String(message).includes('"operation_undo"')) {
         server.send(message)
         return
       }
       const [, op] = JSON.parse(String(message).slice(2 + match[1].length))
-      held.set(op.targetOpId, {
-        accept: () => server.send(message),
-        refuse: () => socket.send('43' + match[1] + '[{"ok":false,"reason":"history_expired"}]'),
-      })
+      const id = op.targetOpId
+      const respond = (decision: 'accept' | 'refuse') => {
+        decisions.set(id, decision)
+        if (decision === 'accept') server.send(message)
+        else socket.send('43' + match[1] + '[{"ok":false,"reason":"history_expired"}]')
+      }
+      const decision = decisions.get(id)
+      if (decision) return respond(decision)
+      held.set(id, { accept: () => respond('accept'), refuse: () => respond('refuse') })
     })
   })
   await createRoom(page)
@@ -95,7 +102,6 @@ test('two local Undos precede delivery and a refusal restores only its own strok
   await expect.poll(() => [...held.keys()]).toEqual([ids[1]])
   held.get(ids[1])!.accept()
   await expect.poll(() => [...held.keys()]).toEqual([ids[1], ids[0]])
-  intercept = false
   held.get(ids[0])!.refuse()
   await expect(saved).toBeVisible()
   await expect.poll(pixels).toEqual(first)
@@ -106,12 +112,13 @@ test('two local Undos precede delivery and a refusal restores only its own strok
 
 test('Redo renders locally but waits for Undo acknowledgement before delivery', async ({ page }) => {
   let release: (() => void) | undefined
+  let released = false
   let redos = 0
   await page.routeWebSocket(/socket\.io/, socket => {
     const server = socket.connectToServer()
     socket.onMessage(message => {
-      if (String(message).includes('"operation_undo"')) {
-        release = () => server.send(message)
+      if (!released && String(message).includes('"operation_undo"')) {
+        release = () => { released = true; server.send(message) }
         return
       }
       if (String(message).includes('"operation_redo"')) redos++

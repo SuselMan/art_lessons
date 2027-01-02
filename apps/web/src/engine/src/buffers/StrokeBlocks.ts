@@ -3,8 +3,8 @@ import type { PaintTarget } from './ILayerBuffer'
 import type { TiledLayerBuffer } from './TiledLayerBuffer'
 import type { WorldRect } from './tileMath'
 
-const BLOCK = 64
-const SIDE = 32
+const BLOCK = 128
+const SIDE = 2048 / BLOCK
 const PAGE = SIDE * SIDE
 const MAX_PAGES = 2 // 16 MiB per page, allocated on demand
 type Block = { x: number; y: number; slot: number }

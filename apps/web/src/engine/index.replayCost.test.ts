@@ -227,3 +227,30 @@ it('#1019 never restores a partial stroke when its area exceeds the entire atlas
     expect(rebuild).toHaveBeenCalled()
   } finally { engine.destroy() }
 })
+
+it('#1019 uses the same cache for overlapping wide and narrow stamps', async () => {
+  const { engine } = createTestEngine({ userId: 'me', pageWidth: 512, pageHeight: 512 })
+  try {
+    await paperReady(engine)
+    engine.setBaseLayers(['A'])
+    engine.setActiveLayer('A')
+    const rebuild = vi.spyOn(engine as unknown as RebuildSpyTarget, '_rebuildLayer')
+    const draw = (id: string, size: number) => engine.appendOperation(makeStroke('me', 'A', [
+      dab(12, 12, { size: 12 }), dab(256, 256, { size }),
+    ], { strokeId: id, strokeEnd: true, tool: 'eraser' }))
+    draw('small', 32)
+    draw('wide', 512)
+    expect(engine.undo()).toBeTruthy()
+    expect(engine.undo()).toBeTruthy()
+    expect(engine.redo()).toBeTruthy()
+    expect(engine.redo()).toBeTruthy()
+    expect(rebuild).not.toHaveBeenCalled()
+    engine.appendOperation(makeStroke('peer', 'A', [dab(256, 256, { size: 12 })]), 'remote')
+    expect(engine.undo()).toBeTruthy()
+    expect(rebuild).toHaveBeenCalled()
+    draw('fresh', 32)
+    rebuild.mockClear()
+    expect(engine.undo()).toBeTruthy()
+    expect(rebuild).not.toHaveBeenCalled()
+  } finally { engine.destroy() }
+})

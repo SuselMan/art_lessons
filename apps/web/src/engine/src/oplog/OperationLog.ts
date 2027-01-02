@@ -140,6 +140,43 @@ function coalesces(prev: Operation, next: Operation): boolean {
  *  renumbers the entries it shifted. */
 export class OperationLog {
   private _entries: LogEntry[] = []
+  // Index references, never state. Appending a control or confirming in
+  // place leaves all earlier groups valid. Reordering or replacing entries
+  // invalidates both lookups together.
+  private _historyIndex?: {
+    count: number
+    ids: Map<string, LogEntry>
+    authors: Map<string, Map<string, LogEntry[]>>
+  }
+
+  private _history() {
+    const index = this._historyIndex ??= { count: 0, ids: new Map<string, LogEntry>(), authors: new Map<string, Map<string, LogEntry[]>>() }
+    while (index.count < this._entries.length) {
+      const entry = this._entries[index.count++]
+      const op = entry.op
+      index.ids.set(op.id, entry)
+      if (op.type !== 'stroke' || !op.strokeId) continue
+      let groups = index.authors.get(op.userId)
+      if (!groups) index.authors.set(op.userId, groups = new Map())
+      const group = groups.get(op.strokeId)
+      if (group) group.push(entry)
+      else groups.set(op.strokeId, [entry])
+    }
+    return index
+  }
+
+  entryById(id: string): LogEntry | undefined {
+    return this._history().ids.get(id)
+  }
+
+  gestureEntries(op: Operation): readonly LogEntry[] {
+    if (op.type === 'stroke' && op.strokeId) {
+      return this._history().authors.get(op.userId)?.get(op.strokeId) ?? []
+    }
+    const entry = this.entryById(op.id)
+    return entry ? [entry] : []
+  }
+
   onRevision?:()=>void
   private _revision = 0
   private _historicalPrefixRevision = -1
@@ -229,12 +266,13 @@ export class OperationLog {
       // confirmation it no longer has.
       const last = this._entries[this._entries.length - 1]
       if (coalesce && last && last.pending && last.state === 'done' && coalesces(last.op, op)) {
+        this._historyIndex = undefined
         last.op = { ...op, seq: last.op.seq }
         return []
       }
       this._entries.push({ op: { ...op, seq: this._nextSeq++ }, state: 'done', pending: true,
         ...(branchBefore.length ? {branchBefore} : {}),
-        ...(preservesRedo(op.type) ? {controlBefore: captureControlBefore(this._entries,op)} : {}) })
+        ...(preservesRedo(op.type) ? {controlBefore: captureControlBefore(this, op)} : {}) })
       this._bumpPixelOpCount(op, 1)
       return []
     }
@@ -242,6 +280,7 @@ export class OperationLog {
     const at = this._confirmedSlot(placement.serverSeq)
     const prev = this._entries[at - 1]
     if (coalesce && prev && !prev.pending && prev.state === 'done' && coalesces(prev.op, op)) {
+      this._historyIndex = undefined
       prev.op = { ...op, seq: prev.op.seq }
       if (placement.serverSeq !== undefined) prev.serverSeq = placement.serverSeq
       return this._entries.slice(at)
@@ -251,6 +290,7 @@ export class OperationLog {
     this._entries.splice(at, 0, entry)
     this._confirmedCount++
     this._nextSeq++
+    if (at + 1 < this._entries.length) this._historyIndex = undefined
     this._renumber(at + 1, this._entries.length)
     this._bumpPixelOpCount(op, 1)
     return this._entries.slice(at + 1)
@@ -275,6 +315,7 @@ export class OperationLog {
     entry.pending = false
     entry.serverSeq = serverSeq
     this._confirmedCount++
+    if (at !== from) this._historyIndex = undefined
     this._renumber(at, from + 1)
     const overtaken = this._entries.slice(at + 1, from + 1)
     if (entry.goneReason === 'reject') {
@@ -406,8 +447,8 @@ export class OperationLog {
    *  auth (#41) yet, a client can never undo an op it didn't author. */
   applyUndo(targetOpId: string, userId: string): Operation | null {
     this._revision++;this.onRevision?.()
-    const target = this._entries.find(e => e.op.id === targetOpId && canMoveHistory(e, 'operation_undo', targetOpId, userId))
-    if (!target) return null
+    const target = this.entryById(targetOpId)
+    if (!target || !canMoveHistory(target, 'operation_undo', targetOpId, userId)) return null
     this._usersWithUndone.add(userId)
     for (const e of this._gestureEntries(target, 'done')) {
       e.state = 'undone'
@@ -436,8 +477,7 @@ export class OperationLog {
     const { op } = target
     const strokeId = op.type === 'stroke' ? op.strokeId : undefined
     if (!strokeId) return [target]
-    return this._entries.filter(e =>
-      e.state === state && e.op.type === 'stroke' && e.op.userId === op.userId && e.op.strokeId === strokeId)
+    return this.gestureEntries(op).filter(e => e.state === state)
   }
 
   // The server checks age when the FIFO reaches the Undo. Every queued
@@ -487,8 +527,8 @@ export class OperationLog {
     const own = 'layerId' in op && typeof op.layerId === 'string' ? [op.layerId] : []
     if (!strokeId) return own
     const ids = new Set(own)
-    for (const e of this._entries) {
-      if (e.op.type === 'stroke' && e.op.userId === op.userId && e.op.strokeId === strokeId) ids.add(e.op.layerId)
+    for (const e of this.gestureEntries(op)) {
+      if (e.op.type === 'stroke') ids.add(e.op.layerId)
     }
     return [...ids]
   }
@@ -496,8 +536,8 @@ export class OperationLog {
   /** Symmetric with `applyUndo`: undone → done for one specific entry. */
   applyRedo(targetOpId: string, userId: string): Operation | null {
     this._revision++;this.onRevision?.()
-    const target = this._entries.find(e => e.op.id === targetOpId && canMoveHistory(e, 'operation_redo', targetOpId, userId))
-    if (!target) return null
+    const target = this.entryById(targetOpId)
+    if (!target || !canMoveHistory(target, 'operation_redo', targetOpId, userId)) return null
     for (const e of this._gestureEntries(target, 'undone')) {
       e.state = 'done'
       this._bumpPixelOpCount(e.op, 1)
@@ -577,12 +617,11 @@ export class OperationLog {
       for (const state of entry.branchBefore ?? []) controlled.add(state.id)
       scratch._appendFoldEntry(entry, initial.get(op.id))
       if (op.type === 'operation_undo' || op.type === 'operation_redo' || op.type === 'operation_revoke') {
-        const target = scratch._entries.find(other => other.op.id === op.targetOpId)?.op
+        const target = scratch.entryById(op.targetOpId)?.op
         if (target && (op.type === 'operation_revoke' || target.userId === op.userId)) {
           controlled.add(target.id)
           if (op.type !== 'operation_revoke' && target.type === 'stroke' && target.strokeId) {
-            for (const other of scratch._entries) if (other.op.type === 'stroke'
-              && other.op.userId === target.userId && other.op.strokeId === target.strokeId) controlled.add(other.op.id)
+            for (const other of scratch.gestureEntries(target)) controlled.add(other.op.id)
           }
         }
         if (entry.goneReason === 'reject') continue
@@ -602,6 +641,7 @@ export class OperationLog {
       }
     }
     scratch._recountStateIndexes()
+    this._historyIndex = scratch._historyIndex
     this._entries = scratch._entries
     this._confirmedCount = scratch._confirmedCount
     this._nextSeq = scratch._nextSeq
@@ -657,6 +697,7 @@ export class OperationLog {
       incoming.sort((a, b) => a.pending ? (b.pending ? 0 : 1) : b.pending ? -1 : a.serverSeq! - b.serverSeq!)
     }
     const merged = incoming.map((e, i) => ({ ...e, op: { ...e.op, seq: i } }))
+    this._historyIndex = undefined
     this._entries = merged
     this._nextSeq = merged.length
     this._confirmedCount += entries.length
@@ -735,9 +776,9 @@ export class OperationLog {
         || (op.type !== 'operation_revoke' && target.userId !== op.userId)) continue
       controlled.add(target.id)
       if (op.type !== 'operation_revoke' && target.type === 'stroke' && target.strokeId) {
-        for (const { op: other } of this._entries) if (other.type === 'stroke'
-          && other.userId === target.userId && other.strokeId === target.strokeId
-          && (other.seq ?? 0) < (op.seq ?? 0)) controlled.add(other.id)
+        for (const { op: other } of this.gestureEntries(target)) {
+          if ((other.seq ?? 0) < (op.seq ?? 0)) controlled.add(other.id)
+        }
       }
     }
     const scratch = new OperationLog()

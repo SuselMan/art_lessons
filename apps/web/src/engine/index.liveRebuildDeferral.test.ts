@@ -115,6 +115,8 @@ it('coalesces a pencil Undo burst after checkpoint eviction and swaps only the f
     for (let i = 0; i < 40; i++) {
       engine.appendOperation(makeStroke('A', 'L', [dab(i % 30, 12, { size: 2 })]))
     }
+    // Exercise the rebuild queue when neither local acceleration survives.
+    engine['_blocks'].reset()
     engine['_checkpoints'].clear()
     engine.undo()
     const first = engine['_rebuildJobs'].get('L')

@@ -571,3 +571,39 @@ describe('refused move history', () => {
     expect(log.redoTarget('user-a')?.id).toBe(layerId === 'other' ? 'next' : undefined)
   })
 })
+
+describe('#1019 indexed history', () => {
+  it('keeps canonical chunk order across interleaved users, late arrivals, acks and prepend', () => {
+    const log = new OperationLog()
+    const chunk = (id: string, userId = 'user-a') => stroke({ id, userId, strokeId: 'same', layerId: id })
+    const ids = () => log.gestureEntries(chunk('a')).map(e => e.op.id)
+    log.append(chunk('a'), { pending: true })
+    expect(ids()).toEqual(['a'])
+    log.append(chunk('peer', 'user-b'), { serverSeq: 2 })
+    log.append(chunk('c'), { pending: true })
+    expect(ids()).toEqual(['a', 'c'])
+    log.confirm('c', 4)
+    expect(ids()).toEqual(['c', 'a'])
+    log.append(chunk('b'), { serverSeq: 3 })
+    expect(ids()).toEqual(['b', 'c', 'a'])
+    log.confirm('a', 5)
+    log.prependHistorical([{ op: chunk('first'), state: 'done', serverSeq: 1 }])
+    expect(ids()).toEqual(['first', 'b', 'c', 'a'])
+    log.applyUndo('a', 'user-a')
+    expect(log.entryById('peer')?.state).toBe('done')
+    expect(log.gestureEntries(chunk('a')).every(e => e.state === 'undone')).toBe(true)
+    log.applyRedo('first', 'user-a')
+    expect(log.gestureEntries(chunk('a')).every(e => e.state === 'done')).toBe(true)
+  })
+
+  it('forgets superseded opacity IDs in both regions', () => {
+    for (const pending of [true, false]) {
+      const log = new OperationLog()
+      log.append(opacity({ id: 'old' }), { pending })
+      expect(log.entryById('old')).toBeDefined()
+      log.append(opacity({ id: 'new' }), { pending })
+      expect(log.entryById('old')).toBeUndefined()
+      expect(log.entryById('new')).toBe(log.entries[0])
+    }
+  })
+})
