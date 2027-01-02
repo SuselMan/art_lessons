@@ -147,3 +147,91 @@ test('fractional zoom and rotation leave no gaps between opaque tiles (#1019)', 
     }
   })
 })
+
+test('mixed authors converge through block eviction, transform and branching (#1019)', async ({ page }) => {
+  test.setTimeout(slow(300_000))
+  await page.evaluate(async () => {
+    const path = '/src/engine/index.ts', codec = '/src/engine/snapshots.ts'
+    const { PencilEngine } = await import(path) as typeof import('../../apps/web/src/engine')
+    const { decodeLayerTiles } = await import(codec) as typeof import('../../apps/web/src/engine/snapshots')
+    const clients: InstanceType<typeof PencilEngine>[] = []
+    let seq = 0
+    try {
+      for (const userId of ['a', 'b', 'c']) {
+        const engine = new PencilEngine(document.createElement('canvas'), {
+          userId, pageWidth: 1024, pageHeight: 1024, paper: 'fine',
+          onLocalOperation(op) {
+            engine.confirmOperation(op.id, ++seq)
+            for (const peer of clients) if (peer !== engine) peer.appendOperation({ ...op, seq }, 'remote')
+          },
+        })
+        clients.push(engine)
+        engine.setBaseLayers(['L'])
+        engine.setActiveLayer('L')
+        await engine.paperReady()
+      }
+      const [a, b, c] = clients
+      function draw(author: number, size: number, strokeId: string) {
+        const id = 'ink' + seq
+        clients[author].appendOperation({
+          type: 'stroke', id, userId: 'abc'[author], timestamp: seq + 1, layerId: 'L',
+          strokeId, strokeEnd: true, tool: 'pencil', preset: 'HB',
+          color: [author === 0 ? .8 : .1, author === 1 ? .8 : .1, author === 2 ? .8 : .1],
+          dabs: [{ x: 510 + seq % 5, y: 512, pressure: .9, tiltX: 0, tiltY: 0,
+            size, aspectRatio: 1, angle: 0, opacity: .35, t: 0 }],
+        })
+        return id
+      }
+      function pixels(bytes: Uint8Array | null) {
+        if (!bytes) throw Error('Missing layer')
+        const tiles = decodeLayerTiles(bytes, 0).tiles
+        if (tiles.length !== 1) throw Error('Expected one tile')
+        return tiles[0].pixels
+      }
+      function check(stage: string) {
+        const expected = pixels(a.bakeLayerByFullReplay('L'))
+        for (const [i, client] of clients.entries()) {
+          const actual = pixels(client.bakeNetworkSnapshot('L', true))
+          if (actual.length !== expected.length) throw Error(stage + ' size')
+          for (let j = 0; j < actual.length; j++) {
+            if (actual[j] !== expected[j]) throw Error(stage + ' client ' + i + ' byte ' + j)
+          }
+        }
+      }
+      function target(op: { id: string } | null | undefined, id: string) {
+        if (op?.id !== id) throw Error('Expected ' + id + ', got ' + op?.id)
+      }
+      const base = draw(1, 23, 'shared')
+      const wide = draw(0, 512, 'shared')
+      const top = draw(2, 55, 'shared')
+      target(a.undo(), wide)
+      target(b.undo(), base)
+      check('only c')
+      target(a.redo(), wide)
+      target(c.undo(), top)
+      target(b.redo(), base)
+      target(c.redo(), top)
+      check('three authors')
+      // Ten full tiles exceed the 32 MiB atlas even with perfect packing.
+      const ids = Array.from({ length: 10 }, (_, i) => draw(0, 1024, 'wide' + i))
+      for (const id of [...ids].reverse()) target(a.undo(), id)
+      check('undo through eviction')
+      for (const id of ids) target(a.redo(), id)
+      check('redo through eviction')
+      b.appendOperation({ type: 'layer_transform', userId: 'b', timestamp: seq + 1, id: 'move',
+        transforms: [{ layerId: 'L', matrix: [.8, .12, -.12, .8, 130, 32] }] })
+      target(a.undo(), ids[9])
+      check('undo below transform')
+      target(b.undo(), 'move')
+      target(a.redo(), ids[9])
+      target(b.redo(), 'move')
+      check('restore transform')
+      target(c.undo(), top)
+      draw(2, 42, 'branch')
+      if (c.redo()) throw Error('Branch retained Redo')
+      check('new branch')
+    } finally {
+      for (const engine of clients) engine.destroy()
+    }
+  })
+})
