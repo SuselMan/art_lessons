@@ -43,8 +43,18 @@ function indexHistory(entries: readonly ControlHistoryEntry[]) {
 /** Scalar state only, captured before applying one optimistic control. */
 export function captureControlBefore(entries: readonly ControlHistoryEntry[], op: Operation): readonly ControlBeforeState[] {
   if (!isControl(op)) return []
-  return indexHistory(entries)(op, Infinity)
-    .map(entry => ({ id: entry.op.id, state: entry.state, goneReason: entry.goneReason }))
+  // One lookup per local command. Building the full replay index here
+  // allocates a group and a serialized key for every stroke on every Undo.
+  let i = entries.length - 1
+  while (i >= 0 && entries[i].op.id !== op.targetOpId) i--
+  const target = entries[i]
+  if (!target || (op.type !== 'operation_revoke' && target.op.userId !== op.userId)) return []
+  const source = target.op
+  const group = op.type !== 'operation_revoke' && source.type === 'stroke' && source.strokeId
+    ? entries.filter(({ op: candidate }) => candidate.type === 'stroke' &&
+      candidate.userId === source.userId && candidate.strokeId === source.strokeId)
+    : [target]
+  return group.map(entry => ({ id: entry.op.id, state: entry.state, goneReason: entry.goneReason }))
 }
 
 /** A locally observed first control may start from a resolved legacy state

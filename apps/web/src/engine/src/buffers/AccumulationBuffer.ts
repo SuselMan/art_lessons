@@ -9,7 +9,7 @@ function isPowerOfTwo(n: number): boolean {
 const checkedContexts = new WeakSet<WebGLRenderingContext>()
 
 export class AccumulationBuffer {
-  tileOwner?: { beforeTileWrite?: (tile: AccumulationBuffer) => void }
+  tileOwner?: { historyRevision?: number; beforeTileWrite?: (tile: AccumulationBuffer) => void }
   private _contentRevision=0
   /** Conservative write serial for transient CPU readers. */
   get contentRevision():number{return this._contentRevision}
@@ -178,6 +178,7 @@ export class AccumulationBuffer {
    *  batch is nothing next to the draws around them. */
   private _invalidateMips(): void {
     this.tileOwner?.beforeTileWrite?.(this)
+    if (this.tileOwner?.historyRevision !== undefined) this.tileOwner.historyRevision++
     this._contentRevision++
     if (!this._mipCapable || !this._mipsValid) return
     const { gl } = this

@@ -24,6 +24,7 @@
 import type { Dab, ToolType } from '@grafetto/shared'
 import { AccumulationBuffer } from '../buffers/AccumulationBuffer'
 import type { ILayerBuffer, PaintTarget } from '../buffers/ILayerBuffer'
+import type { StrokeBlocks } from '../buffers/StrokeBlocks'
 import type { WorldRect } from '../buffers/tileMath'
 import type { PaperRead } from '../paper/PaperState'
 import { CHARCOAL_FEEL } from '../presets/charcoalFeel'
@@ -203,7 +204,7 @@ export class StampPainter {
    *  is painted at a fixed origin. */
   paint(
     target: ILayerBuffer | AccumulationBuffer, dabs: Dab[], tool: ToolType, presetName: string,
-    color: [number, number, number], alphaLocked = false,
+    color: [number, number, number], alphaLocked = false, history?: StrokeBlocks,
   ): void {
     const erasing = tool === 'eraser'
     // DAB_FRAG's own u_inkMode (see its doc comment there for the full value
@@ -237,6 +238,17 @@ export class StampPainter {
     const targets: PaintTarget[] = target instanceof AccumulationBuffer
       ? [{ buffer: target, originX: 0, originY: 0, contentRect: null }]
       : target.resolveForPaint(worldBounds)
+
+    // Capture only blocks intersecting actual dabs, including tile-edge
+    // padding. Empty corners of a diagonal still need their bounds restored.
+    if (history?.recording(target)) {
+      for (const tile of targets) {
+        for (const dab of dabs) {
+          const { hx, hy } = dabWorldHalfExtents(dab, erasing, preset, wicking)
+          history.capture(tile, { minX: dab.x - hx, minY: dab.y - hy, maxX: dab.x + hx, maxY: dab.y + hy })
+        }
+      }
+    }
 
     // #1019: old strokes sampled paper at min(pageHeight, 1024) - worldY.
     // gl_FragCoord.y starts at the *bottom* of the current attachment.

@@ -193,12 +193,30 @@ export class TiledLayerBuffer implements ILayerBuffer {
   // key to bump it to the most-recently-used (last) position, so the first
   // key in Map iteration order is always the least-recently-used one.
   private tiles = new Map<string, AccumulationBuffer>()
+  historyRevision = 0
+
+  hasHistoryTile({ buffer, originX, originY }: PaintTarget): boolean {
+    const key = tileKey(originX / this.tileW, originY / this.tileH)
+    return this.tiles.get(key) === buffer && !buffer.colorSmudge && !this.gridPins.has(key)
+  }
+
+  swapHistoryBounds(target: PaintTarget): void {
+    const key = tileKey(target.originX / this.tileW, target.originY / this.tileH)
+    const previous = this.contentRects.get(key) ?? null
+    this.contentRects.set(key, target.contentRect)
+    target.contentRect = previous
+    this.markForDownsample([key])
+  }
+
   beforeTileWrite?: (tile: AccumulationBuffer) => void
   private materialPlaneUnits=0
 
   private createFineTile():AccumulationBuffer {
     const tile=new AccumulationBuffer(this.gl,this.tileW,this.tileH)
-    tile.onMaterialStorageChange=delta=>{this.materialPlaneUnits+=delta}
+    tile.onMaterialStorageChange = delta => {
+      this.materialPlaneUnits += delta
+      this.historyRevision++
+    }
     return tile
   }
   // Tile keys this instance has evicted (destroyed the GPU texture for) but
@@ -443,6 +461,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
     }
   }
   clear(): void {
+    this.historyRevision++
     assertParticle212Unlocked(this)
     noteParticle212PartialMutation(this)
     this.gridPinEpoch++;this.gridPins.clear();this.tileRecoveryPending=undefined
@@ -679,6 +698,7 @@ export class TiledLayerBuffer implements ILayerBuffer {
       const storageUnits=victim.baseBytes/(this.tileW*this.tileH*4)
       // (#367) Its last chance to reach the levels — see foldBeforeEviction.
       this.foldBeforeEviction(key, victim)
+      this.historyRevision++
       victim.destroy()
       this.tiles.delete(key)
       this.evicted.add(key)

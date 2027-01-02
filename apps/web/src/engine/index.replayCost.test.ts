@@ -186,3 +186,44 @@ function readLayer(engine: PencilEngine): Uint8Array {
   const resident = buf!.allResident()
   return resident[0].buffer.readPixels()
 }
+
+describe('#1019 local stamp history', () => {
+  it('swaps a bounded suffix, drops redo on a branch and rebuilds after a peer writes', async () => {
+    const { engine } = createTestEngine({ userId: 'me', pageWidth: 130, pageHeight: 133 }, { width: 130, height: 133 })
+    await paperReady(engine)
+    engine.setBaseLayers(['A'])
+    engine.setActiveLayer('A')
+    const rebuild = vi.spyOn(engine as unknown as RebuildSpyTarget, '_rebuildLayer')
+    const draw = (i: number) => engine.appendOperation(makeStroke('me', 'A', [
+      dab(64, 64, { size: 115 }), dab(129, 128, { size: 31 }),
+    ], { strokeId: String(i), strokeEnd: true, tool: i % 2 ? 'eraser' : 'pencil' }))
+    draw(0)
+    draw(1)
+    expect(engine.undo()).toBeTruthy()
+    expect(engine.undo()).toBeTruthy()
+    expect(engine.redo()).toBeTruthy()
+    draw(2)
+    expect(engine.redo()).toBeNull()
+    expect(engine.undo()).toBeTruthy()
+    expect(engine.redo()).toBeTruthy()
+    expect(rebuild).not.toHaveBeenCalled()
+    engine.appendOperation(makeStroke('peer', 'A', [dab(64, 64)]), 'remote')
+    engine.undo()
+    expect(rebuild).toHaveBeenCalled()
+    engine.destroy()
+  })
+})
+
+it('#1019 never restores a partial stroke when its area exceeds the entire atlas', async () => {
+  const { engine } = createTestEngine({ userId: 'me', pageWidth: 4096, pageHeight: 4096 })
+  try {
+    await paperReady(engine)
+    engine.setBaseLayers(['A'])
+    engine.setActiveLayer('A')
+    const rebuild = vi.spyOn(engine as unknown as RebuildSpyTarget, '_rebuildLayer')
+    const stroke = makeStroke('me', 'A', [dab(2048, 2048, { size: 3400 })], { tool: 'eraser' })
+    engine.appendOperation(stroke)
+    expect(engine.undo()?.id).toBe(stroke.id)
+    expect(rebuild).toHaveBeenCalled()
+  } finally { engine.destroy() }
+})

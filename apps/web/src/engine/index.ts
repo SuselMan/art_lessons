@@ -97,6 +97,7 @@ import { FilterPass } from './src/filters/FilterPass'
 import { Exporter } from './src/export/Exporter'
 import { SmudgePainter } from './src/dabs/SmudgePainter'
 import { BrushPainter } from './src/dabs/BrushPainter'
+import { StrokeBlocks } from './src/buffers/StrokeBlocks'
 import { StampPainter, dabWorldHalfExtents } from './src/dabs/StampPainter'
 import { bakeDabOpacity } from './src/dabs/dabOpacity'
 import { codecDab } from './src/dabs/codecDab'
@@ -1944,6 +1945,7 @@ export class PencilEngine implements PencilEngineAPI {
   private readonly _smudge: SmudgePainter
   // (#494) Pencil/eraser/liner/charcoal dab stamps, plain and instanced — see
   // StampPainter.ts. Its programs are built by _initGL, like every other one.
+  private readonly _blocks = new StrokeBlocks()
   private readonly _stamps: StampPainter
 
   // Haptic grain experiment (see HapticGrain.ts) — null unless opted in.
@@ -3951,6 +3953,7 @@ export class PencilEngine implements PencilEngineAPI {
     // Marked before the switch below applies it, not after: a merge or a
     // duplicate checkpoints its result on the spot, and a layer already known
     // to be out of order must refuse that checkpoint (_takeCheckpoint).
+    if (overtaken.length || source !== 'local' || !['stroke', 'operation_undo', 'operation_redo'].includes(op.type)) this._blocks.reset()
     this._noteOvertaken(op, overtaken)
     if (op.type === 'layer_clear') this._cancelledPeerLayers.delete(op.layerId)
     else if (op.type === 'layer_delete') for (const id of op.layerIds) this._cancelledPeerLayers.delete(id)
@@ -4110,11 +4113,14 @@ export class PencilEngine implements PencilEngineAPI {
           const dabs = skip ? allDabs.slice(skip) : allDabs
           const spread = source === 'remote' && this._displaySuspendDepth === 0
           {
+            const capture = source === 'local' && op.userId === this._userId && !skip && !op.mirror
+              && !this._strokeLayerId && this._beginBlocks(op.layerId, op.tool)
             const previousGridDirect=this._gridDirectOperation
             this._gridDirectOperation=op
             try {
               if (dabs.length || readStrokeEndSample(op) || (op.mirror && op.strokeEnd)) this._paintDabs(buf, dabs, op.tool, op.preset, op.color, op.userId, undefined, undefined, op.strokeId, op.washId, op.wet, mottleSeedFromStrokeId(op.strokeId), spread, op.strokeEnd, readStrokeEndSample(op), brushExecutionContext(op.brushRandom,op.brushSource), undefined, op)
             } finally { this._gridDirectOperation = previousGridDirect }
+            if (capture) this._blocks.commit(op.id)
             // A committed final op can contain only dabs already claimed by the live stream.
             if (op.strokeEnd && op.strokeId) {
               // The final operation can be entirely claimed by live painting.
@@ -5750,6 +5756,7 @@ export class PencilEngine implements PencilEngineAPI {
     this._continuationGpuFence = null
     this._opQueue = [] // (§17.58)
     if (this._opDrainRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._opDrainRaf)
+    this._blocks.destroy()
     this._destroyed = true
     this._cancelSettle() // Close suspended drawing/auxiliary generators before their pool.
     this._cancelSpillJob()
@@ -5856,6 +5863,17 @@ export class PencilEngine implements PencilEngineAPI {
 
   // ─── History / replay ────────────────────────────────────────────────────────
 
+  private _beginBlocks(layerId: string, tool: ToolType): boolean {
+    const layer = this._layers.get(layerId)
+    if ((tool !== 'pencil' && tool !== 'eraser') || this._displaySuspendDepth || this._wcAsyncFinish ||
+        !(layer instanceof TiledLayerBuffer) || !this._projectionQuiet(layerId, layer)) {
+      this._blocks.reset()
+      return false
+    }
+    this._blocks.begin(layer)
+    return true
+  }
+
   /** Re-syncs pixel state after `op` flipped between done and undone/gone. */
   snapshotHistoryRevision = 0
   private _applyHistoryChange(op: Operation, cause?: Operation, historicalCause = false): void {
@@ -5874,9 +5892,27 @@ export class PencilEngine implements PencilEngineAPI {
     }
     this._noteSnapshotHistoryMutation(op, cause, historicalCause)
     const roots=op.type==='stroke'&&op.strokeId ? this._log.entries.map(entry=>entry.op).filter(candidate=>candidate.type==='stroke'&&candidate.userId===op.userId&&candidate.strokeId===op.strokeId) : [op]
-    const dependent=dependentReadOperations(this._log.entries.filter(entry=>entry.state==='done').map(entry=>entry.op),roots)
+    // The log numbers entries by position. Read edges can only point
+    // forward, so older operations cannot depend on this gesture.
+    const entries = this._log.entries
+    const first = roots[0]?.seq
+    const start = first !== undefined && entries[first]?.op === roots[0] ? first + 1 : 0
+    const dependent = dependentReadOperations(entries.slice(start).filter(entry => entry.state === 'done').map(entry => entry.op), roots)
     for(const read of dependent)this._invalidateReadHistory(read)
     if (this._contextLost || this.gl.isContextLost()) return
+    if (op.type === 'stroke' && op.userId === this._userId && !historicalCause && !this._displaySuspendDepth &&
+        (cause?.type === 'operation_undo' || cause?.type === 'operation_redo') &&
+        roots.length === 1 && !dependent.length) {
+      const layer = this._layers.get(op.layerId)
+      if (layer instanceof TiledLayerBuffer && this._projectionQuiet(op.layerId, layer) &&
+          this._blocks.swap(layer, op.id, cause.type === 'operation_redo')) {
+        this._snapshots.markDirty(op.layerId)
+        if (op.layerId !== this._activeId) this._invalidateSplitCache()
+        this._displayIfNotSuspended()
+        return
+      }
+    }
+    this._blocks.reset()
     switch (op.type) {
       // (#520) Every layer of the gesture, not only this operation's own:
       // undo/redo flip a whole gesture at once (OperationLog._gestureEntries),
@@ -6584,9 +6620,15 @@ export class PencilEngine implements PencilEngineAPI {
 
   /** Only completed replay seams may attest that current RGBA equals these exact operations. */
   private _rebuiltProjectionQuiet(layerId:string,buffer:ILayerBuffer):boolean {
+    return this._projectionQuiet(layerId, buffer) && !this._snapshotIO.hasAmbiguousPending(layerId)
+  }
+
+  // A block swap restores the actual pre-stroke pixels of the same live
+  // revision. It never needs to infer pending coverage from a snapshot.
+  private _projectionQuiet(layerId:string,buffer:ILayerBuffer):boolean {
     if(this._destroyed||this._contextLost||this._historicalSourceDepth||this.gl.isContextLost()||this._layers.get(layerId)!==buffer)return false
     if(this._unsettledLayers.has(layerId)||this._rebuildJobs.has(layerId)||this._pendingRebuilds.has(layerId)||this._snapshotDependentLayers.has(layerId)||this._snapshotRepairRebuilds.has(layerId)||this._cancelledPeerLayers.has(layerId))return false
-    if(this.isSnapshotHistoryRepairPending(layerId)||this._snapshotIO.hasAmbiguousPending(layerId)||this._hasUnrecordedInk(layerId))return false
+    if(this.isSnapshotHistoryRepairPending(layerId)||this._hasUnrecordedInk(layerId))return false
     if(this._snapshots.hasCoverage(layerId)&&!this._checkpoints.hasSnapshotFor(layerId))return false
     if(this._settle||this._wash||this._washReveals.size||this._opQueue.length||this._wcJoinedDeferred||this._wcJoinedDeferredError!==null||this._wcJoinedRecoveryLayers.size)return false
     if(this._wcAsyncError!==null||this._wcCanonical.pending||this._wcAsyncOwners.size||this._wcAsyncLocalTools.size||this._canonicalBeginOwners(buffer).length)return false
@@ -8010,6 +8052,7 @@ export class PencilEngine implements PencilEngineAPI {
   }
 
   private _initGL(): void {
+    this._blocks.destroy()
     const { gl, canvas } = this
 
     // (#494) The dab stamp programs, plain and instanced — see StampPainter.ts.
@@ -8490,6 +8533,7 @@ export class PencilEngine implements PencilEngineAPI {
     const oldJob = this._settle
     if (this._wcJoinedTouchLease !== oldJob) this._wcJoinedTouchLease = null
     if (oldJob && !this._wcAsyncFinish) this._completeSettle()
+    this._beginBlocks(layerId, snapshot.opts.tool)
     this._strokeLayerId = layerId
     this._dabs.cameraMirror=snapshot.cameraMirror??0
     this._dabs.cameraAngle=snapshot.cameraAngle
@@ -8979,6 +9023,8 @@ export class PencilEngine implements PencilEngineAPI {
           ...(this._strokeWet && !isDryProfile(this._strokeWet) ? { wet: this._strokeWet } : {}),
         }
         this._log.append(op, { pending: true })
+        if (!this._strokeExtraLayerIds.length && !this._pathMirror) this._blocks.commit(op.id)
+        else this._blocks.reset()
         if (targetId === layerId && stampedSettle) {
           this._stampSettles.set(stampedSettle, op.id)
         }
@@ -9406,6 +9452,7 @@ export class PencilEngine implements PencilEngineAPI {
    *  exists. Guarded by `_strokeDabs.length` the same way _onEnd's own
    *  dispatch is — never called with nothing to flush. */
   private _flushStrokeChunk(): void {
+    this._blocks.reset()
     const layerId = this._strokeLayerId
     if (!layerId || !this._strokeDabs.length) return
     // (#520) Per layer, exactly as _onEnd's own dispatch is — see its comment.
@@ -9705,7 +9752,9 @@ export class PencilEngine implements PencilEngineAPI {
       }
       if (isRibbonTool(tool)) return this._paintRibbonDabs(target, dabs, tool, presetName, color, ribbonScratch, prevDab, strokeId, washId, wetProfile, strokeSeed, spreadSettle, strokeEnd, strokeEndSample, execution,undefined,generatorSecondaryInput264,wetOperation)
       // Everything else is a stamp tool — pencil, eraser, liner, charcoal.
-      this._stamps.paint(target, dabs, tool, presetName, color, alphaLocked)
+      const blocks = userId === this._userId && this._blocks.recording(target) ? this._blocks : undefined
+      this._stamps.paint(target, dabs, tool, presetName, color, alphaLocked, blocks)
+      blocks?.painted()
       return undefined
     }
     const result = this._withAlphaLock(target, alphaLocked && (tool === 'digitalBrush' || tool === 'smudge'), paint)
