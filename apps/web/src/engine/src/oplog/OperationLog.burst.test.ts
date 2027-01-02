@@ -104,3 +104,19 @@ it('renews only the redone gesture across chunks, pending confirmations and peer
   log.append(ink('branch'), { serverSeq: 222 })
   expect(anchor().serverSeq).toBe(15)
 })
+
+it('counts only surviving chunks towards the Undo deadline after a partial refusal', () => {
+  const log = new OperationLog()
+  const rejected = ink('rejected')
+  const kept = { ...rejected, id: 'kept' }
+  log.append(rejected, { pending: true })
+  log.append(kept, { pending: true })
+  log.rejectPending(rejected.id)
+  const target = () => log.entryById(log.undoTarget('a')!.id)!
+  expect(log.undoAnchor(target()).op.id).toBe(kept.id)
+  expect(log.queuedAfter(log.undoAnchor(target()))).toBe(0)
+  log.confirm(kept.id, 12)
+  const restored = new OperationLog()
+  restored.absorbHistorical([{ ...kept, seq: 12 }])
+  expect(log.undoAnchor(target()).serverSeq).toBe(restored.undoAnchor(restored.entries[0]).serverSeq)
+})

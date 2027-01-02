@@ -494,7 +494,7 @@ export class OperationLog {
       if (op.type === 'operation_redo' && entry.state === 'done'
         && chunks.some(chunk => chunk.op.id === op.targetOpId)) return entry
     }
-    return chunks[0] ?? target
+    return chunks.find(chunk => chunk.goneReason !== 'reject') ?? target
   }
 
   // The server checks age when the FIFO reaches the Undo. Every queued
