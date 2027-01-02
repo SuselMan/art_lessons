@@ -412,6 +412,7 @@ export class OperationLog {
    *  form a suffix of their history — the redo target is the lowest-seq
    *  one). */
   redoTarget(userId: string): Operation | null {
+    if (!this._usersWithUndone.has(userId)) return null
     const protectedIds = new Set<string>()
     for (const e of this._entries) {
       if (e.state !== 'undone' || e.op.userId !== userId || preservesRedo(e.op.type)) continue
@@ -478,6 +479,22 @@ export class OperationLog {
     const strokeId = op.type === 'stroke' ? op.strokeId : undefined
     if (!strokeId) return [target]
     return this.gestureEntries(op).filter(e => e.state === state)
+  }
+
+  // The pixels keep their original position. Only the Undo deadline moves
+  // with a Redo, and only until this author branches the history.
+  undoAnchor(target: LogEntry): LogEntry {
+    if (target.op.type !== 'stroke') return target
+    const chunks = this.gestureEntries(target.op)
+    for (let i = this._entries.length - 1; i > (target.op.seq ?? -1); i--) {
+      const entry = this._entries[i]
+      const { op } = entry
+      if (op.userId !== target.op.userId || entry.goneReason === 'reject') continue
+      if (!preservesRedo(op.type)) break
+      if (op.type === 'operation_redo' && entry.state === 'done'
+        && chunks.some(chunk => chunk.op.id === op.targetOpId)) return entry
+    }
+    return chunks[0] ?? target
   }
 
   // The server checks age when the FIFO reaches the Undo. Every queued

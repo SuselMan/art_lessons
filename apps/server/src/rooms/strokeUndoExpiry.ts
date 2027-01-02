@@ -120,17 +120,27 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
   }
   if (target.type !== 'stroke') return []
 
-  // A confirmed undo reserves the replay window it was admitted with.
-  // Still plan against today's head, including any intervening peer reads.
-  const [reservation] = change.type === 'operation_redo'
-    ? await activeStrokeUndos(roomId, head, target) : []
-  if (change.type === 'operation_redo' && !reservation) return 'history_expired'
-  const windowHead = reservation ? reservation.seq - 1 : head
+  // A Redo renews only its own gesture. Repeated flips must replay from
+  // the admitted Undo window, never from a bitmap containing that stroke.
+  const floor = Math.max(0, head - MAX_STROKE_HISTORY_OPS)
+  const [earlier] = floor > 0 && target.strokeId ? await prisma.$queryRaw<{ seq: number }[]>`
+    SELECT seq FROM "Operation"
+    WHERE "roomId" = ${roomId} AND "userId" = ${target.userId} AND type = 'stroke'
+      AND seq <= ${floor} AND data #> '{strokeId}' = to_jsonb(${target.strokeId}::text)
+    ORDER BY seq LIMIT 1
+  ` : []
+  const firstSeq = Math.min(target.seq ?? 0, earlier?.seq ?? Infinity)
+  const redo = change.type === 'operation_redo'
+  const needsReservation = redo || firstSeq <= floor
+  const [reservation] = needsReservation
+    ? await activeStrokeUndos(roomId, head, target, redo ? 'operation_undo' : 'operation_redo') : []
+  if (needsReservation && (!reservation || (!redo && reservation.seq <= floor))) return 'history_expired'
+  const windowHead = reservation ? (reservation.firstUndo ?? reservation.seq) - 1 : head
   const oldestBase = Math.max(0, windowHead - MAX_STROKE_HISTORY_OPS)
-  if ((target.seq ?? 0) <= oldestBase) return 'history_expired'
+  if (firstSeq <= oldestBase) return 'history_expired'
   const tail = record.operations.slice(-(head - oldestBase))
   const completeTail = tail.length === head - oldestBase && tail.every((op, i) => op.seq === oldestBase + i + 1)
-  const [rows, snapshots, earlier] = await Promise.all([
+  const [rows, snapshots] = await Promise.all([
     completeTail ? [] : reservation && head - oldestBase > MAX_STROKE_HISTORY_OPS
       ? historyHeaders(roomId, oldestBase, head)
       : prisma.operation.findMany({
@@ -141,14 +151,7 @@ export async function checkStrokeUndoExpiry(roomId: string, change: HistoryChang
       orderBy: { seq: 'desc' },
       select: { layerId: true, seq: true, hash: true, verification: true },
     }),
-    oldestBase > 0 && target.strokeId ? prisma.$queryRaw<{ seq: number }[]>`
-      SELECT seq FROM "Operation"
-      WHERE "roomId" = ${roomId} AND "userId" = ${target.userId} AND type = 'stroke'
-        AND seq <= ${oldestBase} AND data #> '{strokeId}' = to_jsonb(${target.strokeId}::text)
-      LIMIT 1
-    ` : [],
   ])
-  if (earlier.length) return 'history_expired'
   const recentById = new Map(rows.map(({ data }) => [(data as Operation).id, data as Operation]))
   // Include accepted operations if a queued database write failed.
   for (let i = record.operations.length - 1; i >= 0; i--) {

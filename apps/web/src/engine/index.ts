@@ -4557,8 +4557,9 @@ export class PencilEngine implements PencilEngineAPI {
     if (!op) return null
     // op.seq is the zero-based local slot, renumbered on history backfill.
     const entry = op.seq === undefined ? undefined : this._log.entries[op.seq]
-    return { op, pending: this._log.isPending(op.id), serverSeq: entry?.serverSeq,
-      queuedAfter: direction === 'undo' && entry ? this._log.queuedAfter(entry) : 0,
+    const anchor = direction === 'undo' && entry ? this._log.undoAnchor(entry) : entry
+    return { op, pending: this._log.isPending(op.id), serverSeq: anchor?.serverSeq,
+      queuedAfter: direction === 'undo' && anchor ? this._log.queuedAfter(anchor) : 0,
       awaitingUndo: direction === 'redo' && op.type === 'stroke' && !!entry && this._log.hasPendingUndo(entry) }
   }
 

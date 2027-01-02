@@ -1242,7 +1242,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // ── operation log bridge ──────────────────────────────────────────────────────
   // (#493) How an operation leaves this client — optimistic, through the
   // outbox, or refused — and undo/redo, in useOperationDispatch.
-  const { dispatchOp, handleUndo, handleRedo, undoAtLimit } = useOperationDispatch({
+  const { dispatchOp, handleUndo, handleRedo, undoAtLimit, redoAtLimit } = useOperationDispatch({
     expiredUndoId, latestKnownSeqRef,
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
       hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id, appliedOpIdsRef.current),
@@ -1637,6 +1637,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
         zoomPercent={zoomPercent} onZoomDragDown={onZoomDragDown} resetZoom={resetZoom} fitCanvas={fitCanvas}
         historyBlocked={galleryOpenInClass}
         undoAtLimit={undoAtLimit}
+        redoAtLimit={redoAtLimit}
         handleUndo={() => afterText(() => { void handleUndo() })} handleRedo={() => afterText(() => { void handleRedo() })}
         toggleAnnotationMode={toggleAnnotationMode}
         handleAnnotationPeekDown={handleAnnotationPeekDown} handleAnnotationPeekUp={handleAnnotationPeekUp}
@@ -1912,6 +1913,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
           onSetTool={selectTool}
           onUndo={handleUndo}
           undoAtLimit={undoAtLimit}
+          redoAtLimit={redoAtLimit}
           onRedo={handleRedo}
           // (#542) The same well the rail carries, at the panel's centre. It
           // reports the ring/core pair rather than one colour, so a shape's two

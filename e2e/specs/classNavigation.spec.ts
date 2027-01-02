@@ -41,7 +41,7 @@ test('assignment overview disables history for the hidden teacher board', async 
   await places.getByRole('button', { name: "Teacher's board", exact: true }).click()
   await expect(gallery).toHaveCount(0)
   await expect(undo).toBeEnabled()
-  await expect(redo).toBeEnabled()
+  await expect(redo).toBeDisabled()
   expect((await operations(page)).filter(op => op.type === 'operation_undo' || op.type === 'operation_redo')).toHaveLength(0)
 })
 

@@ -97,8 +97,9 @@ it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when bo
   db.raw.mockResolvedValue([])
   db.snapshots.mockResolvedValue([])
   const change = { ...undo, type, targetOpId: target.id }
-  const reserve = () => {
-    if (type !== 'operation_redo') return
+  const reserve = (expired = false) => {
+    db.raw.mockResolvedValueOnce(expired ? [{ seq: 1785 }] : [])
+    if (type !== 'operation_redo' || expired) return
     const accepted = { ...undo, seq: 1986, targetOpId: target.id }
     db.rooms.get('solo').nextSeq = 1987
     db.raw.mockResolvedValueOnce([{ seq: 1986, data: accepted }])
@@ -107,8 +108,8 @@ it.each(['operation_undo', 'operation_redo'] as const)('accepts fresh %s when bo
   if (type === 'operation_redo') expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
   reserve()
   expect(await checkStrokeUndoExpiry('solo', change)).toEqual([])
-  db.raw.mockResolvedValue([{ seq: 1785 }])
-  reserve()
+  db.raw.mockResolvedValue([])
+  reserve(true)
   expect(await checkStrokeUndoExpiry('solo', change)).toBe('history_expired')
 })
 
@@ -347,4 +348,30 @@ describe('delayed checkpoint recovery', () => {
     db.raw.mockResolvedValueOnce([]).mockResolvedValueOnce(prefix)
     expect(await checkStrokeUndoExpiry('delayed', change)).toEqual([])
   })
+})
+
+it('reserves the original replay window for repeated Undo after a boundary Redo', async () => {
+  const target = stroke(1)
+  const operations: Operation[] = [target]
+  for (let seq = 2; seq <= 200; seq++) operations.push({ ...stroke(seq), userId: 'peer', strokeId: String(seq) })
+  const record = { nextSeq: 201, aliveIds: new Set(['paint']), coveredSeqByLayer: new Map(),
+    operations, operationsById: new Map([[target.id, target]]) }
+  db.rooms.set('edge', record)
+  db.snapshots.mockResolvedValue([])
+  db.raw.mockReset().mockResolvedValue([])
+  for (let seq = 201; seq <= 206; seq++) {
+    const change = { ...undo, id: 'control-' + seq, seq, targetOpId: target.id,
+      type: seq % 2 ? 'operation_undo' as const : 'operation_redo' as const }
+    if (seq > 201) {
+      db.raw.mockResolvedValueOnce([{ seq: 1 }]).mockResolvedValueOnce([{ seq: seq - 1, firstUndo: 201, data: operations.at(-1) }])
+    }
+    expect(await checkStrokeUndoExpiry('edge', change)).toEqual([])
+    operations.push(change)
+    record.nextSeq++
+  }
+  const again = { ...undo, targetOpId: target.id }
+  expect(await checkStrokeUndoExpiry('edge', again)).toBe('history_expired')
+  record.nextSeq += 200
+  db.raw.mockResolvedValueOnce([{ seq: 1 }]).mockResolvedValueOnce([{ seq: 206, firstUndo: 201 }])
+  expect(await checkStrokeUndoExpiry('edge', again)).toBe('history_expired')
 })

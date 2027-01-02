@@ -187,6 +187,11 @@ export function useOperationDispatch({
     return target === null || (target?.op.type === 'stroke' && atLimit(target))
   })
 
+  const reviewRedo = useRoomStore(store => !roomContentReady && store.annotationMode && store.reviewAnnotationHistory !== null
+    && reviewEntries(store.reviewAnnotationHistory).some(entry => entry.state === 'undone' && entry.op.userId === store.userId))
+  const redoAtLimit = useSyncExternalStore(subscribe, () =>
+    roomContentReady ? engineRef.current?.historyTarget('redo') === null : !reviewRedo)
+
   // A local Undo is visible before the server has reserved its Redo.
   // Wait for either confirmation path, and never redirect the tap to another stroke.
   const deferredRedo = useRef<(() => void) | undefined>(undefined)
@@ -328,7 +333,7 @@ export function useOperationDispatch({
   }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, resetTransformSessionRef])
 
-  return { dispatchOp, handleUndo, handleRedo, undoAtLimit }
+  return { dispatchOp, handleUndo, handleRedo, undoAtLimit, redoAtLimit }
 }
 
 // A refusal consumes this keypress, including repeats until the next keydown.
