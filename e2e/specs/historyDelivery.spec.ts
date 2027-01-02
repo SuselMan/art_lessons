@@ -149,3 +149,40 @@ test('Redo renders locally but waits for Undo acknowledgement before delivery', 
   await waitForRoomReady(page)
   await expect.poll(pixels).toEqual(ink)
 })
+
+test('expired Redo rolls back the preview and disables both buttons and the shortcut', async ({ page }) => {
+  let attempts = 0
+  await page.routeWebSocket(/socket\.io/, socket => {
+    const server = socket.connectToServer()
+    socket.onMessage(message => {
+      const match = /^42(\d+)\["operation",/.exec(String(message))
+      if (match && String(message).includes('"operation_redo"')) {
+        attempts++
+        socket.send('43' + match[1] + '[{"ok":false,"reason":"history_expired"}]')
+      } else server.send(message)
+    })
+  })
+  await createRoom(page)
+  await waitForRoomReady(page)
+  const layer = await activeLayerId(page)
+  const saved = page.getByRole('banner').getByRole('status').filter({ hasText: 'Saved' })
+  const redo = page.getByRole('banner').getByRole('button', { name: 'Redo', exact: true })
+  await drawStroke(page, [[420, 330], [580, 340]])
+  await waitForOperations(page, 'stroke')
+  await expect(saved).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await waitForOperations(page, 'operation_undo')
+  await expect(saved).toBeVisible()
+  await redo.click()
+  await expect.poll(() => attempts).toBe(1)
+  await expect.poll(() => inkHashes(page, layer)).toEqual([])
+  await expect(redo).toBeDisabled({ timeout: 5000 })
+  await expect(page.locator('button[data-slot][aria-label="Redo"]')).toBeDisabled()
+  await page.keyboard.press('Control+Shift+z')
+  await drawStroke(page, [[420, 420], [580, 430]])
+  await expect.poll(() => inkHashes(page, layer)).not.toEqual([])
+  await expect(saved).toBeVisible()
+  expect(attempts).toBe(1)
+  await page.keyboard.press('Control+z')
+  await expect(redo).toBeEnabled()
+})

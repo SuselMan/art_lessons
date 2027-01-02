@@ -63,6 +63,7 @@ export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, so
   // render) because the Outbox is not a React store and its changes come
   // from socket acks, not renders.
   const [expiredUndoId, setExpiredUndoId] = useState<string>()
+  const [expiredRedoId, setExpiredRedoId] = useState<string>()
   const [outboxState, setOutboxState] = useState({ pending: 0, stalled: 0 })
   const {
     pendingIdsRef, latestKnownSeqRef, checkSnapshotBoundary, confirmOperation, discardOperation,
@@ -120,7 +121,10 @@ export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, so
       },
       onHistoryExpired: op => {
         if (op.type === 'operation_undo') setExpiredUndoId(op.targetOpId)
-        else notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), { key: 'history-expired' })
+        else {
+          if (op.type === 'operation_redo') setExpiredRedoId(op.targetOpId)
+          notifyError(translate(useSettingsStore.getState().locale, 'room.historyExpired'), { key: 'history-expired' })
+        }
       },
     }),
     // (#201) The counter the ConnectionBanner reports. Passing a plain
@@ -194,5 +198,5 @@ export function useBoardOutbox({ onStorageBlocked, stream, recovery, boardId, so
     },
   } : undefined
 
-  return { outbox, outboxRef, outboxState, expiredUndoId, outboxActions }
+  return { outbox, outboxRef, outboxState, expiredUndoId, expiredRedoId, outboxActions }
 }

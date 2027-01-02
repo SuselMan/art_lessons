@@ -742,7 +742,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   )
   // (#289 §9, #176, #313) The board's outgoing queue, its retirement on a page
   // turn and its live size — see useBoardOutbox.
-  const { outbox, outboxRef, outboxState, expiredUndoId, outboxActions } = useBoardOutbox({
+  const { outbox, outboxRef, outboxState, expiredUndoId, expiredRedoId, outboxActions } = useBoardOutbox({
     onStorageBlocked: setStorageBlocked, stream, boardId: boardId ?? id ?? '', socketRef, hasJoinedRef, socketBoardRef,
     recovery,
     verdicts: {
@@ -1243,7 +1243,7 @@ function RoomEditor({ local }: { local: LocalBoard | null }) {
   // (#493) How an operation leaves this client — optimistic, through the
   // outbox, or refused — and undo/redo, in useOperationDispatch.
   const { dispatchOp, handleUndo, handleRedo, undoAtLimit, redoAtLimit } = useOperationDispatch({
-    expiredUndoId, latestKnownSeqRef,
+    expiredUndoId, expiredRedoId, latestKnownSeqRef,
     roomContentReady, editingBlocked, historyBlocked: galleryOpenInClass, connected, outbox: {
       hasPendingHistory: id => (assignmentRuntime.current?.outbox() ?? outbox).hasPendingHistory(id, appliedOpIdsRef.current),
       enqueue: (op, context) => (assignmentRuntime.current?.outbox() ?? outbox).enqueue(op, context),

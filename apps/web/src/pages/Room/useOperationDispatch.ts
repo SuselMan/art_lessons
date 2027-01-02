@@ -34,6 +34,7 @@ export interface OperationDispatchDeps {
   /** The assignment overview covers the drawing and its history. */
   historyBlocked: boolean
   expiredUndoId?: string
+  expiredRedoId?: string
   latestKnownSeqRef: RefObject<number>
   connected: boolean
   outbox: Pick<Outbox, 'enqueue' | 'hasPendingHistory'>
@@ -60,7 +61,7 @@ export interface OperationDispatchDeps {
  *  identity, so naming it costs nothing. Their `.current` is read at call
  *  time, on purpose, and never listed. */
 export function useOperationDispatch({
-  roomContentReady, editingBlocked, historyBlocked, expiredUndoId, latestKnownSeqRef, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
+  roomContentReady, editingBlocked, historyBlocked, expiredUndoId, expiredRedoId, latestKnownSeqRef, connected, outbox, engineRef, pendingIdsRef, isOwnerRef,
   syncFromLog, transformSessionRef, resetTransformSessionRef,
 }: OperationDispatchDeps) {
   // A layer dialog can outlive the connection on which it opened.
@@ -189,8 +190,11 @@ export function useOperationDispatch({
 
   const reviewRedo = useRoomStore(store => !roomContentReady && store.annotationMode && store.reviewAnnotationHistory !== null
     && reviewEntries(store.reviewAnnotationHistory).some(entry => entry.state === 'undone' && entry.op.userId === store.userId))
-  const redoAtLimit = useSyncExternalStore(subscribe, () =>
-    roomContentReady ? engineRef.current?.historyTarget('redo') === null : !reviewRedo)
+  const redoAtLimit = useSyncExternalStore(subscribe, () => {
+    if (!roomContentReady) return !reviewRedo
+    const target = engineRef.current?.historyTarget('redo')
+    return !target || target.op.id === expiredRedoId
+  })
 
   // A local Undo is visible before the server has reserved its Redo.
   // Wait for either confirmation path, and never redirect the tap to another stroke.
@@ -312,6 +316,7 @@ export function useOperationDispatch({
     }
     if (!roomContentReady || editingBlocked) return
     const target = engineRef.current?.historyTarget('redo')?.op
+    if (target && target.id === expiredRedoId) return
     if (connectedRef.current && (target?.type === 'annotation_delete' || target?.type === 'layer_move' || target?.type === 'layer_delete' || target?.type === 'layer_merge')) {
       if (!outbox.hasPendingHistory(target.id)) dispatchOp({ type: 'operation_redo', targetOpId: target.id }, true)
       return
@@ -330,7 +335,7 @@ export function useOperationDispatch({
     const redone = engineRef.current?.redo()
     resetTransformSessionRef.current()
     if (redone) syncFromLog()
-  }, [outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
+  }, [expiredRedoId, outbox, dispatchOp, requestStrokeHistory, syncFromLog, roomContentReady, editingBlocked, t, confirm,
       engineRef, resetTransformSessionRef])
 
   return { dispatchOp, handleUndo, handleRedo, undoAtLimit, redoAtLimit }
