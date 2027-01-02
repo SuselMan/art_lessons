@@ -13,14 +13,18 @@ async function openFixture(page: Page, room: string) {
 }
 
 async function captureFixture(page: Page, layer: string) {
-  return page.evaluate(id => {
+  // The local log includes pending strokes. Network snapshots require confirmation.
+  const snapshot = await page.waitForFunction(id => {
     const raw = window.__engine!.bakeNetworkSnapshot(id)
-    if (!raw) throw new Error('fixture stroke did not paint')
+    if (!raw) return null
     // Avoid serializing millions of individual numbers through Playwright.
     let bytes = ''
     for (let i = 0; i < raw.length; i += 8192) bytes += String.fromCharCode(...raw.subarray(i, i + 8192))
     return { raw: btoa(bytes), state: window.__roomStore!.getState().layerState }
-  }, layer)
+  }, layer, { polling: 250, timeout: slow(30_000) })
+  try {
+    return (await snapshot.jsonValue())!
+  } finally { await snapshot.dispose() }
 }
 
 /** Seed a persisted cold room, not a mocked HTTP response: its resident tail
